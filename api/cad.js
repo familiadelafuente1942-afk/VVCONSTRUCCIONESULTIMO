@@ -111,6 +111,19 @@ Si está confirmada pero el texto tiene un dato mal, corregilo en "txt". Sé est
 Devolvé SOLO un JSON válido: {"res":[{"k":número,"v":"CONFIRMADA"|"DESCARTADA"|"DUDOSA","motivo":"corto","txt":"texto corregido o vacío"}]}`;
 const txCompacto = (tx, max) => tx.slice(0, max).map((t) => `${t.t} @${t.x},${t.y}`).join("\n");
 
+// ---- borrar de verdad: filas de la revisión y archivos (PDF, recortes, evidencias) ----
+async function borrarFila(clave) { await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(clave)}`, { method: "DELETE", headers: H }); }
+async function borrarArchivos(urls) {
+  const paths = [...new Set(urls.filter((u) => typeof u === "string" && u.startsWith(PUB)).map((u) => decodeURIComponent(u.slice(PUB.length).split("?")[0])))];
+  for (let i = 0; i < paths.length; i += 500) { try { await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos`, { method: "DELETE", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: paths.slice(i, i + 500) }) }); } catch (e) {} }
+}
+async function borrarPlano(pid, d) {
+  const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id);
+  const urls = [d.u]; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); });
+  if (r && r.obs) r.obs.forEach((o) => urls.push(o.img));
+  await borrarArchivos(urls); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id);
+}
+
 // cada plano revisado tiene su propia fila (cadr_<pid>_<docId>): así las revisiones en paralelo no se pisan
 async function conRev(pid, v) {
   if (!v) return v; const ids = (v.docs || []).map((d) => d.id); v.rev = v.rev || null;
@@ -226,7 +239,12 @@ export default async function handler(req, res) {
     }
     if (b.op === "cad_doc_set" || b.op === "cad_doc_del") {
       const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
-      if (b.op === "cad_doc_del") v.docs = v.docs.filter((x) => x !== d); else if (DISC.includes(b.disc)) d.disc = b.disc;
+      if (b.op === "cad_doc_del") {
+        // se borra el plano y todo lo que la revisión encontró en él; la comparación entre planos queda vieja y se borra
+        await borrarPlano(pid, d); v.docs = v.docs.filter((x) => x !== d);
+        if (v.rev && v.rev.cruce) await borrarArchivos((v.rev.cruce.obs || []).map((o) => o.img));
+        v.rev = null; if (v.an) v.an = null; v.prev = [];
+      } else if (DISC.includes(b.disc)) d.disc = b.disc;
       await escribir(K, v); res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
     }
     if (b.op === "cad_drive_list") {
@@ -260,7 +278,17 @@ export default async function handler(req, res) {
       return;
     }
     if (b.op === "cad_del") {
-      await escribir("cad_idx", { items: L.filter((x) => x.id !== pid) }); res.status(200).json({ ok: true }); return;
+      // borra todo el proyecto de CAD Check: planos, revisiones, recortes y evidencias
+      for (const d of v.docs) await borrarPlano(pid, d);
+      await borrarFila(K);
+      const idx2 = (await leer("cad_idx")) || { items: [] }; await escribir("cad_idx", { items: (idx2.items || []).filter((x) => x.id !== pid) });
+      res.status(200).json({ ok: true }); return;
+    }
+    if (b.op === "cad_rev_borrar") {
+      // borra solo la revisión (deja los planos)
+      for (const d of v.docs) { const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id); const urls = []; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); }); if (r && r.obs) r.obs.forEach((o) => urls.push(o.img)); await borrarArchivos(urls); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id); }
+      v.rev = null; v.an = null; v.prev = []; await escribir(K, v);
+      res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
     }
     if (b.op === "cad_prep" || b.op === "cad_hoja" || b.op === "cad_verif") {
       const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
