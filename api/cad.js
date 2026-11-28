@@ -151,7 +151,15 @@ export default async function handler(req, res) {
   try {
     if (!(await esDir(H, (b.cred || {}).codigo))) { await new Promise((r) => setTimeout(r, 600)); res.status(403).json({ error: "Volvé a ingresar tu código de Dirección." }); return; }
     const idx = (await leer("cad_idx")) || { items: [] }; const L = Array.isArray(idx.items) ? idx.items : [];
+    // la fuente de verdad son las filas cad_<id>: si dos altas simultáneas pisaron la lista, se recompone sola
+    const reparar = async () => {
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor->>nombre,valor->>obra&clave=like.cad_*`, { headers: H }); if (!r.ok) return;
+      let cambio = false;
+      for (const f of await r.json()) { const id = String(f.clave).slice(4); if (!id || !f.clave.startsWith("cad_") || /^(idx|google|google_nonce)$/.test(id)) continue; if (!L.some((x) => x.id === id)) { L.push({ id, nombre: f.nombre || id, obra: f.obra || "", t: Date.now() }); cambio = true; } }
+      if (cambio) await escribir("cad_idx", { items: L });
+    };
     if (b.op === "cad_list") {
+      await reparar();
       const filas = await Promise.all(L.map(async (p) => { const v = await conRev(p.id, await leer("cad_" + p.id)); const rv = v && v.rev; const obs = rv ? [...Object.values(rv.porDoc || {}).flatMap((x) => x.obs || []), ...((rv.cruce && rv.cruce.obs) || [])] : []; return { ...p, docs: ((v && v.docs) || []).length, an: resumenAn(v && v.an), rev: rv ? { t: rv.t || 0, pendientes: obs.filter((o) => o.e === "p").length, frenan: obs.filter((o) => o.e === "p" && o.grav === "FRENA").length } : null }; }));
       res.status(200).json({ ok: true, items: filas, disc: DISC }); return;
     }
@@ -159,9 +167,10 @@ export default async function handler(req, res) {
       const nombre = S(b.nombre, 120).trim(); const obra = idOk(b.obra);
       if (!nombre) { res.status(400).json({ error: "Poné el nombre del proyecto" }); return; }
       const id = obra || "p" + Date.now().toString(36);
-      if (!L.some((x) => x.id === id)) { L.push({ id, nombre, obra: obra || "", t: Date.now() }); await escribir("cad_idx", { items: L }); }
       const v = (await leer("cad_" + id)) || { nombre, obra: obra || "", docs: [] };
       if (!(await leer("cad_" + id))) await escribir("cad_" + id, v);
+      const idx2 = (await leer("cad_idx")) || { items: [] }; const L2 = Array.isArray(idx2.items) ? idx2.items : [];
+      if (!L2.some((x) => x.id === id)) { L2.push({ id, nombre, obra: obra || "", t: Date.now() }); await escribir("cad_idx", { items: L2 }); }
       res.status(200).json({ ok: true, id, p: v }); return;
     }
     if (b.op === "cad_google_estado") { const g = await leer("cad_google"); res.status(200).json({ ok: true, conectado: !!(g && g.rt), email: (g && g.email) || "" }); return; }
@@ -173,7 +182,8 @@ export default async function handler(req, res) {
       res.status(200).json({ ok: true, url }); return;
     }
     if (b.op === "cad_google_salir") { await escribir("cad_google", { rt: "", email: "", t: Date.now() }); res.status(200).json({ ok: true }); return; }
-    const pid = idOk(b.pid); const P = L.find((x) => x.id === pid);
+    const pid = idOk(b.pid); let P = L.find((x) => x.id === pid);
+    if (!P && pid) { await reparar(); P = L.find((x) => x.id === pid); }
     if (!P) { res.status(404).json({ error: "No existe ese proyecto" }); return; }
     const K = "cad_" + pid; const v = (await leer(K)) || { nombre: P.nombre, obra: P.obra, docs: [] }; v.docs = Array.isArray(v.docs) ? v.docs : [];
     if (b.op === "cad_get") { res.status(200).json({ ok: true, p: await conRev(pid, v), disc: DISC }); return; }
