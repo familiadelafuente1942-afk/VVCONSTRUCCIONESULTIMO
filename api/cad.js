@@ -4,10 +4,12 @@
 //   cad_<pid>               { nombre, obra, docs:[{id,n,u,disc,kb,t}], an:{t,modelo,docs,r}, prev:[…] }
 import crypto from "crypto";
 import { esDir } from "./nexo2.js";
+import { abrir, paginas, prepararHoja, recorte } from "./_cadmotor.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const PUB = URL_BASE + "/storage/v1/object/public/nexo2-fotos/";
-const MODELO = process.env.CAD_MODEL || "claude-sonnet-5-5";
+const MODELO = process.env.CAD_MODEL || "claude-opus-5-5"; // el Claude que mejor lee planos en las pruebas públicas de 2026
+const MODELO_VERIF = process.env.CAD_MODEL_VERIF || MODELO;
 const DISC = ["Arquitectura", "Estructura", "Sanitaria", "Eléctrica", "Gas", "Climatización", "Incendio", "Carpinterías", "Detalles", "Memoria / pliego", "Estudio de suelos", "Otro"];
 const idOk = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
 const S = (x, n) => String(x == null ? "" : x).slice(0, n);
@@ -81,6 +83,34 @@ async function claudeJSON(sistema, content, maxTok) {
     throw new Error("La IA devolvió una respuesta que no se pudo leer. Probá de nuevo.");
   }
 }
+// ===== Motor de revisión (v2): hoja por hoja con recortes de alta resolución + capa de texto, y verificación de cada observación =====
+async function subirJpg(path, buf) { const r = await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, { method: "POST", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: buf }); if (!r.ok) throw new Error("No se pudo guardar una imagen del plano (" + r.status + ")"); return PUB + path; }
+const PDFS = new Map(); // caché por instancia: no bajar el mismo PDF en cada llamada
+async function pdfDe(u) { if (PDFS.has(u)) return PDFS.get(u); const r = await fetch(u); if (!r.ok) throw new Error("No se pudo abrir el plano (" + r.status + ")"); const d = abrir(Buffer.from(await r.arrayBuffer())); if (PDFS.size > 4) PDFS.clear(); PDFS.set(u, d); return d; }
+// cotas que hay que sumar: números en una misma línea y el número que los abarca justo arriba o abajo
+function sumasACtrl(tx) {
+  const N = tx.map((t) => ({ ...t, v: /^\d{1,3}([.,]\d{1,3})?$/.test(t.t) ? Number(t.t.replace(",", ".")) : NaN })).filter((t) => t.v > 0);
+  const filas = []; N.slice().sort((a, b) => a.y - b.y).forEach((t) => { const f = filas.find((F) => Math.abs(F.y - t.y) <= 6); if (f) { f.L.push(t); } else filas.push({ y: t.y, L: [t] }); });
+  const out = [];
+  for (const F of filas) { if (F.L.length < 2) continue; const L = F.L.sort((a, b) => a.x - b.x); const x0 = L[0].x, x1 = L[L.length - 1].x + L[L.length - 1].w; const suma = Math.round(L.reduce((a, t) => a + t.v, 0) * 100) / 100;
+    for (const G of filas) { if (G === F || Math.abs(G.y - F.y) > 45) continue; for (const t of G.L) { if (t.x < x0 || t.x > x1) continue; if (Math.abs(t.v - suma) > 0.011 && Math.abs(t.v - suma) / t.v < 0.25) out.push(`Parciales ${L.map((q) => q.t).join(" + ")} = ${suma} pero cerca dice ${t.t} (zona x ${x0}-${x1}, y ${Math.min(F.y, t.y)}-${Math.max(F.y, t.y) + 15})`); } } }
+  return [...new Set(out)].slice(0, 30);
+}
+const CHECK_HOJA = CHECK + `
+Te paso: (1) la hoja completa achicada para que veas el conjunto, (2) recortes en alta resolución que la cubren entera con solape (cada uno dice qué zona es, en coordenadas 0 a 1000 de la hoja: x de izquierda a derecha, y de arriba a abajo), (3) la capa de texto del PDF con la posición de cada texto (es exacta: usala para leer cotas y niveles sin errores), y (4) sumas de cotas que el sistema ya detectó que no cierran (confirmalas mirando el dibujo: a veces el número de arriba es otra cosa).
+Para cada observación da la zona exacta donde está, en coordenadas 0 a 1000 de la hoja ("zona":[x0,y0,x1,y1], lo más ajustada posible) y la "evidencia": qué se ve o qué texto/valor lo prueba. Si es algo que FALTA en toda la hoja (ej. no hay ningún nivel), la zona es la hoja entera [0,0,1000,1000].`;
+const SIS_HOJA = `Sos un revisor técnico de planos de obra de una constructora argentina (V+V Construcciones con Belfast). ${CHECK_HOJA}
+Devolvé SOLO un JSON válido, sin texto antes ni después:
+{"lamina":"nombre o número de la lámina y qué muestra","escala":"…","obs":[{"tipo":"${TIPOS_OBS.join('"|"')}","grav":"FRENA"|"IMPORTANTE"|"MENOR","ubic":"dónde: local, eje, tramo, nivel","txt":"qué está mal o qué falta","evidencia":"qué se ve o qué valor lo prueba","pedir":"qué hay que pedirle o corregirle al estudio","zona":[x0,y0,x1,y1]}]}
+Hasta 120 observaciones, de las más graves a las menores.`;
+const SIS_VERIF = `Sos el segundo revisor, el que controla al primero: tu trabajo es que al estudio no le llegue NINGUNA observación equivocada. Para cada observación te paso un recorte ampliado de la zona del plano y el texto del PDF que hay en esa zona. Mirá con cuidado y decidí:
+- CONFIRMADA: se ve claramente que es así.
+- DESCARTADA: no es así (la cota, el nivel o el dato está, o la lectura fue un error).
+- DUDOSA: no se puede asegurar con lo que se ve (hay que mirarlo a mano).
+Si está confirmada pero el texto tiene un dato mal, corregilo en "txt". Sé estricto: ante la duda, DUDOSA, nunca CONFIRMADA.
+Devolvé SOLO un JSON válido: {"res":[{"k":número,"v":"CONFIRMADA"|"DESCARTADA"|"DUDOSA","motivo":"corto","txt":"texto corregido o vacío"}]}`;
+const txCompacto = (tx, max) => tx.slice(0, max).map((t) => `${t.t} @${t.x},${t.y}`).join("\n");
+
 // cada plano revisado tiene su propia fila (cadr_<pid>_<docId>): así las revisiones en paralelo no se pisan
 async function conRev(pid, v) {
   if (!v) return v; const ids = (v.docs || []).map((d) => d.id); v.rev = v.rev || null;
@@ -149,6 +179,7 @@ export default async function handler(req, res) {
   H = { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "application/json" };
   let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } } b = b || {};
   try {
+    if (b.op === "cad_salud") { let motor = false; try { const d = abrir(Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>endobj\ntrailer<</Root 1 0 R>>")); motor = paginas(d) === 1; } catch (e) {} res.status(200).json({ ok: true, motor, modelo: MODELO }); return; }
     if (!(await esDir(H, (b.cred || {}).codigo))) { await new Promise((r) => setTimeout(r, 600)); res.status(403).json({ error: "Volvé a ingresar tu código de Dirección." }); return; }
     const idx = (await leer("cad_idx")) || { items: [] }; const L = Array.isArray(idx.items) ? idx.items : [];
     // la fuente de verdad son las filas cad_<id>: si dos altas simultáneas pisaron la lista, se recompone sola
@@ -231,6 +262,60 @@ export default async function handler(req, res) {
     if (b.op === "cad_del") {
       await escribir("cad_idx", { items: L.filter((x) => x.id !== pid) }); res.status(200).json({ ok: true }); return;
     }
+    if (b.op === "cad_prep" || b.op === "cad_hoja" || b.op === "cad_verif") {
+      const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
+      const KP = "cadp_" + pid + "_" + d.id, KR = "cadr_" + pid + "_" + d.id;
+      if (b.op === "cad_prep") {
+        // cuántas hojas tiene; se reinicia la revisión del plano si cambió el archivo
+        const doc = await pdfDe(d.u); const n = Math.min(40, paginas(doc));
+        let pr = await leer(KP); if (!pr || pr.u !== d.u) { pr = { u: d.u, n, hojas: {} }; await escribir(KP, pr); }
+        let r = await leer(KR); if (!r || r.u !== d.u || r.motor !== 2) { r = { t: Date.now(), u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] }; await escribir(KR, r); }
+        res.status(200).json({ ok: true, hojas: n, total: paginas(doc) }); return;
+      }
+      const hn = Math.max(0, Math.min(39, Math.round(Number(b.hoja) || 0)));
+      const doc = await pdfDe(d.u); const pr = (await leer(KP)) || { u: d.u, hojas: {} };
+      if (b.op === "cad_hoja") {
+        // 1) preparar la hoja (si no estaba): textos + vista general + recortes
+        let hj = pr.hojas && pr.hojas[hn];
+        if (!hj) {
+          const P = prepararHoja(doc, hn); const base = `cad/${pid}/h/${d.id}-${Date.now().toString(36)}-${hn}`;
+          const ov = await subirJpg(base + "-ov.jpg", P.ov.buf);
+          const tiles = await Promise.all(P.tiles.map(async (t, i) => ({ u: await subirJpg(`${base}-t${i}.jpg`, t.buf), zona: t.zona })));
+          hj = { W: Math.round(P.W), H: Math.round(P.H), dpi: P.s, esc: P.escaneado, ov, tiles, tx: P.tx.slice(0, 2500) };
+          const pr2 = (await leer(KP)) || pr; pr2.hojas = pr2.hojas || {}; pr2.hojas[hn] = hj; await escribir(KP, pr2);
+        }
+        // 2) buscar todo lo que falta o está mal
+        const sumas = sumasACtrl(hj.tx);
+        const content = [{ type: "text", text: `Obra: "${v.nombre}". Plano: "${d.n}" (${d.disc}), hoja ${hn + 1}.${hj.esc ? " ATENCIÓN: la hoja no tiene capa de texto (es una imagen escaneada): leé todo del dibujo y marcá DUDOSA cualquier lectura que no sea clara." : ""}\n(1) Hoja completa:` }, { type: "image", source: { type: "url", url: hj.ov } }, { type: "text", text: `(2) Recortes en alta resolución (${hj.tiles.length}):` }];
+        hj.tiles.forEach((t, i) => { content.push({ type: "text", text: `Recorte ${i + 1} · zona x ${t.zona[0]}-${t.zona[2]}, y ${t.zona[1]}-${t.zona[3]}` }); content.push({ type: "image", source: { type: "url", url: t.u } }); });
+        content.push({ type: "text", text: `(3) Capa de texto del PDF (texto @x,y en 0-1000):\n${txCompacto(hj.tx, 1800) || "(sin texto)"}\n\n(4) Sumas de cotas que no cierran según el sistema:\n${sumas.join("\n") || "(ninguna detectada)"}\n\nRevisá la hoja completa y devolvé el JSON.` });
+        const R = await claudeJSON(SIS_HOJA, content, 16000);
+        const obs = limpiarObs(R.obs, d.id + "-h" + (hn + 1), 150).map((o, i) => ({ ...o, hoja: hn, planos: [d.n], zona: (Array.isArray((R.obs || [])[i] && R.obs[i].zona) ? R.obs[i].zona : [0, 0, 1000, 1000]).slice(0, 4).map((x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)))), evid: S(((R.obs || [])[i] || {}).evidencia, 500) }));
+        const r = (await leer(KR)) || { u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] };
+        r.hojas = r.hojas || {}; r.hojas[hn] = { lamina: S(R.lamina, 200), escala: S(R.escala, 40), esc: hj.esc, n: obs.length, t: Date.now() };
+        r.obs = (r.obs || []).filter((o) => o.hoja !== hn).concat(obs); r.t = Date.now(); r.lamina = Object.values(r.hojas).map((x) => x.lamina).filter(Boolean).join(" · ").slice(0, 300);
+        await escribir(KR, r);
+        res.status(200).json({ ok: true, n: obs.length, p: await conRev(pid, (await leer(K)) || v) }); return;
+      }
+      // 3) verificación: cada observación de la hoja se vuelve a mirar en un recorte ampliado de su zona
+      const r = (await leer(KR)) || { obs: [] }; const hj = (pr.hojas || {})[hn] || { tx: [] };
+      const L = (r.obs || []).filter((o) => o.hoja === hn && !o.v);
+      if (!L.length) { res.status(200).json({ ok: true, n: 0, p: await conRev(pid, (await leer(K)) || v) }); return; }
+      const base = `cad/${pid}/e/${d.id}-${Date.now().toString(36)}`;
+      await Promise.all(L.map(async (o, i) => { const c = recorte(doc, hn, o.zona); o.img = await subirJpg(`${base}-${i}.jpg`, c.buf); o.zr = c.zona; }));
+      const lotes = []; for (let i = 0; i < L.length; i += 8) lotes.push(L.slice(i, i + 8));
+      await Promise.all(lotes.map(async (lote) => {
+        const content = [{ type: "text", text: `Obra "${v.nombre}", plano "${d.n}", hoja ${hn + 1}. Verificá estas ${lote.length} observaciones.` }];
+        lote.forEach((o, k) => { const z = o.zr || o.zona; const txz = (hj.tx || []).filter((t) => t.x >= z[0] && t.x <= z[2] && t.y >= z[1] && t.y <= z[3]).slice(0, 80);
+          content.push({ type: "text", text: `Observación ${k + 1} [${o.tipo} · ${o.grav}] ${o.ubic ? "(" + o.ubic + ") " : ""}${o.txt}${o.evid ? " · Evidencia que dio el primer revisor: " + o.evid : ""}\nTexto del PDF en esta zona: ${txz.map((t) => t.t).join(" | ") || "(ninguno)"}\nRecorte ampliado de la zona:` });
+          content.push({ type: "image", source: { type: "url", url: o.img } }); });
+        try { const R = await claudeJSON(SIS_VERIF, content, 4000); (R.res || []).forEach((x) => { const o = lote[Number(x.k) - 1]; if (!o) return; o.v = ["CONFIRMADA", "DESCARTADA", "DUDOSA"].includes(x.v) ? x.v : "DUDOSA"; o.vm = S(x.motivo, 300); if (x.txt && o.v === "CONFIRMADA") o.txt = S(x.txt, 700); });
+        } catch (e) { lote.forEach((o) => { if (!o.v) { o.v = "DUDOSA"; o.vm = "No se pudo verificar: " + S(e.message, 120); } }); }
+        lote.forEach((o) => { if (!o.v) { o.v = "DUDOSA"; o.vm = "Sin respuesta del verificador"; } });
+      }));
+      const r2 = (await leer(KR)) || r; const M = new Map(L.map((o) => [o.id, o])); r2.obs = (r2.obs || []).map((o) => M.get(o.id) || o); await escribir(KR, r2);
+      res.status(200).json({ ok: true, n: L.length, conf: L.filter((o) => o.v === "CONFIRMADA").length, desc: L.filter((o) => o.v === "DESCARTADA").length, p: await conRev(pid, (await leer(K)) || v) }); return;
+    }
     if (b.op === "cad_rev_doc") {
       const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
       const R = await claudeJSON(SIS_PLANO, [{ type: "document", source: { type: "url", url: d.u }, title: d.n }, { type: "text", text: `Obra: "${v.nombre}". Plano: "${d.n}" (disciplina: ${d.disc}). Revisalo completo y devolvé el JSON.` }], 16000);
@@ -243,18 +328,23 @@ export default async function handler(req, res) {
       if (!docs.length) { res.status(400).json({ error: "Subí al menos un plano en PDF" }); return; }
       const content = docs.map((d) => ({ type: "document", source: { type: "url", url: d.u }, title: d.n + " (" + d.disc + ")" }));
       content.push({ type: "text", text: `Obra: "${v.nombre}". Planos (${docs.length}):\n` + docs.map((d) => `- ${d.n} · ${d.disc}`).join("\n") + `\nDisciplinas que NO se subieron: ${DISC.filter((x) => x !== "Otro" && !docs.some((d) => d.disc === x)).join(", ") || "ninguna"}.\nHacé el cruce, el legajo y el cómputo y devolvé el JSON.` });
+      // datos exactos de cada hoja (capa de texto): niveles, cotas y locales para comparar entre planos
+      const hechos = [];
+      for (const d of docs) { const pr = await leer("cadp_" + pid + "_" + d.id); if (!pr || !pr.hojas) continue; for (const [hn, hj] of Object.entries(pr.hojas)) { const tx = (hj.tx || []).map((t) => t.t); const niv = tx.filter((t) => /N\.?P\.?T|N\.?P\.?C|NIVEL|[±+-]\s?\d+[.,]\d{2}/i.test(t)); const esc = tx.filter((t) => /ESC|1:\d+/i.test(t)); hechos.push(`${d.n} hoja ${Number(hn) + 1}: escala ${esc.slice(0, 2).join(" / ") || "?"} · niveles: ${niv.slice(0, 40).join(" | ") || "ninguno"}`); } }
+      if (hechos.length) content.push({ type: "text", text: "Datos exactos de la capa de texto de cada hoja (para comparar niveles y escalas entre planos):\n" + hechos.join("\n").slice(0, 20000) });
       const R = await claudeJSON(SIS_CRUCE, content, 16000);
       const L = limpiarR({ legajo: R.legajo, computo: R.computo });
-      const obs = limpiarObs(R.obs, "x", 100);
+      const obs = limpiarObs(R.obs, "x", 100).map((o) => ({ ...o, v: "DUDOSA", vm: "Comparación entre planos: confirmala mirando los planos involucrados" }));
       const v2 = (await leer(K)) || v; v2.rev = { t: Date.now(), cruce: { t: Date.now(), resumen: S(R.resumen, 1500), obs, legajo: L.legajo, computo: L.computo, docs: docs.map((d) => d.id) } };
       await escribir(K, v2); res.status(200).json({ ok: true, p: await conRev(pid, v2) }); return;
     }
     if (b.op === "cad_obs_set") {
       // estado de una observación: p = pendiente (se pide), r = resuelta, n = no corresponde
-      const oid = String(b.id || "").slice(0, 60), e = ["p", "r", "n"].includes(b.e) ? b.e : "p";
+      const oid = String(b.id || "").slice(0, 60), e = ["p", "r", "n"].includes(b.e) ? b.e : "p", vv = ["CONFIRMADA", "DESCARTADA"].includes(b.v) ? b.v : "";
+      const aplicar = (o) => { o.e = e; o.et = Date.now(); if (vv) { o.v = vv; o.vm = vv === "CONFIRMADA" ? "Confirmada a mano" : "Descartada a mano"; } };
       let ok = false;
-      if (/^x-/.test(oid)) { const v2 = (await leer(K)) || v; const o = (((v2.rev || {}).cruce || {}).obs || []).find((x) => x.id === oid); if (o) { o.e = e; o.et = Date.now(); ok = true; await escribir(K, v2); } }
-      else { const did = idOk(oid.split("-")[0]); const kr = "cadr_" + pid + "_" + did; const r = await leer(kr); const o = r && (r.obs || []).find((x) => x.id === oid); if (o) { o.e = e; o.et = Date.now(); ok = true; await escribir(kr, r); } }
+      if (/^x-/.test(oid)) { const v2 = (await leer(K)) || v; const o = (((v2.rev || {}).cruce || {}).obs || []).find((x) => x.id === oid); if (o) { aplicar(o); ok = true; await escribir(K, v2); } }
+      else { const did = idOk(oid.split("-")[0]); const kr = "cadr_" + pid + "_" + did; const r = await leer(kr); const o = r && (r.obs || []).find((x) => x.id === oid); if (o) { aplicar(o); ok = true; await escribir(kr, r); } }
       if (!ok) { res.status(404).json({ error: "No existe esa observación" }); return; }
       res.status(200).json({ ok: true, p: await conRev(pid, (await leer(K)) || v) }); return;
     }

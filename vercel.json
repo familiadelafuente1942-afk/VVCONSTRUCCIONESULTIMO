@@ -51,7 +51,8 @@
       "maxDuration": 30
     },
     "api/cad.js": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "node_modules/mupdf/**"
     }
   },
   "crons": [
