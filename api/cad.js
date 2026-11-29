@@ -253,7 +253,7 @@ export default async function handler(req, res) {
     if (b.op === "cad_get") { res.status(200).json({ ok: true, p: await conRev(pid, v), disc: DISC }); return; }
     if (b.op === "cad_doc_add") {
       const u = String(b.u || ""); if (!u.startsWith(PUB)) { res.status(400).json({ error: "Archivo inválido" }); return; }
-      if (v.docs.length >= 60) { res.status(400).json({ error: "Hasta 60 planos por proyecto" }); return; }
+      if (v.docs.length >= 300) { res.status(400).json({ error: "Hasta 300 planos por proyecto" }); return; }
       const d = { id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: S(b.n, 160) || "plano.pdf", u, disc: DISC.includes(b.disc) ? b.disc : "Arquitectura", kb: Math.round((Number(b.size) || 0) / 1024), t: Date.now() };
       v.docs.push(d); await escribir(K, v); res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
     }
@@ -292,7 +292,7 @@ export default async function handler(req, res) {
         const v2 = (await leer(K)) || v; v2.docs = Array.isArray(v2.docs) ? v2.docs : [];
         const prev = v2.docs.find((x) => x.drive === fid);
         const d = { id: prev ? prev.id : "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: S(meta.name, 160), u: PUB + path, disc: prev ? prev.disc : discDe(meta.name), kb: Math.round(buf.length / 1024), t: Date.now(), drive: fid, dmod: meta.modifiedTime, ruta: S(b.ruta, 200) };
-        if (prev) v2.docs = v2.docs.map((x) => (x === prev ? d : x)); else { if (v2.docs.length >= 60) { res.status(200).json({ ok: false, falla: "Hasta 60 planos por proyecto" }); return; } v2.docs.push(d); }
+        if (prev) v2.docs = v2.docs.map((x) => (x === prev ? d : x)); else { if (v2.docs.length >= 300) { res.status(200).json({ ok: false, falla: "Hasta 300 planos por proyecto" }); return; } v2.docs.push(d); }
         await escribir(K, v2); res.status(200).json({ ok: true, p: await conRev(pid, v2), cambiado: !!prev });
       } catch (e) { if (!(e instanceof DriveError)) throw e; res.status(200).json({ ok: false, falla: e.message, cod: e.cod }); }
       return;
