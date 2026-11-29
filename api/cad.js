@@ -225,6 +225,26 @@ export default async function handler(req, res) {
       const url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + encodeURIComponent(cid) + "&redirect_uri=" + encodeURIComponent(ru) + "&response_type=code&access_type=offline&prompt=consent&include_granted_scopes=true&state=" + encodeURIComponent("cad:" + n) + "&scope=" + encodeURIComponent("https://www.googleapis.com/auth/drive.readonly openid email");
       res.status(200).json({ ok: true, url }); return;
     }
+    if (b.op === "cad_drive_ver") {
+      // explorador del Drive: compartidos conmigo, mi unidad, una carpeta o una búsqueda (solo carpetas y PDF)
+      try {
+        const tok = await tokenDrive(); const F = "files(id,name,mimeType,modifiedTime,size,owners(displayName)),nextPageToken";
+        const tipos = "(mimeType='application/vnd.google-apps.folder' or mimeType='application/pdf')";
+        const en = String(b.en || "compartidos"), busca = String(b.q || "").replace(/['\\]/g, " ").trim().slice(0, 80);
+        let q, ord = "&orderBy=folder,name";
+        if (busca) { q = `name contains '${busca}' and trashed=false and ${tipos}`; ord = "&orderBy=modifiedTime desc"; }
+        else if (en === "compartidos") { q = `sharedWithMe and trashed=false and ${tipos}`; ord = ""; }
+        else if (en === "mia") q = `'root' in parents and trashed=false and ${tipos}`;
+        else { if (!/^[A-Za-z0-9_-]{10,80}$/.test(en)) { res.status(400).json({ error: "Carpeta inválida" }); return; } q = `'${en}' in parents and trashed=false and ${tipos}`; }
+        const j = await (await gd(tok, `files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(F)}&pageSize=200&includeItemsFromAllDrives=true${ord}`)).json();
+        let L = (j.files || []).map((f) => ({ id: f.id, n: f.name, dir: f.mimeType === "application/vnd.google-apps.folder", mod: f.modifiedTime, kb: Math.round((Number(f.size) || 0) / 1024), de: ((f.owners || [])[0] || {}).displayName || "" }));
+        if (en === "compartidos" && !busca) L.sort((a, b) => (b.dir - a.dir) || String(b.mod).localeCompare(String(a.mod)));
+        let nombre = en === "compartidos" ? "Compartidos conmigo" : en === "mia" ? "Mi unidad" : "";
+        if (!nombre && !busca) { try { nombre = (await (await gd(tok, `files/${en}?fields=name`)).json()).name || "Carpeta"; } catch (e) { nombre = "Carpeta"; } }
+        res.status(200).json({ ok: true, nombre: busca ? "Buscar: " + busca : nombre, items: L });
+      } catch (e) { if (!(e instanceof DriveError)) throw e; res.status(200).json({ ok: false, falla: e.message, cod: e.cod }); }
+      return;
+    }
     if (b.op === "cad_google_salir") { await escribir("cad_google", { rt: "", email: "", t: Date.now() }); res.status(200).json({ ok: true }); return; }
     const pid = idOk(b.pid); let P = L.find((x) => x.id === pid);
     if (!P && pid) { await reparar(); P = L.find((x) => x.id === pid); }

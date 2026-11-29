@@ -5229,7 +5229,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261128-171410';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261129-021739';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7419,13 +7419,42 @@ function cadDriveCard(P){if(!GD.est){setTimeout(gdEstado,0);return ''}
   if(!GD.est.conectado)return h+`<p class="muted small">Conectá una sola vez tu cuenta de Google. Después pegás el link de la carpeta que comparte el estudio y los planos vienen solos a la app.</p><button class="btn gold" data-act="gdConectar">Conectar Google Drive</button></div>`;
   h+=`<p class="muted small">Conectado como <b>${esc(GD.est.email||'tu cuenta de Google')}</b>. El estudio tiene que compartir la carpeta con esa cuenta (o con «cualquiera con el link»). <button class="btn sm ghost" data-act="gdSalir">Desconectar</button></p>`;
   if(P.drive&&P.drive.id)h+=`<p class="small" style="margin:6px 0">Carpeta vinculada: <b>${esc(P.drive.nombre||'')}</b> <button class="btn sm" data-act="gdBuscar" data-l="">${GD.trab?'Buscando…':'Buscar planos nuevos'}</button></p>`;
-  h+=`<form data-submit="gdLink" class="row" style="gap:8px;flex-wrap:wrap"><input id="gd-link" placeholder="Pegá el link de la carpeta o del plano en Drive" style="flex:1;min-width:200px"><button class="btn sm gold" type="submit">${GD.trab?'Buscando…':'Buscar planos'}</button></form>`;
+  h+=gdExplorador();
+  h+=`<details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">O pegar un link de Drive</summary><form data-submit="gdLink" class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><input id="gd-link" placeholder="Pegá el link de la carpeta o del plano en Drive" style="flex:1;min-width:200px"><button class="btn sm gold" type="submit">${GD.trab?'Buscando…':'Buscar planos'}</button></form></details>`;
   if(E){h+=`<div class="infobox" style="margin-top:8px">${esc(E.falla)}${E.cod==='sin_acceso'?`<div class="fbtns" style="margin-top:8px">${E.link?`<a class="btn sm" href="${esc(E.link)}" target="_blank" rel="noopener">Pedir acceso en Drive</a>`:''}<button class="btn sm gold" data-act="gdPedirWa">Pedirle acceso al estudio por WhatsApp</button></div>`:E.cod==='sin_google'?`<div style="margin-top:8px"><button class="btn sm gold" data-act="gdConectar">Volver a conectar Google Drive</button></div>`:''}</div>`}
   if(L){const sel=L.files.filter(f=>f.sel).length;
     h+=`<p class="small" style="margin:10px 0 4px"><b>${esc(L.carpeta)}</b> · ${L.files.length} PDF${L.files.length===1?'':'s'}${L.otros.length?' · '+L.otros.length+' archivos que no son PDF':''}</p>${L.files.map((f,i)=>`<label class="row" style="gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(127,127,127,.18)"><input type="checkbox" data-chg="gdSel" data-i="${i}" ${f.sel?'checked':''} style="width:20px;height:20px"><span style="flex:1;word-break:break-word">${esc(f.n)}${f.ruta?` <span class="muted small">· ${esc(f.ruta)}</span>`:''}</span><span class="small" style="white-space:nowrap;margin-left:6px;color:${f.est==='importado'?'var(--verde)':f.est==='cambiado'?'#e0894f':'inherit'}">${f.est==='importado'?'ya está':f.est==='cambiado'?'versión nueva':'nuevo'}</span></label>`).join('')}
     ${L.otros.length?`<p class="muted small">No se pueden revisar (pedilos en PDF): ${esc(L.otros.slice(0,12).map(x=>x.n).join(', '))}${L.otros.length>12?'…':''}</p>`:''}
     <button class="btn gold" style="margin-top:8px" data-act="gdTraer" ${sel&&!GD.trab?'':'disabled'}>${GD.prog||('Traer '+sel+' plano'+(sel===1?'':'s')+' a la app')}</button>`}
   return h+'</div>'}
+/* ---- explorador del Drive: se entra tocando, sin links ---- */
+function gdExplorador(){const X=GD.ex;
+  if(!X)return `<button class="btn gold" data-act="gdAbrir" data-en="compartidos">Elegir de mi Drive</button>`;
+  const cur=X.pila[X.pila.length-1];const sel=(X.items||[]).filter(f=>!f.dir&&f.sel).length;
+  let h=`<div style="margin-top:6px;border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:10px">
+  <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm ${X.pila[0].en==='compartidos'&&X.pila.length===1?'gold':''}" data-act="gdAbrir" data-en="compartidos">Compartidos conmigo</button><button class="btn sm ${X.pila[0].en==='mia'&&X.pila.length===1?'gold':''}" data-act="gdAbrir" data-en="mia">Mi unidad</button><button class="btn sm ghost" data-act="gdCerrar">Cerrar</button></div>
+  <form data-submit="gdBuscaNom" class="row" style="gap:6px;margin-top:8px"><input id="gd-q" placeholder="Buscar por nombre (ej: Puentes 246)" value="${esc(X.q||'')}" style="flex:1;min-width:150px"><button class="btn sm" type="submit">Buscar</button></form>
+  <div class="small" style="margin:8px 0 4px">${X.pila.map((p,i)=>i<X.pila.length-1?`<button data-act="gdMiga" data-i="${i}" style="border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;padding:0;cursor:pointer">${esc(p.nombre)}</button> › `:`<b>${esc(p.nombre)}</b>`).join('')}</div>`;
+  if(X.cargando)return h+'<p class="muted small">Cargando…</p></div>';
+  if(X.falla)return h+`<div class="infobox">${esc(X.falla)}</div></div>`;
+  const L=X.items||[];
+  h+=L.map((f,i)=>f.dir?`<button data-act="gdEntrar" data-i="${i}" style="display:flex;width:100%;gap:8px;align-items:center;text-align:left;padding:8px 4px;border:0;border-bottom:1px solid rgba(127,127,127,.18);background:transparent;color:inherit;font:inherit;cursor:pointer"><span style="font-size:20px">📁</span><span style="flex:1;word-break:break-word">${esc(f.n)}${f.de?` <span class="muted small">· ${esc(f.de)}</span>`:''}</span><span class="muted">›</span></button>`:`<label style="display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(127,127,127,.18)"><input type="checkbox" data-chg="gdExSel" data-i="${i}" ${f.sel?'checked':''} style="width:20px;height:20px"><span style="font-size:18px">📄</span><span style="flex:1;word-break:break-word">${esc(f.n)}</span><span class="muted small">${f.kb>=1024?Math.round(f.kb/1024)+' MB':f.kb+' KB'}</span></label>`).join('')||'<p class="muted small">No hay carpetas ni PDF acá.</p>';
+  const esCarpeta=!X.q&&cur.en!=='compartidos'&&cur.en!=='mia';
+  h+=`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${esCarpeta?`<button class="btn sm gold" data-act="gdTraerCarpeta" ${GD.trab?'disabled':''}>Traer esta carpeta (${esc(cur.nombre)})</button>`:''}${sel?`<button class="btn sm gold" data-act="gdTraerSel" ${GD.trab?'disabled':''}>${GD.prog||'Traer '+sel+' plano'+(sel===1?'':'s')}</button>`:''}</div>${esCarpeta?'<p class="muted small" style="margin-top:4px">«Traer esta carpeta» trae todos sus PDF, también los de las subcarpetas, y la deja vinculada para buscar los planos nuevos que suba el estudio.</p>':''}`;
+  return h+'</div>'}
+async function gdIr(pila,q){GD.ex={pila,q:q||'',cargando:true};draw();
+  try{const cur=pila[pila.length-1];const r=await cadApi({op:'cad_drive_ver',pid:CAD.sel,en:cur.en,q:q||''});if(!r.ok){GD.ex.falla=r.falla;if(r.cod==='sin_google')GD.est={conectado:false}}else{GD.ex.items=r.items;if(!q&&!cur.nombre)cur.nombre=r.nombre}}catch(e){GD.ex.falla=e.message}
+  GD.ex.cargando=false;draw()}
+A.gdAbrir=ds=>gdIr([{en:ds.en,nombre:ds.en==='mia'?'Mi unidad':'Compartidos conmigo'}]);
+A.gdCerrar=()=>{GD.ex=null;draw()};
+A.gdEntrar=ds=>{const X=GD.ex,f=X&&X.items[+ds.i];if(!f)return;gdIr(X.q?[{en:'compartidos',nombre:'Compartidos conmigo'},{en:f.id,nombre:f.n}]:X.pila.concat([{en:f.id,nombre:f.n}]))};
+A.gdMiga=ds=>{const X=GD.ex;if(!X)return;gdIr(X.pila.slice(0,+ds.i+1))};
+SUBMIT.gdBuscaNom=f=>{const q=(f.querySelector('#gd-q').value||'').trim();if(!q){A.gdAbrir({en:'compartidos'});return}gdIr([{en:'compartidos',nombre:'Buscar'}],q)};
+CHG.gdExSel=(v,el)=>{const f=GD.ex&&GD.ex.items[+el.dataset.i];if(f)f.sel=el.checked;draw()};
+A.gdTraerCarpeta=async()=>{const X=GD.ex;if(!X||GD.trab)return;const cur=X.pila[X.pila.length-1];GD.ex=null;await gdBuscar('https://drive.google.com/drive/folders/'+cur.en);if(GD.list&&GD.list.files.some(f=>f.sel))A.gdTraer()};
+A.gdTraerSel=async()=>{const X=GD.ex;if(!X||GD.trab)return;const pid=CAD.sel,fs=X.items.filter(f=>!f.dir&&f.sel);GD.trab=true;let ok=0;
+  for(let i=0;i<fs.length;i++){const f=fs[i];GD.prog=`Trayendo ${i+1} de ${fs.length}…`;draw();try{const r=await cadApi({op:'cad_drive_import',pid,fid:f.id,ruta:X.pila.slice(1).map(p=>p.nombre).join(' / ')});if(!r.ok)throw new Error(r.falla);CAD.P[pid]=r.p;f.sel=false;ok++}catch(e){toast('No se pudo traer '+f.n+': '+e.message)}}
+  GD.trab=false;GD.prog='';toast(ok+' plano'+(ok===1?'':'s')+' en la app');draw()};
 A.gdConectar=async()=>{try{const r=await cadApi({op:'cad_google_url'});try{sessionStorage.setItem('nx_cad_sel',CAD.sel||'')}catch(e){}location.href=r.url}catch(e){toast(e.message)}};
 A.gdSalir=async()=>{if(!confirm('¿Desconectar Google Drive de CAD Check?'))return;try{await cadApi({op:'cad_google_salir'});GD.est={conectado:false};draw()}catch(e){toast(e.message)}};
 async function gdBuscar(link){const pid=CAD.sel;GD.trab=true;GD.err=null;draw();
