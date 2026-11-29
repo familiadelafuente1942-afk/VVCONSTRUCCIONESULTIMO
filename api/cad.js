@@ -4,7 +4,7 @@
 //   cad_<pid>               { nombre, obra, docs:[{id,n,u,disc,kb,t}], an:{t,modelo,docs,r}, prev:[…] }
 import crypto from "crypto";
 import { esDir } from "./nexo2.js";
-import { abrir, paginas, prepararHoja, recorte } from "./_cadmotor.js";
+import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja } from "./_cadmotor.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const PUB = URL_BASE + "/storage/v1/object/public/nexo2-fotos/";
@@ -85,6 +85,14 @@ async function claudeJSON(sistema, content, maxTok) {
 }
 // ===== Motor de revisión (v2): hoja por hoja con recortes de alta resolución + capa de texto, y verificación de cada observación =====
 async function subirJpg(path, buf) { const r = await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, { method: "POST", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": "image/jpeg", "x-upsert": "true" }, body: buf }); if (!r.ok) throw new Error("No se pudo guardar una imagen del plano (" + r.status + ")"); return PUB + path; }
+async function subirPdf(path, buf) { const r = await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, { method: "POST", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": "application/pdf", "x-upsert": "true" }, body: buf }); if (!r.ok) throw new Error("No se pudo guardar el PDF (" + r.status + ")"); return PUB + path; }
+async function bajarPdf(u) { const r = await fetch(u); if (!r.ok) throw new Error("No se pudo abrir el plano (" + r.status + ")"); return Buffer.from(await r.arrayBuffer()); }
+const SIS_COMP = `Sos el revisor técnico de V+V Construcciones. El estudio mandó una VERSIÓN NUEVA de un plano. Para cada observación que le habíamos hecho te paso el recorte de esa zona en la versión ANTERIOR y en la NUEVA. Decidí si la corrigieron:
+- CORREGIDA: en la versión nueva se ve resuelto lo que pedíamos (ej. ahora está la cota, el nivel, el espesor).
+- SIGUE: sigue igual o sigue faltando.
+- DUDA: no se puede asegurar (la zona cambió mucho, se movió o no se lee).
+Sé estricto: ante la duda, DUDA. Devolvé SOLO JSON: {"res":[{"k":número,"v":"CORREGIDA"|"SIGUE"|"DUDA","motivo":"corto"}]}`;
+const SIS_CAMBIOS = `Sos el revisor técnico de V+V Construcciones. Te paso la hoja de un plano en su versión ANTERIOR y en la NUEVA, y la lista exacta de textos del PDF que cambiaron, aparecieron o desaparecieron (con su posición 0-1000). Describí los cambios que hizo el estudio, uno por uno, en lenguaje de obra (ej. "La cota del muro norte de la cocina pasó de 4,50 a 4,60", "Se agregó el nivel NPT +0,15 en el baño", "Se movió la puerta del dormitorio 2"). Marcá cuáles pueden afectar lo que ya se construyó o compró (gravedad FRENA / IMPORTANTE / MENOR). No inventes: solo lo que se ve o lo que dice la lista. Devolvé SOLO JSON: {"cambios":[{"txt":"…","grav":"FRENA"|"IMPORTANTE"|"MENOR","zona":[x0,y0,x1,y1]}]} (hasta 40).`;
 const PDFS = new Map(); // caché por instancia: no bajar el mismo PDF en cada llamada
 async function pdfDe(u) { if (PDFS.has(u)) return PDFS.get(u); const r = await fetch(u); if (!r.ok) throw new Error("No se pudo abrir el plano (" + r.status + ")"); const d = abrir(Buffer.from(await r.arrayBuffer())); if (PDFS.size > 4) PDFS.clear(); PDFS.set(u, d); return d; }
 // cotas que hay que sumar: números en una misma línea y el número que los abarca justo arriba o abajo
@@ -292,6 +300,7 @@ export default async function handler(req, res) {
         const v2 = (await leer(K)) || v; v2.docs = Array.isArray(v2.docs) ? v2.docs : [];
         const prev = v2.docs.find((x) => x.drive === fid);
         const d = { id: prev ? prev.id : "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: S(meta.name, 160), u: PUB + path, disc: prev ? prev.disc : discDe(meta.name), kb: Math.round(buf.length / 1024), t: Date.now(), drive: fid, dmod: meta.modifiedTime, ruta: S(b.ruta, 200) };
+        if (prev && prev.u) { d.prevU = prev.u; d.prevN = prev.n; d.ver = (prev.ver || 1) + 1; }
         if (prev) v2.docs = v2.docs.map((x) => (x === prev ? d : x)); else { if (v2.docs.length >= 300) { res.status(200).json({ ok: false, falla: "Hasta 300 planos por proyecto" }); return; } v2.docs.push(d); }
         await escribir(K, v2); res.status(200).json({ ok: true, p: await conRev(pid, v2), cambiado: !!prev });
       } catch (e) { if (!(e instanceof DriveError)) throw e; res.status(200).json({ ok: false, falla: e.message, cod: e.cod }); }
@@ -309,6 +318,73 @@ export default async function handler(req, res) {
       for (const d of v.docs) { const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id); const urls = []; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); }); if (r && r.obs) r.obs.forEach((o) => urls.push(o.img)); await borrarArchivos(urls); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id); }
       v.rev = null; v.an = null; v.prev = []; await escribir(K, v);
       res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
+    }
+    if (b.op === "cad_version") {
+      // el estudio mandó una versión nueva de un plano (subida a mano): queda la anterior para comparar
+      const d = v.docs.find((x) => x.id === idOk(b.id)); const u = String(b.u || "");
+      if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
+      if (!u.startsWith(PUB)) { res.status(400).json({ error: "Archivo inválido" }); return; }
+      d.prevU = d.u; d.prevN = d.n; d.ver = (d.ver || 1) + 1; d.u = u; d.n = S(b.n, 160) || d.n; d.kb = Math.round((Number(b.size) || 0) / 1024); d.t = Date.now();
+      await escribir(K, v); res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
+    }
+    if (b.op === "cad_marcado") {
+      // un PDF con las hojas que tienen observaciones, cada una marcada con su número (solo lo que va al estudio)
+      const nums = b.nums && typeof b.nums === "object" ? b.nums : {};
+      const lista = [];
+      for (const d of v.docs) {
+        const r = await leer("cadr_" + pid + "_" + d.id); if (!r || !r.obs) continue;
+        const marcas = r.obs.filter((o) => o.e === "p" && (o.v === "CONFIRMADA" || !o.v) && nums[o.id]).map((o) => ({ hoja: o.hoja || 0, zona: o.zona, num: S(nums[o.id], 12), txt: o.txt }));
+        if (marcas.length) lista.push({ d, marcas });
+      }
+      if (!lista.length) { res.status(200).json({ ok: false, falla: "No hay observaciones pendientes para marcar" }); return; }
+      const docs = []; for (const x of lista) docs.push({ buf: await bajarPdf(x.d.u), marcas: x.marcas });
+      const R = marcar(docs); if (!R.buf) { res.status(200).json({ ok: false, falla: "No se pudo armar el plano marcado" }); return; }
+      const url = await subirPdf(`cad/${pid}/m/marcado-${Date.now().toString(36)}.pdf`, R.buf);
+      res.status(200).json({ ok: true, url, hojas: R.hojas, kb: Math.round(R.buf.length / 1024) }); return;
+    }
+    if (b.op === "cad_comparar") {
+      // versión nueva vs anterior: cada observación pendiente se mira en las dos versiones; y se listan los cambios del estudio
+      const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
+      if (!d.prevU) { res.status(200).json({ ok: false, falla: "Este plano no tiene una versión anterior para comparar" }); return; }
+      const KR = "cadr_" + pid + "_" + d.id; const r = (await leer(KR)) || { obs: [] };
+      const viejo = await pdfDe(d.prevU), nuevo = await pdfDe(d.u); const nV = paginas(viejo), nN = paginas(nuevo);
+      const pend = (r.obs || []).filter((o) => o.e === "p" && o.v !== "DESCARTADA" && o.cmpU !== d.u).slice(0, 48);
+      const base = `cad/${pid}/c/${d.id}-${Date.now().toString(36)}`;
+      await Promise.all(pend.map(async (o, i) => {
+        const h = o.hoja || 0; if (h >= nN) { o.cmp = "DUDA"; o.cmpM = "La versión nueva no tiene esa hoja"; return; }
+        const a = recorte(viejo, Math.min(h, nV - 1), o.zona), c = recorte(nuevo, h, o.zona);
+        o.imgAnt = await subirJpg(`${base}-${i}-a.jpg`, a.buf); o.imgNueva = await subirJpg(`${base}-${i}-n.jpg`, c.buf);
+      }));
+      const conImg = pend.filter((o) => o.imgNueva); const lotes = []; for (let i = 0; i < conImg.length; i += 6) lotes.push(conImg.slice(i, i + 6));
+      await Promise.all(lotes.map(async (lote) => {
+        const content = [{ type: "text", text: `Plano "${d.n}" (antes "${d.prevN || d.n}"). ${lote.length} observaciones para controlar.` }];
+        lote.forEach((o, k) => { content.push({ type: "text", text: `Observación ${k + 1} [${o.tipo} · ${o.grav}] ${o.ubic ? "(" + o.ubic + ") " : ""}${o.txt}${o.pedir ? " · Pedido: " + o.pedir : ""}\nVersión ANTERIOR:` }); content.push({ type: "image", source: { type: "url", url: o.imgAnt } }); content.push({ type: "text", text: "Versión NUEVA:" }); content.push({ type: "image", source: { type: "url", url: o.imgNueva } }); });
+        try { const R = await claudeJSON(SIS_COMP, content, 3000); (R.res || []).forEach((x) => { const o = lote[Number(x.k) - 1]; if (o) { o.cmp = ["CORREGIDA", "SIGUE", "DUDA"].includes(x.v) ? x.v : "DUDA"; o.cmpM = S(x.motivo, 300); } }); } catch (e) { lote.forEach((o) => { o.cmp = "DUDA"; o.cmpM = "No se pudo comparar: " + S(e.message, 100); }); }
+      }));
+      pend.forEach((o) => { if (!o.cmp) { o.cmp = "DUDA"; o.cmpM = "Sin respuesta"; } o.cmpU = d.u; o.cmpT = Date.now(); if (o.cmp === "CORREGIDA") { o.e = "r"; o.et = Date.now(); o.vm = "Corregida en la versión nueva (comparada)"; } if (o.imgNueva) o.img = o.imgNueva; });
+      const faltan = (r.obs || []).filter((o) => o.e === "p" && o.v !== "DESCARTADA" && o.cmpU !== d.u).length;
+      // cambios que hizo el estudio (una sola vez por versión)
+      let cambios = (r.comp && r.comp.u === d.u) ? r.comp.cambios : null;
+      if (!cambios) {
+        cambios = []; const hojas = [];
+        for (let h = 0; h < Math.min(nN, 40); h++) { const dif = difTextos(h < nV ? textosHoja(viejo, h) : [], textosHoja(nuevo, h)); const tot = dif.cambios.length + dif.quitados.length + dif.nuevos.length; if (tot) hojas.push({ h, dif, tot }); }
+        hojas.sort((a, b) => b.tot - a.tot);
+        await Promise.all(hojas.slice(0, 6).map(async ({ h, dif }) => {
+          const va = h < nV ? vistaHoja(viejo, h) : null, vn = vistaHoja(nuevo, h);
+          const content = [{ type: "text", text: `Plano "${d.n}", hoja ${h + 1}.` }];
+          if (va) { content.push({ type: "text", text: "Versión ANTERIOR:" }); content.push({ type: "image", source: { type: "url", url: await subirJpg(`${base}-h${h}-a.jpg`, va.buf) } }); }
+          content.push({ type: "text", text: "Versión NUEVA:" }); content.push({ type: "image", source: { type: "url", url: await subirJpg(`${base}-h${h}-n.jpg`, vn.buf) } });
+          content.push({ type: "text", text: `Textos que cambiaron (antes → ahora @x,y):\n${dif.cambios.map((c) => `${c.de} → ${c.a} @${c.x},${c.y}`).join("\n") || "(ninguno)"}\nTextos nuevos:\n${dif.nuevos.map((t) => `${t.t} @${t.x},${t.y}`).join("\n") || "(ninguno)"}\nTextos que ya no están:\n${dif.quitados.map((t) => `${t.t} @${t.x},${t.y}`).join("\n") || "(ninguno)"}` });
+          try { const R = await claudeJSON(SIS_CAMBIOS, content, 4000); (R.cambios || []).slice(0, 40).forEach((c) => cambios.push({ hoja: h, txt: S(c.txt, 400), grav: gravOk(c.grav), zona: Array.isArray(c.zona) ? c.zona.slice(0, 4).map((x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)))) : null })); }
+          catch (e) { dif.cambios.slice(0, 20).forEach((c) => cambios.push({ hoja: h, txt: `"${c.de}" pasó a "${c.a}"`, grav: "IMPORTANTE", zona: null })); }
+        }));
+        if (nN !== nV) cambios.unshift({ hoja: 0, txt: `La versión nueva tiene ${nN} hoja${nN === 1 ? "" : "s"} y la anterior tenía ${nV}.`, grav: "IMPORTANTE", zona: null });
+      }
+      const r2 = (await leer(KR)) || r; const M = new Map(pend.map((o) => [o.id, o])); r2.obs = (r2.obs || []).map((o) => M.get(o.id) || o);
+      const cmpd = r2.obs.filter((o) => o.cmpU === d.u);
+      r2.comp = { u: d.u, t: Date.now(), de: d.prevN || d.n, ver: d.ver || 2, corregidas: cmpd.filter((o) => o.cmp === "CORREGIDA").length, siguen: cmpd.filter((o) => o.cmp === "SIGUE").length, dudas: cmpd.filter((o) => o.cmp === "DUDA").length, cambios };
+      r2.u = d.u; await escribir(KR, r2);
+      res.status(200).json({ ok: true, faltan, p: await conRev(pid, (await leer(K)) || v) }); return;
     }
     if (b.op === "cad_prep" || b.op === "cad_hoja" || b.op === "cad_verif") {
       const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
@@ -341,7 +417,7 @@ export default async function handler(req, res) {
         const obs = limpiarObs(R.obs, d.id + "-h" + (hn + 1), 150).map((o, i) => ({ ...o, hoja: hn, planos: [d.n], zona: (Array.isArray((R.obs || [])[i] && R.obs[i].zona) ? R.obs[i].zona : [0, 0, 1000, 1000]).slice(0, 4).map((x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)))), evid: S(((R.obs || [])[i] || {}).evidencia, 500) }));
         const r = (await leer(KR)) || { u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] };
         r.hojas = r.hojas || {}; r.hojas[hn] = { lamina: S(R.lamina, 200), escala: S(R.escala, 40), esc: hj.esc, n: obs.length, t: Date.now() };
-        r.obs = (r.obs || []).filter((o) => o.hoja !== hn).concat(obs); r.t = Date.now(); r.lamina = Object.values(r.hojas).map((x) => x.lamina).filter(Boolean).join(" · ").slice(0, 300);
+        r.obs = (r.obs || []).filter((o) => o.hoja !== hn || (o.e === "r" && o.cmp === "CORREGIDA")).concat(obs); r.t = Date.now(); r.lamina = Object.values(r.hojas).map((x) => x.lamina).filter(Boolean).join(" · ").slice(0, 300);
         await escribir(KR, r);
         res.status(200).json({ ok: true, n: obs.length, p: await conRev(pid, (await leer(K)) || v) }); return;
       }
