@@ -1466,7 +1466,7 @@ function subirPlano(s,fileId,por,txt){const o=s.obra;const prev=slotDocs(s).filt
   if(ROLE()!=='jefe')notify('jefe',o,`${ver==='A'?'Se subió':'Nueva versión de'} ${s.nombre} (rev ${ver})`,{t:'doc',id:x.id});
   if(ROLE()==='jefe')notify('estudio',o,`La jefatura cargó ${s.nombre} rev ${ver} recibido por fuera de la app`,{t:'doc',id:x.id});
   return x}
-const iDone=i=>i.estado==='ok'||i.estado==='na'||i.estado==='pre';/* 'pre' = Resuelto antes de Nexo (obra cargada ya en curso) */
+const iDone=i=>i.estado==='ok'||i.estado==='na'||i.estado==='pre'||i.estado==='rtar';/* 'rtar' = Resuelto con la tarea (TAR-01) *//* 'pre' = Resuelto antes de Nexo (obra cargada ya en curso) */
 const cDone=c=>c.items.length>0&&c.items.every(iDone);
 const cProg=c=>{const n=c.items.length,k=c.items.filter(iDone).length;return{n,k,pct:n?Math.round(k/n*100):100}};
 function timing(c){if(c.plazo!=null){const s=c.prev&&c.obra?Math.min(c.task.start,inicioObraDe(c.obra)):c.task.start,pedir=s-c.plazo*7*DAY,open=Math.min(s-(c.apert||0)*7*DAY,pedir);return{limit:s,open,amar:Math.max(open,pedir-14*DAY),nar:pedir}}const limit=subWork(c.task.start,3);let open,span;if(c.origen==='manual'){open=Math.min(c.created,limit);span=Math.max(DAY,limit-open)}else{span=c.antic*7*DAY;open=limit-span}return{limit,open,amar:open+span/3,nar:open+2*span/3}}
@@ -5229,7 +5229,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261130-124658';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261130-172049';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7047,10 +7047,10 @@ try{const f=itemRow;itemRow=window.itemRow=function(c,i,own,est,cli){if(!esPre(i
   return `<div class="irow2 st-pre" id="it-${i.id}"><div class="ihead"><span class="itxt">${esc(i.txt)}</span></div><div class="ipre"><span class="tg-pre">RESUELTO ANTES DE NEXO</span>${puede?`<button class="btn sm ghost" data-act="preReabrirItem" data-c="${c.id}" data-i="${i.id}">Reabrir</button>`:''}</div></div>`}}catch(e){}
 const findCard=id=>{for(const o of OBRAS){const c=(o.cards||[]).find(x=>x.id===id);if(c)return c}return null};
 const guardar=()=>{try{if(typeof ovFlush==='function')ovFlush()}catch(e){}try{if(typeof cfgGuardar==='function')cfgGuardar()}catch(e){}};
-A.preReabrirItem=ds=>{const c=findCard(ds.c);if(!c)return;const i=c.items.find(x=>String(x.id)===String(ds.i));if(!i)return;i.estado='falta';i.fecha=0;toast('Ítem reabierto: vuelve a estar en "Falta"');draw();guardar();try{sheetCard(c.id)}catch(e){}};
+A.preReabrirItem=ds=>{const c=findCard(ds.c);if(!c)return;const i=c.items.find(x=>String(x.id)===String(ds.i));if(!i)return;i.estado='falta';i.fecha=0;i.x={...(i.x||{}),fm:1};toast('Ítem reabierto: vuelve a estar en "Falta"');draw();guardar();try{sheetCard(c.id)}catch(e){}};
 A.preReabrirTarea=ds=>{const o=findO(ds.o);if(!o)return;const t=o.tasks.find(x=>x.id===ds.id);if(!t)return;let n=0;
   if(ds.cards!=='1'&&tPre(t)){t.real=null;delete t.real}
-  o.cards.filter(c=>c.task===t).forEach(c=>c.items.forEach(i=>{if(esPre(i)){i.estado='falta';i.fecha=0;n++}}));
+  o.cards.filter(c=>c.task===t).forEach(c=>c.items.forEach(i=>{if(esPre(i)){i.estado='falta';i.fecha=0;i.x={...(i.x||{}),fm:1};n++}}));
   toast(ds.cards==='1'?`Se reabrieron ${n} ${n===1?'ítem':'ítems'} de las tarjetas`:`Tarea reabierta${n?' y '+n+(n===1?' ítem':' ítems')+' de sus tarjetas':''}`);draw();guardar();try{sheetTarea(o.id,t.id)}catch(e){}};
 /* botones de reabrir en la ficha de la tarea */
 try{const f=sheetTarea;sheetTarea=window.sheetTarea=function(oid,id){const r=f.apply(this,arguments);try{const o=findO(oid),t=o&&o.tasks.find(x=>x.id===id);if(!t||!(esDir()||puedeEditar(o)))return r;const h=document.querySelector('.sheet h2');if(!h||document.getElementById('pre-box'))return r;
@@ -7359,6 +7359,141 @@ A.regMas=ds=>{const o=findO(ds.o);const x=REGL[o.id]=REGL[o.id]||{};x.t=0;x.c=fa
 /* NEXO IA: lo que se vio del registro */
 try{const g=window.iaDatosObra;if(typeof g==='function')window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{const x=REGL[o.id];if(x&&x.items&&x.items.length&&r&&typeof r==='object')r.registro_de_cambios=x.items.slice(0,60).map(z=>({cuando:fAR(z.t)+' '+hAR(z.t),quien:(z.nom||'')+' '+(z.rol||''),panel:z.panel,campos:(z.campos||[]).join(', '),resultado:z.res,antes:z.antes,despues:z.despues,version:z.build}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-registro',e)}})();
+</script>
+<script id="nx-tar01">
+/* =====================================================================
+   TAR-01 · Las tarjetas de tareas terminadas se cierran solas
+   - Tarea al 100 % en el conforme a obra (Jefatura, informe semanal u "obra en curso"): sus ítems
+     sin resolver pasan a "Resuelto con la tarea" (estado 'rtar'), con fecha = fin real de la tarea.
+     Gris; no cuentan como vencidos ni en pérdida por esperas, desempeño ni auditorías.
+   - No se cierran los ítems en "Falta" ni los que tienen un reclamo abierto: se avisa a la Jefatura.
+   - Si la tarea baja de 100 %, se reabren solos (vuelven al estado que tenían).
+   - Etapa entera terminada: se cierran también sus planos y definiciones pendientes.
+   - Queda en Registros. Las obras que ya existían se pasan una sola vez, con la tabla a la vista.
+   ===================================================================== */
+(function(){try{
+['tarLog','tarOn','tarFal'].forEach(k=>{if(!CFG_KEYS.includes(k))CFG_KEYS.push(k)});
+const RT='rtar';
+const esRT=i=>!!(i&&i.estado===RT);
+const cRT=c=>!!(c&&c.items&&c.items.some(esRT));
+window.cRT=cRT;
+const tDone=t=>!!(t&&t.real&&t.real.av>=100);
+const finDe=t=>(t.real&&t.real.fin)||t.end;
+const srcDe=t=>t.real&&t.real.src==='inf'?'inf':'man';
+const etK=t=>t.etapaCod||('r:'+(t.rubro||'otros'));
+const etN=t=>t.etapa||(typeof LIB!=='undefined'&&LIB[t.rubro]&&LIB[t.rubro].n)||t.rubro||'Otras tareas';
+const infOk=o=>!!(typeof INFL!=='undefined'&&INFL[o.id]&&INFL[o.id].t);
+const puede=o=>{try{return esDir()||puedeEditar(o)}catch(e){return false}};
+/* reclamo abierto sobre el ítem: la Jefatura pidió destrabar la tarjeta, se reclamó el plano o hay un reclamo de contratista de esa tarea */
+const recAb=(c,i)=>{try{if(typeof escAbierto==='function'&&escAbierto(c))return true;
+  if(i.slot){const s=(c.obra.planos||[]).find(p=>p.id===i.slot);if(s&&s.reclamos>0)return true}
+  const L=(typeof CTR!=='undefined'&&CTR[c.obra.id]&&CTR[c.obra.id].items)||[];if(L.some(r=>ctAbierto(r)&&r.tarea&&c.task&&String(r.tarea).trim()===String(c.task.name).trim()))return true}catch(e){}return false};
+/* "Falta" es el estado con que nace todo ítem; el que no se cierra es el que alguien marcó en Falta a propósito:
+   tocó "Falta", lo observó (la Jefatura o la auditoría) o lo reabrió a mano. */
+const faltaM=i=>i.estado==='falta'&&!!(i.obs||(i.x&&i.x.fm));
+window.tar01FaltaM=faltaM;
+const exento=(c,i)=>faltaM(i)||recAb(c,i);
+try{const f=setItem;setItem=window.setItem=function(c,i,v){const r=f.apply(this,arguments);try{if(i){if(v==='falta'&&i.estado==='falta')i.x={...(i.x||{}),fm:1};else if(i.x&&i.x.fm&&i.estado!=='falta'){const x={...i.x};delete x.fm;i.x=Object.keys(x).length?x:null}}}catch(e){}return r}}catch(e){}
+const cerrar=(i,t,src,f)=>{i.x={...(i.x||{}),rt:[i.estado||'',i.fecha||0,src]};i.estado=RT;i.fecha=f||finDe(t)};
+const reabrir=i=>{const a=(i.x&&i.x.rt)||['',0];i.estado=a[0]||'';i.fecha=a[1]||null;const x={...(i.x||{})};delete x.rt;i.x=Object.keys(x).length?x:null};
+
+/* qué hay que cerrar y qué reabrir en una obra (no toca nada) */
+function plan(o){const P={cer:[],rea:[],fal:[]};if(!o||!o.tasks||!o.tasks.length)return P;const porT=new Map();o.cards.forEach(c=>{if(!porT.has(c.task))porT.set(c.task,[]);porT.get(c.task).push(c)});
+  const ET=new Map();o.tasks.forEach(t=>{const k=etK(t);if(!ET.has(k))ET.set(k,[]);ET.get(k).push(t)});
+  const etOk=new Map();ET.forEach((L,k)=>etOk.set(k,L.length>0&&L.every(tDone)));
+  o.tasks.forEach(t=>{const cs=porT.get(t)||[],hecha=tDone(t),eOk=etOk.get(etK(t));let nf=0;
+    cs.forEach(c=>c.items.forEach(i=>{
+      if(esRT(i)){const s=(i.x&&i.x.rt&&i.x.rt[2])||'man';
+        if(s==='e'){if(!eOk&&infOk(o))P.rea.push({c,i,t})}
+        else if(!hecha&&(s!=='inf'||infOk(o)))P.rea.push({c,i,t});return}
+      if(iDone(i))return;
+      if(hecha){if(exento(c,i)){nf++;return}
+        const toda=!!(window.nxTodaLock&&nxTodaLock(c,i));
+        if(!toda)P.cer.push({c,i,t,src:srcDe(t)});
+        else if(eOk&&c.tipo==='doc')P.cer.push({c,i,t,src:'e'})}
+      else if(eOk&&c.tipo==='doc'&&!exento(c,i))P.cer.push({c,i,t,src:'e'})}));
+    if(hecha&&nf)P.fal.push({t,n:nf})});
+  return P}
+const vencidas=o=>o.cards.filter(c=>color(c)==='rojo').length;
+/* tabla de una obra: vencidas antes y después, sin aplicar */
+function previa(o){const P=plan(o),set=new Set(P.cer.map(x=>x.i));const antes=vencidas(o);
+  const desp=o.cards.filter(c=>color(c)==='rojo'&&!(c.items.length&&c.items.every(i=>iDone(i)||set.has(i)))).length;
+  return{o,antes,desp,tarjetas:new Set(P.cer.map(x=>x.c)).size,items:P.cer.length,tareas:new Set(P.cer.map(x=>x.t)).size,falta:P.fal.reduce((s,x)=>s+x.n,0),tFalta:P.fal.length,P}}
+window.tar01Previa=previa;
+const quien=()=>{try{return (S.u&&(S.u.name||S.u.nombre))||ROL_TXT[ROLE()]||''}catch(e){return''}};
+function anotar(o,e){o.tarLog=(o.tarLog||[]).concat([{t:Date.now(),por:quien(),...e}]).slice(-200)}
+/* aplica el plan de una obra; devuelve lo hecho */
+function aplicar(o,masivo){const P=plan(o);const r={cer:0,rea:0,tj:new Set(),fal:P.fal};
+  const porTc=new Map(),porTr=new Map();
+  P.cer.forEach(x=>{cerrar(x.i,x.t,x.src);r.cer++;r.tj.add(x.c);const m=porTc.get(x.t)||{it:0,tj:new Set(),e:0};m.it++;m.tj.add(x.c);if(x.src==='e')m.e++;porTc.set(x.t,m)});
+  P.rea.forEach(x=>{reabrir(x.i);r.rea++;const m=porTr.get(x.t)||{it:0,tj:new Set()};m.it++;m.tj.add(x.c);porTr.set(x.t,m)});
+  if(masivo&&r.cer)anotar(o,{k:'m',tj:r.tj.size,it:r.cer,ta:porTc.size});
+  else porTc.forEach((m,t)=>anotar(o,{k:m.e===m.it?'e':'c',tarea:t.name,tj:m.tj.size,it:m.it,fin:finDe(t)}));
+  porTr.forEach((m,t)=>anotar(o,{k:'r',tarea:t.name,tj:m.tj.size,it:m.it,av:(t.real&&t.real.av)||0}));
+  /* aviso a la Jefatura: terminada con ítems en Falta (una vez por tarea y cantidad) */
+  const F=o.tarFal||{},N={};P.fal.forEach(x=>{N[x.t.id]=x.n;if(F[x.t.id]!==x.n){const txt=`La tarea ${x.t.name} se marcó terminada pero tiene ${x.n} ${x.n===1?'ítem':'ítems'} en Falta`;try{avisoNube('jefe',o,txt)}catch(e){}anotar(o,{k:'f',tarea:x.t.name,it:x.n})}});
+  if(JSON.stringify(F)!==JSON.stringify(N))o.tarFal=N;
+  return r}
+/* se corre solo antes de cada dibujo, en las obras ya pasadas a TAR-01 */
+let EN=false;
+function sync(){if(EN)return;EN=true;try{let msg='';OBRAS.forEach(o=>{if(!o.tasks||!o.tasks.length||!puede(o))return;
+    if(!o.tarOn){const P=plan(o);if(!P.cer.length)o.tarOn=Date.now();else return}
+    const r=aplicar(o,false);if(r.cer||r.rea)msg=r.cer?`${r.tj.size} ${r.tj.size===1?'tarjeta cerrada':'tarjetas cerradas'} con la tarea (${r.cer} ${r.cer===1?'ítem':'ítems'})`:`${r.rea} ${r.rea===1?'ítem reabierto':'ítems reabiertos'}: la tarea bajó de 100 %`});
+  if(msg)try{toast(msg)}catch(e){}}catch(e){console.error('tar01',e)}EN=false}
+window.tar01Sync=sync;
+{const _d=draw;draw=window.draw=function(){try{sync()}catch(e){}return _d.apply(this,arguments)}}
+
+/* ---- métricas: lo resuelto con la tarea no cuenta (igual que lo resuelto antes de Nexo) ---- */
+try{const f=pctATiempo;pctATiempo=window.pctATiempo=function(cs){return f((cs||[]).filter(c=>!cRT(c)))}}catch(e){}
+try{const f=econ;econ=window.econ=function(obras){const sv=(obras||[]).map(o=>o.cards);(obras||[]).forEach(o=>{o.cards=o.cards.filter(c=>!cRT(c))});try{return f(obras)}finally{(obras||[]).forEach((o,k)=>{o.cards=sv[k]})}}}catch(e){}
+
+/* ---- se ve en gris, con "Reabrir" (queda en Falta: así no se vuelve a cerrar sola) ---- */
+try{const f=itemRow;itemRow=window.itemRow=function(c,i,own,est,cli){const p=own||esDir();
+  /* el ítem marcado en Falta a propósito lo dice: es el que no se cierra solo */
+  if(!esRT(i)){let h=f.apply(this,arguments);try{if(i&&i.estado==='falta'&&i.x&&i.x.fm&&!i.obs){const k=h.lastIndexOf('</div>');if(k>0)h=h.slice(0,k)+'<span class="small t-naranja">Falta confirmada: no se cierra sola con la tarea</span>'+h.slice(k)}}catch(e){}return h}
+  return `<div class="irow2 st-pre" id="it-${i.id}"><div class="ihead"><span class="itxt">${esc(i.txt)}</span></div><div class="ipre"><span class="tg-pre">RESUELTO CON LA TAREA</span><span class="muted small">${i.fecha?fmt(i.fecha):''}</span>${p?`<button class="btn sm ghost" data-act="rtReabrirItem" data-c="${c.id}" data-i="${i.id}">Reabrir</button>`:''}</div></div>`}}catch(e){}
+const findCard=id=>{for(const o of OBRAS){const c=(o.cards||[]).find(x=>x.id===id);if(c)return c}return null};
+const guardar=()=>{try{if(typeof ovFlush==='function')ovFlush()}catch(e){}try{if(typeof cfgGuardar==='function')cfgGuardar()}catch(e){}};
+A.rtReabrirItem=ds=>{const c=findCard(ds.c);if(!c)return;const i=c.items.find(x=>String(x.id)===String(ds.i));if(!i||!esRT(i))return;reabrir(i);i.estado='falta';i.fecha=null;i.x={...(i.x||{}),fm:1};anotar(c.obra,{k:'r',tarea:c.task.name,tj:1,it:1,mano:1});toast('Ítem reabierto: queda en "Falta"');draw();guardar();try{sheetCard(c.id)}catch(e){}};
+/* el plano que se cerró con la tarea no figura como "Falta" */
+try{const f=slotEstado;slotEstado=window.slotEstado=function(s){const e=f.apply(this,arguments);try{if(e==='falta'){const L=slotItems(s);if(L.length&&L.every(i=>iDone(i))&&L.some(esRT))return'rtar'}}catch(x){}return e};if(typeof SLOT_TXT!=='undefined')SLOT_TXT.rtar=['Resuelto con la tarea','t-ok']}catch(e){}
+
+/* ---- aviso en el panel de Dirección y de Jefatura: terminada con ítems en Falta ---- */
+try{const f=dirItems;dirItems=window.dirItems=function(obras){const R=f.apply(this,arguments);try{(obras||[]).forEach(o=>{if(!o.tarOn)return;plan(o).fal.forEach(x=>{const c=o.cards.find(c=>c.task===x.t&&c.items.some(i=>!iDone(i)));
+  R[2].unshift({u:0,f:finDe(x.t),tags:[`<span class="b3-tag tg-venc">TERMINADA CON FALTA</span>`],t:`La tarea ${x.t.name} se marcó terminada pero tiene ${x.n} ${x.n===1?'ítem':'ítems'} en Falta`,d:`${o.nombre} · terminó el ${fmt(finDe(x.t))} · ${typeof jefeDe==='function'?jefeDe(o):''}`,a:{act:'card',id:(c||o.cards.find(c=>c.task===x.t)||{}).id}})})})}catch(e){}return R}}catch(e){}
+
+/* ---- Registros de la obra ---- */
+const TXT={c:'Cerradas con la tarea',e:'Etapa terminada: planos y definiciones cerrados',r:'Reabiertas',m:'Pasada inicial de TAR-01',f:'Aviso a Jefatura: terminada con ítems en Falta'};
+function logHTML(o){const L=(o.tarLog||[]).slice().reverse();const pv=previa(o);
+  return `<section class="sec" id="tar01-reg"><span class="eyebrow">Tarjetas resueltas con la tarea</span>
+  <p class="muted small">Cuando una tarea llega al 100 % sus tarjetas sin resolver se cierran solas; si baja, se reabren. Los ítems marcados en "Falta" a propósito (o con reclamo abierto) quedan abiertos.${o.tarOn?'':' <b>Esta obra todavía no se pasó:</b> hay '+pv.tarjetas+' '+(pv.tarjetas===1?'tarjeta':'tarjetas')+' de tareas ya terminadas para cerrar.'}</p>
+  <div class="fbtns"><button class="btn sm${o.tarOn?' ghost':' gold'}" data-act="tar01Abrir">Cerrar las tarjetas de tareas terminadas · todas las obras…</button></div>
+  ${L.length?`<div style="overflow-x:auto"><table class="tbl small"><tr><th>Fecha y hora</th><th>Quién</th><th>Qué pasó</th><th>Tarea</th><th>Tarjetas</th><th>Ítems</th></tr>${L.slice(0,120).map(r=>`<tr><td>${fAR(r.t)} ${hAR(r.t)}</td><td>${esc(r.por||'')}</td><td>${esc(TXT[r.k]||r.k)}${r.mano?' · a mano':''}${r.k==='r'&&!r.mano?' · bajó a '+(r.av||0)+' %':''}</td><td>${esc(r.tarea||(r.ta?r.ta+' tareas':''))}${r.fin?' · fin '+fmt(r.fin):''}</td><td>${r.tj!=null?r.tj:''}</td><td>${r.it!=null?r.it:''}</td></tr>`).join('')}</table></div>`:'<p class="muted small">Todavía no hubo cierres en esta obra.</p>'}</section>`}
+{const f=tabGestion;tabGestion=window.tabGestion=function(o){const h=f.apply(this,arguments);try{if(ROLE()!=='direccion')return h;return h+logHTML(o)}catch(e){return h}}}
+
+/* ---- pasada única a todas las obras: primero la tabla, después se aplica ---- */
+let MS=null;
+async function cargarInformes(){const L=OBRAS.filter(o=>o.tasks&&o.tasks.length);let k=0;for(const o of L){try{if(typeof infLoad==='function'&&!infOk(o))await infLoad(o,true)}catch(e){}k++;if(MS){MS.prog=k+' de '+L.length;hoja()}}}
+function hoja(){if(!MS)return;const L=OBRAS.filter(o=>o.tasks&&o.tasks.length).map(previa).sort((a,b)=>b.tarjetas-a.tarjetas||String(a.o.nombre).localeCompare(String(b.o.nombre),'es'));
+  const T=L.reduce((s,x)=>({antes:s.antes+x.antes,desp:s.desp+x.desp,tarjetas:s.tarjetas+x.tarjetas,items:s.items+x.items,falta:s.falta+x.falta}),{antes:0,desp:0,tarjetas:0,items:0,falta:0});
+  const fila=x=>`<tr><td>${esc(x.o.nombre)}${x.o.tarOn?' <span class="muted">· ya pasada</span>':''}</td><td>${x.antes}</td><td>${x.tarjetas}</td><td>${x.items}</td><td>${x.falta}</td><td><b>${x.desp}</b></td></tr>`;
+  keepScroll(()=>openSheet(`<span class="eyebrow">Dirección · TAR-01</span><h2>Cerrar las tarjetas de tareas terminadas</h2>
+  <p class="muted small">Tareas que ya están al 100 % en el conforme a obra: sus tarjetas sin resolver pasan a <b>Resuelto con la tarea</b>, con la fecha de fin real de la tarea. Quedan abiertos, con aviso a la Jefatura, los ítems que alguien marcó en "Falta" a propósito (tocó Falta, lo observó o lo reabrió) y los que tienen un reclamo abierto. El "Falta" con que nace cada ítem sin tocar no cuenta. Se puede reabrir todo.</p>
+  ${MS.carg?`<p class="muted small">Leyendo los informes semanales de cada obra… ${esc(MS.prog||'')}</p>`:''}
+  <div style="overflow-x:auto"><table class="tbl small" id="tar01-tabla"><tr><th>Obra</th><th>Vencidas antes</th><th>Tarjetas que se cierran</th><th>Ítems</th><th>Quedan en Falta</th><th>Vencidas después</th></tr>${L.map(fila).join('')}<tr><th>Total</th><th>${T.antes}</th><th>${T.tarjetas}</th><th>${T.items}</th><th>${T.falta}</th><th>${T.desp}</th></tr></table></div>
+  ${MS.hecho?`<div class="infobox"><b>Listo.</b> ${esc(MS.hecho)}</div>`:`<button class="btn gold full" type="button" data-act="tar01Aplicar" ${MS.carg||!T.tarjetas?'disabled':''}>Cerrar ${T.tarjetas} ${T.tarjetas===1?'tarjeta':'tarjetas'} en todas las obras</button>`}
+  <button class="btn ghost full" type="button" data-act="tar01Csv">Descargar la tabla</button>
+  <button class="btn ghost full" type="button" data-act="close">Cerrar</button>`,'TAR-01'))}
+A.tar01Abrir=async()=>{if(!esDir())return;MS={carg:true,prog:''};hoja();await cargarInformes();if(MS){MS.carg=false;hoja()}};
+A.tar01Aplicar=()=>{if(!MS||!esDir()||MS.carg)return;let tj=0,it=0,ob=0;const filas=[];
+  OBRAS.filter(o=>o.tasks&&o.tasks.length).forEach(o=>{const a=vencidas(o);try{if(typeof respaldoObra==='function'&&plan(o).cer.length)respaldoObra(o,'Antes de cerrar las tarjetas de tareas terminadas (TAR-01)')}catch(e){}const r=aplicar(o,true);o.tarOn=Date.now();if(r.cer){tj+=r.tj.size;it+=r.cer;ob++}filas.push([o.nombre,a,vencidas(o)])});
+  MS.hecho=`${tj} ${tj===1?'tarjeta cerrada':'tarjetas cerradas'} (${it} ítems) en ${ob} ${ob===1?'obra':'obras'}. Desde ahora se cierran y se reabren solas.`;MS.filas=filas;draw();guardar();hoja()};
+A.tar01Csv=()=>{try{const L=OBRAS.filter(o=>o.tasks&&o.tasks.length).map(previa);const rows=[['Obra','Vencidas antes','Tarjetas que se cierran','Items','Quedan en Falta','Vencidas despues']].concat(MS&&MS.filas?MS.filas.map(f=>[f[0],f[1],'','','',f[2]]):L.map(x=>[x.o.nombre,x.antes,x.tarjetas,x.items,x.falta,x.desp]));
+  const csv='﻿'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='TAR-01 vencidas por obra.csv';document.body.appendChild(a);a.click();a.remove()}catch(e){}};
+
+/* ---- NEXO IA ---- */
+try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object'){const P=plan(o);r.resuelto_con_la_tarea={tarjetas:(o.cards||[]).filter(cRT).length,items:(o.cards||[]).reduce((s,c)=>s+c.items.filter(esRT).length,0),pasada_a_cierre_automatico:!!o.tarOn,pendientes_de_cerrar:P.cer.length,terminadas_con_items_en_falta:P.fal.map(x=>({tarea:x.t.name,items:x.n})),ultimos_movimientos:(o.tarLog||[]).slice(-15).map(x=>({cuando:fAR(x.t)+' '+hAR(x.t),quien:x.por,que:TXT[x.k]||x.k,tarea:x.tarea||'',tarjetas:x.tj,items:x.it}))}}}catch(e){}return r}}catch(e){}
+}catch(e){console.error('nx-tar01',e)}})();
 </script>
 <script id="crono-fechas">
 /* línea de tiempo a mano: desde la ficha de cada tarea se elige con calendario cuándo empieza y cuándo termina.
