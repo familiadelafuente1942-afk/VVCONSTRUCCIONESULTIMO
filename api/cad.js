@@ -247,7 +247,7 @@ export default async function handler(req, res) {
       // explorador del Drive: compartidos conmigo, mi unidad, una carpeta o una búsqueda (solo carpetas y PDF)
       try {
         const tok = await tokenDrive(); const F = "files(id,name,mimeType,modifiedTime,size,owners(displayName)),nextPageToken";
-        const tipos = "(mimeType='application/vnd.google-apps.folder' or mimeType='application/pdf')";
+        const tipos = b.img ? "(mimeType='application/vnd.google-apps.folder' or mimeType='application/pdf' or mimeType contains 'image/')" : "(mimeType='application/vnd.google-apps.folder' or mimeType='application/pdf')";
         const en = String(b.en || "compartidos"), busca = String(b.q || "").replace(/['\\]/g, " ").trim().slice(0, 80);
         let q, ord = "&orderBy=folder,name";
         if (busca) { q = `name contains '${busca}' and trashed=false and ${tipos}`; ord = "&orderBy=modifiedTime desc"; }
@@ -255,7 +255,7 @@ export default async function handler(req, res) {
         else if (en === "mia") q = `'root' in parents and trashed=false and ${tipos}`;
         else { if (!/^[A-Za-z0-9_-]{10,80}$/.test(en)) { res.status(400).json({ error: "Carpeta inválida" }); return; } q = `'${en}' in parents and trashed=false and ${tipos}`; }
         const j = await (await gd(tok, `files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(F)}&pageSize=200&includeItemsFromAllDrives=true${ord}`)).json();
-        let L = (j.files || []).map((f) => ({ id: f.id, n: f.name, dir: f.mimeType === "application/vnd.google-apps.folder", mod: f.modifiedTime, kb: Math.round((Number(f.size) || 0) / 1024), de: ((f.owners || [])[0] || {}).displayName || "" }));
+        let L = (j.files || []).map((f) => ({ id: f.id, n: f.name, dir: f.mimeType === "application/vnd.google-apps.folder", img: /^image\//.test(f.mimeType || ""), mod: f.modifiedTime, kb: Math.round((Number(f.size) || 0) / 1024), de: ((f.owners || [])[0] || {}).displayName || "" }));
         if (en === "compartidos" && !busca) L.sort((a, b) => (b.dir - a.dir) || String(b.mod).localeCompare(String(a.mod)));
         let nombre = en === "compartidos" ? "Compartidos conmigo" : en === "mia" ? "Mi unidad" : "";
         if (!nombre && !busca) { try { nombre = (await (await gd(tok, `files/${en}?fields=name`)).json()).name || "Carpeta"; } catch (e) { nombre = "Carpeta"; } }
@@ -291,9 +291,10 @@ export default async function handler(req, res) {
         const tok = await tokenDrive(); const { raiz, files } = await listarDrive(tok, id);
         v.drive = { id, nombre: raiz.name, link: raiz.webViewLink || String(b.link || ""), t: Date.now() }; await escribir(K, v); await conRev(pid, v);
         const pdf = files.filter((f) => f.mimeType === "application/pdf" || /\.pdf$/i.test(f.name));
-        const otros = files.filter((f) => !pdf.includes(f));
+        const esImg = (f) => /^image\//.test(f.mimeType || "") || /\.(jpe?g|png|webp)$/i.test(f.name); const imgs = files.filter((f) => !pdf.includes(f) && esImg(f)); const yaR = new Set((v.renders || []).map((x) => x.drive));
+        const otros = files.filter((f) => !pdf.includes(f) && !imgs.includes(f));
         const est = (f) => { const d = v.docs.find((x) => x.drive === f.id); return !d ? "nuevo" : d.dmod !== f.modifiedTime ? "cambiado" : "importado"; };
-        res.status(200).json({ ok: true, carpeta: raiz.name, p: v, files: pdf.map((f) => ({ id: f.id, n: f.name, ruta: f.ruta, kb: Math.round((Number(f.size) || 0) / 1024), mod: f.modifiedTime, est: est(f) })), otros: otros.slice(0, 50).map((f) => ({ n: f.name, ruta: f.ruta, tipo: /dwg|dxf/i.test(f.name) ? "CAD" : (f.mimeType || "").replace("application/vnd.google-apps.", "Google ") })) });
+        res.status(200).json({ ok: true, carpeta: raiz.name, p: v, imgs: imgs.slice(0, 120).map((f) => ({ id: f.id, n: f.name, ruta: f.ruta, img: true, est: yaR.has(f.id) ? "importado" : "nuevo" })), files: pdf.map((f) => ({ id: f.id, n: f.name, ruta: f.ruta, kb: Math.round((Number(f.size) || 0) / 1024), mod: f.modifiedTime, est: est(f) })), otros: otros.slice(0, 50).map((f) => ({ n: f.name, ruta: f.ruta, tipo: /dwg|dxf/i.test(f.name) ? "CAD" : (f.mimeType || "").replace("application/vnd.google-apps.", "Google ") })) });
       } catch (e) { if (!(e instanceof DriveError)) throw e; res.status(200).json({ ok: false, falla: e.message, cod: e.cod, link: String(b.link || "") }); }
       return;
     }
@@ -301,7 +302,19 @@ export default async function handler(req, res) {
       const fid = /^[A-Za-z0-9_-]{10,80}$/.test(String(b.fid || "")) ? String(b.fid) : ""; if (!fid) { res.status(400).json({ error: "Archivo inválido" }); return; }
       try {
         const tok = await tokenDrive();
-        const meta = await (await gd(tok, `files/${fid}?fields=id,name,mimeType,modifiedTime,size`)).json();
+        const meta = await (await gd(tok, `files/${fid}?fields=id,name,mimeType,modifiedTime,size,thumbnailLink`)).json();
+        if (/^image\//.test(meta.mimeType || "") || /\.(jpe?g|png|webp)$/i.test(meta.name || "")) {
+          // render de la obra: se guarda una copia liviana (hasta 1600 px) para la galería
+          let buf = null, tipo = "image/jpeg";
+          if (meta.thumbnailLink) { try { const t = await fetch(String(meta.thumbnailLink).replace(/=s\d+$/, "=s1600"), { headers: { Authorization: "Bearer " + tok } }); if (t.ok) { buf = Buffer.from(await t.arrayBuffer()); tipo = t.headers.get("content-type") || tipo; } } catch (e) {} }
+          if (!buf || buf.length < 2000) { if (Number(meta.size) > 12e6) { res.status(200).json({ ok: false, falla: `“${meta.name}” pesa más de 12 MB` }); return; } buf = Buffer.from(await (await gd(tok, `files/${fid}?alt=media`)).arrayBuffer()); tipo = meta.mimeType || tipo; }
+          const ext = /png/.test(tipo) ? "png" : /webp/.test(tipo) ? "webp" : "jpg"; const pathR = `cad/${pid}/r/${fid}.${ext}`;
+          const upR = await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${pathR}`, { method: "POST", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": tipo, "x-upsert": "true" }, body: buf });
+          if (!upR.ok) { res.status(502).json({ error: "No se pudo guardar el render (" + upR.status + ")" }); return; }
+          const vr = (await leer(K)) || v; vr.renders = Array.isArray(vr.renders) ? vr.renders : [];
+          if (!vr.renders.some((x) => x.drive === fid)) { if (vr.renders.length >= 120) { res.status(200).json({ ok: false, falla: "Hasta 120 renders por obra" }); return; } vr.renders.push({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: S(meta.name, 160), u: PUB + pathR, drive: fid, t: Date.now() }); await escribir(K, vr); }
+          res.status(200).json({ ok: true, render: true, p: await conRev(pid, vr) }); return;
+        }
         if (Number(meta.size) > 45e6) { res.status(200).json({ ok: false, falla: `“${meta.name}” pesa más de 45 MB` }); return; }
         const buf = Buffer.from(await (await gd(tok, `files/${fid}?alt=media`)).arrayBuffer());
         const path = `cad/${pid}/${fid}-${Date.now().toString(36)}.pdf`;
@@ -319,9 +332,20 @@ export default async function handler(req, res) {
     if (b.op === "cad_del") {
       // borra todo el proyecto de CAD Check: planos, revisiones, recortes y evidencias
       for (let i = 0; i < v.docs.length; i += 8) await Promise.all(v.docs.slice(i, i + 8).map((d) => borrarPlano(pid, d)));
-      await borrarFila(K);
+      await borrarArchivos((v.renders || []).map((x) => x.u)); await borrarFila(K);
       const idx2 = (await leer("cad_idx")) || { items: [] }; await escribir("cad_idx", { items: (idx2.items || []).filter((x) => x.id !== pid) });
       res.status(200).json({ ok: true }); return;
+    }
+    if (b.op === "cad_render_add") {
+      // render subido desde el aparato (ya está en el almacenamiento)
+      const u = String(b.u || ""); if (!u.startsWith(PUB)) { res.status(400).json({ error: "Imagen inválida" }); return; }
+      const vr = (await leer(K)) || v; vr.renders = Array.isArray(vr.renders) ? vr.renders : []; if (vr.renders.length >= 120) { res.status(400).json({ error: "Hasta 120 renders por obra" }); return; }
+      vr.renders.push({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: S(b.n, 160), u, t: Date.now() }); await escribir(K, vr);
+      res.status(200).json({ ok: true, p: await conRev(pid, vr) }); return;
+    }
+    if (b.op === "cad_render_del") {
+      const vr = (await leer(K)) || v; const r0 = (vr.renders || []).find((x) => x.id === String(b.id || "")); if (r0) { await borrarArchivos([r0.u]); vr.renders = vr.renders.filter((x) => x !== r0); await escribir(K, vr); }
+      res.status(200).json({ ok: true, p: await conRev(pid, vr) }); return;
     }
     if (b.op === "cad_rev_borrar") {
       // borra solo la revisión (deja los planos)
