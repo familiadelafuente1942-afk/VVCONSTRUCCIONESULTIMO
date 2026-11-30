@@ -318,15 +318,17 @@ export default async function handler(req, res) {
     }
     if (b.op === "cad_del") {
       // borra todo el proyecto de CAD Check: planos, revisiones, recortes y evidencias
-      for (const d of v.docs) await borrarPlano(pid, d);
+      for (let i = 0; i < v.docs.length; i += 8) await Promise.all(v.docs.slice(i, i + 8).map((d) => borrarPlano(pid, d)));
       await borrarFila(K);
       const idx2 = (await leer("cad_idx")) || { items: [] }; await escribir("cad_idx", { items: (idx2.items || []).filter((x) => x.id !== pid) });
       res.status(200).json({ ok: true }); return;
     }
     if (b.op === "cad_rev_borrar") {
       // borra solo la revisión (deja los planos)
-      for (const d of v.docs) { const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id); const urls = []; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); }); if (r && r.obs) r.obs.forEach((o) => urls.push(o.img)); await borrarArchivos(urls); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id); }
-      v.rev = null; v.an = null; v.prev = []; await escribir(K, v);
+      const unaRev = async (d) => { const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id); if (!pr && !r) return; const urls = []; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); }); if (r && r.obs) r.obs.forEach((o) => { urls.push(o.img); urls.push(o.imgAnt); urls.push(o.imgNueva); }); await borrarArchivos(urls.filter(Boolean)); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id); };
+      for (let i = 0; i < v.docs.length; i += 8) await Promise.all(v.docs.slice(i, i + 8).map(unaRev));
+      v.docs.forEach((d) => { delete d.hojas; delete d.rev; });
+      v.rev = null; v.an = null; v.prev = []; v.ext = null; await escribir(K, v);
       res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
     }
     if (b.op === "cad_version") {
