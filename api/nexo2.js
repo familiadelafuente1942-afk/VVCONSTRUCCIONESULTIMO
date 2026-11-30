@@ -988,6 +988,8 @@ export default async function handler(req, res) {
       // ===== SEM-01 · Semana de obra en el panel del contratista: sus compromisos, el cierre de sus tareas y su respuesta (48 h) =====
       if (b.op === "ct_sem_mine" || b.op === "ct_sem_resp") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
+        // SEM-02: la parte de Contratistas se va a redefinir. Queda apagada (no se borra nada); se prende con SEM_CT=1.
+        if (process.env.SEM_CT !== "1") { if (b.op === "ct_sem_mine") res.status(200).json({ ok: true, semanas: [], obrasPlan: [], off: true }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
         const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
         const esMia = (c, t) => t.ct === c.id || (t.ctN && nrmN(t.ctN) === nrmN(c.nombre));
         const H48 = 48 * 36e5, CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
@@ -1631,6 +1633,7 @@ export default async function handler(req, res) {
     if (b.op === "semd_all" || b.op === "semd_final") {
       const cr = b.cred || {};
       if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Solo Dirección" }); return; }
+      if (process.env.SEM_CT !== "1") { if (b.op === "semd_all") res.status(200).json({ ok: true, obras: {}, off: true, t: Date.now() }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
       const OKID = (x) => /^[A-Za-z0-9_-]{1,40}$/.test(x), CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
       const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
       if (b.op === "semd_final") {
@@ -1758,7 +1761,18 @@ export default async function handler(req, res) {
         const nuevos = ds.map((dk, k) => ({ id: "av" + inf.id + "_" + dk.replace(/-/g, ""), fecha: Math.min(...grupos[dk].map((f) => f.f)), sector: inf.etapa, txt: k === ds.length - 1 ? corto : "", autor: inf.autor, fotos: grupos[dk].map((f) => f.u), inf: inf.id, sw: inf.sw }));
         await escribir(H, claveAv, { items: [...quedan, ...nuevos].sort((x, y) => x.fecha - y.fecha).slice(-500) });
       };
-      if (b.op === "sem_list") { const v = await leer(H, claveSem); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
+      const nrmC = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+]/g, "");
+      if (b.op === "sem_list") { const v = await leer(H, claveSem); const g = await leer(H, "semcts"); res.status(200).json({ ok: true, items: (v && v.items) || [], cts: (g && g.items) || [] }); return; }
+      if (b.op === "sem_ct_add") { // SEM-02 · 4: «Otro…» → nombre (y rubro) que queda para todas las obras
+        if (quien === "aud") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const nombre = sStr(b.nombre, 80).trim(), rubro = sStr(b.rubro, 60).trim(); if (nombre.length < 2) { res.status(400).json({ error: "Escribí el nombre" }); return; }
+        const reg0 = ((await leer(H, "ctcods")) || {}).items || []; const conApp = reg0.find((c) => c.obra === obra && nrmC(c.nombre) === nrmC(nombre));
+        const g = (await leer(H, "semcts")) || { items: [] }; let it = (g.items || []).find((x) => nrmC(x.nombre) === nrmC(nombre));
+        if (conApp) { res.status(200).json({ ok: true, ct: { id: conApp.id, nombre: conApp.nombre, app: true }, cts: g.items || [] }); return; }
+        if (!it) { it = { id: "n_" + nrmC(nombre).slice(0, 24) + "_" + Math.random().toString(36).slice(2, 6), nombre, rubro, t: Date.now() }; g.items = (g.items || []).concat([it]).slice(-600); await escribir(H, "semcts", g); }
+        else if (rubro && !it.rubro) { it.rubro = rubro; await escribir(H, "semcts", g); }
+        res.status(200).json({ ok: true, ct: conApp ? { id: conApp.id, nombre: conApp.nombre, app: true } : { id: it.id, nombre: it.nombre, rubro: it.rubro || "" }, cts: g.items }); return;
+      }
       if (b.op === "sem_save") {
         const v = await leer(H, claveSem); let items = (v && v.items) || []; const q = b.semana || {}; const prev = items.find((x) => x.id === String(q.id || ""));
         const w = limpiarSem(q, prev); if (!w.id || !w.desde) { res.status(400).json({ error: "Semana inválida" }); return; }
@@ -1766,10 +1780,23 @@ export default async function handler(req, res) {
         const infs = ((await leer(H, clave)) || {}).items || []; const viejo = infs.find((x) => x.desde === w.desde && x.sw !== w.id);
         if (viejo) { res.status(409).json({ ok: false, error: "dup_inf", id: viejo.id, msg: "Esa semana ya tiene un informe con el formato anterior. No puede haber informe viejo y Semana de obra en la misma semana." }); return; }
         const reg = [];
+        const respondida = (x) => (x.tareas || []).some((t) => t.rta || t.final);
+        const reabre = !!(prev && prev.est === "cerrada" && b.reabrir);
+        // SEM-02 · 3: plan, seguimiento y cierre se cargan SOLO desde Jefatura. Dirección solo reabre (o elimina) una semana.
+        if (quien === "dir" && !reabre) { res.status(403).json({ ok: false, error: "solo_jefatura", msg: "El plan, el seguimiento y el cierre se cargan desde el panel de Jefatura. Dirección los ve en modo lectura." }); return; }
         if (prev && prev.est === "cerrada") {
-          if (!(b.reabrir && quien === "dir")) { res.status(409).json({ ok: false, error: "cerrada", msg: "La semana ya está cerrada. Solo Dirección la puede reabrir." }); return; }
-          w.est = "pub"; w.reab = (prev.reab || []).concat([{ t: Date.now(), por: quienTxt }]).slice(-20); w.cierre = undefined;
-          reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "reabrir semana", antes: "cerrada", despues: "abierta" });
+          if (!b.reabrir) { res.status(409).json({ ok: false, error: "cerrada", msg: "La semana ya está cerrada. Para corregirla hay que reabrirla." }); return; }
+          if (quien !== "dir" && respondida(prev)) { res.status(403).json({ ok: false, error: "respondida", msg: "Los contratistas ya respondieron esa semana: solo Dirección la puede reabrir." }); return; }
+          // «Reabrir para corregir»: la semana vuelve editable con todo lo cargado; se deshace lo que el cierre aplicó
+          const ap = (prev.cierre && prev.cierre.ap) || {}; const base = JSON.parse(JSON.stringify(prev));
+          Object.keys(w).forEach((k) => { delete w[k]; }); Object.assign(w, base);
+          w.est = "pub"; w.reab = (prev.reab || []).concat([{ t: Date.now(), por: quienTxt }]).slice(-20); w.cierre = undefined; w.editado = Date.now();
+          w.tareas.forEach((t) => { delete t.rta; delete t.final; }); // se anula el pedido de respuesta y las causas en discusión
+          reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "reabrir semana", antes: "cerrada", despues: "abierta · se sacó el informe, " + (ap.avances || 0) + " de Avances y el avance de " + ((ap.tareas || []).length) + " tareas del conforme; las tarjetas cerradas por ese cierre se reabren" });
+        }
+        { // SEM-02 · 3: nada de presentismo, «se trabajó hoy» ni lluvia en días que todavía no llegaron
+          const hoyAR = Math.floor((Date.now() - 108e5) / 864e5) * 864e5;
+          [0, 1, 2, 3, 4].forEach((k) => { if (w.desde + k * 864e5 > hoyAR) { w.tareas.forEach((t) => { if (t.dias) delete t.dias[k]; }); if (w.pres) delete w.pres[k]; if (w.lluvia) delete w.lluvia[k]; } });
         }
         if (w.est === "cerrada") {
           const falta = []; const plan = w.tareas.filter((t) => !t.extra);
@@ -1780,7 +1807,9 @@ export default async function handler(req, res) {
           if (!w.tareas.length) falta.push("al menos una tarea");
           if (falta.length) { res.status(400).json({ ok: false, error: "Falta " + falta.join(", ") + "." }); return; }
           w.cierre = { t: Date.now(), por: quienTxt }; if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
-          await ponerInforme(informeDeSemana(w));
+          const infW = informeDeSemana(w); await ponerInforme(infW);
+          // registro de lo que este cierre aplicó, para poder deshacerlo exacto (SEM-02 · 6)
+          w.cierre.ap = { informe: infW.id, avances: Object.keys(infW.fotos.reduce((g, f) => { g[dia(f.f)] = 1; return g; }, {})).length, tareas: infW.tareas.map((x) => ({ tid: x.tid, av: x.av, fin: x.fin || 0 })), lluvia: infW.lluvia, trab: infW.trab };
           reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "cerrar semana", antes: "abierta", despues: "cerrada" });
         } else if (w.est === "pub") {
           if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
@@ -1795,11 +1824,14 @@ export default async function handler(req, res) {
         if (reg.length) { try { await registrar(H, reg, { rol: quien, nom: quienTxt, panel: "Semana de obra" }, sStr(b.build, 20), req); } catch (e) {} }
         res.status(200).json({ ok: true, semana: w }); return;
       }
-      if (b.op === "sem_del") {
+      if (b.op === "sem_del") { // SEM-02 · 6: eliminar una semana (cerrada o con el plan publicado) deshaciendo todo lo que generó
         const v = await leer(H, claveSem); const items = (v && v.items) || []; const x = items.find((y) => y.id === String(b.id || "")); if (!x) { res.status(200).json({ ok: true }); return; }
-        if (x.est === "cerrada" && quien !== "dir") { res.status(403).json({ error: "Una semana cerrada solo la borra Dirección." }); return; }
+        if (quien === "aud") { res.status(403).json({ error: "Sin permiso" }); return; }
+        if (quien !== "dir" && (x.tareas || []).some((t) => t.rta || t.final)) { res.status(403).json({ ok: false, error: "respondida", msg: "Los contratistas ya respondieron esa semana: solo Dirección la puede eliminar." }); return; }
         await escribir(H, claveSem, { items: items.filter((y) => y.id !== x.id) });
-        if (x.est === "cerrada") { const infs = ((await leer(H, clave)) || {}).items || []; await escribir(H, clave, { items: infs.filter((y) => y.id !== "sw" + x.id) }); const { quedan } = await quitarAv("sw" + x.id); await escribir(H, claveAv, { items: quedan }); }
+        let nAv = 0;
+        if (x.est === "cerrada") { const infs = ((await leer(H, clave)) || {}).items || []; await escribir(H, clave, { items: infs.filter((y) => y.id !== "sw" + x.id) }); const { items: todos, quedan } = await quitarAv("sw" + x.id); nAv = todos.length - quedan.length; await escribir(H, claveAv, { items: quedan }); }
+        try { await registrar(H, [{ obra, campos: ["Semana de obra N° " + (x.n || "")], res: "ok", accion: x.est === "cerrada" ? "eliminar informe semanal" : "descartar plan de la semana", antes: x.est === "cerrada" ? "cerrada" : x.est === "pub" ? "plan publicado" : "borrador", despues: x.est === "cerrada" ? "eliminada · se sacó el informe, " + nAv + " de Avances y el avance de " + (((x.cierre || {}).ap || {}).tareas || []).length + " tareas del conforme; las tarjetas cerradas por ese cierre se reabren; se anularon las respuestas de contratistas" : "eliminada" }], { rol: quien, nom: quienTxt, panel: "Semana de obra" }, sStr(b.build, 20), req); } catch (e) {}
         res.status(200).json({ ok: true }); return;
       }
       if (b.op.startsWith("sem_")) { res.status(400).json({ error: "Operación inválida" }); return; }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261130-200406"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261130-223324"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -9,9 +9,9 @@
 @font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(/fonts/barlow-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(/fonts/barlow-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(/fonts/barlow-latin-600-normal.woff2) format('woff2')}
-:root{--bg:#0d0e10;--card:#17181c;--line:#2a2c31;--ink:#f1ede4;--mut:#a29c90;--gold:#b8915a;--ok:#4fa86f;--warn:#e0894f;--bad:#d9605a;--in:#0d0e10;--btn:#202228;--on:#2a2418;--onfg:#f0d9a8;--goldfg:#16120b;--bar:#111216;color-scheme:dark}
+:root{--bg:#0d0e10;--card:#17181c;--line:#2a2c31;--ink:#f1ede4;--mut:#aaa7a0;--gold:#c29b63;--ok:#4fa86f;--warn:#e0894f;--bad:#ef6a5f;--in:#0d0e10;--btn:#202228;--on:#2a2418;--onfg:#f0d9a8;--goldfg:#16120b;--bar:#111216;color-scheme:dark}
 /* tema claro: igual que NEXO 2 (lo blanco pasa a negro y al revés; todo se sigue leyendo) */
-:root[data-tema="claro"]{--bg:#eceef3;--card:#ffffff;--line:#d8dbe3;--ink:#17181c;--mut:#6a6e77;--gold:#97692a;--ok:#1f8a4c;--warn:#c8620f;--bad:#d03a2f;--in:#ffffff;--btn:#f3f4f8;--on:#f6ecd9;--onfg:#6b4a14;--goldfg:#2a1c05;--bar:#ffffff;color-scheme:light}
+:root[data-tema="claro"]{--bg:#eceef3;--card:#ffffff;--line:#d8dbe3;--ink:#17181c;--mut:#4f535b;--gold:#75552A;--ok:#156a38;--warn:#9a4705;--bad:#b0281f;--in:#ffffff;--btn:#f3f4f8;--on:#f6ecd9;--onfg:#6b4a14;--goldfg:#2a1c05;--bar:#ffffff;color-scheme:light}
 /* ===== vidrio (igual que NEXO 2) ===== */
 :root{--g-a:rgba(255,255,255,.17);--g-b:rgba(255,255,255,.035);--g-c:rgba(255,255,255,.075);--g-edge:rgba(255,255,255,.26);--g-rim:rgba(255,255,255,.55);--g-low:rgba(0,0,0,.22);--g-fx:blur(18px) saturate(1.9);--g-sh:rgba(0,0,0,.5)}
 :root[data-tema="claro"]{--g-a:rgba(255,255,255,.80);--g-b:rgba(255,255,255,.22);--g-c:rgba(255,255,255,.40);--g-edge:rgba(255,255,255,.95);--g-rim:#fff;--g-low:rgba(60,70,120,.14);--g-sh:rgba(60,70,120,.25)}

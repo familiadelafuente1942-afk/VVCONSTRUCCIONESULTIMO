@@ -4911,7 +4911,7 @@ function avItem(x,o,borrar){
   ${x.txt?`<p style="margin:6px 0">${esc(x.txt)}</p>`:''}
   ${x.resumen?`<div class="avres"><span class="eyebrow">${x.sw?'Lo que se hizo':'Análisis cargado antes (historial)'}</span>${esc(x.resumen)}</div>`:''}
   ${x.fotos&&x.fotos.length?`<div class="avgrid">${x.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Avance de obra" loading="lazy"></button>`).join('')}</div>`:''}
-  <span class="muted small">${esc(x.autor||'')}${x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':' · cargado antes (historial)'}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
+  <span class="muted small">${esc(x.autor||'')}${x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':' · cargado antes (historial)'}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`${x.inf?'':`<button class="btn sm ghost" data-act="avEditar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Editar</button>`}<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
 }
 function tabAvances(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
@@ -5228,7 +5228,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261130-202124';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261130-223753';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7393,14 +7393,15 @@ const faltaM=i=>i.estado==='falta'&&!!(i.obs||(i.x&&i.x.fm));
 window.tar01FaltaM=faltaM;
 const exento=(c,i)=>faltaM(i)||recAb(c,i);
 try{const f=setItem;setItem=window.setItem=function(c,i,v){const r=f.apply(this,arguments);try{if(i){if(v==='falta'&&i.estado==='falta')i.x={...(i.x||{}),fm:1};else if(i.x&&i.x.fm&&i.estado!=='falta'){const x={...i.x};delete x.fm;i.x=Object.keys(x).length?x:null}}}catch(e){}return r}}catch(e){}
-const cerrar=(i,t,src,f)=>{i.x={...(i.x||{}),rt:[i.estado||'',i.fecha||0,src]};i.estado=RT;i.fecha=f||finDe(t)};
-const reabrir=i=>{const a=(i.x&&i.x.rt)||['',0];i.estado=a[0]||'';i.fecha=a[1]||null;const x={...(i.x||{})};delete x.rt;i.x=Object.keys(x).length?x:null};
+/* SEM-02 · 5: cada tarjeta cerrada por un cierre guarda el origen (semana N° e id del informe) para poder deshacerlo */
+const cerrar=(i,t,src,f)=>{const de=src==='inf'&&t.real&&t.real.de;i.x={...(i.x||{}),rt:[i.estado||'',i.fecha||0,src],...(de?{ro:[de.n||0,de.id||'']}:{})};i.estado=RT;i.fecha=f||finDe(t)};
+const reabrir=i=>{const a=(i.x&&i.x.rt)||['',0];i.estado=a[0]||'';i.fecha=a[1]||null;const x={...(i.x||{})};delete x.rt;delete x.ro;i.x=Object.keys(x).length?x:null};
 
 /* qué hay que cerrar y qué reabrir en una obra (no toca nada) */
-function plan(o){const P={cer:[],rea:[],fal:[]};if(!o||!o.tasks||!o.tasks.length)return P;const porT=new Map();o.cards.forEach(c=>{if(!porT.has(c.task))porT.set(c.task,[]);porT.get(c.task).push(c)});
+function plan(o){const P={cer:[],rea:[],fal:[],con:[]};if(!o||!o.tasks||!o.tasks.length)return P;const porT=new Map();o.cards.forEach(c=>{if(!porT.has(c.task))porT.set(c.task,[]);porT.get(c.task).push(c)});
   const ET=new Map();o.tasks.forEach(t=>{const k=etK(t);if(!ET.has(k))ET.set(k,[]);ET.get(k).push(t)});
-  const etOk=new Map();ET.forEach((L,k)=>etOk.set(k,L.length>0&&L.every(tDone)));
-  o.tasks.forEach(t=>{const cs=porT.get(t)||[],hecha=tDone(t),eOk=etOk.get(etK(t));let nf=0;
+  const sinContra=t=>tDone(t)&&!(window.semContraInf&&window.semContraInf(o,t));const etOk=new Map();ET.forEach((L,k)=>etOk.set(k,L.length>0&&L.every(sinContra)));
+  o.tasks.forEach(t=>{const cx=window.semContraInf?window.semContraInf(o,t):null;if(cx)P.con.push({t,n:cx.n,av:cx.av});const cs=porT.get(t)||[],hecha=tDone(t)&&!cx,eOk=etOk.get(etK(t));let nf=0;
     cs.forEach(c=>c.items.forEach(i=>{
       if(esRT(i)){const s=(i.x&&i.x.rt&&i.x.rt[2])||'man';
         if(s==='e'){if(!eOk&&infOk(o))P.rea.push({c,i,t})}
@@ -7504,7 +7505,7 @@ try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDat
      entre el cierre y la edición manual del cronograma, y cada tarea dice de dónde viene.
    ===================================================================== */
 (function(){try{
-['sem1','noLab'].forEach(k=>{if(!CFG_KEYS.includes(k))CFG_KEYS.push(k)});
+['sem1','noLab','semAc'].forEach(k=>{if(!CFG_KEYS.includes(k))CFG_KEYS.push(k)});
 /* feriados nacionales y días no laborables con fines turísticos (Argentina). 2027: sin los puentes, que todavía no están decretados */
 const FER=new Set(('2025-01-01 2025-03-03 2025-03-04 2025-03-24 2025-04-02 2025-04-18 2025-05-01 2025-05-02 2025-05-25 2025-06-16 2025-06-20 2025-07-09 2025-08-15 2025-08-17 2025-10-10 2025-11-21 2025-11-24 2025-12-08 2025-12-25 '+
  '2026-01-01 2026-02-16 2026-02-17 2026-03-23 2026-03-24 2026-04-02 2026-04-03 2026-05-01 2026-05-25 2026-06-15 2026-06-20 2026-07-09 2026-07-10 2026-08-17 2026-10-12 2026-11-23 2026-12-07 2026-12-08 2026-12-25 '+
@@ -7523,18 +7524,32 @@ function enCursoEn(o,desde,hasta){const actual=hasta>=lunesDe(TODAY)+4*DAY-7*DAY
     if(ini||av>0)return ini<=hasta&&!(av>=100&&fin&&fin<desde);
     return t.start<=hasta&&fEnd(t.end)>desde})}
 /* etapa automática: la de más tareas en curso esa semana; si empatan, la de fase más alta; si no hay, la de la próxima tarea */
-function etapaAuto(o,desde){const hasta=desde+4*DAY,L=enCursoEn(o,desde,hasta),g={};
-  L.forEach(t=>{const k=etN(t);if(!k)return;const x=g[k]=g[k]||{n:0,fase:0,etapa:k};x.n++;x.fase=Math.max(x.fase,t.fase||0)});
-  let best=Object.values(g).sort((a,b)=>b.n-a.n||b.fase-a.fase)[0];
-  if(!best){const t=o.tasks.filter(t=>t.start>hasta).sort((a,b)=>a.start-b.start)[0]||o.tasks.slice().sort((a,b)=>b.start-a.start)[0];if(t)best={fase:t.fase||0,etapa:etN(t),n:0}}
-  const vie=hasta;return{fase:best?best.fase:0,etapa:best?best.etapa:'',mes:MESES[new Date(vie).getUTCMonth()]+' '+new Date(vie).getUTCFullYear(),fpres:vie,enCurso:L.length}}
+/* SEM-02 · 2: el encabezado propone la ETAPA GENERAL de la obra (como en los informes), no el rubro de una tarea */
+const GEN=e=>/terminac|entrega|pintura|colocaci|equipam/i.test(String(e||''))?'Terminaciones':'Obra gruesa';
+function etapaAuto(o,desde,W){const hasta=desde+4*DAY,plan=W&&W.tareas?W.tareas.map(x=>x.tid&&o.tasks.find(t=>t.id===x.tid)).filter(Boolean):[];
+  let L=plan.length?plan:enCursoEn(o,desde,hasta);
+  if(!L.length){const t=o.tasks.filter(t=>t.start>hasta).sort((a,b)=>a.start-b.start)[0]||o.tasks.slice().sort((a,b)=>b.start-a.start)[0];if(t)L=[t]}
+  const g={};L.forEach(t=>{const k=GEN(etN(t)||t.rubro);const x=g[k]=g[k]||{n:0,etapa:k,f:{}};x.n++;const f=t.fase||0;if(f)x.f[f]=(x.f[f]||0)+1});
+  const best=Object.values(g).sort((a,b)=>b.n-a.n)[0],fase=best?+(Object.entries(best.f).sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0]||[0])[0]:0;
+  const vie=hasta;return{fase,etapa:best?best.etapa:'',mes:MESES[new Date(vie).getUTCMonth()]+' '+new Date(vie).getUTCFullYear(),fpres:vie,enCurso:L.length}}
 /* acumulados del calendario al viernes de esa semana */
-function calendarioEn(o,desde,W){const ini=(()=>{try{return inicioObraDe(o)}catch(e){return desde}})(),hasta=desde+4*DAY;let lab=0,fer=0;
-  for(let x=Math.min(ini,desde);x<=hasta;x+=DAY){if(!isWork(x))continue;if(esFer(o,x))fer++;else lab++}
-  let llu=0;const vistas=new Set();(o.informes||[]).filter(i=>i.nube&&hastaDe(i)<hasta).forEach(i=>{llu+=+i.lluvia||0;vistas.add(i.desde)});
-  ((SEM[o.id]||{}).items||[]).forEach(w=>{if(w.desde<desde&&!vistas.has(w.desde))llu+=lluviaDe(w)});
-  if(W)llu+=lluviaDe(W);
+/* SEM-02 · 1: laborables y feriados se cuentan desde la Semana 1 (o desde los acumulados que Dirección cargó para obras que ya venían en curso);
+   la lluvia es la suma de las semanas CERRADAS (lo que marcó la jefatura con «Llovió hoy») más ese acumulado previo. */
+const calBase=o=>{const a=(o&&o.semAc)||{};return{n:Math.max(0,+a.n||0),lab:+a.lab||0,fer:+a.fer||0,llu:+a.llu||0}};
+const calIni=o=>{const B=calBase(o);return sem1De(o)+B.n*7*DAY};
+function calendarioEn(o,desde,W){const B=calBase(o),ini=calIni(o),hasta=desde+4*DAY;let lab=B.lab,fer=B.fer;
+  for(let x=ini;x<=hasta;x+=DAY){if(!isWork(x))continue;if(esFer(o,x))fer++;else lab++}
+  let llu=B.llu;((SEM[o.id]||{}).items||[]).forEach(w=>{if(w.est==='cerrada'&&w.desde>=ini&&w.desde<desde)llu+=lluviaDe(w)});
+  if(W&&desde>=ini)llu+=lluviaDe(W);
   const fs=[0,1,2,3,4].filter(k=>esFer(o,desde+k*DAY));return{lab,fer,llu,ferSem:fs}}
+/* último informe (cierre de Semana de obra) que certificó el avance de una tarea */
+function ultInf(o,t){let r=null;(o.informes||[]).filter(i=>i.nube&&i.sw&&i.tareas).sort((a,b)=>hastaDe(a)-hastaDe(b)).forEach(i=>i.tareas.forEach(x=>{if(tidDe(o,x)===t.id){const av=infAv(i,x);if(av!=null)r={av,n:i.semN||i.n,id:i.id,sw:i.sw}}}));return r}
+/* SEM-02 · 5: en obras con Semana de obra en uso (Semana 1 configurada) el informe semanal manda sobre las tarjetas.
+   Contradicción: el conforme dice 100 % por otra vía pero el último informe certificó menos. */
+const contraInf=(o,t)=>{if(!o||!o.sem1||!t||!t.real||!(t.real.av>=100)||t.real.src==='inf')return null;const u=ultInf(o,t);return u&&u.av<100?u:null};
+window.semContraInf=contraInf;
+/* días de lluvia de la obra: dato general (cronograma, Avances, IA) */
+const lluviaObra=o=>{const B=calBase(o),ini=calIni(o);return B.llu+((SEM[o.id]||{}).items||[]).filter(w=>w.est==='cerrada'&&w.desde>=ini).reduce((a,w)=>a+lluviaDe(w),0)};
 const lluviaDe=w=>w.lluviaN==null?Object.keys(w.lluvia||{}).length:+w.lluviaN;
 const trabDe=(o,w)=>w.trab==null?[0,1,2,3,4].filter(k=>!esFer(o,w.desde+k*DAY)).length:+w.trab;
 /* dotación promedio de la semana: promedio del presentismo de los días cargados */
@@ -7545,7 +7560,7 @@ const SEM=window.__SEM={};
 try{localStorage.removeItem('nexo2_sob')}catch(e){}
 function credSem(o){const c=credAv(o);if(!c&&ROLE()==='auditor'){try{return{rol:'aud',codigo:((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').aud)||{})[o.id]||''}}catch(e){}}return c}
 async function semLoad(o,fuerza){const a=SEM[o.id]=SEM[o.id]||{t:0,c:false,items:[],sig:''};if(a.c||(!fuerza&&Date.now()-a.t<30000))return a;const cr=credSem(o);if(!cr||!cr.codigo){a.t=Date.now();a.sin=true;return a}a.c=true;
-  try{const r=await codApi({op:'sem_list',obra:o.id,cred:cr});if(r&&r.ok){const sig=(r.items||[]).map(x=>x.id+':'+x.editado).join('|');a.items=r.items||[];a.sin=false;a.t=Date.now();a.c=false;if(sig!==a.sig){a.sig=sig;if(!document.querySelector('.sheet form,.semx input:focus,.semx textarea:focus,.semx select:focus'))draw()}return a}a.err=(r&&r.error)||'No se pudo leer'}catch(e){a.err='Sin conexión'}a.t=Date.now();a.c=false;return a}
+  try{const r=await codApi({op:'sem_list',obra:o.id,cred:cr});if(r&&r.ok){const sig=(r.items||[]).map(x=>x.id+':'+x.editado).join('|');a.items=r.items||[];a.cts=r.cts||a.cts||[];a.sin=false;a.t=Date.now();a.c=false;if(sig!==a.sig){a.sig=sig;if(!document.querySelector('.sheet form,.semx input:focus,.semx textarea:focus,.semx select:focus'))draw()}return a}a.err=(r&&r.error)||'No se pudo leer'}catch(e){a.err='Sin conexión'}a.t=Date.now();a.c=false;return a}
 /* ---- conforme a obra: de dónde viene el avance de cada tarea y quién gana ---- */
 /* 1) cada edición manual del avance queda con fecha, hora y rol */
 const ULT=new Map();let LISTO=false;
@@ -7560,25 +7575,30 @@ try{const _inf=infDerivar;infDerivar=window.infDerivar=function(o){const man=new
   try{const L=(o.informes||[]).filter(i=>i.nube&&i.tareas&&i.tareas.length).slice().sort((a,b)=>hastaDe(a)-hastaDe(b)),por={};L.forEach(i=>i.tareas.forEach(x=>{const k=tidDe(o,x);if(k)(por[k]=por[k]||[]).push({i,x})}));
     o.tasks.forEach(t=>{const E=por[t.id];if(!E||!t.real||t.real.src!=='inf')return;const con=E.filter(e=>infAv(e.i,e.x)!=null);if(!con.length)return;const ult=con[con.length-1],pos=con.find(e=>infAv(e.i,e.x)>0),fn=con.find(e=>infAv(e.i,e.x)>=100);
       if(pos&&pos.x.ini)t.real.ini=pos.x.ini;if(fn&&fn.x.fin){t.real.fin=fn.x.fin;t.end=Math.max(t.start,t.real.fin)}
-      t.real.de={n:ult.i.semN||ult.i.n,sem:!!ult.i.sw,t:ult.i.editado||hastaDe(ult.i)};
+      t.real.de={n:ult.i.semN||ult.i.n,sem:!!ult.i.sw,t:ult.i.editado||hastaDe(ult.i),id:ult.i.id};
       const m=man.get(t.id);if(m&&m.mt>(ult.i.editado||hastaDe(ult.i))){t._inf=t.real;t.real={...m};delete t.real.src;if(t.endOrig!=null)t.end=t.real.fin?Math.max(t.start,t.real.fin):Math.max(t.start,t.endOrig)}else if(m)t._man=m})}catch(e){console.error('sem derivar',e)}
   return r}}catch(e){}
 /* 3) la ficha de la tarea dice de dónde viene el dato */
 const fh=t=>{const x=new Date(t-108e5);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+'/'+x.getUTCFullYear()+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
 function origenTxt(t){const r=t&&t.real;if(!r)return'';if(r.src==='inf'){const x=r.de||{};return (x.sem?'Semana N° ':'Informe N° ')+(x.n||'')+(x.t?' · '+fh(x.t).slice(0,10):'')}if(r.pre)return'Obra cargada ya en curso';return r.mt?'Edición manual de '+(r.mr||'la app')+' el '+fh(r.mt):'Edición manual'}
 window.semOrigenTxt=origenTxt;
-try{const _st=sheetTarea;sheetTarea=window.sheetTarea=function(oid,id){const r=_st.apply(this,arguments);try{const o=findO(oid),t=o&&o.tasks.find(x=>x.id===id),h=document.querySelector('#layer .sheet h2');if(t&&t.real&&h&&!document.getElementById('sem-orig')){const s=document.createElement('p');s.id='sem-orig';s.className='muted small';s.style.margin='2px 0 6px';s.textContent='Avance '+(t.real.av||0)+' % · viene de: '+origenTxt(t);h.after(s)}}catch(e){}return r}}catch(e){}
+try{const _st=sheetTarea;sheetTarea=window.sheetTarea=function(oid,id){const r=_st.apply(this,arguments);try{const o=findO(oid),t=o&&o.tasks.find(x=>x.id===id),h=document.querySelector('#layer .sheet h2');if(t&&t.real&&h&&!document.getElementById('sem-orig')){const s=document.createElement('p');s.id='sem-orig';s.className='muted small';s.style.margin='2px 0 6px';s.textContent='Avance '+(t.real.av||0)+' % · viene de: '+origenTxt(t);h.after(s);const cx=contraInf(o,t);if(cx){const w=document.createElement('p');w.className='small';w.style.cssText='margin:0 0 6px;color:var(--naranja);font-weight:600';w.textContent='Atención: el conforme dice 100 % cargado a mano, pero el último informe (Semana N° '+cx.n+') certificó '+cx.av+' %. Las tarjetas siguen al informe: no se cierran por esta vía.';s.after(w)}}}catch(e){}return r}}catch(e){}
 
 /* ---- Dirección: Semana 1 y días no laborables propios de la obra ---- */
 try{const f=A.editarObra;A.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('sem-cfg'))return r;
   const b=document.createElement('form');b.className='sec boxed';b.id='sem-cfg';b.dataset.submit='semCfg';b.dataset.o=o.id;
   b.innerHTML=`<span class="eyebrow">Semana de obra</span><label class="f">La Semana 1 empieza el lunes<input type="date" id="sc-s1" value="${iso(sem1De(o))}"></label><p class="muted small" style="margin:0">Desde ahí se numeran las semanas. Hoy es la Semana N° ${semNum(o,TODAY)}.</p>
+  <span class="eyebrow" style="margin-top:6px">Acumulados hasta la semana anterior a empezar con la app (opcional)</span>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><label class="f" style="flex:1;min-width:110px">Hasta la semana N°<input type="number" min="0" max="600" inputmode="numeric" id="sc-an" value="${calBase(o).n||''}"></label><label class="f" style="flex:1;min-width:110px">Días laborables<input type="number" min="0" max="5000" inputmode="numeric" id="sc-al" value="${calBase(o).n?calBase(o).lab:''}"></label><label class="f" style="flex:1;min-width:110px">Feriados<input type="number" min="0" max="999" inputmode="numeric" id="sc-af" value="${calBase(o).n?calBase(o).fer:''}"></label><label class="f" style="flex:1;min-width:110px">Días de lluvia<input type="number" min="0" max="999" inputmode="numeric" id="sc-all" value="${calBase(o).n?calBase(o).llu:''}"></label></div>
+  <p class="muted small" style="margin:0">Para obras que ya venían en curso: la app suma desde ahí. Si lo dejás vacío, cuenta desde la Semana 1.</p>
   <label class="f">Días no laborables propios (paros, días del barrio)<input type="date" id="sc-nl"></label><div class="chips" id="sc-nll">${(o.noLab||[]).slice().sort().map(x=>`<button type="button" class="chip" data-act="semNoLabQ" data-o="${o.id}" data-d="${x}">${x.split('-').reverse().join('/')} ✕</button>`).join('')||'<span class="muted small">Ninguno cargado. Los feriados nacionales ya están.</span>'}</div>
   <button class="btn" type="submit">Guardar</button>`;const fm=sh.querySelector('form[data-submit]');if(fm)fm.after(b);else sh.appendChild(b)}catch(e){}return r}}catch(e){}
-SUBMIT.semCfg=f=>{const o=findO(f.dataset.o);if(!o||!esDir())return;const s1=val('sc-s1'),nl=val('sc-nl');if(s1)o.sem1=iso(lunesDe(d(s1)));if(nl){o.noLab=[...new Set([...(o.noLab||[]),nl])].sort()}cfgGuardar();toast('Guardado: hoy es la Semana N° '+semNum(o,TODAY));closeSheet();draw()};
+SUBMIT.semCfg=f=>{const o=findO(f.dataset.o);if(!o||!esDir())return;const s1=val('sc-s1'),nl=val('sc-nl');if(s1)o.sem1=iso(lunesDe(d(s1)));if(nl){o.noLab=[...new Set([...(o.noLab||[]),nl])].sort()}
+  {const an=Math.max(0,Math.round(+val('sc-an')||0));if(an)o.semAc={n:an,lab:Math.max(0,Math.round(+val('sc-al')||0)),fer:Math.max(0,Math.round(+val('sc-af')||0)),llu:Math.max(0,Math.round(+val('sc-all')||0))};else o.semAc=null}
+  cfgGuardar();toast('Guardado: hoy es la Semana N° '+semNum(o,TODAY));closeSheet();draw()};
 A.semNoLabQ=ds=>{const o=findO(ds.o);if(!o||!esDir())return;o.noLab=(o.noLab||[]).filter(x=>x!==ds.d);cfgGuardar();closeSheet();A.editarObra({o:o.id})};
 
-window.semK={FER,esFer,sem1De,semNum,etapaAuto,calendarioEn,estadoEn,enCursoEn,lluviaDe,trabDe,dotDe,semLoad,credSem,SEM,MESES,DIAS,origenTxt,etN};
+window.semK={FER,esFer,sem1De,semNum,etapaAuto,calendarioEn,calBase,lluviaObra,ultInf,GEN,estadoEn,enCursoEn,lluviaDe,trabDe,dotDe,semLoad,credSem,SEM,MESES,DIAS,origenTxt,etN};
 }catch(e){console.error('nx-semana',e)}})();
 </script>
 <script id="nx-semana-ui">
@@ -7643,17 +7663,32 @@ const hueDe=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%36
 const ctPill=(n)=>n?`<span class="sx-pill" style="background:hsl(${hueDe(n)} 45% 88%);color:hsl(${hueDe(n)} 55% 22%)">${esc(n)}</span>`:'';
 window.semCtPill=ctPill;
 const SW={o:'',desde:0,tab:'plan',dia:0,W:null,dirty:false,sub:'',t:null};
-const ctsDe=o=>{const L=((typeof CTR!=='undefined'&&CTR[o.id]&&CTR[o.id].cts)||[]).map(c=>({id:c.id,nombre:c.nombre}));const v=new Set();return [...L.filter(c=>{const k=String(c.nombre).toLowerCase();if(v.has(k))return false;v.add(k);return true}),PROPIOS]};
+/* SEM-02 · 4: contratistas con acceso a la app + los que se escribieron a mano (lista de la constructora, para todas las obras),
+   ordenados por los más usados en esta obra; al final «Otro…» para escribir uno nuevo */
+const nrmC=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9+]/g,'');
+const ctsDe=o=>{const app=((typeof CTR!=='undefined'&&CTR[o.id]&&CTR[o.id].cts)||[]).map(c=>({id:c.id,nombre:c.nombre}));const A=K.SEM[o.id]||{},uso={};
+  (A.items||[]).concat(SW.W&&SW.o===o.id?[SW.W]:[]).forEach(w=>(w.tareas||[]).forEach(t=>{if(t.ctN){const k=nrmC(t.ctN);uso[k]=(uso[k]||0)+1}}));
+  const usados=[];(A.items||[]).forEach(w=>(w.tareas||[]).forEach(t=>{if(t.ct&&t.ctN)usados.push({id:t.ct,nombre:t.ctN})}));
+  const v=new Set(),L=[];[...app,PROPIOS,...usados,...((A.cts||[]).map(c=>({id:c.id,nombre:c.nombre})))].forEach(c=>{const k=nrmC(c.nombre);if(!k||v.has(k))return;v.add(k);L.push(c)});
+  return L.map((c,i)=>({c,i,u:uso[nrmC(c.nombre)]||0})).sort((x,y)=>y.u-x.u||x.i-y.i).map(x=>x.c)};
 function nueva(o,desde){const E=K.etapaAuto(o,desde);return{id:'w'+uid2(),desde,hasta:desde+4*DAY,est:'plan',n:K.semNum(o,desde),enc:{fase:E.fase,etapa:E.etapa,mes:E.mes,fpres:E.fpres,auto:true},tareas:[],pres:{},lluvia:{},fer:{},trab:null,lluviaN:null,hitos:[],fotos:[],pasos:[],avisos:[],prox:[],reprog:'',resumen:'',_nueva:true}}
 function abrir(o,desde){desde=lunesDe(desde);const a=K.SEM[o.id]||{items:[]},ex=(a.items||[]).find(w=>w.desde===desde);SW.o=o.id;SW.desde=desde;SW.W=ex?JSON.parse(JSON.stringify(ex)):nueva(o,desde);const W=SW.W;W.n=K.semNum(o,desde);W.fer={};[0,1,2,3,4].forEach(k=>{if(K.esFer(o,desde+k*DAY))W.fer[k]=1});
   ['hitos','fotos','pasos','avisos','prox','tareas'].forEach(k=>{if(!Array.isArray(W[k]))W[k]=[]});W.pres=W.pres||{};W.lluvia=W.lluvia||{};W.enc=W.enc||{};
-  if(W.enc.auto!==false&&W.est!=='cerrada'){const E=K.etapaAuto(o,desde);Object.assign(W.enc,{fase:E.fase,etapa:E.etapa,mes:E.mes,fpres:E.fpres})}
+  if(W.enc.auto!==false&&W.est!=='cerrada'){const E=K.etapaAuto(o,desde,W);Object.assign(W.enc,{fase:E.fase,etapa:E.etapa,mes:E.mes,fpres:E.fpres})}
   SW.dirty=false;const hoy=Math.round((TODAY-desde)/DAY);SW.dia=[0,1,2,3,4].find(k=>k>=Math.min(4,Math.max(0,hoy))&&!W.fer[k])??[0,1,2,3,4].find(k=>!W.fer[k])??0;
   SW.tab=W.est==='cerrada'?'cierre':W.est==='plan'?'plan':(hoy>=4?'cierre':'dia')}
 const viejaSem=W=>W.desde+6*DAY<lunesDe(TODAY);
-const puedePlan=(o,W)=>W.est!=='cerrada'&&(esDir()||puedeEditar(o))&&(W.est==='plan'||esDir()||viejaSem(W)||TODAY<=W.desde+2*DAY);
-const puedeDia=(o,W)=>W.est!=='cerrada'&&(esDir()||puedeEditar(o));
-const puedeCierre=(o,W)=>W.est!=='cerrada'&&(esDir()||puedeEditar(o));
+function ctOtro(i){openSheet(`<div class="semx" style="margin:0"><span class="sx-lab">Contratista de la tarea</span><h2 class="sx-t" style="margin:2px 0 0">Otro contratista</h2><form data-submit="semCtOtro" data-i="${i}" style="display:flex;flex-direction:column;gap:10px"><label class="sx-f">Nombre<input id="sco-n" maxlength="80" required placeholder="Ej.: Hierros del Sur" autocomplete="off"></label><label class="sx-f">Rubro (opcional)<input id="sco-r" maxlength="60" placeholder="Ej.: Herrería" autocomplete="off"></label><span class="sx-mut">Queda guardado para todas las obras: la próxima vez aparece en la lista para tocarlo sin escribir. Si coincide con un contratista que tiene acceso a la app, se vincula a él.</span><button class="sx-btn" type="submit">Usar este contratista</button></form></div>`,'Otro contratista');setTimeout(()=>{const e=document.getElementById('sco-n');if(e)e.focus()},60)}
+SUBMIT.semCtOtro=async f=>{const o=findO(SW.o),t=SW.W&&SW.W.tareas[+f.dataset.i],nombre=(val('sco-n')||'').trim(),rubro=(val('sco-r')||'').trim();if(!o||!t)return;if(nombre.length<2){toast('Escribí el nombre');return}
+  const cr=K.credSem(o);let ct=null;try{const r=await codApi({op:'sem_ct_add',obra:o.id,cred:cr,nombre,rubro});if(r&&r.ok){ct=r.ct;const A=K.SEM[o.id]=K.SEM[o.id]||{items:[]};A.cts=r.cts||A.cts}else{toast((r&&r.error)||'No se pudo guardar el contratista');return}}catch(e){toast('No se pudo guardar: revisá la conexión.');return}
+  t.ct=ct.id;t.ctN=ct.nombre;tocar();closeSheet();pinta();toast(ct.app?'Vinculado a '+ct.nombre+', que tiene acceso a la app':'Contratista guardado para todas las obras')};
+/* SEM-02 · 3: plan, seguimiento y cierre SOLO desde Jefatura (jefe o sobrestante, mismo código). Dirección los ve en modo lectura. */
+const puedePlan=(o,W)=>W.est!=='cerrada'&&puedeEditar(o)&&(W.est==='plan'||viejaSem(W)||TODAY<=W.desde+2*DAY);
+const puedeDia=(o,W)=>W.est!=='cerrada'&&puedeEditar(o);
+const puedeCierre=(o,W)=>W.est!=='cerrada'&&puedeEditar(o);
+const respondida=W=>(W.tareas||[]).some(t=>t.rta||t.final);
+/* reabrir o eliminar: Dirección siempre; la jefatura si los contratistas todavía no respondieron */
+const puedeDeshacer=(o,W)=>!W._nueva&&(esDir()||(puedeEditar(o)&&!respondida(W)));
 /* avisos de traba de la semana: los que cargó la jefatura acá + los reclamos que ya cargan los contratistas en su app */
 function avisosDe(o,W){const L=(W.avisos||[]).map(a=>({...a,src:'jef'}));const R=((typeof CTR!=='undefined'&&CTR[o.id]&&CTR[o.id].items)||[]).filter(r=>['material','definicion','retraso','otro'].includes(r.tipo)&&(r.creado||r.t||0)>=W.desde&&(r.creado||r.t||0)<W.desde+7*DAY);
   R.forEach(r=>L.push({id:r.id,t:r.creado||r.t,por:r.ctNombre||'Contratista',tipo:({material:'Falta material',definicion:'Falta definición o plano',retraso:'Aviso de retraso'})[r.tipo]||'Otro',txt:String(r.titulo||r.desc||'').replace(/^(Falta material|Falta definici[oó]n(es)?( o plano)?|Aviso de retraso)\s*[:·-]\s*/i,''),ct:r.ctId||'',ctN:r.ctNombre||'',res:(r.estado==='cerrado'||r.estado==='resuelto')?{t:r.editado||0,por:''}:undefined,src:'ct'}));
@@ -7680,7 +7715,7 @@ async function guardar(est,extra){const o=findO(SW.o),W=SW.W;if(!o||!W)return fa
     const a=K.SEM[o.id]=K.SEM[o.id]||{items:[]};a.items=[...(a.items||[]).filter(x=>x.id!==r.semana.id),r.semana].sort((x,y)=>x.desde-y.desde);a.sig='';a.t=Date.now();SW.W=JSON.parse(JSON.stringify(r.semana));SW.dirty=false;try{localStorage.removeItem(dk())}catch(e){}pinta();return true}
   catch(e){SW.sub='';toast('No se pudo guardar: revisá la conexión. Queda el borrador en este aparato.');pinta();return false}}
 const dk=()=>'nexo2_sem_borr_'+SW.o+'_'+SW.desde;
-function tocar(){SW.dirty=true;try{localStorage.setItem(dk(),JSON.stringify({t:Date.now(),W:SW.W}))}catch(e){}clearTimeout(SW.t);const W=SW.W;if(W&&W.est!=='cerrada'&&!W._nueva)SW.t=setTimeout(()=>{if(SW.dirty&&!document.querySelector('.semx input:focus,.semx textarea:focus'))guardar()},2500)}
+function tocar(){SW.dirty=true;try{const W0=SW.W,o0=findO(SW.o);if(o0&&W0&&W0.enc&&W0.enc.auto!==false&&W0.est!=='cerrada'){const E=K.etapaAuto(o0,W0.desde,W0);Object.assign(W0.enc,{fase:E.fase,etapa:E.etapa,mes:E.mes,fpres:E.fpres})}}catch(e){}try{localStorage.setItem(dk(),JSON.stringify({t:Date.now(),W:SW.W}))}catch(e){}clearTimeout(SW.t);const W=SW.W;if(W&&W.est!=='cerrada'&&!W._nueva)SW.t=setTimeout(()=>{if(SW.dirty&&!document.querySelector('.semx input:focus,.semx textarea:focus'))guardar()},2500)}
 /* próxima semana para el informe: el plan de la semana siguiente si existe; si no, las tareas en curso */
 function proxAuto(o,W){const sig=((K.SEM[o.id]||{}).items||[]).find(x=>x.desde===W.desde+7*DAY);if(sig&&sig.tareas.length)return sig.tareas.map(t=>({sec:t.sec||'General',txt:t.txt}));
   const done=new Set(W.tareas.filter(t=>avCierre(t)>=100).map(t=>t.tid));const L=W.tareas.filter(t=>t.res&&!(avCierre(t)>=100)).map(t=>({sec:t.sec||'General',txt:t.txt}));
@@ -7693,7 +7728,7 @@ function tareaPlan(o,W,t,i,ed){const cts=ctsDe(o);if(t.ct&&!cts.some(c=>c.id===t
   if(!ed)return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between"><b>${i+1}. ${esc(t.txt)}</b>${ctPill(t.ctN)}</div><span class="sx-mut">${esc(t.sec||'')}${t.sec?' · ':''}Objetivo: ${t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar hasta '+(t.objPct||0)+' %'}${t.tid?'':' · sin tarea del cronograma'}</span></div>`;
   return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><span class="sx-lab">Tarea ${i+1}${t.tid?'':' · sin vincular'}</span><button class="sx-x" data-act="semDelT" data-i="${i}" aria-label="Quitar la tarea">✕</button></div>
   <input data-sw="tareas.${i}.txt" value="${esc(t.txt)}" placeholder="Qué se acordó hacer" aria-label="Texto de la tarea">
-  <div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre])],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>
+  <div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre]),['__otro','Otro… (escribir el nombre)']],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>
   <div class="sx-row"><label class="sx-f">Objetivo de la semana${sel('tareas.'+i+'.obj',OBJ,t.obj,'data-re="1"')}</label>${t.obj==='av'?`<label class="sx-f" style="max-width:120px">Hasta %<input type="number" min="0" max="100" inputmode="numeric" data-sw="tareas.${i}.objPct" data-num="1" value="${t.objPct||''}"></label>`:''}</div>
   <button class="sx-btn sec sm" data-act="semPick" data-i="${i}">${t.tid?'Cambiar la tarea del cronograma':'Vincular con una tarea del cronograma'}</button></div>`}
 function vPlan(o,W){const ed=puedePlan(o,W),pub=W.est!=='plan';
@@ -7702,11 +7737,11 @@ function vPlan(o,W){const ed=puedePlan(o,W),pub=W.est!=='plan';
   ${W.tareas.map((t,i)=>t.extra?'':tareaPlan(o,W,t,i,ed)).join('')||'<span class="sx-mut">Todavía no hay tareas en el plan.</span>'}
   ${ed?`<button class="sx-btn add full" data-act="semPick" data-i="-1">+ Agregar tarea del cronograma</button><button class="sx-btn add full" data-act="semAddLibre">+ Agregar tarea sin vincular</button>
   <button class="sx-btn full" data-act="semPub" ${W.tareas.length?'':'disabled'}>${pub?'Guardar los cambios del plan':'Publicar plan de la semana'}</button>
-  <span class="sx-mut">${pub?'Cada cambio le avisa al contratista afectado.':'Al publicar, a cada contratista le llegan solo sus tareas como «Tus compromisos de esta semana».'}</span>`:''}`}
+  <span class="sx-mut">${pub?'Los cambios quedan guardados en el plan.':'Al publicar queda el plan de la semana para el seguimiento diario y el cierre del viernes.'}</span>`:''}`}
 function grilla(W,t){return `<span class="sx-grid" aria-label="Días trabajados">${[0,1,2,3,4].map(k=>`<i class="${W.fer[k]?'fer':(t.dias||{})[k]?'on':''}">${'LMMJV'[k]}</i>`).join('')}</span>`}
-function vDia(o,W){const ed=puedeDia(o,W),k=SW.dia,cts=[...new Map(W.tareas.filter(t=>t.ct).map(t=>[t.ct,t.ctN||t.ct])).entries()],P=(W.pres||{})[k]||{},AV=avisosDe(o,W);
+function vDia(o,W){const fut=W.desde+SW.dia*DAY>TODAY,ed=puedeDia(o,W)&&!fut,k=SW.dia,cts=[...new Map(W.tareas.filter(t=>t.ct).map(t=>[t.ct,t.ctN||t.ct])).entries()],P=(W.pres||{})[k]||{},AV=avisosDe(o,W);
   return `<div class="sx-seg" role="group" aria-label="Día">${[0,1,2,3,4].map(i=>`<button data-act="semDia" data-i="${i}" aria-pressed="${k===i}" ${W.fer[i]?'disabled title="Feriado"':''}>${['LU','MA','MI','JU','VI'][i]} ${dm2(W.desde+i*DAY)}</button>`).join('')}</div>
-  ${W.fer[k]?'<div class="sx-amb">Ese día es feriado.</div>':`
+  ${W.fer[k]?'<div class="sx-amb">Ese día es feriado.</div>':`${fut?'<div class="sx-amb">Ese día todavía no llegó: el presentismo y lo trabajado se cargan el mismo día o después.</div>':''}
   <div class="sx-card"><span class="sx-lab">${K.DIAS[k]} ${dm2(W.desde+k*DAY)} · se trabajó hoy</span>
    ${W.tareas.map((t,i)=>`<label class="sx-row" style="flex-wrap:nowrap;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sw="tareas.${i}.dias.${k}" data-bool="1" ${(t.dias||{})[k]?'checked':''} ${ed?'':'disabled'}><span style="flex:1"><b style="font-weight:600">${esc(t.txt)}</b><br>${ctPill(t.ctN)}</span>${grilla(W,t)}</label>`).join('')||'<span class="sx-mut">Primero armá el plan de la semana.</span>'}</div>
   <div class="sx-card"><span class="sx-lab">Presentismo de hoy · personas por equipo</span>
@@ -7718,7 +7753,7 @@ function tareaCierre(o,W,t,i,ed){const c=contradice(o,W,t),mal=t.res==='par'||t.
   const RES=[['ok','Cumplida','r-ok'],['par','Parcial','r-par'],['no','No cumplida','r-no']];
   if(!ed)return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between"><b>${esc(t.txt)}</b><span class="sx-pill ${t.res==='ok'?'p-ok':t.res==='par'?'p-par':t.res==='no'?'p-no':'p-gr'}">${t.res==='ok'?'Cumplida':t.res==='par'?'Parcial '+(t.pct||0)+' %':t.res==='no'?'No cumplida':'Sin estado'}</span></div><div class="sx-row">${ctPill(t.ctN)}${grilla(W,t)}${t.extra?'<span class="sx-pill p-gr">No estaba en el plan</span>':''}</div>${mal&&t.causa?`<span class="sx-mut">Causa: ${esc(CAUSA_TXT[t.causa]||t.causa)}${t.causaTxt?' · '+esc(t.causaTxt):''}</span>`:''}${mal&&t.final?`<div class="sx-az"><b>Responsable final (Dirección): ${esc(CAUSA_TXT[t.final.causa]||t.final.causa)}</b>${t.final.txt?' · '+esc(t.final.txt):''}</div>`:mal&&t.rta?`<div class="${t.rta.de==='ok'?'sx-az':'sx-amb'}"><b>${esc(t.ctN||'El contratista')}:</b> ${t.rta.de==='ok'?'de acuerdo':'no está de acuerdo · '+esc(CAUSA_TXT[t.rta.causa]||t.rta.causa)+(t.rta.txt?': '+esc(t.rta.txt):'')+' · lo define Dirección'}</div>`:''}${t.est2?`<span class="sx-mut">${({frenada:'Frenada',reanudada:'Reanudada',adelantada:'Adelantada'})[t.est2]}${t.fCausa?' · '+esc(t.fCausa):''}</span>`:''}</div>`;
   return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><b style="flex:1">${esc(t.txt)}</b>${t.extra?`<button class="sx-x" data-act="semDelT" data-i="${i}" aria-label="Quitar">✕</button>`:''}</div>
-  ${t.extra?(()=>{const cts=ctsDe(o);if(t.ct&&!cts.some(c=>c.id===t.ct))cts.unshift({id:t.ct,nombre:t.ctN||t.ct});return `<div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre])],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>`})():''}
+  ${t.extra?(()=>{const cts=ctsDe(o);if(t.ct&&!cts.some(c=>c.id===t.ct))cts.unshift({id:t.ct,nombre:t.ctN||t.ct});return `<div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre]),['__otro','Otro… (escribir el nombre)']],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>`})():''}
   <div class="sx-row">${ctPill(t.ctN)}${grilla(W,t)}<span class="sx-mut">${t.extra?'No estaba en el plan':'Objetivo: '+(t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar hasta '+(t.objPct||0)+' %')}</span></div>
   <div class="sx-row sx-res" role="group" aria-label="Resultado">${RES.map(([v,l,cl])=>`<button class="${cl}" data-act="semRes" data-i="${i}" data-v="${v}" aria-pressed="${t.res===v}">${l}</button>`).join('')}</div>
   ${t.res?`<div class="sx-row"><label class="sx-f" style="max-width:170px">Avance acumulado %<input type="number" min="0" max="100" inputmode="numeric" data-sw="tareas.${i}.pct" data-num="1" data-re="1" value="${t.pct??(av??'')}" ${t.tid?'':'disabled placeholder="sin tarea"'}></label>${mal?`<label class="sx-f">Causa${sel('tareas.'+i+'.causa',[['','Elegí la causa…'],...CAUSAS.map(c=>[c,CAUSA_TXT[c]])],t.causa,'data-re="1"')}</label>`:''}</div>${mal?`<input data-sw="tareas.${i}.causaTxt" value="${esc(t.causaTxt||'')}" placeholder="Detalle (opcional)">`:''}`:''}
@@ -7727,7 +7762,7 @@ function tareaCierre(o,W,t,i,ed){const c=contradice(o,W,t),mal=t.res==='par'||t.
 function vCierre(o,W){const ed=puedeCierre(o,W),cal=K.calendarioEn(o,W.desde,W),R=resumenCierre(o,W),F=faltaPara(o,W),cerr=W.est==='cerrada';
   const hit=(h,i)=>ed?`<div class="sx-row"><input style="flex:2;min-width:160px" data-sw="hitos.${i}.txt" value="${esc(h.txt)}" placeholder="Fecha de hormigón de…"><input type="date" style="flex:1;min-width:140px" data-sw="hitos.${i}.fecha" data-date="1" value="${h.fecha?iso(h.fecha):''}"><label class="sx-row" style="flex:none"><input type="checkbox" data-sw="hitos.${i}.conf" data-bool="1" ${h.conf?'checked':''}>confirmado</label>${sel('hitos.'+i+'.tid',[['','Sin tarea'],...W.tareas.filter(t=>t.tid).map(t=>[t.tid,t.txt.slice(0,40)])],h.tid,'style="flex:1;min-width:140px" aria-label="Tarea del hito"')}<button class="sx-x" data-act="semHitoDel" data-i="${i}" aria-label="Quitar">✕</button></div>`:`<div><b>${esc(h.txt)}</b>: ${h.fecha?fmt(h.fecha):''} · ${h.conf?'confirmado':'a confirmar'}</div>`;
   const paso=(x,i)=>ed?`<div class="sx-row" style="flex-wrap:nowrap"><input data-sw="pasos.${i}.txt" value="${esc(x.txt)}" placeholder="Pedido o anotación"><label class="sx-row" style="flex:none;font-size:12px"><input type="checkbox" data-sw="pasos.${i}.prio" data-bool="1" ${x.prio?'checked':''}>prioritario</label><button class="sx-x" data-act="semPasoDel" data-i="${i}" aria-label="Quitar">✕</button></div>${x.txt&&!x.ped?`<div><button class="sx-btn sec sm" data-act="semPasoPed" data-i="${i}">Convertir en pedido</button></div>`:x.ped?'<span class="sx-mut">Ya es un pedido al estudio.</span>':''}`:`<div>• ${esc(x.txt)}${x.prio?' <b>(prioritario)</b>':''}</div>`;
-  return `${cerr?`<div class="sx-az"><b>Semana cerrada</b> por ${esc((W.cierre||{}).por||'')} el ${W.cierre?fhora(W.cierre.t):''}. El informe, el conforme a obra y Avances ya la tomaron.${esDir()?`<div style="margin-top:8px"><button class="sx-btn sec sm" data-act="semReabrir">Reabrir la semana</button></div>`:' Solo Dirección la puede reabrir.'}</div>`:''}
+  return `${cerr?`<div class="sx-az"><b>Semana cerrada</b> por ${esc((W.cierre||{}).por||'')} el ${W.cierre?fhora(W.cierre.t):''}. El informe, el conforme a obra y Avances ya la tomaron.${puedeDeshacer(o,W)?`<div class="sx-row" style="margin-top:8px"><button class="sx-btn sec sm" style="flex:1" data-act="semReabrir">Reabrir para corregir</button><button class="sx-btn sec sm" style="flex:1" data-act="semEliminar">Eliminar el informe</button></div>`:(puedeEditar(o)?' Los contratistas ya respondieron: solo Dirección la puede reabrir o eliminar.':'')}</div>`:''}
   <span class="sx-lab">Resultado de cada tarea</span>
   ${W.tareas.map((t,i)=>tareaCierre(o,W,t,i,ed)).join('')||'<span class="sx-mut">No hay tareas en el plan.</span>'}
   ${ed?`<button class="sx-btn add full" data-act="semPick" data-i="-2">+ Se hizo y no estaba en el plan</button>`:''}
@@ -7750,7 +7785,7 @@ function tabSemana(o){const a=K.SEM[o.id];if(!a||Date.now()-a.t>30000)K.semLoad(
   return `<div class="semx" id="semx"><div><span class="sx-lab">${rolTxt} · ${esc(o.nombre)}</span>
    <div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><button class="sx-x" data-act="semIr" data-k="-1" aria-label="Semana anterior">‹</button><h2 class="sx-t" style="flex:1;text-align:center">Semana N° ${K.semNum(o,W.desde)} · lunes ${dm2(W.desde)} al viernes ${dm2(vie)}</h2><button class="sx-x" data-act="semIr" data-k="1" aria-label="Semana siguiente" ${W.desde>=lunesDe(TODAY)+7*DAY?'disabled':''}>›</button></div>
    <div class="sx-row" style="justify-content:center"><span class="sx-sub">FASE ${E.fase||'-'} / ${esc(String(E.etapa||'').toUpperCase())} / <b>${esc(E.mes||'')}</b></span>${estP}${fs.map(k=>`<span class="sx-pill p-gr">Feriado ${['lu','ma','mi','ju','vi'][k]} ${dm2(W.desde+k*DAY)}</span>`).join('')}${SW.sub?`<span class="sx-mut">${esc(SW.sub)}</span>`:SW.dirty?'<span class="sx-mut">Borrador sin guardar</span>':''}</div>
-   ${(esDir()||puedeEditar(o))&&W.est!=='cerrada'?`<details><summary class="sx-mut" style="cursor:pointer;text-align:center">Corregir fase, etapa o mes</summary><div class="sx-row" style="margin-top:6px"><label class="sx-f" style="max-width:90px">Fase<input type="number" min="0" max="9" data-sw="enc.fase" data-num="1" data-encm="1" value="${E.fase||0}"></label><label class="sx-f">Etapa${sel('enc.etapa',[...new Set([E.etapa,...etapasObra(o)].filter(Boolean))],E.etapa,'data-encm="1"')}</label><label class="sx-f">Mes<input data-sw="enc.mes" data-encm="1" value="${esc(E.mes||'')}"></label></div></details>`:''}</div>
+   ${puedeEditar(o)&&W.est!=='cerrada'?`<details><summary class="sx-mut" style="cursor:pointer;text-align:center">Corregir fase, etapa o mes</summary><div class="sx-row" style="margin-top:6px"><label class="sx-f" style="max-width:90px">Fase<input type="number" min="0" max="9" data-sw="enc.fase" data-num="1" data-encm="1" value="${E.fase||0}"></label><label class="sx-f">Etapa${sel('enc.etapa',[...new Set([E.etapa,...etapasObra(o)].filter(Boolean))],E.etapa,'data-encm="1"')}</label><label class="sx-f">Mes<input data-sw="enc.mes" data-encm="1" value="${esc(E.mes||'')}"></label></div></details>`:''}</div>
    <div class="sx-seg" role="tablist">${[['plan','1 · Plan del lunes'],['dia','2 · Seguimiento'],['cierre','3 · Cierre']].map(([k,l])=>`<button role="tab" data-act="semTab" data-k="${k}" aria-pressed="${SW.tab===k}">${l}</button>`).join('')}</div>
    ${a&&a.sin?'<div class="sx-amb">Para ver y guardar la Semana de obra volvé a ingresar tu código (Salir y entrar de nuevo).</div>':''}
    ${SW.tab==='plan'?vPlan(o,W):SW.tab==='dia'?vDia(o,W):vCierre(o,W)}
@@ -7764,7 +7799,7 @@ function pinta0(){const n=document.getElementById('semx'),o=findO(SW.o);if(!n||!
 function poner(path,v){const ks=path.split('.');let x=SW.W;for(let i=0;i<ks.length-1;i++){if(x[ks[i]]==null||typeof x[ks[i]]!=='object')x[ks[i]]={};x=x[ks[i]]}const k=ks[ks.length-1];if(v===undefined)delete x[k];else x[k]=v}
 function leerCampo(el){const p=el.dataset.sw;if(!p||!SW.W)return;let v;if(el.dataset.bool)v=el.checked?1:undefined;else if(el.dataset.num){v=el.value.trim()===''?(el.dataset.nul?null:0):clamp(Math.round(+el.value)||0,0,el.max?+el.max:9999)}else if(el.dataset.date)v=el.value?d(el.value):0;else v=el.value;
   if(/\.conf$|\.prio$/.test(p))v=!!el.checked;poner(p,v);
-  const m=/^tareas\.(\d+)\.ct$/.exec(p);if(m){const o=findO(SW.o),c=ctsDe(o).find(x=>x.id===v);SW.W.tareas[+m[1]].ctN=c?c.nombre:''}
+  const m=/^tareas\.(\d+)\.ct$/.exec(p);if(m){if(v==='__otro'){const tt=SW.W.tareas[+m[1]];tt.ct=tt._ctAnt||'';ctOtro(+m[1]);return}const o=findO(SW.o),c=ctsDe(o).find(x=>x.id===v);SW.W.tareas[+m[1]].ctN=c?c.nombre:''}
   if(el.dataset.encm)SW.W.enc.auto=false;tocar()}
 document.addEventListener('input',e=>{const el=e.target;if(el&&el.closest&&el.closest('.semx')&&el.dataset.sw&&!/^(checkbox|select-one|date|month)$/.test(el.type))leerCampo(el)},true);
 document.addEventListener('change',e=>{const el=e.target;if(!el||!el.closest||!el.closest('.semx')||!el.dataset.sw)return;leerCampo(el);if(el.dataset.re||el.dataset.bool||/^(checkbox|select-one|date|month)$/.test(el.type))pinta()},true);
@@ -7791,7 +7826,7 @@ A.semPickT=ds=>{const o=findO(SW.o),t=o.tasks.find(x=>x.id===ds.id);if(!t)return
   if(PK.i>=0&&W.tareas[PK.i]){const x=W.tareas[PK.i];x.tid=t.id;if(!x.txt)x.txt=t.name;if(!x.sec)x.sec=t.nivel||''}
   else W.tareas.push({id:'t'+uid2(),tid:t.id,txt:t.name,sec:t.nivel||'',ct:'',ctN:'',obj:'av',objPct:0,dias:{},extra:PK.i===-2,res:''});
   tocar();closeSheet();pinta()};
-A.semPub=async()=>{const W=SW.W;if(W.tareas.some(t=>!t.txt.trim())){toast('Hay una tarea sin texto');return}if(W.tareas.some(t=>!t.ct)){toast('Elegí el contratista de cada tarea');return}const era=W.est;if(await guardar('pub')){toast(era==='plan'?'Plan publicado: cada contratista ve sus compromisos de la semana':'Cambios del plan guardados');SW.tab=era==='plan'?'dia':SW.tab;pinta()}};
+A.semPub=async()=>{const W=SW.W;if(W.tareas.some(t=>!t.txt.trim())){toast('Hay una tarea sin texto');return}if(W.tareas.some(t=>!t.ct)){toast('Elegí el contratista de cada tarea');return}const era=W.est;if(await guardar('pub')){toast(era==='plan'?'Plan publicado':'Cambios del plan guardados');SW.tab=era==='plan'?'dia':SW.tab;pinta()}};
 A.semRes=ds=>{const t=SW.W.tareas[+ds.i];if(!t)return;t.res=t.res===ds.v?'':ds.v;if(t.res==='ok'){t.causa='';t.pct=t.tid?(t.obj==='ter'||t.extra?100:t.obj==='av'?(t.objPct||0):10):null}else if(t.res==='no'&&(t.pct==null||t.pct===100))t.pct=null;else if(t.res==='par'&&(t.pct==null||t.pct===100))t.pct=null;tocar();pinta()};
 A.semHitoAdd=()=>{SW.W.hitos.push({txt:'',fecha:0,conf:false,tid:''});tocar();pinta()};
 A.semHitoDel=ds=>{SW.W.hitos.splice(+ds.i,1);tocar();pinta()};
@@ -7815,9 +7850,19 @@ A.semIA=async()=>{const o=findO(SW.o),W=SW.W,b=document.querySelector('[data-act
 A.semCerrar=()=>{const o=findO(SW.o),W=SW.W,F=faltaPara(o,W);if(F.length){toast('Falta '+F.join(', '));return}if(!W.resumen||!W.resumen.trim()){W.resumen=textoSimple(o,W);W.sinIA=true}
   W.tareas.forEach(t=>{const c=contradice(o,W,t);t.contra=c?{id:c.id,txt:(c.tipo+(c.txt?': '+c.txt:'')).slice(0,200),t:c.t,visto:Date.now()}:undefined});
   const R=resumenCierre(o,W),cs=W.tareas.filter(t=>t.contra);
-  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Semana N° ${K.semNum(o,W.desde)}</span><h2>Cerrar la semana</h2><div class="infobox"><b>Este cierre marca:</b><br>Terminadas: ${R.term.map(t=>esc(t.txt)).join('; ')||'ninguna'}<br>En curso: ${R.curso.map(t=>esc(t.txt)+' '+avCierre(t)+' %').join('; ')||'ninguna'}<br>Hitos: ${R.hit.map(h=>esc(h.txt)+(h.fecha?' · '+fmt(h.fecha):'')+(h.conf?' · confirmado':' · a confirmar')).join('; ')||'ninguno'}<br>Tareas sin vincular (no mueven el cronograma): ${R.sin.length}</div>${cs.length?`<div class="infobox">${cs.map(t=>`Atención: ${esc(t.ctN)} avisó «${esc(t.contra.txt)}» y nadie lo resolvió, y «${esc(t.txt)}» queda con causa Contratista.`).join('<br>')}<br><span class="muted small">No bloquea; queda registrado.</span></div>`:''}<p class="muted small">Con el cierre se arma el informe semanal, se actualiza el conforme a obra y la pestaña Avances, y a cada contratista le llega el resultado de sus tareas. Después solo Dirección puede reabrirla.</p><button class="btn gold full" data-act="semCerrarOk">Confirmar el cierre</button><button class="btn ghost full" data-act="close">Volver a corregir</button>`,'Cerrar la semana')};
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Semana N° ${K.semNum(o,W.desde)}</span><h2>Cerrar la semana</h2><div class="infobox"><b>Este cierre marca:</b><br>Terminadas: ${R.term.map(t=>esc(t.txt)).join('; ')||'ninguna'}<br>En curso: ${R.curso.map(t=>esc(t.txt)+' '+avCierre(t)+' %').join('; ')||'ninguna'}<br>Hitos: ${R.hit.map(h=>esc(h.txt)+(h.fecha?' · '+fmt(h.fecha):'')+(h.conf?' · confirmado':' · a confirmar')).join('; ')||'ninguno'}<br>Tareas sin vincular (no mueven el cronograma): ${R.sin.length}</div>${cs.length?`<div class="infobox">${cs.map(t=>`Atención: ${esc(t.ctN)} avisó «${esc(t.contra.txt)}» y nadie lo resolvió, y «${esc(t.txt)}» queda con causa Contratista.`).join('<br>')}<br><span class="muted small">No bloquea; queda registrado.</span></div>`:''}<p class="muted small">Con el cierre se arma el informe semanal, se actualiza el conforme a obra y la pestaña Avances. Las tarjetas se cierran solo en las tareas certificadas al 100 %. Si quedó mal, después se puede reabrir para corregir o eliminar.</p><button class="btn gold full" data-act="semCerrarOk">Confirmar el cierre</button><button class="btn ghost full" data-act="close">Volver a corregir</button>`,'Cerrar la semana')};
 A.semCerrarOk=async()=>{const o=findO(SW.o);closeSheet();if(await guardar('cerrada')){try{await infLoad(o,true)}catch(e){}try{avLoad(o,true)}catch(e){}toast('Semana cerrada: el informe, el conforme a obra y Avances ya la tomaron');draw();notify('direccion',o,`Semana de obra N° ${K.semNum(o,SW.desde)} cerrada en ${o.nombre}`,null)}};
-A.semReabrir=async()=>{if(!esDir())return;const o=findO(SW.o);if(!(await nxConfirm('¿Reabrir la semana? El informe de esa semana se saca hasta que se vuelva a cerrar. Queda en Registros.')))return;if(await guardar('pub',{reabrir:true})){try{await infLoad(o,true)}catch(e){}toast('Semana reabierta');draw()}};
+/* SEM-02 · 6: reabrir o eliminar deshace lo que el cierre generó (conforme, tarjetas, Avances, informe y PDF, calendario, respuestas) */
+function posteriores(o,W){const tids=new Set(W.tareas.map(t=>t.tid).filter(Boolean));return ((K.SEM[o.id]||{}).items||[]).filter(w=>w.est==='cerrada'&&w.desde>W.desde&&(w.tareas||[]).some(t=>tids.has(t.tid))).map(w=>w.n||K.semNum(o,w.desde))}
+async function trasDeshacer(o){try{await K.semLoad(o,true)}catch(e){}try{await infLoad(o,true)}catch(e){}try{avLoad(o,true)}catch(e){}}
+A.semReabrir=async()=>{const o=findO(SW.o),W=SW.W;if(!o||!W||!puedeDeshacer(o,W))return;const n=K.semNum(o,W.desde),pos=posteriores(o,W);
+  if(!(await nxConfirm(`Vas a reabrir la Semana N° ${n} para corregirla. Se deshace lo que cargó en el conforme a obra, Avances y tarjetas, y se anulan las respuestas de los contratistas. Queda todo lo cargado (plan, seguimiento, fotos y cierre) para corregir y volver a cerrar.${pos.length?' Atención: la Semana N° '+pos.join(', ')+' ya cerró después y tocó alguna de estas tareas: en esas manda la posterior.':''} Queda en el historial de cambios.`)))return;
+  if(await guardar('pub',{reabrir:true})){await trasDeshacer(o);abrir(o,SW.desde);toast('Semana reabierta: corregila y volvé a cerrarla');draw()}};
+A.semEliminar=async()=>{const o=findO(SW.o),W=SW.W;if(!o||!W||!puedeDeshacer(o,W))return;const n=K.semNum(o,W.desde),cerr=W.est==='cerrada',pos=cerr?posteriores(o,W):[];
+  const msg=cerr?`Vas a eliminar el informe de la Semana N° ${n}. Se deshace lo que cargó en el conforme a obra, Avances y tarjetas; se saca de Informes y el PDF deja de estar disponible; sus días dejan de sumar en el calendario y se anulan las respuestas de los contratistas. La semana se borra entera.${pos.length?' Atención: la Semana N° '+pos.join(', ')+' ya cerró después y tocó alguna de estas tareas: en esas manda la posterior.':''} Queda en el historial de cambios.`:`Vas a descartar el plan de la Semana N° ${n}. Se borra el plan y lo cargado en el seguimiento; a los contratistas les deja de aparecer. Queda en el historial de cambios.`;
+  if(!(await nxConfirm(msg)))return;const cr=K.credSem(o);if(!cr||!cr.codigo){toast('Para eliminar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  try{const r=await codApi({op:'sem_del',obra:o.id,cred:cr,id:W.id,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''});if(!r||!r.ok){toast((r&&(r.msg||r.error))||'No se pudo eliminar');return}}catch(e){toast('No se pudo eliminar: revisá la conexión.');return}
+  try{localStorage.removeItem('nexo2_sem_borr_'+SW.o+'_'+SW.desde)}catch(e){}clearTimeout(SW.t);SW.dirty=false;await trasDeshacer(o);abrir(o,SW.desde);toast(cerr?'Informe eliminado: se deshizo todo lo que había cargado':'Plan descartado');draw()};
 A.semPdf=()=>{const o=findO(SW.o);if(window.semPdf)window.semPdf(o,SW.W);else toast('No se pudo armar el PDF')};
 
 /* borrador local al volver a entrar */
@@ -7962,6 +8007,19 @@ try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDat
   r.desempeno_ultimas_12_semanas_todas_las_obras={contratistas:R.cts.filter(c=>nom.has(c.nombre)).map(c=>({contratista:c.nombre,tareas:c.tar,porcentaje_cumplidas:c.pct,parciales:c.par,no_cumplidas:c.no,incumplimientos_a_su_cargo:c.cargo,por_causas_ajenas:c.ajeno,sin_definir:c.disc})),jefaturas:R.jefes.filter(j=>j.obras.includes(o.nombre)).map(j=>({jefatura:j.nombre,semanas_cerradas:j.sem,tareas:j.tar,porcentaje_cumplidas:j.pct,incumplimientos_a_cargo_de_la_jefatura:j.cargo,sin_definir:j.disc}))}}}catch(e){}return r}}catch(e){}
 setInterval(()=>{if(esDir()&&!document.hidden)cargar()},90000);
 }catch(e){console.error('nx-semana-dir',e)}})();
+</script>
+<script id="nx-sem02">
+/* SEM-02 · tarjetas que siguen al informe, lluvia de la obra como dato general */
+(function(){try{const K=window.semK;if(!K)return;
+try{const st=document.createElement('style');st.id='nx-legible';st.textContent='/* SEM-02 · 7 · legibilidad: todo texto con contraste AA contra su fondo real, en claro y en oscuro.\n   El dorado queda para botones, bordes, íconos y acentos; el texto de lectura va oscuro en claro y claro en oscuro. */\nhtml:root[data-tema="claro"]{--gold:#75552A;--gold-soft:rgba(117,85,42,.12);--muted:#4f535b;--verde:#156a38;--naranja:#9a4705;--rojo:#b0281f;--azul:#21539f;--rosa:#5a3db0}\nhtml:root:not([data-tema="claro"]){--muted:#aaa7a0;--rojo:#ef6a5f;--gold:#c29b63}\nhtml:root[data-tema="claro"] .b3-bt .r{color:#5f4420}\n/* hojas y recuadros con vidrio: fondo casi sólido detrás del texto */\nhtml:root[data-tema="claro"] .sheet{background:linear-gradient(158deg,rgba(255,255,255,.985),rgba(245,246,249,.975))!important}\nhtml:root:not([data-tema="claro"]) .sheet{background:linear-gradient(158deg,rgba(31,32,36,.985),rgba(20,21,24,.975))!important}\nhtml:root[data-tema="claro"] .sheet .sec.boxed,html:root[data-tema="claro"] .sheet .card{background:#f4f5f8!important}\nhtml:root[data-tema="claro"] .infobox{color:#17181C;border-color:rgba(117,85,42,.5);background:rgba(117,85,42,.07)}\nhtml:root[data-tema="claro"] .infobox b{color:#5f4420}\nhtml:root:not([data-tema="claro"]) .infobox{color:#efe3cb}\nhtml:root[data-tema="claro"] .card,html:root[data-tema="claro"] .kpi,html:root[data-tema="claro"] .ucard,html:root[data-tema="claro"] .entry,html:root[data-tema="claro"] .situ,html:root[data-tema="claro"] .aviso,html:root[data-tema="claro"] .nov,html:root[data-tema="claro"] .rcard,html:root[data-tema="claro"] .b3-bar{--gl:rgba(255,255,255,.9)}\nhtml body .nxi{color:var(--gold)!important}html body .nxv{color:var(--muted)!important;opacity:1!important}\nhtml body .iafab span{color:#1d1505!important;text-shadow:none!important}\nhtml:root[data-tema="claro"] .btn.ghost[style*="c0392b"],html:root[data-tema="claro"] [style*="color:#c0392b"]{color:#a3241b!important}\nhtml:root:not([data-tema="claro"]) .btn.ghost[style*="c0392b"],html:root:not([data-tema="claro"]) [style*="color:#c0392b"]{color:#f0776d!important}\nhtml:root[data-tema="claro"] .t-naranja{color:#9a4705!important}html:root[data-tema="claro"] .t-verde{color:#156a38!important}html:root[data-tema="claro"] .t-rojo{color:#b0281f!important}\nhtml:root[data-tema="claro"] .chip.gold,html:root[data-tema="claro"] .kgo{color:#5f4420}\n';document.head.appendChild(st)}catch(e){}
+/* la tarjeta abierta muestra el % que certificó el último informe de su tarea */
+try{const f=sheetCard;sheetCard=window.sheetCard=function(id){const r=f.apply(this,arguments);try{const c=findC(id),t=c&&c.task,o=c&&c.obra,h=document.querySelector('#layer .sheet h2');if(t&&o&&h&&!document.getElementById('sem-cardav')){const u=K.ultInf(o,t);if(u&&u.av<100){const s=document.createElement('p');s.id='sem-cardav';s.className='small';s.style.cssText='margin:2px 0 6px;font-weight:600';s.textContent='Avance según informe semana N° '+u.n+': '+u.av+' %. La tarjeta se cierra sola cuando el informe certifique la tarea al 100 %.';h.after(s)}}}catch(e){}return r}}catch(e){}
+/* Avances: días de lluvia acumulados de la obra */
+try{const f=tabAvances;tabAvances=window.tabAvances=function(o){let h=f.apply(this,arguments);try{if(o&&(o.sem1||(o.semAc&&o.semAc.n))){const n=K.lluviaObra(o);h=h.replace('</p>',' · '+n+' '+(n===1?'día':'días')+' de lluvia en la obra</p>')}}catch(e){}return h}}catch(e){}
+/* NEXO IA */
+try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object'&&o&&(o.sem1||(o.semAc&&o.semAc.n))){const c=K.calendarioEn(o,lunesDe(TODAY),null);r.calendario_de_obra={dias_de_lluvia_acumulados:K.lluviaObra(o),dias_laborables_acumulados_al_viernes:c.lab,feriados_acumulados:c.fer,semana_numero:K.semNum(o,TODAY)};
+  const con=(o.tasks||[]).map(t=>({t,c:window.semContraInf&&window.semContraInf(o,t)})).filter(x=>x.c);if(con.length)r.contradicciones_conforme_vs_informe=con.map(x=>({tarea:x.t.name,conforme:'100 % cargado a mano',ultimo_informe:'Semana N° '+x.c.n+': '+x.c.av+' %'}))}}catch(e){}return r}}catch(e){}
+}catch(e){console.error('nx-sem02',e)}})();
 </script>
 <script id="crono-fechas">
 /* línea de tiempo a mano: desde la ficha de cada tarea se elige con calendario cuándo empieza y cuándo termina.
