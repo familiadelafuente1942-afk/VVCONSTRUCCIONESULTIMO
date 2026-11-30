@@ -7,7 +7,9 @@
   /* cada página lleva <meta name="app-build"> con la fecha de publicación (scripts/app-version.py) */
   function propia(){var m=document.querySelector('meta[name="app-build"]');return m?m.getAttribute('content'):null}
   function traer(){return fetch(URLP+(URLP.indexOf('?')>-1?'&':'?')+'_v='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null}).then(function(t){var m=t&&/<meta name="app-build" content="([^"]*)"/.exec(t);return m?m[1]:null}).catch(function(){return null})}
-  function ocupado(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+  /* en la compu el cursor queda apoyado en el último campo: solo cuenta como «escribiendo» si se tocó una tecla hace menos de 25 s (apps que lo piden con window.__updQuieto) */
+  var ult=Date.now();['keydown','input','pointerdown'].forEach(function(ev){document.addEventListener(ev,function(){ult=Date.now()},true)});
+  function ocupado(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){if(!window.__updQuieto||Date.now()-ult<25000)return true;try{a.blur()}catch(e){}}
     var ly=document.getElementById('layer');if(ly&&ly.innerHTML.replace(/\s+/g,''))return true; /* hay una ventana abierta (ej. cargando una obra o eligiendo una foto) */
     if(window._rec||window._grec||window._gbusy||window._gman||window._vinfb||window._vupl>0||window._kup&&Object.keys(window._kup).some(function(k){return window._kup[k]>0}))return true;
     if(document.querySelector('#kpdfov,#mopov,#vidov,div[style*="2147483600"],#gpan:not([hidden]),#gsoloov:not([hidden])'))return true;
