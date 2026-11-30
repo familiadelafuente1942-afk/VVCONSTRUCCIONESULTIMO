@@ -106,12 +106,20 @@ export function vistaHoja(doc, n) {
   return jpg(page, mupdf.Matrix.scale(s, s));
 }
 
-// ¿La hoja es un render (imagen a página completa) y no un plano? Se mide en una miniatura: poco blanco y mucho color.
-export function esRender(doc, n) {
+// ¿Qué es la hoja? Se mide en una miniatura: render (poco blanco y mucho color), tapa (casi toda blanca) o plano.
+export function tipoHoja(doc, n) {
   const page = doc.loadPage(n); const b = page.getBounds(); const k = 96 / Math.max(1, b[2] - b[0]);
   const pm = page.toPixmap(mupdf.Matrix.scale(k, k), mupdf.ColorSpace.DeviceRGB, false); const px = pm.getPixels(), c = pm.getNumberOfComponents(), N = pm.getWidth() * pm.getHeight();
   let bl = 0, co = 0; for (let j = 0; j < px.length; j += c) { const r = px[j], g = px[j + 1], u = px[j + 2]; if (r > 235 && g > 235 && u > 235) bl++; if (Math.max(r, g, u) - Math.min(r, g, u) > 24) co++; }
   pm.destroy && pm.destroy(); const blanco = bl / N, color = co / N;
-  return blanco < 0.33 && (color >= 0.1 || blanco < 0.1);
+  if (blanco < 0.33 && (color >= 0.1 || blanco < 0.1)) return "render";
+  return blanco > 0.95 ? "tapa" : "plano";
+}
+export function esRender(doc, n) { return tipoHoja(doc, n) === "render"; }
+// título de la lámina según el rótulo (ej. «ARQUITECTURA - PB»)
+export function tituloHoja(doc, n) {
+  try { const J = JSON.parse(doc.loadPage(n).toStructuredText().asJSON()); const L = []; for (const b of J.blocks || []) for (const l of b.lines || []) { const t = String(l.text || "").replace(/\s+/g, " ").trim(); if (t) L.push(t); }
+    const t = L.find((x) => /^(ARQUITECTURA|ESTRUCTURA|INSTALACI|PLANTA|CORTE|VISTA|FOT FOS$|DETALLE|MAMPOSTER|CARPINTER|SOLADO|CIELORRASO)/i.test(x) && x.length < 60); const e = L.find((x) => /^1:\d{2,3}$/.test(x));
+    return t ? t + (e ? " · " + e : "") : ""; } catch (e) { return ""; }
 }
 export function renderJpg(doc, n, ancho = 1600) { const page = doc.loadPage(n); const b = page.getBounds(); const k = Math.min(2, ancho / Math.max(1, b[2] - b[0])); return jpg(page, mupdf.Matrix.scale(k, k)); }

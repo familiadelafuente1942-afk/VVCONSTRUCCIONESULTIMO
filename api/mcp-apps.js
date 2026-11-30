@@ -356,7 +356,14 @@ function personalApp(me) {
 }
 /* ---------------- COTIZADOR BELFAST (Casa Pits) ---------------- */
 const nfm = (v) => Math.round(Number(v) || 0).toLocaleString("es-AR");
-async function docCotiz() {
+async function obrasCotiz() { const v = await leer("belfast_cotiz_idx"); return ((v && v.data && v.data.obras) || []).filter((o) => o && o.id); }
+async function docCotiz(obra) {
+  const q = String(obra || "").toLowerCase().trim();
+  if (q && !/pit/.test(q)) { // otra obra del cotizador (ej. Pantano)
+    const o = (await obrasCotiz()).find((x) => String(x.nombre || "").toLowerCase().includes(q)); if (!o) throw new Error("No hay una obra con ese nombre en el cotizador");
+    const w = await leer("belfast_cotiz_" + o.id); const T = w && w.data; if (!T || !Array.isArray(T.items)) throw new Error("Esa obra todavía no tiene presupuesto en la nube");
+    T.__nube = true; T.nombre = T.nombre || o.nombre; T.__otra = true; return T;
+  }
   const v = await leer("belfast_cotiz_pits"); let S = v && v.data; if (S) S.__nube = true;
   if (!S || !Array.isArray(S.items)) { // sin nube: lo que trae la app publicada
     const h = await (await fetch("https://nexoentorno.vercel.app/belfast-cotizador.html")).text(); const m = h.match(/const DATA=(\{.*?\});const REND=/s);
@@ -379,22 +386,23 @@ async function obsCotiz() {
 }
 const COTIZADOR = {
   tools: [
-    { name: "resumen", description: "Cotización de Casa Pits (Lote 122, Bº La Providencia) en el Cotizador Belfast: obra gruesa con instalaciones, durlock y pintura (materiales parciales); precio total, costo directo, materiales, mano de obra, $ y U$s por m², y total por rubro.", inputSchema: { type: "object", properties: {} } },
-    { name: "items", description: "Ítems del presupuesto del cotizador (cantidad, unidad, precio de material y mano de obra, total, fuente y nota). Se puede filtrar por rubro o por texto.", inputSchema: { type: "object", properties: { texto: { type: "string", description: "Rubro o palabra (ej. hormigón, mampostería, 07 Pisos)" } } } },
-    { name: "check_interno", description: "Lo que no cierra o falta en la documentación de Casa Pits según el check que se hizo al cotizar (Claude + ChatGPT).", inputSchema: { type: "object", properties: {} } },
+    { name: "resumen", description: "Cotización de Casa Pits (Lote 122, Bº La Providencia) en el Cotizador Belfast: obra gruesa con instalaciones, durlock y pintura (materiales parciales); precio total, costo directo, materiales, mano de obra, $ y U$s por m², y total por rubro. Con «obra» da lo mismo de otra obra del cotizador (ej. Pantano), con su ficha y superficies, y lista las obras cargadas.", inputSchema: { type: "object", properties: { obra: { type: "string", description: "Nombre de la obra (ej. Pantano). Sin nombre: Casa Pits." } } } },
+    { name: "items", description: "Ítems del presupuesto del cotizador (cantidad, unidad, precio de material y mano de obra, total, fuente y nota). Se puede filtrar por rubro o por texto.", inputSchema: { type: "object", properties: { texto: { type: "string", description: "Rubro o palabra (ej. hormigón, mampostería, 07 Pisos)" }, obra: { type: "string", description: "Nombre de la obra (ej. Pantano). Sin nombre: Casa Pits." } } } },
+    { name: "check_interno", description: "Lo que no cierra o falta en la documentación de Casa Pits según el check que se hizo al cotizar (Claude + ChatGPT). Con «obra» da las observaciones de otra obra (ej. Pantano).", inputSchema: { type: "object", properties: { obra: { type: "string", description: "Nombre de la obra (ej. Pantano). Sin nombre: Casa Pits." } } } },
     { name: "cad_check", description: "Revisión de planos de Casa Pits en CAD Check: planos, observaciones, documentación que falta, cómputo y la comparación con el check interno.", inputSchema: { type: "object", properties: {} } },
   ],
   async run(n, a) {
-    if (n === "check_interno") return JSON.stringify({ observaciones: await obsCotiz() });
+    if (n === "check_interno") { if (a && a.obra && !/pit/i.test(a.obra)) { const T = await docCotiz(a.obra); const D = T.det || {}; return JSON.stringify({ obra: T.nombre, etapa: D.etapa || "", observaciones: (D.obs || []).map((x) => ({ nivel: x[0], titulo: x[1], detalle: x[2] })), como_se_calculo: D.calc || "" }); } return JSON.stringify({ observaciones: await obsCotiz() }); }
     if (n === "cad_check") {
       const txt = await correrNexo("revision_planos", { obra: "Casa pit" });
       const idx = (await leer("cad_idx")) || { items: [] }; const P = (idx.items || []).find((x) => /pit/i.test(x.nombre || "")); const v = P ? await leer("cad_" + P.id) : null;
       return JSON.stringify({ revision: txt, planos_cargados: v ? (v.docs || []).length : 0, comparacion_con_check_interno: v && v.ext ? { resumen: v.ext.resumen, internos: v.ext.internos, cantidades: v.ext.computo } : "Todavía no se compararon los dos checks" });
     }
-    const S = await docCotiz(); const sup = Number(S.sup) || 1, tc = Number(S.tc) || 1;
+    const S = await docCotiz(a && a.obra); const sup = Number(S.sup) || 1, tc = Number(S.tc) || 1;
     if (n === "resumen") {
       const op = (k) => { const C = calcCotiz(S, k); return { precio_total: "$ " + nfm(C.tot), por_m2: "$ " + nfm(C.tot / sup) + " · U$s " + nfm(C.tot / sup / tc), en_dolares: "U$s " + nfm(C.tot / tc), costo_directo: "$ " + nfm(C.dir), materiales: "$ " + nfm(C.mat), mano_de_obra: "$ " + nfm(C.mo), iva: S.ivaOn ? "incluido" : "sin IVA", rubros: Object.entries(C.R).map(([r, x]) => ({ rubro: r, total: "$ " + nfm(x.mat + x.mo) })) }; };
-      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), porcentajes: S.pct, iva_incluido: !!S.ivaOn, guardado_en_nube: !!S.__nube, alcance: "Obra gruesa, instalaciones eléctrica, sanitaria y de gas, durlock y pintura, con materiales", cotizacion: op("B") });
+      const D = S.det || {}; const extra = S.__otra ? { etapa: D.etapa || "", plantas: D.plantas || "", superficies_del_legajo: ((D.sup || {}).filas || []).map((f) => f.join(" · ")), ficha: (D.ficha || []).map((f) => f[0] + ": " + f[1]), nota: "Cantidades y precios estimados por m² con el modelo de Casa Pits" } : {}; const obras = ["Casa Pits", ...(await obrasCotiz()).filter((o) => o.id !== "pits").map((o) => o.nombre)];
+      return JSON.stringify({ obra: S.nombre, obras_en_el_cotizador: obras, ...extra, ubicacion: S.ubic, estudio: S.__otra ? (S.estudio || "") : "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), porcentajes: S.pct, iva_incluido: !!S.ivaOn, guardado_en_nube: !!S.__nube, alcance: "Obra gruesa, instalaciones eléctrica, sanitaria y de gas, durlock y pintura, con materiales", cotizacion: op("B") });
     }
     if (n === "items") {
       const q = String(a.texto || "").toLowerCase(); const C = calcCotiz(S, "B");

@@ -4,7 +4,7 @@
 //   cad_<pid>               { nombre, obra, docs:[{id,n,u,disc,kb,t}], an:{t,modelo,docs,r}, prev:[…] }
 import crypto from "crypto";
 import { esDir } from "./nexo2.js";
-import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja, esRender, renderJpg } from "./_cadmotor.js";
+import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja, esRender, renderJpg, tipoHoja, tituloHoja } from "./_cadmotor.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const PUB = URL_BASE + "/storage/v1/object/public/nexo2-fotos/";
@@ -332,27 +332,35 @@ export default async function handler(req, res) {
     if (b.op === "cad_del") {
       // borra todo el proyecto de CAD Check: planos, revisiones, recortes y evidencias
       for (let i = 0; i < v.docs.length; i += 8) await Promise.all(v.docs.slice(i, i + 8).map((d) => borrarPlano(pid, d)));
-      await borrarArchivos((v.renders || []).map((x) => x.u)); await borrarFila(K);
+      await borrarArchivos([...(v.renders || []), ...(v.planos || [])].map((x) => x.u)); await borrarFila(K);
       const idx2 = (await leer("cad_idx")) || { items: [] }; await escribir("cad_idx", { items: (idx2.items || []).filter((x) => x.id !== pid) });
       res.status(200).json({ ok: true }); return;
     }
     if (b.op === "cad_render_pdf") {
-      // saca los renders que vienen adentro de un PDF (presentación con planos + renders): cada hoja que es imagen queda como render
+      // mira cada hoja del PDF: las que son renders quedan como renders de la obra y las láminas como imágenes de planos (para verlas sin abrir el PDF)
       const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
       const t0 = Date.now(); const doc = await pdfDe(d.u); const N = Math.min(120, paginas(doc));
-      let pags = Array.isArray(d.rp) ? d.rp : null; if (!pags) { pags = []; for (let i = 0; i < N; i++) { try { if (esRender(doc, i)) pags.push(i); } catch (e) {} } }
-      const ya = new Set((v.renders || []).filter((x) => x.pdf === d.id).map((x) => x.pag)); const cupo = 120 - (v.renders || []).length; const nuevos = [];
-      const base = S(d.n, 120).replace(/\.pdf$/i, "");
+      let pags = Array.isArray(d.rp) ? d.rp : null, lams = Array.isArray(d.lp) ? d.lp : null;
+      if (!pags || !lams) { pags = []; lams = []; for (let i = 0; i < N; i++) { try { const t = tipoHoja(doc, i); if (t === "render") pags.push(i); else if (t === "plano" && lams.length < 40) lams.push(i); } catch (e) {} } }
+      const yaR = new Set((v.renders || []).filter((x) => x.pdf === d.id).map((x) => x.pag)), yaL = new Set((v.planos || []).filter((x) => x.pdf === d.id).map((x) => x.pag));
+      const nuevos = [], nuevosL = []; const base = S(d.n, 120).replace(/\.pdf$/i, ""); const hayT = () => Date.now() - t0 < 35000;
       for (const pg of pags) {
-        if (ya.has(pg)) continue; if (nuevos.length >= cupo || Date.now() - t0 > 35000) break;
+        if (yaR.has(pg)) continue; if ((v.renders || []).length + nuevos.length >= 120 || !hayT()) break;
         const j = renderJpg(doc, pg, 1600); const u = await subirJpg(`cad/${pid}/r/${d.id}-${pg}.jpg`, j.buf);
         nuevos.push({ id: "r" + d.id.slice(-5) + "p" + pg, n: `${base} · hoja ${pg + 1}`, u, pdf: d.id, pag: pg, t: Date.now() });
       }
-      const vr = (await leer(K)) || v; vr.renders = Array.isArray(vr.renders) ? vr.renders : []; const d2 = (vr.docs || []).find((x) => x.id === d.id);
+      for (const pg of lams) {
+        if (yaL.has(pg)) continue; if ((v.planos || []).length + nuevosL.length >= 80 || !hayT()) break;
+        const j = renderJpg(doc, pg, 2400); const u = await subirJpg(`cad/${pid}/r/${d.id}-l${pg}.jpg`, j.buf);
+        nuevosL.push({ id: "l" + d.id.slice(-5) + "p" + pg, n: tituloHoja(doc, pg) || `${base} · hoja ${pg + 1}`, u, pdf: d.id, pag: pg });
+      }
+      const vr = (await leer(K)) || v; vr.renders = Array.isArray(vr.renders) ? vr.renders : []; vr.planos = Array.isArray(vr.planos) ? vr.planos : []; const d2 = (vr.docs || []).find((x) => x.id === d.id);
       for (const r of nuevos) if (!vr.renders.some((x) => x.pdf === r.pdf && x.pag === r.pag)) vr.renders.push(r);
-      const hechos = vr.renders.filter((x) => x.pdf === d.id).length; const falta = pags.length - hechos; const sigue = falta > 0 && vr.renders.length < 120 && nuevos.length > 0;
-      if (d2) { d2.rp = pags; if (!sigue) d2.rok = 1; } await escribir(K, vr);
-      res.status(200).json({ ok: true, p: await conRev(pid, vr), sigue, hechos, total: pags.length }); return;
+      for (const r of nuevosL) if (!vr.planos.some((x) => x.pdf === r.pdf && x.pag === r.pag)) vr.planos.push(r);
+      const hR = vr.renders.filter((x) => x.pdf === d.id).length, hL = vr.planos.filter((x) => x.pdf === d.id).length;
+      const sigue = (hR < pags.length || hL < lams.length) && nuevos.length + nuevosL.length > 0;
+      if (d2) { d2.rp = pags; d2.lp = lams; if (!sigue) { d2.rok = 1; d2.rok2 = 1; } } await escribir(K, vr);
+      res.status(200).json({ ok: true, p: await conRev(pid, vr), sigue, hechos: hR, total: pags.length }); return;
     }
     if (b.op === "cad_render_add") {
       // render subido desde el aparato (ya está en el almacenamiento)
