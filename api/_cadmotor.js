@@ -105,3 +105,13 @@ export function vistaHoja(doc, n) {
   const page = doc.loadPage(n); const b = page.getBounds(); const s = OV / Math.max(b[2] - b[0], b[3] - b[1]);
   return jpg(page, mupdf.Matrix.scale(s, s));
 }
+
+// ¿La hoja es un render (imagen a página completa) y no un plano? Se mide en una miniatura: poco blanco y mucho color.
+export function esRender(doc, n) {
+  const page = doc.loadPage(n); const b = page.getBounds(); const k = 96 / Math.max(1, b[2] - b[0]);
+  const pm = page.toPixmap(mupdf.Matrix.scale(k, k), mupdf.ColorSpace.DeviceRGB, false); const px = pm.getPixels(), c = pm.getNumberOfComponents(), N = pm.getWidth() * pm.getHeight();
+  let bl = 0, co = 0; for (let j = 0; j < px.length; j += c) { const r = px[j], g = px[j + 1], u = px[j + 2]; if (r > 235 && g > 235 && u > 235) bl++; if (Math.max(r, g, u) - Math.min(r, g, u) > 24) co++; }
+  pm.destroy && pm.destroy(); const blanco = bl / N, color = co / N;
+  return blanco < 0.33 && (color >= 0.1 || blanco < 0.1);
+}
+export function renderJpg(doc, n, ancho = 1600) { const page = doc.loadPage(n); const b = page.getBounds(); const k = Math.min(2, ancho / Math.max(1, b[2] - b[0])); return jpg(page, mupdf.Matrix.scale(k, k)); }

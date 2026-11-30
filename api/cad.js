@@ -4,7 +4,7 @@
 //   cad_<pid>               { nombre, obra, docs:[{id,n,u,disc,kb,t}], an:{t,modelo,docs,r}, prev:[…] }
 import crypto from "crypto";
 import { esDir } from "./nexo2.js";
-import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja } from "./_cadmotor.js";
+import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja, esRender, renderJpg } from "./_cadmotor.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const PUB = URL_BASE + "/storage/v1/object/public/nexo2-fotos/";
@@ -336,6 +336,24 @@ export default async function handler(req, res) {
       const idx2 = (await leer("cad_idx")) || { items: [] }; await escribir("cad_idx", { items: (idx2.items || []).filter((x) => x.id !== pid) });
       res.status(200).json({ ok: true }); return;
     }
+    if (b.op === "cad_render_pdf") {
+      // saca los renders que vienen adentro de un PDF (presentación con planos + renders): cada hoja que es imagen queda como render
+      const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
+      const t0 = Date.now(); const doc = await pdfDe(d.u); const N = Math.min(120, paginas(doc));
+      let pags = Array.isArray(d.rp) ? d.rp : null; if (!pags) { pags = []; for (let i = 0; i < N; i++) { try { if (esRender(doc, i)) pags.push(i); } catch (e) {} } }
+      const ya = new Set((v.renders || []).filter((x) => x.pdf === d.id).map((x) => x.pag)); const cupo = 120 - (v.renders || []).length; const nuevos = [];
+      const base = S(d.n, 120).replace(/\.pdf$/i, "");
+      for (const pg of pags) {
+        if (ya.has(pg)) continue; if (nuevos.length >= cupo || Date.now() - t0 > 35000) break;
+        const j = renderJpg(doc, pg, 1600); const u = await subirJpg(`cad/${pid}/r/${d.id}-${pg}.jpg`, j.buf);
+        nuevos.push({ id: "r" + d.id.slice(-5) + "p" + pg, n: `${base} · hoja ${pg + 1}`, u, pdf: d.id, pag: pg, t: Date.now() });
+      }
+      const vr = (await leer(K)) || v; vr.renders = Array.isArray(vr.renders) ? vr.renders : []; const d2 = (vr.docs || []).find((x) => x.id === d.id);
+      for (const r of nuevos) if (!vr.renders.some((x) => x.pdf === r.pdf && x.pag === r.pag)) vr.renders.push(r);
+      const hechos = vr.renders.filter((x) => x.pdf === d.id).length; const falta = pags.length - hechos; const sigue = falta > 0 && vr.renders.length < 120 && nuevos.length > 0;
+      if (d2) { d2.rp = pags; if (!sigue) d2.rok = 1; } await escribir(K, vr);
+      res.status(200).json({ ok: true, p: await conRev(pid, vr), sigue, hechos, total: pags.length }); return;
+    }
     if (b.op === "cad_render_add") {
       // render subido desde el aparato (ya está en el almacenamiento)
       const u = String(b.u || ""); if (!u.startsWith(PUB)) { res.status(400).json({ error: "Imagen inválida" }); return; }
@@ -453,7 +471,9 @@ export default async function handler(req, res) {
         const doc = await pdfDe(d.u); const n = Math.min(40, paginas(doc));
         let pr = await leer(KP); if (!pr || pr.u !== d.u) { pr = { u: d.u, n, hojas: {} }; await escribir(KP, pr); }
         let r = await leer(KR); if (!r || r.u !== d.u || r.motor !== 2) { r = { t: Date.now(), u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] }; await escribir(KR, r); }
-        res.status(200).json({ ok: true, hojas: n, total: paginas(doc) }); return;
+        // hojas que son renders (no planos): el cotizador las saltea en la revisión
+        let saltar = Array.isArray(d.rp) ? d.rp : null; if (!saltar && b.renders) { saltar = []; for (let i = 0; i < n; i++) { try { if (esRender(doc, i)) saltar.push(i); } catch (e) {} } }
+        res.status(200).json({ ok: true, hojas: n, total: paginas(doc), saltar: saltar || [] }); return;
       }
       const hn = Math.max(0, Math.min(39, Math.round(Number(b.hoja) || 0)));
       const doc = await pdfDe(d.u); const pr = (await leer(KP)) || { u: d.u, hojas: {} };
