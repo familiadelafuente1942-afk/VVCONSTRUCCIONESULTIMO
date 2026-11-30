@@ -5229,7 +5229,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261130-193634';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261130-194207';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7819,7 +7819,7 @@ A.semCerrar=()=>{const o=findO(SW.o),W=SW.W,F=faltaPara(o,W);if(F.length){toast(
   openSheet(`<span class="eyebrow">${esc(o.nombre)} · Semana N° ${K.semNum(o,W.desde)}</span><h2>Cerrar la semana</h2><div class="infobox"><b>Este cierre marca:</b><br>Terminadas: ${R.term.map(t=>esc(t.txt)).join('; ')||'ninguna'}<br>En curso: ${R.curso.map(t=>esc(t.txt)+' '+avCierre(t)+' %').join('; ')||'ninguna'}<br>Hitos: ${R.hit.map(h=>esc(h.txt)+(h.fecha?' · '+fmt(h.fecha):'')+(h.conf?' · confirmado':' · a confirmar')).join('; ')||'ninguno'}<br>Tareas sin vincular (no mueven el cronograma): ${R.sin.length}</div>${cs.length?`<div class="infobox">${cs.map(t=>`Atención: ${esc(t.ctN)} avisó «${esc(t.contra.txt)}» y nadie lo resolvió, y «${esc(t.txt)}» queda con causa Contratista.`).join('<br>')}<br><span class="muted small">No bloquea; queda registrado.</span></div>`:''}<p class="muted small">Con el cierre se arma el informe semanal, se actualiza el conforme a obra y la pestaña Avances, y a cada contratista le llega el resultado de sus tareas. Después solo Dirección puede reabrirla.</p><button class="btn gold full" data-act="semCerrarOk">Confirmar el cierre</button><button class="btn ghost full" data-act="close">Volver a corregir</button>`,'Cerrar la semana')};
 A.semCerrarOk=async()=>{const o=findO(SW.o);closeSheet();if(await guardar('cerrada')){try{await infLoad(o,true)}catch(e){}try{avLoad(o,true)}catch(e){}toast('Semana cerrada: el informe, el conforme a obra y Avances ya la tomaron');draw();notify('direccion',o,`Semana de obra N° ${K.semNum(o,SW.desde)} cerrada en ${o.nombre}`,null)}};
 A.semReabrir=async()=>{if(!esDir())return;const o=findO(SW.o);if(!(await nxConfirm('¿Reabrir la semana? El informe de esa semana se saca hasta que se vuelva a cerrar. Queda en Registros.')))return;if(await guardar('pub',{reabrir:true})){try{await infLoad(o,true)}catch(e){}toast('Semana reabierta');draw()}};
-A.semPdf=()=>{const o=findO(SW.o);if(window.semPdf)window.semPdf(o,SW.W);else toast('El PDF con el formato nuevo llega en el paso siguiente')};
+A.semPdf=()=>{const o=findO(SW.o);if(window.semPdf)window.semPdf(o,SW.W);else toast('No se pudo armar el PDF')};
 
 /* el sobrestante solo carga la Semana de obra: el resto de la Jefatura queda de lectura */
 try{const obraDe=(ds)=>findO((ds&&(ds.o||ds.id))||S.obra)||findO(S.obra);const libre=/^(sem|tab$|otab$|close$|scrim$|card$|ver|ir|obra$|tema|salir|menu|otro|nav|cron|g|pdf|inf(Modo)?$|verInforme)/;
@@ -7831,6 +7831,70 @@ window.semUI={SW,abrir,guardar,pinta,avisosDe,contradice,faltaPara,resumenCierre
 /* NEXO IA: la semana de obra */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{const L=((K.SEM[o.id]||{}).items||[]).slice(-6);if(r&&typeof r==='object')r.semana_de_obra=L.map(w=>({semana:K.semNum(o,w.desde),desde:iso(w.desde),estado:w.est,tareas:w.tareas.map(t=>({tarea:t.txt,contratista:t.ctN,objetivo:t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar a '+t.objPct+'%',resultado:t.res==='ok'?'cumplida':t.res==='par'?'parcial '+t.pct+'%':t.res==='no'?'no cumplida':'',causa:t.causa||'',dias_trabajados:Object.keys(t.dias||{}).length})),trabas:(w.avisos||[]).map(a=>({tipo:a.tipo,detalle:a.txt,contratista:a.ctN,resuelto:!!a.res})),dias_lluvia:K.lluviaDe(w),fotos:(w.fotos||[]).length,proximos_pasos:(w.pasos||[]).map(p=>p.txt)}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-semana-ui',e)}})();
+</script>
+<script id="nx-semana-pdf">
+/* SEM-01 · paso 3 · Informe semanal en PDF con el formato que usan los jefes (A4 vertical, siempre claro) */
+(function(){try{
+const K=window.semK;if(!K)return;
+if(!CFG_KEYS.includes('logoC'))CFG_KEYS.push('logoC');
+const carga=src=>new Promise((ok,ko)=>{if(document.querySelector('script[src="'+src+'"]')){ok();return}const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+/* imagen → JPEG; con recorte parejo (cover) si se pide una proporción */
+async function img(u,prop,max){try{const b=await (await fetch(u)).blob();const url=URL.createObjectURL(b);const r=await new Promise(ok=>{const i=new Image();i.onload=()=>{try{let sw=i.naturalWidth,sh=i.naturalHeight,sx=0,sy=0;if(prop){if(sw/sh>prop){const w=sh*prop;sx=(sw-w)/2;sw=w}else{const h=sw/prop;sy=(sh-h)/2;sh=h}}const k=Math.min(1,(max||900)/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(sw*k));c.height=Math.max(1,Math.round(sh*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,sx,sy,sw,sh,0,0,c.width,c.height);ok({d:c.toDataURL('image/jpeg',.82),w:c.width,h:c.height})}catch(e){ok(null)}};i.onerror=()=>ok(null);i.src=url});URL.revokeObjectURL(url);return r}catch(e){return null}}
+const logoDe=o=>o.logoC||'/belfast-logo-barracas.png';
+const MESL=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const finTxt=(o,W)=>{const s=String(W.finObra||'');const m=/(\d{1,2})\s+([a-záéíóú]+)\.?\s+(\d{4})/i.exec(s);if(m){const k=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'].indexOf(m[2].slice(0,3).toLowerCase());if(k>=0)return MESL[k]+' '+m[3]}try{const t=finObra(o);return MESL[new Date(t).getUTCMonth()]+' '+new Date(t).getUTCFullYear()}catch(e){return s||'-'}};
+const reprogTxt=W=>{const m=/^(\d{4})-(\d{2})$/.exec(W.reprog||'');return m?MESL[+m[2]-1]+' '+m[1]:(W.reprog||'-')};
+const grupos=L=>{const g=[];L.forEach(x=>{const s=(x.sec||'General').toUpperCase();let b=g.find(y=>y.sec===s);if(!b){b={sec:s,its:[]};g.push(b)}b.its.push(x.txt)});return g};
+async function semPdfBlob(o,W){await carga('/vendor/jspdf/jspdf.umd.min.js');const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=12,CW=PW-2*M;
+  const INK=[23,24,28],GR=[74,74,82],PILL=[74,75,82],LINE=[150,150,156];
+  const UI=window.semUI,av=UI.avCierre;
+  const ej=grupos(W.tareas.filter(t=>t.res&&t.res!=='no').map(t=>({sec:t.sec,txt:t.txt+(t.res==='par'&&t.pct!=null?' ('+t.pct+'%)':'')})));
+  const px=grupos((W.prox&&W.prox.length?W.prox:UI.proxAuto(o,W)));
+  const hEj=(W.hitos||[]).filter(h=>h.txt&&h.lado!=='px'),hPx=(W.hitos||[]).filter(h=>h.txt&&h.lado==='px');
+  const hitoTxt=h=>(h.txt.toUpperCase()+': '+(h.fecha?(()=>{const x=new Date(h.fecha);return String(x.getUTCDate()).padStart(2,'0')+' de '+MESL[x.getUTCMonth()]})():'')+' / '+(h.conf?'confirmado':'a confirmar'));
+  const cal=W.cal&&W.cal.lab?W.cal:K.calendarioEn(o,W.desde,W),E=W.enc||{},vie=new Date(E.fpres||W.desde+4*DAY);
+  const [lg,fotos]=await Promise.all([img(logoDe(o),0,700),Promise.all((W.fotos||[]).map(f=>img(f.u,4/3,700)))]);const F=fotos.filter(Boolean);
+  /* encabezado */
+  let y=M+4;d.setTextColor(...INK);d.setFont('helvetica','bold');d.setFontSize(11);d.text('INFORME SEMANAL',M,y);d.text('AVANCE DE OBRA',M,y+5);
+  d.setFontSize(24);const nom=d.splitTextToSize(String(o.nombre||'').toUpperCase(),CW-52).slice(0,2);d.text(nom,M,y+16);let yy=y+16+(nom.length-1)*9+7;
+  d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(...GR);d.text('Fecha de presentación: '+['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][vie.getUTCDay()]+' '+vie.getUTCDate()+' de '+MESL[vie.getUTCMonth()]+' de '+vie.getUTCFullYear(),M,yy);yy+=5.5;
+  const a='FASE '+(E.fase||'-')+' / '+String(E.etapa||'').toUpperCase()+' / ';d.setTextColor(...INK);d.text(a,M,yy);d.setFont('helvetica','bold');d.text(String(E.mes||'').toUpperCase(),M+d.getTextWidth(a),yy);
+  if(lg){const k=Math.min(46/lg.w,30/lg.h);d.addImage(lg.d,'JPEG',PW-M-lg.w*k,M,lg.w*k,lg.h*k)}
+  y=Math.max(yy,M+30)+9;
+  const caja=(x,yy,w,h,rot)=>{d.setDrawColor(...LINE);d.setLineWidth(.25);d.roundedRect(x,yy,w,h,3,3,'S');d.setFont('helvetica','bold');d.setFontSize(8.5);const tw=d.getTextWidth(rot)+8;d.setFillColor(...PILL);d.roundedRect(x+(w-tw)/2,yy-3.2,tw,6.4,3.2,3.2,'F');d.setTextColor(255,255,255);d.text(rot,x+w/2,yy+1.1,{align:'center'})};
+  /* contenido en viñetas con tamaño que se achica hasta entrar */
+  const lineas=(G,H,w,fs)=>{const L=[];G.forEach(g=>{L.push({t:g.sec,b:1});g.its.forEach(t=>{d.setFont('helvetica','normal');d.setFontSize(fs);d.splitTextToSize(t,w-5).forEach((ln,k)=>L.push({t:ln,v:k===0}))});L.push({sp:1})});H.forEach(h=>{d.setFont('helvetica','bold');d.setFontSize(fs);d.splitTextToSize(hitoTxt(h),w).forEach(ln=>L.push({t:ln,b:1}))});return L};
+  const alto=(L,fs)=>L.reduce((s,l)=>s+(l.sp?fs*.2:fs*.42),0);
+  const pinta=(L,x,yy,w,fs,hMax)=>{let cy=yy;for(const l of L){if(l.sp){cy+=fs*.2;continue}if(cy-yy>hMax-fs*.42){d.setFont('helvetica','normal');d.setFontSize(fs);d.text('…',x,cy+fs*.3);break}d.setTextColor(...INK);d.setFont('helvetica',l.b?'bold':'normal');d.setFontSize(fs);if(l.v)d.text('•',x,cy+fs*.3);d.text(l.t,x+(l.b?0:4),cy+fs*.3);cy+=fs*.42}};
+  const nF=F.length,filas=Math.ceil(nF/4),gap=3,cwF=(CW-8-3*gap)/4;
+  const hFranja=40,minFotos=nF?Math.min(filas*(cwF*.75+gap)+10,95):0,disp=PH-M-y-hFranja-10-(nF?minFotos+10:0);
+  const colW=(CW-6)/2;let fs=10.5,L1,L2;do{L1=lineas(ej,hEj,colW-10,fs);L2=lineas(px,hPx,colW-10,fs);if(Math.max(alto(L1,fs),alto(L2,fs))+12<=disp)break;fs-=.5}while(fs>7);
+  const hCaj=Math.min(disp,Math.max(38,Math.max(alto(L1,fs),alto(L2,fs))+12));
+  caja(M,y,colW,hCaj,'TAREAS EJECUTADAS');caja(M+colW+6,y,colW,hCaj,'PRÓXIMA SEMANA');pinta(L1,M+5,y+7,colW-10,fs,hCaj-10);pinta(L2,M+colW+11,y+7,colW-10,fs,hCaj-10);y+=hCaj+9;
+  /* franja de tres columnas */
+  const w3=(CW-8)/3;caja(M,y,w3,hFranja,'RESUMEN CALENDARIO');caja(M+w3+4,y,w3,hFranja,'FECHA FINAL DE OBRA');caja(M+2*(w3+4),y,w3,hFranja,'OBSERVACIONES');
+  const cl=[['Días trabajados',K.trabDe(o,W)],['Días laborables acumulados',cal.lab],['Feriados acumulados',cal.fer],['Días de lluvia',K.lluviaDe(W)],['Días de lluvia acumulados',cal.llu]];
+  cl.forEach(([k,v],i)=>{d.setFont('helvetica','normal');d.setFontSize(8.6);d.setTextColor(...INK);d.text(k+':',M+4,y+9.5+i*5.6);d.setFont('helvetica','bold');d.text(String(v),M+w3-4,y+9.5+i*5.6,{align:'right'})});
+  d.setFont('helvetica','bold');d.setFontSize(15);d.text(finTxt(o,W),M+w3+4+w3/2,y+19,{align:'center'});d.setFont('helvetica','normal');d.setFontSize(8.6);d.setTextColor(...GR);d.text('Fecha reprogramada: '+reprogTxt(W),M+w3+4+w3/2,y+28,{align:'center'});
+  {const x=M+2*(w3+4)+4;d.setTextColor(...INK);d.setFont('helvetica','bold');d.setFontSize(8.6);d.text('PRÓXIMOS PASOS:',x,y+9);let f2=8.4,LL;do{d.setFontSize(f2);LL=[];(W.pasos||[]).filter(p=>p.txt).forEach(p=>d.splitTextToSize(p.txt+(p.prio?' (prioritario)':''),w3-12).forEach((ln,k)=>LL.push([ln,k===0])));if(LL.length*f2*.42<=hFranja-14)break;f2-=.4}while(f2>6);
+    d.setFont('helvetica','normal');d.setFontSize(f2);LL.slice(0,Math.floor((hFranja-13)/(f2*.42))).forEach(([ln,v],i)=>{if(v)d.text('•',x,y+13.5+i*f2*.42);d.text(ln,x+3.5,y+13.5+i*f2*.42)})}
+  y+=hFranja+9;
+  /* registro visual: 4 por fila, recortadas parejas, que entren en la página */
+  if(nF){const hDisp=PH-M-y-6,hCel=Math.min(cwF*.75,(hDisp-6-(filas-1)*gap)/filas),wCel=hCel/.75,hBox=6+filas*hCel+(filas-1)*gap+4;caja(M,y,CW,hBox,'REGISTRO VISUAL');
+    const tot=4*wCel+3*gap,x0=M+(CW-tot)/2;F.forEach((f,i)=>{const c=i%4,r=Math.floor(i/4);d.addImage(f.d,'JPEG',x0+c*(wCel+gap),y+6+r*(hCel+gap),wCel,hCel)})}
+  return d.output('blob')}
+const nombre=(o,W)=>nombrePdf({tipo:'Informe semanal',num:K.semNum(o,W.desde),obra:o.nombre,fecha:W.desde+4*DAY+12*36e5});
+window.semPdfBlob=semPdfBlob;
+window.semPdf=async(o,W)=>{try{toast('Generando el PDF…');const b=await semPdfBlob(o,W);bajar(b,nombre(o,W))}catch(e){console.error(e);toast('No se pudo generar el PDF')}};
+/* los informes que salen de una Semana de obra bajan con este formato */
+try{const _p=pdfInforme;pdfInforme=window.pdfInforme=async function(id){const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===id);if(i&&i.sem){const o=i.obra;await K.semLoad(o);const W=((K.SEM[o.id]||{}).items||[]).find(w=>w.id===i.sem);if(W)return window.semPdf(o,W)}return _p.apply(this,arguments)}}catch(e){}
+/* logo de la constructora: se sube una vez y queda para todas sus obras; se cambia desde Dirección */
+try{const f=A.editarObra;A.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('sem-logo'))return r;
+  const b=document.createElement('div');b.className='sec boxed';b.id='sem-logo';b.innerHTML=`<span class="eyebrow">Logo de la constructora en el informe semanal</span><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img src="${esc(logoDe(o))}" alt="Logo" style="max-height:56px;max-width:160px;background:#fff;border-radius:8px;padding:4px"><label class="btn sm" style="cursor:pointer">Cambiar el logo (PNG o JPG)<input type="file" accept="image/png,image/jpeg" hidden data-chg="semLogo" data-o="${o.id}"></label></div><p class="muted small" style="margin:0">Queda para todas las obras de ${esc(o.constructora||'la constructora')}.</p>`;
+  const a=document.getElementById('sem-cfg');if(a)a.after(b);else sh.appendChild(b)}catch(e){}return r}}catch(e){}
+CHG.semLogo=async(v,el)=>{const o=findO(el.dataset.o);if(!o||!esDir())return;const f=el.files&&el.files[0];if(!f)return;try{toast('Subiendo el logo…');const dat=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.92))};i.onerror=ko;i.src=r.result};r.onerror=ko;r.readAsDataURL(f)});
+  const r=await codApi({op:'av_foto',obra:o.id,cred:{rol:'dir',codigo:dirAuthGet()},data:dat});if(!r.url)throw new Error(r.error||'logo');OBRAS.filter(x=>(x.constructora||'')===(o.constructora||'')).forEach(x=>{x.logoC=r.url});cfgGuardar();toast('Logo guardado para todas las obras de la constructora');closeSheet();A.editarObra({o:o.id})}catch(e){toast('No se pudo subir el logo')}};
+}catch(e){console.error('nx-semana-pdf',e)}})();
 </script>
 <script id="crono-fechas">
 /* línea de tiempo a mano: desde la ficha de cada tarea se elige con calendario cuándo empieza y cuándo termina.
