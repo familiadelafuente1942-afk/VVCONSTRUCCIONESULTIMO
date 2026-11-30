@@ -67,7 +67,7 @@
   ],
   "rewrites": [
     {
-      "source": "/mcp/:app(barracas|finanzas|seguimiento|contratistas|u)/:k",
+      "source": "/mcp/:app(barracas|finanzas|seguimiento|contratistas|cotizador|u)/:k",
       "destination": "/api/mcp-apps?app=:app&k=:k"
     },
     {

@@ -4,6 +4,7 @@
 //   /mcp/finanzas/<clave>      Finanzas cliente (V+V): certificados, cobros, gastos y resultado
 //   /mcp/seguimiento/<clave>   Seguimiento V+V (Sebastián y Nicolás): obras, registros, tareas, agenda, personal, gastos
 //   /mcp/contratistas/<clave>  Contratistas: quiénes son, sus obras, reclamos y auditorías
+//   /mcp/cotizador/<clave>     Cotizador Belfast (Casa Pits): precios A/B, ítems, check interno y CAD Check
 // Cada link lleva su propia clave; acá solo se guarda la huella (SHA-256).
 import crypto from "crypto";
 import auditoria from "./auditoria.js";
@@ -16,7 +17,7 @@ import PDFDocument from "pdfkit";
 
 const NX = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const BCO = "https://bxhjgxzvayszfqwlwinq.supabase.co", BCO_KEY = "sb_publishable_13lg1fm-zw7UHvCkVPdFFQ_07TSH4i5";
-const HUELLAS = { barracas: "561e17712ad3ead64d53ea5f861f1d2201ddebc8e394555a015a243d66023c41", finanzas: "10a3995de887f9aa2f89ee538fb63801c31650bc07fef021ecaa5a259007bcb5", seguimiento: "995743aaa829744b3f4b9a52420fb7e684b63641f14f62fe7c606d7edcad3423", contratistas: "6b8988264c0ca1cacf2489c817a62e662de4982b3ba24cad5d14624cddf7ab74" };
+const HUELLAS = { barracas: "561e17712ad3ead64d53ea5f861f1d2201ddebc8e394555a015a243d66023c41", finanzas: "10a3995de887f9aa2f89ee538fb63801c31650bc07fef021ecaa5a259007bcb5", seguimiento: "995743aaa829744b3f4b9a52420fb7e684b63641f14f62fe7c606d7edcad3423", contratistas: "6b8988264c0ca1cacf2489c817a62e662de4982b3ba24cad5d14624cddf7ab74", cotizador: "fd7c7f431e993ea01747635001e558322b4ebd1407c4c6f0ad9e641e45484d62" };
 const nrm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 // Nombre de obra flexible: "Puentes 246" encuentra "Los puentes Lote 246" (ignora los/lote/casa/obra/barrio/nro y el orden).
 const SOBRA = /\b(los|las|el|la|de|del|lote|lt|casa|obra|barrio|nro|n|numero|nº|no)\b/g;
@@ -353,7 +354,56 @@ function personalApp(me) {
     },
   };
 }
-const APPS = { barracas: { ...BARRACAS, nombre: "Barracas" }, finanzas: { ...FINANZAS, nombre: "Finanzas cliente" }, seguimiento: { ...SEGUIMIENTO, nombre: "Seguimiento V+V" }, contratistas: { ...CONTRATISTAS, nombre: "Contratistas" } };
+/* ---------------- COTIZADOR BELFAST (Casa Pits) ---------------- */
+const nfm = (v) => Math.round(Number(v) || 0).toLocaleString("es-AR");
+async function docCotiz() {
+  const v = await leer("belfast_cotiz_pits"); let S = v && v.data;
+  if (!S || !Array.isArray(S.items)) { // sin nube: lo que trae la app publicada
+    const h = await (await fetch("https://nexoentorno.vercel.app/belfast-cotizador.html")).text(); const m = h.match(/const DATA=(\{.*?\});const REND=/s);
+    const D = m ? JSON.parse(m[1]) : null; if (!D) throw new Error("El cotizador todavía no está en la nube");
+    S = { nombre: "Casa Pits", ubic: "Lote 122 · Bº La Providencia", tc: D.tc, sup: D.med && D.med.sup && D.med.sup.cub, pct: { gg: 10, ben: 12, imp: 5, iva: 21 }, ivaOn: false, items: D.items };
+  }
+  return S;
+}
+function calcCotiz(S, alc) {
+  const it = S.items.filter((i) => alc !== "B" || i.g).map((i) => ({ ...i, mt: (Number(i.q) || 0) * (Number(i.pm) || 0), mot: (Number(i.q) || 0) * (Number(i.pmo) || 0) }));
+  const R = {}; it.forEach((i) => { (R[i.r] = R[i.r] || { mat: 0, mo: 0 }); R[i.r].mat += i.mt; R[i.r].mo += i.mot; });
+  const p = S.pct || { gg: 10, ben: 12, imp: 5, iva: 21 }, mat = it.reduce((a, i) => a + i.mt, 0), mo = it.reduce((a, i) => a + i.mot, 0), dir = mat + mo;
+  const gg = dir * p.gg / 100, ben = (dir + gg) * p.ben / 100, imp = dir * p.imp / 100, sub = dir + gg + ben + imp, iva = S.ivaOn ? sub * p.iva / 100 : 0;
+  return { it, R, mat, mo, dir, sub, iva, tot: sub + iva };
+}
+async function obsCotiz() {
+  const h = await (await fetch("https://nexoentorno.vercel.app/belfast-cotizador.html")).text(); const m = h.match(/const OBS=\[([\s\S]*?\])\];/);
+  if (!m) return [];
+  return [...m[1].matchAll(/\['(rojo|naranja|amarillo|verde)','((?:[^'\\]|\\.)*)','((?:[^'\\]|\\.)*)'\]/g)].map((x) => ({ nivel: x[1], titulo: x[2], detalle: x[3] }));
+}
+const COTIZADOR = {
+  tools: [
+    { name: "resumen", description: "Cotización de Casa Pits (Lote 122, Bº La Providencia) en el Cotizador Belfast: opción A llave en mano y opción B obra gruesa con instalaciones, durlock y pintura; precio total, costo directo, materiales, mano de obra, $ y U$s por m², y total por rubro.", inputSchema: { type: "object", properties: {} } },
+    { name: "items", description: "Ítems del presupuesto del cotizador (cantidad, unidad, precio de material y mano de obra, total, fuente y nota). Se puede filtrar por rubro o por texto.", inputSchema: { type: "object", properties: { texto: { type: "string", description: "Rubro o palabra (ej. hormigón, mampostería, 07 Pisos)" } } } },
+    { name: "check_interno", description: "Lo que no cierra o falta en la documentación de Casa Pits según el check que se hizo al cotizar (Claude + ChatGPT).", inputSchema: { type: "object", properties: {} } },
+    { name: "cad_check", description: "Revisión de planos de Casa Pits en CAD Check: planos, observaciones, documentación que falta, cómputo y la comparación con el check interno.", inputSchema: { type: "object", properties: {} } },
+  ],
+  async run(n, a) {
+    if (n === "check_interno") return JSON.stringify({ observaciones: await obsCotiz() });
+    if (n === "cad_check") {
+      const txt = await correrNexo("revision_planos", { obra: "Casa pit" });
+      const idx = (await leer("cad_idx")) || { items: [] }; const P = (idx.items || []).find((x) => /pit/i.test(x.nombre || "")); const v = P ? await leer("cad_" + P.id) : null;
+      return JSON.stringify({ revision: txt, planos_cargados: v ? (v.docs || []).length : 0, comparacion_con_check_interno: v && v.ext ? { resumen: v.ext.resumen, internos: v.ext.internos, cantidades: v.ext.computo } : "Todavía no se compararon los dos checks" });
+    }
+    const S = await docCotiz(); const sup = Number(S.sup) || 1, tc = Number(S.tc) || 1;
+    if (n === "resumen") {
+      const op = (k) => { const C = calcCotiz(S, k); return { precio_total: "$ " + nfm(C.tot), por_m2: "$ " + nfm(C.tot / sup) + " · U$s " + nfm(C.tot / sup / tc), en_dolares: "U$s " + nfm(C.tot / tc), costo_directo: "$ " + nfm(C.dir), materiales: "$ " + nfm(C.mat), mano_de_obra: "$ " + nfm(C.mo), iva: S.ivaOn ? "incluido" : "sin IVA", rubros: Object.entries(C.R).map(([r, x]) => ({ rubro: r, total: "$ " + nfm(x.mat + x.mo) })) }; };
+      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), A_llave_en_mano: op("A"), B_obra_gruesa_instalaciones_durlock_pintura: op("B") });
+    }
+    if (n === "items") {
+      const q = String(a.texto || "").toLowerCase(); const C = calcCotiz(S, "A");
+      const L = C.it.filter((i) => !q || (i.r + " " + i.i + " " + (i.n || "")).toLowerCase().includes(q));
+      return corta(JSON.stringify({ total: L.length, items: L.slice(0, 80).map((i) => ({ rubro: i.r, item: i.i, cantidad: nfm(i.q) + " " + i.u, material_unitario: "$ " + nfm(i.pm), mano_de_obra_unitaria: "$ " + nfm(i.pmo), total: "$ " + nfm(i.mt + i.mot), en_opcion_B: !!i.g, fuente: i.f, nota: i.n })) }), 60000);
+    }
+  },
+};
+const APPS = { barracas: { ...BARRACAS, nombre: "Barracas" }, finanzas: { ...FINANZAS, nombre: "Finanzas cliente" }, seguimiento: { ...SEGUIMIENTO, nombre: "Seguimiento V+V" }, contratistas: { ...CONTRATISTAS, nombre: "Contratistas" }, cotizador: { ...COTIZADOR, nombre: "Cotizador Belfast" } };
 // para MiAsistente (api/asistente-apps.js): misma consulta, sin pasar por el protocolo MCP
 export async function correrApp(app, name, args) {
   const A = APPS[app]; if (!A || !A.tools.some((t) => t.name === name)) throw new Error("Consulta desconocida");
