@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     if (b.op === "get") { const v = await leer(H, K); res.status(200).json({ ok: true, data: v && v.data ? v.data : null, t: (v && v.t) || 0 }); return; }
     if (b.op === "set") {
       const s = JSON.stringify(b.data || {});
-      if (s.length > 400000) { res.status(400).json({ error: "Demasiado grande." }); return; }
+      if (s.length > 900000) { res.status(400).json({ error: "El documento es demasiado grande (probá con un logo más liviano)." }); return; }
       const prev = await leer(H, K);
       if (prev && Number(b.base) && Number(prev.t) > Number(b.base)) { res.status(409).json({ error: "Hay una versión más nueva guardada desde otro aparato.", t: prev.t }); return; }
       const t = Date.now();
