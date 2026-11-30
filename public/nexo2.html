@@ -3225,7 +3225,7 @@ const SUBMIT={
       if(INFL[o.id])INFL[o.id].sig='';
       if(!prev)notify('cliente',o,'Nuevo resumen semanal de tu obra',{t:'inf',id:i.id});notify('direccion',o,`Informe semanal N° ${i.n} de ${o.nombre}`,{t:'inf',id:i.id});
       INFD=null;toast('Informe guardado: Avances y el propietario ya ven lo nuevo');
-      (r.avances||[]).forEach(aid=>{AVPEND.add(aid);codApi({op:'av_resumen',obra:o.id,cred:cr,id:aid}).catch(()=>{}).finally(()=>{AVPEND.delete(aid);avLoad(o,true)})});
+      avLoad(o,true);
       avLoad(o,true);draw();sheetInformeVer(i.id)}
     catch(e){D.sub='';if(INFD===D)sheetInformeForm();toast('No se pudo guardar el informe: no se guardó nada. Revisá la conexión y probá de nuevo.')}
   },
@@ -4909,18 +4909,17 @@ function avCmpHtml(x,o){const c=AVCMP[x.id];
 function avItem(x,o,borrar){
   return `<div class="card avc"><div class="top"><b>${fAR(x.fecha)} · ${hAR(x.fecha)}</b>${x.sector?`<span class="chip">${esc(x.sector)}</span>`:''}</div>
   ${x.txt?`<p style="margin:6px 0">${esc(x.txt)}</p>`:''}
-  ${x.resumen?`<div class="avres"><span class="eyebrow">Avance respecto a la foto anterior</span>${esc(x.resumen)}</div>`:(AVPEND.has(x.id)?'<div class="avres muted">Analizando las fotos con IA…</div>':'')}
-  ${borrar&&x.fotos&&x.fotos.length?avCmpHtml(x,o):''}
+  ${x.resumen?`<div class="avres"><span class="eyebrow">${x.sw?'Lo que se hizo':'Análisis cargado antes (historial)'}</span>${esc(x.resumen)}</div>`:''}
   ${x.fotos&&x.fotos.length?`<div class="avgrid">${x.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Avance de obra" loading="lazy"></button>`).join('')}</div>`:''}
-  <span class="muted small">${esc(x.autor||'')}${x.inf?' · del informe semanal':''}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`<button class="btn sm ghost" data-act="avEditar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Editar</button><button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
+  <span class="muted small">${esc(x.autor||'')}${x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':' · cargado antes (historial)'}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
 }
 function tabAvances(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
   const items=((a&&a.items)||[]).slice().sort((p,q)=>q.fecha-p.fecha);
   const w=puedeAv(o);
-  return `${w?`<p class="muted small" style="margin:0 0 8px">Los avances se arman solos con las fotos y lo que se hizo del Informe semanal. Para sumar fotos o cambiar algo, usá la pestaña Informes.</p>`:''}
+  return `${w?`<p class="muted small" style="margin:0 0 8px">Los avances salen solos del cierre de cada semana: las fotos y lo que se hizo. Para sumar fotos o cambiar algo, usá la pestaña Semana de obra. Lo cargado antes queda como historial.</p>`:''}
   ${a&&a.error?`<div class="infobox">${esc(a.error)}</div>`:''}
-  <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.${w?' Aparecen cuando guardás un informe semanal con fotos.':''}</p>`}</div>`;
+  <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.${w?' Aparecen cuando se cierra una Semana de obra.':''}</p>`}</div>`;
 }
 function secAvCliente(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
@@ -5229,7 +5228,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261130-201305';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261130-201541';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5414,7 +5413,7 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
     if(INFL[o.id])INFL[o.id].sig='';
     if(!prev)notify('cliente',o,'Nuevo resumen semanal de tu obra',{t:'inf',id:i.id});notify('direccion',o,`Informe semanal N° ${i.n} de ${o.nombre}`,{t:'inf',id:i.id});
     INFD=null;toast('Informe guardado: Avances, el cronograma y el propietario ya ven lo nuevo');
-    (r.avances||[]).forEach(aid=>{AVPEND.add(aid);codApi({op:'av_resumen',obra:o.id,cred:cr,id:aid}).catch(()=>{}).finally(()=>{AVPEND.delete(aid);avLoad(o,true)})});
+    avLoad(o,true);
     avLoad(o,true);draw();sheetInformeVer(i.id)}
   catch(e){D.sub='';if(INFD===D)sheetInformeForm();toast('No se pudo guardar el informe: no se guardó nada. Revisá la conexión y probá de nuevo.')}
 };

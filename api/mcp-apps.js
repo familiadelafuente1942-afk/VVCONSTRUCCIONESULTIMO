@@ -369,6 +369,7 @@ function personalApp(me) {
         return `CARGADO ✓ Respuesta al reclamo N° ${x.num} (${x.obraN}). El contratista ya la ve en su app.`;
       }
       if (n === "cargar_avance") {
+        return "Los avances ya no se cargan sueltos: salen solos del cierre de la Semana de obra en NEXO 2 (fotos y lo que se hizo). Decile al usuario que lo cargue en la pestaña Semana de obra.";
         const { o, err } = await unaObra(a.obra); if (err) return err;
         const tx = String(a.texto || "").trim().slice(0, 2000); if (!tx) return "Falta el texto del avance.";
         const sec = String(a.sector || "").trim().slice(0, 120);

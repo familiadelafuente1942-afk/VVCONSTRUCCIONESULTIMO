@@ -1906,6 +1906,9 @@ export default async function handler(req, res) {
         res.status(200).json({ url: `${URL_BASE}/storage/v1/object/public/nexo2-fotos/${path}` });
         return;
       }
+      // SEM-01 · paso 6: Avances sale solo del cierre semanal. Ya no hay carga suelta de fotos ni análisis de fotos con IA; lo cargado antes queda como historial.
+      if (b.op === "av_add") { res.status(410).json({ error: "Los avances ya no se cargan sueltos: salen solos del cierre de la Semana de obra." }); return; }
+      if (b.op === "av_resumen" || b.op === "av_comparar") { res.status(200).json({ ok: true, off: true, resumen: "", texto: "" }); return; }
       if (b.op === "av_add") {
         const it = b.item || {};
         const fotos = (Array.isArray(it.fotos) ? it.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).slice(0, 12);
