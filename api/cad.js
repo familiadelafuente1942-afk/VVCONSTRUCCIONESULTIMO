@@ -92,6 +92,16 @@ const SIS_COMP = `Sos el revisor técnico de V+V Construcciones. El estudio mand
 - SIGUE: sigue igual o sigue faltando.
 - DUDA: no se puede asegurar (la zona cambió mucho, se movió o no se lee).
 Sé estricto: ante la duda, DUDA. Devolvé SOLO JSON: {"res":[{"k":número,"v":"CORREGIDA"|"SIGUE"|"DUDA","motivo":"corto"}]}`;
+const SIS_EXT = `Sos el revisor técnico de V+V Construcciones (obra gris y pisos, Argentina). Te paso tres cosas de la MISMA obra:
+1) INTERNO: el check que se hizo antes a mano (Claude + ChatGPT) al cotizar, numerado desde 0.
+2) CAD: las observaciones que encontró CAD Check revisando cada hoja de los planos (id, número, gravedad, qué es, qué pedir, plano), el legajo y el cómputo preliminar.
+3) COTIZADOR: las cantidades con las que se cotizó la obra (rubro | ítem | unidad | cantidad).
+Tareas:
+a) Para cada ítem INTERNO decí si CAD Check también lo detectó: COINCIDE (lo mismo), PARCIAL (algo relacionado pero no igual) o SOLO_INTERNO (CAD Check no lo vio). Poné los ids de las observaciones CAD relacionadas y una nota corta.
+b) Elegí las observaciones CAD más importantes que el check interno NO tenía (hasta 25, primero las que frenan obra o cambian el precio) y decí en una línea por qué importan para cotizar o construir.
+c) Compará cantidades: para cada ítem del cómputo CAD que tenga un equivalente en el COTIZADOR, poné las dos cantidades con unidad y la diferencia en % (CAD contra cotizador). Si una diferencia supera 10%, explicá qué revisar. No inventes equivalencias dudosas.
+d) Un resumen de 2 a 3 oraciones: qué tan cerca están los dos checks y qué es lo más urgente.
+Hablá en castellano rioplatense de obra, sin decimales en los porcentajes. Devolvé SOLO JSON: {"resumen":"…","internos":[{"i":0,"estado":"COINCIDE"|"PARCIAL"|"SOLO_INTERNO","obs":["id"],"nota":"…"}],"nuevos":[{"id":"…","por":"…"}],"computo":[{"item":"…","cad":"…","cotizador":"…","dif":12,"nota":"…"}]}`;
 const SIS_CAMBIOS = `Sos el revisor técnico de V+V Construcciones. Te paso la hoja de un plano en su versión ANTERIOR y en la NUEVA, y la lista exacta de textos del PDF que cambiaron, aparecieron o desaparecieron (con su posición 0-1000). Describí los cambios que hizo el estudio, uno por uno, en lenguaje de obra (ej. "La cota del muro norte de la cocina pasó de 4,50 a 4,60", "Se agregó el nivel NPT +0,15 en el baño", "Se movió la puerta del dormitorio 2"). Marcá cuáles pueden afectar lo que ya se construyó o compró (gravedad FRENA / IMPORTANTE / MENOR). No inventes: solo lo que se ve o lo que dice la lista. Devolvé SOLO JSON: {"cambios":[{"txt":"…","grav":"FRENA"|"IMPORTANTE"|"MENOR","zona":[x0,y0,x1,y1]}]} (hasta 40).`;
 const PDFS = new Map(); // caché por instancia: no bajar el mismo PDF en cada llamada
 async function pdfDe(u) { if (PDFS.has(u)) return PDFS.get(u); const r = await fetch(u); if (!r.ok) throw new Error("No se pudo abrir el plano (" + r.status + ")"); const d = abrir(Buffer.from(await r.arrayBuffer())); if (PDFS.size > 4) PDFS.clear(); PDFS.set(u, d); return d; }
@@ -341,6 +351,29 @@ export default async function handler(req, res) {
       const R = marcar(docs); if (!R.buf) { res.status(200).json({ ok: false, falla: "No se pudo armar el plano marcado" }); return; }
       const url = await subirPdf(`cad/${pid}/m/marcado-${Date.now().toString(36)}.pdf`, R.buf);
       res.status(200).json({ ok: true, url, hojas: R.hojas, kb: Math.round(R.buf.length / 1024) }); return;
+    }
+    if (b.op === "cad_externo") {
+      // compara el check propio de otra app (ej. el cotizador Belfast) con lo que encontró CAD Check en esta obra
+      const R0 = await conRev(pid, v); const rev = R0.rev || {}; const obs = [];
+      (v.docs || []).forEach((d) => { const r = (rev.porDoc || {})[d.id]; if (r) (r.obs || []).forEach((o) => { if (o.v !== "DESCARTADA" && o.e !== "n") obs.push({ ...o, pl: d.n }); }); });
+      ((rev.cruce && rev.cruce.obs) || []).forEach((o) => { if (o.v !== "DESCARTADA" && o.e !== "n") obs.push({ ...o, pl: "Entre planos" }); });
+      if (!obs.length) { res.status(400).json({ error: "Primero revisá los planos con CAD Check." }); return; }
+      const ord = { FRENA: 0, IMPORTANTE: 1, MENOR: 2 }; obs.sort((a, c) => (ord[a.grav] ?? 3) - (ord[c.grav] ?? 3));
+      const int = (Array.isArray(b.internos) ? b.internos : []).slice(0, 60).map((x, i) => i + ". " + S(x.t, 160) + ": " + S(x.d, 600));
+      const cot = (Array.isArray(b.cotizador) ? b.cotizador : []).slice(0, 300).map((x) => [S(x.r, 60), S(x.i, 140), S(x.u, 8), Number(x.q) || 0].join(" | "));
+      const cr = rev.cruce || {};
+      const txt = "INTERNO:\n" + int.join("\n") + "\n\nCAD — observaciones:\n" + obs.slice(0, 450).map((o) => [o.id, o.grav, o.tipo, S(o.txt, 240), "pedir: " + S(o.pedir, 160), o.pl].join(" | ")).join("\n")
+        + "\n\nCAD — legajo que falta:\n" + (cr.legajo || []).filter((x) => x.estado !== "RECIBIDO").map((x) => x.documento + " (" + x.estado + ")").join("\n")
+        + "\n\nCAD — cómputo preliminar:\n" + (cr.computo || []).map((x) => x.item + ": " + x.cantidad + " " + x.unidad + " (" + S(x.base, 120) + ")").join("\n")
+        + "\n\nCOTIZADOR:\n" + cot.join("\n");
+      const R = await claudeJSON(SIS_EXT, [{ type: "text", text: txt }], 12000);
+      const ids = new Set(obs.map((o) => o.id));
+      const ext = { t: Date.now(), de: S(b.de, 80) || "Check interno", nObs: obs.length, resumen: S(R.resumen, 900),
+        internos: (Array.isArray(R.internos) ? R.internos : []).slice(0, 60).map((x) => ({ i: Math.max(0, Number(x.i) || 0), estado: ["COINCIDE", "PARCIAL", "SOLO_INTERNO"].includes(x.estado) ? x.estado : "SOLO_INTERNO", obs: (Array.isArray(x.obs) ? x.obs : []).filter((y) => ids.has(y)).slice(0, 8), nota: S(x.nota, 400) })),
+        nuevos: (Array.isArray(R.nuevos) ? R.nuevos : []).filter((x) => ids.has(x.id)).slice(0, 25).map((x) => ({ id: x.id, por: S(x.por, 300) })),
+        computo: (Array.isArray(R.computo) ? R.computo : []).slice(0, 40).map((x) => ({ item: S(x.item, 160), cad: S(x.cad, 60), cotizador: S(x.cotizador, 60), dif: Number.isFinite(Number(x.dif)) && x.dif !== null && x.dif !== "" ? Math.round(Number(x.dif)) : null, nota: S(x.nota, 300) })) };
+      const v2 = (await leer(K)) || v; v2.ext = ext; await escribir(K, v2);
+      res.status(200).json({ ok: true, ext, p: await conRev(pid, v2) }); return;
     }
     if (b.op === "cad_comparar") {
       // versión nueva vs anterior: cada observación pendiente se mira en las dos versiones; y se listan los cambios del estudio
