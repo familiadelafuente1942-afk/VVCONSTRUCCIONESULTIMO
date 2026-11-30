@@ -379,7 +379,7 @@ async function obsCotiz() {
 }
 const COTIZADOR = {
   tools: [
-    { name: "resumen", description: "Cotización de Casa Pits (Lote 122, Bº La Providencia) en el Cotizador Belfast: opción A llave en mano y opción B obra gruesa con instalaciones, durlock y pintura; precio total, costo directo, materiales, mano de obra, $ y U$s por m², y total por rubro.", inputSchema: { type: "object", properties: {} } },
+    { name: "resumen", description: "Cotización de Casa Pits (Lote 122, Bº La Providencia) en el Cotizador Belfast: obra gruesa con instalaciones, durlock y pintura (materiales parciales); precio total, costo directo, materiales, mano de obra, $ y U$s por m², y total por rubro.", inputSchema: { type: "object", properties: {} } },
     { name: "items", description: "Ítems del presupuesto del cotizador (cantidad, unidad, precio de material y mano de obra, total, fuente y nota). Se puede filtrar por rubro o por texto.", inputSchema: { type: "object", properties: { texto: { type: "string", description: "Rubro o palabra (ej. hormigón, mampostería, 07 Pisos)" } } } },
     { name: "check_interno", description: "Lo que no cierra o falta en la documentación de Casa Pits según el check que se hizo al cotizar (Claude + ChatGPT).", inputSchema: { type: "object", properties: {} } },
     { name: "cad_check", description: "Revisión de planos de Casa Pits en CAD Check: planos, observaciones, documentación que falta, cómputo y la comparación con el check interno.", inputSchema: { type: "object", properties: {} } },
@@ -394,12 +394,12 @@ const COTIZADOR = {
     const S = await docCotiz(); const sup = Number(S.sup) || 1, tc = Number(S.tc) || 1;
     if (n === "resumen") {
       const op = (k) => { const C = calcCotiz(S, k); return { precio_total: "$ " + nfm(C.tot), por_m2: "$ " + nfm(C.tot / sup) + " · U$s " + nfm(C.tot / sup / tc), en_dolares: "U$s " + nfm(C.tot / tc), costo_directo: "$ " + nfm(C.dir), materiales: "$ " + nfm(C.mat), mano_de_obra: "$ " + nfm(C.mo), iva: S.ivaOn ? "incluido" : "sin IVA", rubros: Object.entries(C.R).map(([r, x]) => ({ rubro: r, total: "$ " + nfm(x.mat + x.mo) })) }; };
-      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), porcentajes: S.pct, iva_incluido: !!S.ivaOn, guardado_en_nube: !!S.__nube, A_llave_en_mano: op("A"), B_obra_gruesa_instalaciones_durlock_pintura: op("B") });
+      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), porcentajes: S.pct, iva_incluido: !!S.ivaOn, guardado_en_nube: !!S.__nube, alcance: "Obra gruesa, instalaciones eléctrica, sanitaria y de gas, durlock y pintura, con materiales", cotizacion: op("B") });
     }
     if (n === "items") {
-      const q = String(a.texto || "").toLowerCase(); const C = calcCotiz(S, "A");
+      const q = String(a.texto || "").toLowerCase(); const C = calcCotiz(S, "B");
       const L = C.it.filter((i) => !q || (i.r + " " + i.i + " " + (i.n || "")).toLowerCase().includes(q));
-      return corta(JSON.stringify({ total: L.length, items: L.slice(0, 80).map((i) => ({ rubro: i.r, item: i.i, cantidad: nfm(i.q) + " " + i.u, material_unitario: "$ " + nfm(i.pm), mano_de_obra_unitaria: "$ " + nfm(i.pmo), total: "$ " + nfm(i.mt + i.mot), en_opcion_B: !!i.g, fuente: i.f, nota: i.n })) }), 60000);
+      return corta(JSON.stringify({ total: L.length, items: L.slice(0, 80).map((i) => ({ rubro: i.r, item: i.i, cantidad: nfm(i.q) + " " + i.u, material_unitario: "$ " + nfm(i.pm), mano_de_obra_unitaria: "$ " + nfm(i.pmo), total: "$ " + nfm(i.mt + i.mot), fuente: i.f, nota: i.n })) }), 60000);
     }
   },
 };
