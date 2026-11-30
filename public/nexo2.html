@@ -1750,12 +1750,12 @@ OBRAS.forEach(o=>{o.clave=''});
 /* ===== códigos de acceso: Dirección (uno), y por obra: Jefatura, Auditoría y Propietario ===== */
 const COD_LS='nexo2_codigos',CLAVES_LS='nexo2_claves';
 let DIRCOD='';
-const CODF={prop:['clave','Propietario'],jefe:['codJefe','Jefatura de Obra'],aud:['codAud','Auditoría'],est:['codEst','Estudio de arquitectura']};
+const CODF={prop:['clave','Propietario'],jefe:['codJefe','Jefatura de Obra'],aud:['codAud','Auditoría'],est:['codEst','Estudio de arquitectura'],sob:['codSob','Sobrestante (solo Semana de obra)']};
 function codInit(o){if(!o.clave)o.clave=codGenerar(o,'prop');if(!o.codJefe)o.codJefe=codGenerar(o,'jefe');if(!o.codAud)o.codAud=codGenerar(o,'aud');if(!o.codEst)o.codEst=codGenerar(o,'est');if(o.audNombre===undefined)o.audNombre=''}
-OBRAS.forEach(o=>{o.codJefe='';o.codAud='';o.codEst='';o.audNombre=''});
+OBRAS.forEach(o=>{o.codJefe='';o.codAud='';o.codEst='';o.codSob='';o.audNombre=''});
 const codLegacy=()=>{try{const g=JSON.parse(localStorage.getItem(COD_LS)||'null');return g&&g.obras?g:null}catch(e){return null}};
-const codData=()=>({dir:DIRCOD,obras:Object.fromEntries(OBRAS.map(o=>[o.id,{clave:o.clave,j:o.codJefe,a:o.codAud,e:o.codEst}]))});
-function codAplicar(g){if(g.dir)DIRCOD=g.dir;OBRAS.forEach(o=>{const x=(g.obras||{})[o.id];if(x){o.clave=x.clave||'';o.codJefe=x.j||'';o.codAud=x.a||'';o.codEst=x.e||''}})}
+const codData=()=>({dir:DIRCOD,obras:Object.fromEntries(OBRAS.map(o=>[o.id,{clave:o.clave,j:o.codJefe,a:o.codAud,e:o.codEst,s:o.codSob||''}]))});
+function codAplicar(g){if(g.dir)DIRCOD=g.dir;OBRAS.forEach(o=>{const x=(g.obras||{})[o.id];if(x){o.clave=x.clave||'';o.codJefe=x.j||'';o.codAud=x.a||'';o.codEst=x.e||'';o.codSob=x.s||''}})}
 const admGet=()=>{try{const m=document.cookie.match(/(?:^|; )nexo2_adm=([^;]*)/);return m?decodeURIComponent(m[1]):''}catch(e){return''}};
 const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth')||admGet()||''}catch(e){return S.dirAuth||admGet()||''}};
 /* Aparato del administrador: con el código de Dirección recordado, entra a cualquier panel sin pedir claves (sobrevive a "Salir"). */
@@ -1776,7 +1776,7 @@ async function codCargar(){
 let _codQ=Promise.resolve();
 const codGuardarLS=()=>{_codQ=_codQ.then(async()=>{try{const r=await codApi({op:'cods_set',dir:dirAuthGet(),data:codData()});if(r.ok&&DIRCOD){S.dirAuth=DIRCOD;try{localStorage.setItem('nexo2_dirauth',DIRCOD)}catch(e){}}else if(r.error)toast(r.error)}catch(e){toast('No se pudo guardar el código. Revisá la conexión.')}})};
 const codsOtros=(ex,r)=>[normClave(DIRCOD),...OBRAS.flatMap(o=>Object.keys(CODF).filter(k=>!(o===ex&&k===r)).map(k=>normClave(o[CODF[k][0]])))].filter(Boolean);
-function codGenerar(o,r){const ini=o.nombre.split(/\s+/).map(w=>/^[A-Za-zÁÉÍÓÚÑ]/.test(w)?w[0]:'').join('').toUpperCase().replace(/Á/g,'A').replace(/É/g,'E').replace(/Í/g,'I').replace(/Ó/g,'O').replace(/Ú/g,'U');const num=(o.nombre.match(/\d+/)||[''])[0];const pre={prop:'',jefe:'J-',aud:'A-',est:'E-'}[r];let c;do{c=pre+ini+num+'-'+String(1000+Math.floor(Math.random()*9000))}while(codsOtros(o,r).includes(normClave(c)));return c}
+function codGenerar(o,r){const ini=o.nombre.split(/\s+/).map(w=>/^[A-Za-zÁÉÍÓÚÑ]/.test(w)?w[0]:'').join('').toUpperCase().replace(/Á/g,'A').replace(/É/g,'E').replace(/Í/g,'I').replace(/Ó/g,'O').replace(/Ú/g,'U');const num=(o.nombre.match(/\d+/)||[''])[0];const pre={prop:'',jefe:'J-',aud:'A-',est:'E-',sob:'S-'}[r];let c;do{c=pre+ini+num+'-'+String(1000+Math.floor(Math.random()*9000))}while(codsOtros(o,r).includes(normClave(c)));return c}
 function codRow(o,r,edit){
   const nom=r==='jefe'?o.jefe:r==='aud'?o.audNombre:'';
   return `<div style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)"><span class="eyebrow">${CODF[r][1]}</span>
@@ -2259,7 +2259,7 @@ function tabEquipo(o){
   <div class="irow"><span class="muted">Auditoría</span><b>Auditoría de ${ORG}</b></div>
   <div class="irow"><span><span class="muted">Estudio · dirección de obra</span><br><b>${esc(o.estudio)}</b></span>${inv('estudio')}</div>
   <div class="irow"><span><span class="muted">Propietario</span><br><b>Propietario de ${esc(o.nombre)}</b></span>${inv('propietario')}</div>
-  ${dir?`<span class="eyebrow" style="margin-top:10px">Códigos de acceso de esta obra</span>${['jefe','aud','prop'].map(r=>codRow(o,r,true)).join('')}`:ROLE()==='estudio'?`<span class="eyebrow" style="margin-top:10px">Acceso del propietario</span>${codRow(o,'prop',false)}`:''}
+  ${dir?`<span class="eyebrow" style="margin-top:10px">Códigos de acceso de esta obra</span>${['jefe','sob','aud','prop'].map(r=>codRow(o,r,true)).join('')}`:ROLE()==='estudio'?`<span class="eyebrow" style="margin-top:10px">Acceso del propietario</span>${codRow(o,'prop',false)}`:''}
   ${dir||ed?`<div class="row2">${o.invitados.estudio!=='aceptada'?`<button class="btn" data-act="invitar" data-o="${o.id}" data-r="estudio">Invitar al estudio</button>`:''}${o.invitados.propietario!=='aceptada'?`<button class="btn" data-act="invitar" data-o="${o.id}" data-r="propietario">Invitar al propietario</button>`:''}</div>`:''}</div>`;
 }
 
@@ -3074,7 +3074,7 @@ const A={
   genClave:ds=>{const o=findO(ds.o),r=ds.r||'prop';o[CODF[r][0]]=codGenerar(o,r);codGuardarLS();toast(`Código nuevo de ${CODF[r][1]} para ${o.nombre}`);draw()},
   guardarDir:()=>{const v=val('ck-dir').toUpperCase().replace(/\s+/g,'');if(!/^[A-Z0-9-]{4,24}$/.test(v)){toast('El código: 4 a 24 letras o números, sin espacios');return}if(codsOtros({},'x').includes(normClave(v))&&normClave(v)!==normClave(DIRCOD)){toast('Ese código ya lo usa una obra');return}DIRCOD=v;codGuardarLS();toast('Código de Dirección guardado');draw()},
   genDir:()=>{let c;do{c='DIR-'+String(1000+Math.floor(Math.random()*9000))}while(codsOtros({},'x').includes(normClave(c)));DIRCOD=c;codGuardarLS();toast('Código de Dirección nuevo');draw()},
-  copiarMsg:ds=>{const o=findO(ds.o),r=ds.r||'prop';const nom=r==='jefe'?o.jefe:r==='aud'?o.audNombre:'';const link=location.origin+'/nexo2.html#'+(r==='prop'?'propietario':r==='est'?'estudio':'constructora');const t=`Hola${nom?' '+nom:''}, te paso tu acceso a Nexo${r==='prop'?' para seguir tu obra':' como '+CODF[r][1]+' de la obra'} ${o.nombre}.\nEntrá desde: ${link}${r==='prop'?'':'\nElegí '+CODF[r][1]}\nTu código: ${o[CODF[r][0]]}`;try{navigator.clipboard.writeText(t).then(()=>toast('Mensaje copiado'),()=>toast(t))}catch(e){toast(t)}},
+  copiarMsg:ds=>{const o=findO(ds.o),r=ds.r||'prop';const nom=r==='jefe'?o.jefe:r==='aud'?o.audNombre:'';const link=location.origin+'/nexo2.html#'+(r==='prop'?'propietario':r==='est'?'estudio':'constructora');const t=`Hola${nom?' '+nom:''}, te paso tu acceso a Nexo${r==='prop'?' para seguir tu obra':' como '+CODF[r][1]+' de la obra'} ${o.nombre}.\nEntrá desde: ${link}${r==='prop'?'':'\nElegí '+(r==='sob'?'Jefatura de Obra':CODF[r][1])}\nTu código: ${o[CODF[r][0]]}`;try{navigator.clipboard.writeText(t).then(()=>toast('Mensaje copiado'),()=>toast(t))}catch(e){toast(t)}},
   copiarClave:ds=>{const o=findO(ds.o),c=o[CODF[ds.r||'prop'][0]];try{navigator.clipboard.writeText(c).then(()=>toast('Código copiado'),()=>toast('Código: '+c))}catch(e){toast('Código: '+c)}},
   entrarCod:ds=>{const r=ds.r;if(!guardadas(r).length)return;if(r==='est'){S.cons=(OBRAS.find(o=>o.id===guardadas('est')[0])||{}).constructora||ORG;S.drive={obra:null,cat:null};login('est');return}if(r==='jefe'){S.mias=guardadas('jefe');login('jefe')}else{S.audObras=guardadas('aud');login('aud')}},
   olvidarCod:ds=>{olvidarCod(ds.r,ds.o);draw()},
@@ -5229,7 +5229,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261130-193447';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261130-193634';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};

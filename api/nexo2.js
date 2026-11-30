@@ -714,9 +714,10 @@ export default async function handler(req, res) {
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof x !== "object") continue;
         const o = {};
         for (const f of ["clave", "j", "a", "e", "s"]) {
-          const n = norm(x[f]);
+          const n = norm(f === "s" && x[f] === undefined ? ((cods.obras || {})[id] || {}).s : x[f]);
           if (n) { if (vistos.has(n)) { res.status(400).json({ error: "Código repetido: " + x[f] }); return; } vistos.add(n); }
-          o[f] = String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+          // una versión vieja de la app no manda el código de sobrestante: no se pisa
+          o[f] = f === "s" && x[f] === undefined ? String(((cods.obras || {})[id] || {}).s || "") : String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
         }
         obras[id] = o;
       }
