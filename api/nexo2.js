@@ -985,6 +985,43 @@ export default async function handler(req, res) {
         if (!up) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
         res.status(200).json({ ok: true, up, pub: NEW_PUB + path }); return;
       }
+      // ===== SEM-01 · Semana de obra en el panel del contratista: sus compromisos, el cierre de sus tareas y su respuesta (48 h) =====
+      if (b.op === "ct_sem_mine" || b.op === "ct_sem_resp") {
+        if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
+        const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
+        const esMia = (c, t) => t.ct === c.id || (t.ctN && nrmN(t.ctN) === nrmN(c.nombre));
+        const H48 = 48 * 36e5, CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
+        if (b.op === "ct_sem_resp") {
+          const c = misCt.find((x) => x.obra === String(b.obra || "")); if (!c) { res.status(403).json({ error: "No tenés acceso a esa obra" }); return; }
+          const k = "semanas_" + c.obra; const v = (await leer(H, k)) || { items: [] }; const w = (v.items || []).find((x) => x.id === String(b.sem || ""));
+          if (!w || w.est !== "cerrada" || !w.cierre) { res.status(400).json({ error: "Esa semana todavía no está cerrada" }); return; }
+          const t = (w.tareas || []).find((x) => x.id === String(b.tarea || "") && esMia(c, x)); if (!t) { res.status(404).json({ error: "No es una tarea tuya" }); return; }
+          if (!(t.res === "par" || t.res === "no")) { res.status(400).json({ error: "Esa tarea quedó cumplida" }); return; }
+          if (t.final) { res.status(400).json({ error: "Dirección ya definió el responsable" }); return; }
+          if (Date.now() - w.cierre.t > H48) { res.status(400).json({ error: "Pasaron las 48 horas para responder: quedó como lo cerró la jefatura" }); return; }
+          const de = b.de === "no" ? "no" : "ok";
+          if (de === "no" && !CAUS.includes(b.causa)) { res.status(400).json({ error: "Elegí la causa" }); return; }
+          const foto = typeof b.foto === "string" && (b.foto.startsWith(NEW_PUB) || b.foto.startsWith(OLD_PUB)) ? b.foto : "";
+          t.rta = { t: Date.now(), de, causa: de === "no" ? b.causa : "", txt: de === "no" ? String(b.txt || "").slice(0, 300) : "", foto: de === "no" ? foto : "", por: c.nombre };
+          w.editado = Date.now(); await escribir(H, k, v); res.status(200).json({ ok: true, rta: t.rta }); return;
+        }
+        const out = [];
+        for (const c of misCt) {
+          const v = await leer(H, "semanas_" + c.obra); const L = ((v && v.items) || []).filter((w) => w.est !== "plan").slice(-12); if (!L.length) continue;
+          const recs = (((await leer(H, "ctrec_" + c.obra)) || {}).items || []).filter((x) => x.ctId === c.id || nrmN(x.ctNombre) === nrmN(c.nombre));
+          for (const w of L) {
+            const T = (w.tareas || []).filter((t) => esMia(c, t)); if (!T.length) continue; const cerr = w.est === "cerrada";
+            const avisos = recs.filter((r) => ["material", "definicion", "retraso", "otro"].includes(r.tipo) && r.creado >= w.desde && r.creado < w.desde + 7 * 864e5).map((r) => ({ id: r.id, t: r.creado, tipo: r.tipo, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
+              .concat((w.avisos || []).filter((a) => a.ct === c.id || nrmN(a.ctN) === nrmN(c.nombre)).map((a) => ({ id: a.id, t: a.t, tipo: a.tipo, txt: a.txt, res: !!a.res, por: a.por })));
+            const pres = {}; [0, 1, 2, 3, 4].forEach((d) => { const o = (w.pres || {})[d] || {}; const n = o[c.id] != null ? o[c.id] : Object.entries(o).find(([id]) => T.some((t) => t.ct === id)); if (n != null) pres[d] = Array.isArray(n) ? n[1] : n; });
+            out.push({ obra: c.obra, obraNombre: c.obraNombre, id: w.id, n: w.n, desde: w.desde, est: w.est, fer: w.fer || {}, pub: w.pub ? w.pub.t : 0, cambio: ((w.cambios || []).filter((x) => (x.cts || []).includes(c.id)).slice(-1)[0] || {}).t || 0,
+              cierre: cerr && w.cierre ? w.cierre.t : 0, vence: cerr && w.cierre ? w.cierre.t + H48 : 0,
+              tareas: T.map((t) => ({ id: t.id, txt: t.txt, sec: t.sec, obj: t.obj, objPct: t.objPct, extra: !!t.extra, dias: t.dias || {}, ...(cerr ? { res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, rta: t.rta, final: t.final } : {}) })),
+              avisos, pres }); // Compras es interna: se la muestra Dirección en la discusión, no viaja al contratista
+          }
+        }
+        res.status(200).json({ ok: true, semanas: out.sort((x, y) => y.desde - x.desde), obrasPlan: [...new Set(out.map((x) => x.obra))] }); return;
+      }
       if (b.op === "ct_mine") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         // todas las obras donde tiene acceso, cada reclamo con su obra
@@ -1629,7 +1666,8 @@ export default async function handler(req, res) {
           causa: CAUSAS_SEM.includes(t.causa) ? t.causa : "", causaTxt: sStr(t.causaTxt, 300), contra: t.contra && typeof t.contra === "object" ? { id: sStr(t.contra.id, 60), txt: sStr(t.contra.txt, 200), t: sNum(t.contra.t, 0, 4e12), visto: sNum(t.contra.visto, 0, 4e12) } : undefined,
           fin: sNum(t.fin, 0, 4e12), ini: sNum(t.ini, 0, 4e12),
           // respuesta del contratista y causa final de Dirección: no las pisa la jefatura
-          rta: (prev && (prev.tareas || []).find((x) => x.id === t.id) || {}).rta, final: (prev && (prev.tareas || []).find((x) => x.id === t.id) || {}).final,
+          // (si la jefatura cambia el resultado o la causa después de reabrir, la respuesta vieja ya no vale)
+          ...((pv) => (pv.rta || pv.final) && (pv.res || "") === (["ok", "par", "no", "emp"].includes(t.res) ? t.res : "") && (pv.causa || "") === (CAUSAS_SEM.includes(t.causa) ? t.causa : "") ? { rta: pv.rta, final: pv.final } : {})((prev && (prev.tareas || []).find((x) => x.id === t.id)) || {}),
         }));
         const pres = {}; if (q.pres && typeof q.pres === "object") for (const k of ["0", "1", "2", "3", "4"]) { const o = q.pres[k]; if (o && typeof o === "object") { pres[k] = {}; Object.entries(o).slice(0, 40).forEach(([c, n]) => { pres[k][sStr(c, 60)] = sNum(n, 0, 999); }); } }
         const E = q.enc && typeof q.enc === "object" ? q.enc : {};
