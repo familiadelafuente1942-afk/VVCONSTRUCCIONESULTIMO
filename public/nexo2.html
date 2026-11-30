@@ -5259,7 +5259,7 @@ const cierreDe=t=>lunesDe(t)+4*DAY;
 const hastaDe=i=>i.hasta||(i.desde+4*DAY);
 const tidDe=(o,x)=>x.tid||((o.tasks.find(t=>t.name===x.name)||{}).id)||'';
 const avOk=x=>x.av!=null&&x.av!==''&&!isNaN(+x.av);
-const infAv=(i,x)=>avOk(x)&&(i.v===2||+x.av>0)?+x.av:null;
+const infAv=(i,x)=>avOk(x)&&(i.v>=2||+x.av>0)?+x.av:null;
 const causaTxtDe=x=>x.causa==='Otra'?('Otra'+(x.causaTxt?': '+x.causaTxt:'')):(x.causa||'');
 function infRenum(o){o.informes.sort((a,b)=>hastaDe(a)-hastaDe(b));o.informes.forEach((i,k)=>{i.n=k+1})}
 function avPrevio(o,tid,hasta,exId){let r=null;o.informes.forEach(i=>{if(i.id===exId||hastaDe(i)>=hasta)return;(i.tareas||[]).forEach(x=>{if(tidDe(o,x)===tid){const v=infAv(i,x);if(v!=null)r=v}})});return r}
@@ -7494,6 +7494,94 @@ A.tar01Csv=()=>{try{const L=OBRAS.filter(o=>o.tasks&&o.tasks.length).map(previa)
 /* ---- NEXO IA ---- */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object'){const P=plan(o);r.resuelto_con_la_tarea={tarjetas:(o.cards||[]).filter(cRT).length,items:(o.cards||[]).reduce((s,c)=>s+c.items.filter(esRT).length,0),pasada_a_cierre_automatico:!!o.tarOn,pendientes_de_cerrar:P.cer.length,terminadas_con_items_en_falta:P.fal.map(x=>({tarea:x.t.name,items:x.n})),ultimos_movimientos:(o.tarLog||[]).slice(-15).map(x=>({cuando:fAR(x.t)+' '+hAR(x.t),quien:x.por,que:TXT[x.k]||x.k,tarea:x.tarea||'',tarjetas:x.tj,items:x.it}))}}}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-tar01',e)}})();
+</script>
+<script id="nx-semana">
+/* =====================================================================
+   SEM-01 · Semana de obra (paso 1: datos y derivación)
+   - Calendario: feriados nacionales + días no laborables propios de cada obra.
+   - Número de semana: desde la "Semana 1" de cada obra (por defecto, el inicio de obra).
+   - Etapa automática y acumulados del calendario, calculados como estaban esa semana.
+   - El cierre de la semana llega al conforme a obra como un informe (v3): manda el dato más reciente
+     entre el cierre y la edición manual del cronograma, y cada tarea dice de dónde viene.
+   ===================================================================== */
+(function(){try{
+['sem1','noLab'].forEach(k=>{if(!CFG_KEYS.includes(k))CFG_KEYS.push(k)});
+/* feriados nacionales y días no laborables con fines turísticos (Argentina). 2027: sin los puentes, que todavía no están decretados */
+const FER=new Set(('2025-01-01 2025-03-03 2025-03-04 2025-03-24 2025-04-02 2025-04-18 2025-05-01 2025-05-02 2025-05-25 2025-06-16 2025-06-20 2025-07-09 2025-08-15 2025-08-17 2025-10-10 2025-11-21 2025-11-24 2025-12-08 2025-12-25 '+
+ '2026-01-01 2026-02-16 2026-02-17 2026-03-23 2026-03-24 2026-04-02 2026-04-03 2026-05-01 2026-05-25 2026-06-15 2026-06-20 2026-07-09 2026-07-10 2026-08-17 2026-10-12 2026-11-23 2026-12-07 2026-12-08 2026-12-25 '+
+ '2027-01-01 2027-02-08 2027-02-09 2027-03-24 2027-03-26 2027-04-02 2027-05-01 2027-05-25 2027-06-20 2027-06-21 2027-07-09 2027-08-16 2027-10-11 2027-11-20 2027-12-08 2027-12-25').split(' '));
+const esFer=(o,t)=>FER.has(iso(t))||!!(o&&Array.isArray(o.noLab)&&o.noLab.includes(iso(t)));
+const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes'];
+const sem1De=o=>{try{return lunesDe(o.sem1?d(o.sem1):inicioObraDe(o))}catch(e){return lunesDe(TODAY)}};
+const semNum=(o,desde)=>Math.round((lunesDe(desde)-sem1De(o))/(7*DAY))+1;
+const etN=t=>t.etapa||(typeof ETAPA!=='undefined'&&ETAPA[t.rubro])||'';
+/* avance de cada tarea como estaba al viernes de esa semana (según los informes y cierres hasta ahí) */
+function estadoEn(o,hasta){const m=new Map();(o.informes||[]).filter(i=>i.nube&&i.tareas&&hastaDe(i)<=hasta).sort((a,b)=>hastaDe(a)-hastaDe(b)).forEach(i=>i.tareas.forEach(x=>{const k=tidDe(o,x);if(!k)return;const av=infAv(i,x);if(av==null)return;const e=m.get(k)||{av:0,ini:0,fin:0};if(av>0&&!e.ini)e.ini=x.ini||i.desde;e.av=av;e.fin=av>=100?(x.fin||hastaDe(i)):0;m.set(k,e)}));return m}
+function enCursoEn(o,desde,hasta){const actual=hasta>=lunesDe(TODAY)+4*DAY-7*DAY,E=estadoEn(o,hasta);
+  return o.tasks.filter(t=>{const e=E.get(t.id),r=actual&&t.real&&t.real.src!=='inf'?t.real:null;
+    const ini=(e&&e.ini)||(r&&r.ini)||0,fin=(e&&e.fin)||(r&&r.av>=100&&r.fin)||0,av=e?e.av:(r?r.av:0);
+    if(ini||av>0)return ini<=hasta&&!(av>=100&&fin&&fin<desde);
+    return t.start<=hasta&&fEnd(t.end)>desde})}
+/* etapa automática: la de más tareas en curso esa semana; si empatan, la de fase más alta; si no hay, la de la próxima tarea */
+function etapaAuto(o,desde){const hasta=desde+4*DAY,L=enCursoEn(o,desde,hasta),g={};
+  L.forEach(t=>{const k=etN(t);if(!k)return;const x=g[k]=g[k]||{n:0,fase:0,etapa:k};x.n++;x.fase=Math.max(x.fase,t.fase||0)});
+  let best=Object.values(g).sort((a,b)=>b.n-a.n||b.fase-a.fase)[0];
+  if(!best){const t=o.tasks.filter(t=>t.start>hasta).sort((a,b)=>a.start-b.start)[0]||o.tasks.slice().sort((a,b)=>b.start-a.start)[0];if(t)best={fase:t.fase||0,etapa:etN(t),n:0}}
+  const vie=hasta;return{fase:best?best.fase:0,etapa:best?best.etapa:'',mes:MESES[new Date(vie).getUTCMonth()]+' '+new Date(vie).getUTCFullYear(),fpres:vie,enCurso:L.length}}
+/* acumulados del calendario al viernes de esa semana */
+function calendarioEn(o,desde,W){const ini=(()=>{try{return inicioObraDe(o)}catch(e){return desde}})(),hasta=desde+4*DAY;let lab=0,fer=0;
+  for(let x=Math.min(ini,desde);x<=hasta;x+=DAY){if(!isWork(x))continue;if(esFer(o,x))fer++;else lab++}
+  let llu=0;const vistas=new Set();(o.informes||[]).filter(i=>i.nube&&hastaDe(i)<hasta).forEach(i=>{llu+=+i.lluvia||0;vistas.add(i.desde)});
+  ((SEM[o.id]||{}).items||[]).forEach(w=>{if(w.desde<desde&&!vistas.has(w.desde))llu+=lluviaDe(w)});
+  if(W)llu+=lluviaDe(W);
+  const fs=[0,1,2,3,4].filter(k=>esFer(o,desde+k*DAY));return{lab,fer,llu,ferSem:fs}}
+const lluviaDe=w=>w.lluviaN==null?Object.keys(w.lluvia||{}).length:+w.lluviaN;
+const trabDe=(o,w)=>w.trab==null?[0,1,2,3,4].filter(k=>!esFer(o,w.desde+k*DAY)).length:+w.trab;
+/* dotación promedio de la semana: promedio del presentismo de los días cargados */
+const dotDe=w=>{const s=[0,1,2,3,4].map(k=>Object.values((w.pres||{})[k]||{}).reduce((a,n)=>a+(+n||0),0)).filter(n=>n>0);return s.length?Math.round(s.reduce((a,n)=>a+n,0)/s.length):0};
+/* semanas de la obra en la nube */
+const SEM=window.__SEM={};
+const esSob=o=>{try{return ROLE()==='jefe'&&!!(JSON.parse(localStorage.getItem('nexo2_sob')||'{}'))[o.id]}catch(e){return false}};
+function credSem(o){const c=credAv(o);if(c&&c.rol==='jefe'&&esSob(o))return{rol:'sob',codigo:c.codigo};if(!c&&ROLE()==='auditor'){try{return{rol:'aud',codigo:((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').aud)||{})[o.id]||''}}catch(e){}}return c}
+async function semLoad(o,fuerza){const a=SEM[o.id]=SEM[o.id]||{t:0,c:false,items:[],sig:''};if(a.c||(!fuerza&&Date.now()-a.t<30000))return a;const cr=credSem(o);if(!cr||!cr.codigo){a.t=Date.now();a.sin=true;return a}a.c=true;
+  try{const r=await codApi({op:'sem_list',obra:o.id,cred:cr});if(r&&r.ok){const sig=(r.items||[]).map(x=>x.id+':'+x.editado).join('|');a.items=r.items||[];a.sin=false;a.t=Date.now();a.c=false;if(sig!==a.sig){a.sig=sig;if(!document.querySelector('.sheet form,.sheet .semx'))draw()}return a}a.err=(r&&r.error)||'No se pudo leer'}catch(e){a.err='Sin conexión'}a.t=Date.now();a.c=false;return a}
+/* el sobrestante entra por Jefatura con su código: queda marcado en este aparato */
+try{const _c=codApi;codApi=window.codApi=async function(b){const r=await _c.apply(this,arguments);try{if(b&&b.op==='login'&&b.rol==='jefe'&&r&&r.ok&&r.obra){const m=JSON.parse(localStorage.getItem('nexo2_sob')||'{}');if(r.sob)m[r.obra]=1;else delete m[r.obra];localStorage.setItem('nexo2_sob',JSON.stringify(m))}if(b&&b.op==='sesion'&&r&&r.ok&&Array.isArray(r.sob)){const m={};r.sob.forEach(x=>{m[x.id]=1});localStorage.setItem('nexo2_sob',JSON.stringify({...JSON.parse(localStorage.getItem('nexo2_sob')||'{}'),...m}))}}catch(e){}return r}}catch(e){}
+
+/* ---- conforme a obra: de dónde viene el avance de cada tarea y quién gana ---- */
+/* 1) cada edición manual del avance queda con fecha, hora y rol */
+const ULT=new Map();let LISTO=false;
+function sellar(){OBRAS.forEach(o=>(o.tasks||[]).forEach(t=>{const k=o.id+'|'+t.id,r=t.real&&t.real.src!=='inf'?t.real:null;if(!r){ULT.delete(k);return}const s=[r.ini||0,r.fin||0,r.av||0].join('|'),p=ULT.get(k);
+  if(LISTO&&!r.pre&&(!p||(p.s!==s&&p.mt===(r.mt||0)))){r.mt=Date.now();try{r.mr=ROL_TXT[ROLE()]||''}catch(e){r.mr=''}}
+  ULT.set(k,{s,mt:r.mt||0})}));LISTO=true}
+{const _d=draw;draw=window.draw=function(){try{sellar()}catch(e){}return _d.apply(this,arguments)}}
+/* 2) infDerivar: el cierre de semana trae fechas exactas (inicio y fin) y compite con la edición manual por fecha */
+try{const _inf=infDerivar;infDerivar=window.infDerivar=function(o){const man=new Map();(o.tasks||[]).forEach(t=>{const m=t.real&&t.real.src!=='inf'?t.real:t._man;if(m&&m.mt)man.set(t.id,m)});
+  const r=_inf.apply(this,arguments);
+  try{const L=(o.informes||[]).filter(i=>i.nube&&i.tareas&&i.tareas.length).slice().sort((a,b)=>hastaDe(a)-hastaDe(b)),por={};L.forEach(i=>i.tareas.forEach(x=>{const k=tidDe(o,x);if(k)(por[k]=por[k]||[]).push({i,x})}));
+    o.tasks.forEach(t=>{const E=por[t.id];if(!E||!t.real||t.real.src!=='inf')return;const con=E.filter(e=>infAv(e.i,e.x)!=null);if(!con.length)return;const ult=con[con.length-1],pos=con.find(e=>infAv(e.i,e.x)>0),fn=con.find(e=>infAv(e.i,e.x)>=100);
+      if(pos&&pos.x.ini)t.real.ini=pos.x.ini;if(fn&&fn.x.fin){t.real.fin=fn.x.fin;t.end=Math.max(t.start,t.real.fin)}
+      t.real.de={n:ult.i.semN||ult.i.n,sem:!!ult.i.sem,t:ult.i.editado||hastaDe(ult.i)};
+      const m=man.get(t.id);if(m&&m.mt>(ult.i.editado||hastaDe(ult.i))){t._inf=t.real;t.real={...m};delete t.real.src;if(t.endOrig!=null)t.end=t.real.fin?Math.max(t.start,t.real.fin):Math.max(t.start,t.endOrig)}else if(m)t._man=m})}catch(e){console.error('sem derivar',e)}
+  return r}}catch(e){}
+/* 3) la ficha de la tarea dice de dónde viene el dato */
+const fh=t=>{const x=new Date(t-108e5);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+'/'+x.getUTCFullYear()+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
+function origenTxt(t){const r=t&&t.real;if(!r)return'';if(r.src==='inf'){const x=r.de||{};return (x.sem?'Semana N° ':'Informe N° ')+(x.n||'')+(x.t?' · '+fh(x.t).slice(0,10):'')}if(r.pre)return'Obra cargada ya en curso';return r.mt?'Edición manual de '+(r.mr||'la app')+' el '+fh(r.mt):'Edición manual'}
+window.semOrigenTxt=origenTxt;
+try{const _st=sheetTarea;sheetTarea=window.sheetTarea=function(oid,id){const r=_st.apply(this,arguments);try{const o=findO(oid),t=o&&o.tasks.find(x=>x.id===id),h=document.querySelector('#layer .sheet h2');if(t&&t.real&&h&&!document.getElementById('sem-orig')){const s=document.createElement('p');s.id='sem-orig';s.className='muted small';s.style.margin='2px 0 6px';s.textContent='Avance '+(t.real.av||0)+' % · viene de: '+origenTxt(t);h.after(s)}}catch(e){}return r}}catch(e){}
+
+/* ---- Dirección: Semana 1 y días no laborables propios de la obra ---- */
+try{const f=A.editarObra;A.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('sem-cfg'))return r;
+  const b=document.createElement('form');b.className='sec boxed';b.id='sem-cfg';b.dataset.submit='semCfg';b.dataset.o=o.id;
+  b.innerHTML=`<span class="eyebrow">Semana de obra</span><label class="f">La Semana 1 empieza el lunes<input type="date" id="sc-s1" value="${iso(sem1De(o))}"></label><p class="muted small" style="margin:0">Desde ahí se numeran las semanas. Hoy es la Semana N° ${semNum(o,TODAY)}.</p>
+  <label class="f">Días no laborables propios (paros, días del barrio)<input type="date" id="sc-nl"></label><div class="chips" id="sc-nll">${(o.noLab||[]).slice().sort().map(x=>`<button type="button" class="chip" data-act="semNoLabQ" data-o="${o.id}" data-d="${x}">${x.split('-').reverse().join('/')} ✕</button>`).join('')||'<span class="muted small">Ninguno cargado. Los feriados nacionales ya están.</span>'}</div>
+  <button class="btn" type="submit">Guardar</button>`;const fm=sh.querySelector('form[data-submit]');if(fm)fm.after(b);else sh.appendChild(b)}catch(e){}return r}}catch(e){}
+SUBMIT.semCfg=f=>{const o=findO(f.dataset.o);if(!o||!esDir())return;const s1=val('sc-s1'),nl=val('sc-nl');if(s1)o.sem1=iso(lunesDe(d(s1)));if(nl){o.noLab=[...new Set([...(o.noLab||[]),nl])].sort()}cfgGuardar();toast('Guardado: hoy es la Semana N° '+semNum(o,TODAY));closeSheet();draw()};
+A.semNoLabQ=ds=>{const o=findO(ds.o);if(!o||!esDir())return;o.noLab=(o.noLab||[]).filter(x=>x!==ds.d);cfgGuardar();closeSheet();A.editarObra({o:o.id})};
+
+window.semK={FER,esFer,sem1De,semNum,etapaAuto,calendarioEn,estadoEn,enCursoEn,lluviaDe,trabDe,dotDe,semLoad,credSem,esSob,SEM,MESES,DIAS,origenTxt,etN};
+}catch(e){console.error('nx-semana',e)}})();
 </script>
 <script id="crono-fechas">
 /* línea de tiempo a mano: desde la ficha de cada tarea se elige con calendario cuándo empieza y cuándo termina.

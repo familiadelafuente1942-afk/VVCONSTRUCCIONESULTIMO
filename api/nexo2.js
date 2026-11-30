@@ -620,6 +620,11 @@ export default async function handler(req, res) {
       if (b.rol === "dir") {
         if (!dirVigente(cods)) { res.status(200).json({ ok: false, error: "Falta NEXO_DIR_CODE en Vercel." }); return; }
         if (dirOk(b.codigo)) { const ses = leerSes(req); ses.dir = limpio(b.codigo); ses.last = { r: "dir" }; ponerSes(res, ses); res.status(200).json({ ok: true }); return; }
+      } else if (b.rol === "jefe" && n && Object.keys(cods.obras).some((k) => norm((cods.obras[k] || {}).s) === n) && n !== norm(dirVigente(cods))) {
+        // SEM-01 · sobrestante: entra por Jefatura con su propio código; solo carga la Semana de obra (plan, seguimiento y avisos)
+        const id = Object.keys(cods.obras).find((k) => norm((cods.obras[k] || {}).s) === n);
+        const ses = leerSes(req); ses.sob = ses.sob || {}; ses.sob[id] = limpio(b.codigo); ses.last = { r: "jefe" }; ponerSes(res, ses);
+        res.status(200).json({ ok: true, obra: id, sob: true }); return;
       } else if (FIELD[b.rol] && n) {
         const id = Object.keys(cods.obras).find((k) => norm((cods.obras[k] || {})[FIELD[b.rol]]) === n);
         if (id && n !== norm(dirVigente(cods))) {
@@ -645,7 +650,9 @@ export default async function handler(req, res) {
           if (o && norm(o[FIELD[rol]]) === norm(cod)) out[rol].push({ id, codigo: cod }); else delete ses[rol][id];
         }
       }
-      if (!out.dir && !out.prop.length && !out.jefe.length && !out.aud.length && !out.est.length && !(ses.last && ses.last.r === "est")) { res.status(200).json({ ok: false }); return; }
+      out.sob = []; for (const [id, cod] of Object.entries(ses.sob || {})) { const o = cods.obras[id]; if (o && norm(o.s) && norm(o.s) === norm(cod)) out.sob.push({ id, codigo: cod }); else delete ses.sob[id]; }
+      out.sob.forEach((x) => { if (!out.jefe.some((y) => y.id === x.id)) out.jefe.push(x); });
+      if (!out.dir && !out.prop.length && !out.jefe.length && !out.aud.length && !out.est.length && !out.sob.length && !(ses.last && ses.last.r === "est")) { res.status(200).json({ ok: false }); return; }
       ponerSes(res, ses);
       res.status(200).json(out); return;
     }
@@ -706,7 +713,7 @@ export default async function handler(req, res) {
       for (const [id, x] of Object.entries(d.obras || {})) {
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof x !== "object") continue;
         const o = {};
-        for (const f of ["clave", "j", "a", "e"]) {
+        for (const f of ["clave", "j", "a", "e", "s"]) {
           const n = norm(x[f]);
           if (n) { if (vistos.has(n)) { res.status(400).json({ error: "Código repetido: " + x[f] }); return; } vistos.add(n); }
           o[f] = String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
@@ -1591,7 +1598,7 @@ export default async function handler(req, res) {
     }
 
     // ===== informes semanales (único punto de carga; de ahí salen los avances) =====
-    if (typeof b.op === "string" && b.op.startsWith("inf_")) {
+    if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_"))) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
@@ -1604,6 +1611,8 @@ export default async function handler(req, res) {
       let quien = "";
       if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo)) quien = "jefe";
+      else if (b.op.startsWith("sem_") && (cr.rol === "sob" || cr.rol === "jefe") && norm(cr.codigo) && norm((cods.obras[obra] || {}).s) === norm(cr.codigo)) quien = "sob";
+      else if (b.op === "sem_list" && cr.rol === "aud" && norm(cr.codigo) && norm((cods.obras[obra] || {}).a) === norm(cr.codigo)) quien = "aud";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para guardar el informe." }); return; }
       const dia = (t) => new Date(t - 108e5).toISOString().slice(0, 10);
       const quitarAv = async (infId) => {
@@ -1612,6 +1621,110 @@ export default async function handler(req, res) {
         const quedan = items.filter((x) => x.inf !== infId);
         return { items, quedan };
       };
+      // ===== SEM-01 · Semana de obra: plan del lunes, seguimiento diario y cierre del viernes (un documento por obra y por semana) =====
+      const claveSem = "semanas_" + obra;
+      const sStr = (x, n) => String(x == null ? "" : x).slice(0, n), sNum = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
+      const CAUSAS_SEM = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
+      const fotoOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
+      const limpiarSem = (q, prev) => {
+        const id = sStr(q.id, 40).replace(/[^A-Za-z0-9_-]/g, ""); const desde = sNum(q.desde, 0, 4e12);
+        const dias = (o) => { const r = {}; if (o && typeof o === "object") for (const k of ["0", "1", "2", "3", "4"]) if (o[k]) r[k] = 1; return r; };
+        const tareas = (Array.isArray(q.tareas) ? q.tareas : []).slice(0, 200).map((t) => ({
+          id: sStr(t.id, 30).replace(/[^A-Za-z0-9_-]/g, "") || "t" + Math.random().toString(36).slice(2, 8), tid: sStr(t.tid, 60), txt: sStr(t.txt, 200), sec: sStr(t.sec, 60),
+          ct: sStr(t.ct, 60), ctN: sStr(t.ctN, 80), obj: ["emp", "av", "ter"].includes(t.obj) ? t.obj : "av", objPct: sNum(t.objPct, 0, 100), extra: !!t.extra, dias: dias(t.dias),
+          res: ["ok", "par", "no", "emp"].includes(t.res) ? t.res : "", pct: t.pct === null || t.pct === undefined || t.pct === "" ? null : sNum(t.pct, 0, 100),
+          est2: ["frenada", "reanudada", "adelantada"].includes(t.est2) ? t.est2 : "", fCausa: sStr(t.fCausa, 120), fResp: sStr(t.fResp, 40), fDesde: sNum(t.fDesde, 0, 4e12),
+          causa: CAUSAS_SEM.includes(t.causa) ? t.causa : "", causaTxt: sStr(t.causaTxt, 300), contra: t.contra && typeof t.contra === "object" ? { id: sStr(t.contra.id, 60), txt: sStr(t.contra.txt, 200), t: sNum(t.contra.t, 0, 4e12), visto: sNum(t.contra.visto, 0, 4e12) } : undefined,
+          fin: sNum(t.fin, 0, 4e12), ini: sNum(t.ini, 0, 4e12),
+          // respuesta del contratista y causa final de Dirección: no las pisa la jefatura
+          rta: (prev && (prev.tareas || []).find((x) => x.id === t.id) || {}).rta, final: (prev && (prev.tareas || []).find((x) => x.id === t.id) || {}).final,
+        }));
+        const pres = {}; if (q.pres && typeof q.pres === "object") for (const k of ["0", "1", "2", "3", "4"]) { const o = q.pres[k]; if (o && typeof o === "object") { pres[k] = {}; Object.entries(o).slice(0, 40).forEach(([c, n]) => { pres[k][sStr(c, 60)] = sNum(n, 0, 999); }); } }
+        const E = q.enc && typeof q.enc === "object" ? q.enc : {};
+        return {
+          id, v: 1, desde, hasta: desde + 4 * 864e5, est: ["plan", "pub", "cerrada"].includes(q.est) ? q.est : "plan",
+          enc: { fase: sNum(E.fase, 0, 9), etapa: sStr(E.etapa, 80), mes: sStr(E.mes, 30), fpres: sNum(E.fpres, 0, 4e12), auto: E.auto === false ? false : true },
+          tareas, pres, lluvia: dias(q.lluvia), fer: dias(q.fer),
+          trab: q.trab === null || q.trab === undefined || q.trab === "" ? null : sNum(q.trab, 0, 6), lluviaN: q.lluviaN === null || q.lluviaN === undefined || q.lluviaN === "" ? null : sNum(q.lluviaN, 0, 6),
+          cal: q.cal && typeof q.cal === "object" ? { lab: sNum(q.cal.lab, 0, 9999), fer: sNum(q.cal.fer, 0, 999), llu: sNum(q.cal.llu, 0, 999) } : undefined,
+          hitos: (Array.isArray(q.hitos) ? q.hitos : []).slice(0, 20).map((h) => ({ txt: sStr(h.txt, 160), fecha: sNum(h.fecha, 0, 4e12), conf: !!h.conf, tid: sStr(h.tid, 60), lado: h.lado === "px" ? "px" : "ej" })),
+          fotos: (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => f && fotoOk(f.u)).slice(0, 40).map((f) => ({ u: f.u, f: Number(f.f) > 0 && Number(f.f) <= Date.now() + 36e5 ? Number(f.f) : Date.now(), sec: sStr(f.sec, 60) })),
+          pasos: (Array.isArray(q.pasos) ? q.pasos : []).slice(0, 30).map((x) => ({ txt: sStr(x.txt, 300), prio: !!x.prio, ped: sStr(x.ped, 60) })).filter((x) => x.txt),
+          finObra: sStr(q.finObra, 40), reprog: sStr(q.reprog, 40), resumen: sStr(q.resumen, 4000), sinIA: !!q.sinIA, n: sNum(q.n, 0, 9999), prox: (Array.isArray(q.prox) ? q.prox : []).slice(0, 80).map((x) => ({ sec: sStr(x.sec, 60), txt: sStr(x.txt, 200) })),
+          pub: prev && prev.pub ? prev.pub : undefined, cierre: prev && prev.cierre ? prev.cierre : undefined, reab: prev && prev.reab ? prev.reab : undefined, cambios: prev && prev.cambios ? prev.cambios : undefined, editado: Date.now(),
+        };
+      };
+      const quienTxt = quien === "dir" ? "Dirección" : quien === "sob" ? "Sobrestante" : "Jefatura de obra";
+      // el cierre arma el informe (v3) que ya leen el conforme a obra, Avances, el propietario y los PDF
+      const informeDeSemana = (w) => {
+        const hasta = w.hasta, T = w.tareas.filter((t) => t.res);
+        const avDe = (t) => t.res === "ok" ? 100 : t.res === "no" ? (t.pct == null ? null : t.pct) : t.res === "emp" ? (t.pct == null || t.pct === 0 ? 10 : t.pct) : t.pct;
+        const hito = (t) => (w.hitos || []).find((h) => h.tid && h.tid === t.tid && h.fecha);
+        const tareas = T.filter((t) => t.tid).map((t) => { const av = avDe(t), h = hito(t); return { tid: t.tid, name: t.txt, equipo: t.ctN, fase: 0, etapa: "", nivel: t.sec, tipo: t.extra ? "agregada" : "curso", av: av == null ? null : av, previsto: 0, estado: t.est2 || "", causa: t.est2 === "frenada" ? (t.fCausa || "Otra") : "", causaTxt: "", resp: t.est2 === "frenada" ? (t.fResp || "Constructora") : "", desdeF: t.est2 === "frenada" ? (t.fDesde || w.desde) : 0, card: "", vinc: [], add: !!t.extra, sd: false, fin: av >= 100 ? (h ? h.fecha : (t.fin || hasta)) : 0, ini: t.res === "emp" ? (h ? h.fecha : (t.ini || w.desde)) : 0, res: t.res }; });
+        const porSec = (L) => { const g = {}; L.forEach((t) => { (g[t.sec || "General"] = g[t.sec || "General"] || []).push(t.txt); }); return Object.entries(g).map(([sec, its]) => ({ sec, its })); };
+        const hechas = T.filter((t) => t.res !== "no"), bloques = porSec(hechas), prox = porSec((w.prox || []).map((x) => ({ sec: x.sec, txt: x.txt })));
+        const lineas = (B) => B.map((b) => b.sec.toUpperCase() + "\n" + b.its.map((x) => "- " + x).join("\n")).join("\n");
+        const diasTrab = w.trab == null ? [0, 1, 2, 3, 4].filter((k) => !w.fer[k]).length : w.trab, llu = w.lluviaN == null ? Object.keys(w.lluvia || {}).length : w.lluviaN;
+        const sumas = [0, 1, 2, 3, 4].map((k) => Object.values((w.pres || {})[k] || {}).reduce((a, n) => a + n, 0)).filter((n) => n > 0);
+        return { id: "sw" + w.id, v: 3, n: 0, desde: w.desde, hasta, cierre: hasta, etapa: w.enc.etapa, fase: w.enc.fase, av: 0, avPlan: 0, trab: diasTrab, lluvia: llu, dot: sumas.length ? Math.round(sumas.reduce((a, n) => a + n, 0) / sumas.length) : 0, fin: w.finObra,
+          tareas, ejecutados: lineas(bloques) || "Sin tareas ejecutadas.", proxima: lineas(prox), obs: (w.pasos || []).map((x) => "- " + x.txt + (x.prio ? " (prioritario)" : "")).join("\n") || "Sin observaciones.",
+          resumen: w.resumen, fotos: w.fotos.map((f) => ({ u: f.u, f: f.f })), fecha: Date.now(), autor: quienTxt, editado: Date.now(), sem: w.id, semN: w.n,
+          bloques, prox, hitos: w.hitos, pasos: w.pasos, cal: w.cal, reprog: w.reprog, fotoSec: w.fotos.map((f) => f.sec || "") };
+      };
+      const ponerInforme = async (inf) => {
+        const v = await leer(H, clave); let items = ((v && v.items) || []).filter((x) => x.id !== inf.id && x.desde !== inf.desde); items.push(inf); items = items.sort((x, y) => x.desde - y.desde).slice(-300); await escribir(H, clave, { items });
+        const { quedan } = await quitarAv(inf.id); const grupos = {}; inf.fotos.forEach((f) => { (grupos[dia(f.f)] = grupos[dia(f.f)] || []).push(f); }); const ds = Object.keys(grupos).sort(); const corto = inf.ejecutados.replace(/\s+/g, " ").trim().slice(0, 420);
+        const nuevos = ds.map((dk, k) => ({ id: "av" + inf.id + "_" + dk.replace(/-/g, ""), fecha: Math.min(...grupos[dk].map((f) => f.f)), sector: inf.etapa, txt: k === ds.length - 1 ? corto : "", autor: inf.autor, fotos: grupos[dk].map((f) => f.u), inf: inf.id, sem: inf.sem }));
+        await escribir(H, claveAv, { items: [...quedan, ...nuevos].sort((x, y) => x.fecha - y.fecha).slice(-500) });
+      };
+      if (b.op === "sem_list") { const v = await leer(H, claveSem); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
+      if (b.op === "sem_save") {
+        const v = await leer(H, claveSem); let items = (v && v.items) || []; const q = b.semana || {}; const prev = items.find((x) => x.id === String(q.id || ""));
+        const w = limpiarSem(q, prev); if (!w.id || !w.desde) { res.status(400).json({ error: "Semana inválida" }); return; }
+        const otra = items.find((x) => x.id !== w.id && x.desde === w.desde); if (otra) { res.status(409).json({ ok: false, error: "dup", id: otra.id }); return; }
+        const infs = ((await leer(H, clave)) || {}).items || []; const viejo = infs.find((x) => x.desde === w.desde && x.sem !== w.id);
+        if (viejo) { res.status(409).json({ ok: false, error: "dup_inf", id: viejo.id, msg: "Esa semana ya tiene un informe con el formato anterior. No puede haber informe viejo y Semana de obra en la misma semana." }); return; }
+        const reg = [];
+        if (prev && prev.est === "cerrada") {
+          if (!(b.reabrir && quien === "dir")) { res.status(409).json({ ok: false, error: "cerrada", msg: "La semana ya está cerrada. Solo Dirección la puede reabrir." }); return; }
+          w.est = "pub"; w.reab = (prev.reab || []).concat([{ t: Date.now(), por: quienTxt }]).slice(-20); w.cierre = undefined;
+          reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "reabrir semana", antes: "cerrada", despues: "abierta" });
+        }
+        if (w.est === "cerrada") {
+          if (quien === "sob") { res.status(403).json({ error: "El cierre de la semana lo hace el jefe de obra." }); return; }
+          const falta = []; const plan = w.tareas.filter((t) => !t.extra);
+          if (plan.some((t) => !t.res) || w.tareas.some((t) => !t.res)) falta.push("el estado de cada tarea");
+          if (w.tareas.some((t) => (t.res === "par" || t.res === "no") && !t.causa)) falta.push("la causa de las parciales o no cumplidas");
+          if (w.tareas.some((t) => t.res === "par" && t.pct == null)) falta.push("el % de las parciales");
+          if (!w.fotos.length) falta.push("al menos una foto"); if (!w.pasos.length) falta.push("al menos un próximo paso");
+          if (!w.tareas.length) falta.push("al menos una tarea");
+          if (falta.length) { res.status(400).json({ ok: false, error: "Falta " + falta.join(", ") + "." }); return; }
+          w.cierre = { t: Date.now(), por: quienTxt }; if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
+          await ponerInforme(informeDeSemana(w));
+          reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "cerrar semana", antes: "abierta", despues: "cerrada" });
+        } else if (w.est === "pub") {
+          if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
+          else if (prev && prev.est === "pub") { // cambios al plan ya publicado: queda a quién avisar
+            const antes = new Map((prev.tareas || []).map((t) => [t.id, t])), cts = new Set();
+            w.tareas.forEach((t) => { const a = antes.get(t.id); if (!a || a.txt !== t.txt || a.ct !== t.ct || a.obj !== t.obj || a.objPct !== t.objPct) cts.add(t.ct); }); (prev.tareas || []).forEach((t) => { if (!w.tareas.some((x) => x.id === t.id)) cts.add(t.ct); });
+            if (cts.size) w.cambios = (prev.cambios || []).concat([{ t: Date.now(), por: quienTxt, cts: [...cts].filter(Boolean) }]).slice(-30);
+          }
+          if (prev && prev.est === "cerrada") { const { quedan } = await quitarAv("sw" + w.id); await escribir(H, claveAv, { items: quedan }); await escribir(H, clave, { items: infs.filter((x) => x.id !== "sw" + w.id) }); }
+        }
+        items = items.filter((x) => x.id !== w.id); items.push(w); items = items.sort((x, y) => x.desde - y.desde).slice(-400); await escribir(H, claveSem, { items });
+        if (reg.length) { try { await registrar(H, reg, { rol: quien, nom: quienTxt, panel: "Semana de obra" }, sStr(b.build, 20), req); } catch (e) {} }
+        res.status(200).json({ ok: true, semana: w }); return;
+      }
+      if (b.op === "sem_del") {
+        const v = await leer(H, claveSem); const items = (v && v.items) || []; const x = items.find((y) => y.id === String(b.id || "")); if (!x) { res.status(200).json({ ok: true }); return; }
+        if (x.est === "cerrada" && quien !== "dir") { res.status(403).json({ error: "Una semana cerrada solo la borra Dirección." }); return; }
+        if (quien === "sob" && x.est !== "plan") { res.status(403).json({ error: "Solo el jefe de obra o Dirección." }); return; }
+        await escribir(H, claveSem, { items: items.filter((y) => y.id !== x.id) });
+        if (x.est === "cerrada") { const infs = ((await leer(H, clave)) || {}).items || []; await escribir(H, clave, { items: infs.filter((y) => y.id !== "sw" + x.id) }); const { quedan } = await quitarAv("sw" + x.id); await escribir(H, claveAv, { items: quedan }); }
+        res.status(200).json({ ok: true }); return;
+      }
+      if (b.op.startsWith("sem_")) { res.status(400).json({ error: "Operación inválida" }); return; }
+      if (quien === "sob" || quien === "aud") { res.status(403).json({ error: "No autorizado" }); return; }
       if (b.op === "inf_save") {
         const q = b.informe || {};
         const id = String(q.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
@@ -1640,6 +1753,8 @@ export default async function handler(req, res) {
         };
         if (!inf.ejecutados || !fotos.length) { res.status(400).json({ error: "El informe necesita lo ejecutado y al menos una foto" }); return; }
         const v = await leer(H, clave);
+        const semDe = (((await leer(H, "semanas_" + obra)) || {}).items || []).find((x) => x.desde === inf.desde);
+        if (semDe) { res.status(409).json({ ok: false, error: "sem", msg: "Esa semana ya tiene una Semana de obra: el informe sale de ahí." }); return; }
         const choque = ((v && v.items) || []).find((x) => x.id !== id && x.desde === inf.desde);
         if (choque && String(b.reemplazar || "") !== choque.id) { res.status(409).json({ ok: false, error: "dup", id: choque.id }); return; }
         if (choque) { const { quedan: q2 } = await quitarAv(choque.id); await escribir(H, claveAv, { items: q2 }); }
