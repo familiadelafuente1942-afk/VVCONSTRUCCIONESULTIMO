@@ -1627,6 +1627,55 @@ export default async function handler(req, res) {
       return;
     }
 
+    // ===== SEM-01 · Dirección: causas en discusión (todas las obras) y causa final; de ahí sale el desempeño =====
+    if (b.op === "semd_all" || b.op === "semd_final") {
+      const cr = b.cred || {};
+      if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Solo Dirección" }); return; }
+      const OKID = (x) => /^[A-Za-z0-9_-]{1,40}$/.test(x), CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
+      const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
+      if (b.op === "semd_final") {
+        const obra = String(b.obra || ""); if (!OKID(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+        const k = "semanas_" + obra, v = (await leer(H, k)) || { items: [] }, w = (v.items || []).find((x) => x.id === String(b.sem || ""));
+        const t = w && (w.tareas || []).find((x) => x.id === String(b.tarea || ""));
+        if (!w || !t || w.est !== "cerrada") { res.status(404).json({ error: "No encontré esa tarea en una semana cerrada" }); return; }
+        if (b.quitar) { const antes = t.final ? t.final.causa : ""; delete t.final; w.editado = Date.now(); await escribir(H, k, v);
+          try { await registrar(H, [{ obra, campos: ["Semana de obra N° " + (w.n || "") + " · " + t.txt], res: "ok", accion: "quitar responsable final", antes, despues: "" }], { rol: "dir", nom: "Dirección", panel: "Causas en discusión" }, String(b.build || "").slice(0, 20), req); } catch (e) {}
+          res.status(200).json({ ok: true }); return; }
+        if (!CAUS.includes(b.causa)) { res.status(400).json({ error: "Elegí el responsable" }); return; }
+        const antes = t.final ? t.final.causa : (t.causa || "");
+        t.final = { t: Date.now(), causa: b.causa, txt: String(b.txt || "").slice(0, 300), por: "Dirección" }; w.editado = Date.now(); await escribir(H, k, v);
+        try { await registrar(H, [{ obra, campos: ["Semana de obra N° " + (w.n || "") + " · " + t.txt], res: "ok", accion: "responsable final", antes, despues: b.causa }], { rol: "dir", nom: "Dirección", panel: "Causas en discusión" }, String(b.build || "").slice(0, 20), req); } catch (e) {}
+        res.status(200).json({ ok: true, final: t.final }); return;
+      }
+      const ids = (Array.isArray(b.obras) ? b.obras : []).map(String).filter(OKID).slice(0, 60), out = {};
+      await Promise.all(ids.map(async (id) => {
+        const v = await leer(H, "semanas_" + id); const L = ((v && v.items) || []).filter((w) => w.est === "cerrada").sort((x, y) => x.desde - y.desde).slice(-30); if (!L.length) return;
+        const hayDisc = L.some((w) => (w.tareas || []).some((t) => t.rta && t.rta.de === "no"));
+        let recs = [], comp = [];
+        if (hayDisc) {
+          recs = (((await leer(H, "ctrec_" + id)) || {}).items || []);
+          try { const cm = (await leer(H, "compras_" + id)) || {}; comp = ((cm.doc || {}).items || []).filter((x) => x && x.n && /^\d{4}-\d{2}-\d{2}$/.test(x.fn || "")); } catch (e) {}
+        }
+        out[id] = L.map((w) => {
+          const fin = w.desde + 7 * 864e5;
+          return { id: w.id, n: w.n, desde: w.desde, cierre: w.cierre ? w.cierre.t : 0, fer: w.fer || {}, pres: w.pres || {},
+            tareas: (w.tareas || []).map((t) => {
+              const o = { id: t.id, txt: t.txt, sec: t.sec, ct: t.ct, ctN: t.ctN, obj: t.obj, objPct: t.objPct, extra: !!t.extra, res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, rta: t.rta, final: t.final };
+              if (t.rta && t.rta.de === "no") {
+                // pruebas, en orden: avisos del contratista (con fecha y hora), avisos de la semana y compras de la obra que hacían falta esa semana (sin montos)
+                const ev = recs.filter((r) => (r.ctId === t.ct || nrmN(r.ctNombre) === nrmN(t.ctN)) && r.creado >= w.desde && r.creado < fin && ["material", "definicion", "retraso", "otro"].includes(r.tipo))
+                  .map((r) => ({ t: r.creado, k: "aviso", por: r.ctNombre || t.ctN, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
+                  .concat((w.avisos || []).filter((a) => !a.ct || a.ct === t.ct || nrmN(a.ctN) === nrmN(t.ctN)).map((a) => ({ t: a.t, k: "aviso", por: a.por || "Jefatura", txt: String(a.txt || a.tipo || "").slice(0, 200), res: !!a.res })))
+                  .concat(comp.filter((x) => { const f = Date.parse(x.fn + "T00:00:00Z"); return f >= w.desde - 7 * 864e5 && f < fin; }).slice(0, 15).map((x) => ({ t: Date.parse(x.fn + "T00:00:00Z"), k: "compra", txt: String(x.n).slice(0, 120), est: String(x.es || "p"), prov: String(x.prov || "").slice(0, 60) })));
+                o.ev = ev.sort((x, y) => x.t - y.t).slice(0, 40);
+              }
+              return o;
+            }) };
+        });
+      }));
+      res.status(200).json({ ok: true, obras: out, t: Date.now() }); return;
+    }
+
     // ===== informes semanales (único punto de carga; de ahí salen los avances) =====
     if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_"))) {
       const obra = String(b.obra || "");
