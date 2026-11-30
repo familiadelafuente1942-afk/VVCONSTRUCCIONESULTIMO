@@ -357,7 +357,7 @@ function personalApp(me) {
 /* ---------------- COTIZADOR BELFAST (Casa Pits) ---------------- */
 const nfm = (v) => Math.round(Number(v) || 0).toLocaleString("es-AR");
 async function docCotiz() {
-  const v = await leer("belfast_cotiz_pits"); let S = v && v.data;
+  const v = await leer("belfast_cotiz_pits"); let S = v && v.data; if (S) S.__nube = true;
   if (!S || !Array.isArray(S.items)) { // sin nube: lo que trae la app publicada
     const h = await (await fetch("https://nexoentorno.vercel.app/belfast-cotizador.html")).text(); const m = h.match(/const DATA=(\{.*?\});const REND=/s);
     const D = m ? JSON.parse(m[1]) : null; if (!D) throw new Error("El cotizador todavía no está en la nube");
@@ -394,7 +394,7 @@ const COTIZADOR = {
     const S = await docCotiz(); const sup = Number(S.sup) || 1, tc = Number(S.tc) || 1;
     if (n === "resumen") {
       const op = (k) => { const C = calcCotiz(S, k); return { precio_total: "$ " + nfm(C.tot), por_m2: "$ " + nfm(C.tot / sup) + " · U$s " + nfm(C.tot / sup / tc), en_dolares: "U$s " + nfm(C.tot / tc), costo_directo: "$ " + nfm(C.dir), materiales: "$ " + nfm(C.mat), mano_de_obra: "$ " + nfm(C.mo), iva: S.ivaOn ? "incluido" : "sin IVA", rubros: Object.entries(C.R).map(([r, x]) => ({ rubro: r, total: "$ " + nfm(x.mat + x.mo) })) }; };
-      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), A_llave_en_mano: op("A"), B_obra_gruesa_instalaciones_durlock_pintura: op("B") });
+      return JSON.stringify({ obra: S.nombre, ubicacion: S.ubic, estudio: "Leone Loray", superficie_m2: nfm(sup), dolar: "$ " + nfm(tc), porcentajes: S.pct, iva_incluido: !!S.ivaOn, guardado_en_nube: !!S.__nube, A_llave_en_mano: op("A"), B_obra_gruesa_instalaciones_durlock_pintura: op("B") });
     }
     if (n === "items") {
       const q = String(a.texto || "").toLowerCase(); const C = calcCotiz(S, "A");
