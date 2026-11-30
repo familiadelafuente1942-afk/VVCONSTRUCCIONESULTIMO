@@ -620,11 +620,6 @@ export default async function handler(req, res) {
       if (b.rol === "dir") {
         if (!dirVigente(cods)) { res.status(200).json({ ok: false, error: "Falta NEXO_DIR_CODE en Vercel." }); return; }
         if (dirOk(b.codigo)) { const ses = leerSes(req); ses.dir = limpio(b.codigo); ses.last = { r: "dir" }; ponerSes(res, ses); res.status(200).json({ ok: true }); return; }
-      } else if (b.rol === "jefe" && n && Object.keys(cods.obras).some((k) => norm((cods.obras[k] || {}).s) === n) && n !== norm(dirVigente(cods))) {
-        // SEM-01 · sobrestante: entra por Jefatura con su propio código; solo carga la Semana de obra (plan, seguimiento y avisos)
-        const id = Object.keys(cods.obras).find((k) => norm((cods.obras[k] || {}).s) === n);
-        const ses = leerSes(req); ses.sob = ses.sob || {}; ses.sob[id] = limpio(b.codigo); ses.last = { r: "jefe" }; ponerSes(res, ses);
-        res.status(200).json({ ok: true, obra: id, sob: true }); return;
       } else if (FIELD[b.rol] && n) {
         const id = Object.keys(cods.obras).find((k) => norm((cods.obras[k] || {})[FIELD[b.rol]]) === n);
         if (id && n !== norm(dirVigente(cods))) {
@@ -650,9 +645,7 @@ export default async function handler(req, res) {
           if (o && norm(o[FIELD[rol]]) === norm(cod)) out[rol].push({ id, codigo: cod }); else delete ses[rol][id];
         }
       }
-      out.sob = []; for (const [id, cod] of Object.entries(ses.sob || {})) { const o = cods.obras[id]; if (o && norm(o.s) && norm(o.s) === norm(cod)) out.sob.push({ id, codigo: cod }); else delete ses.sob[id]; }
-      out.sob.forEach((x) => { if (!out.jefe.some((y) => y.id === x.id)) out.jefe.push(x); });
-      if (!out.dir && !out.prop.length && !out.jefe.length && !out.aud.length && !out.est.length && !out.sob.length && !(ses.last && ses.last.r === "est")) { res.status(200).json({ ok: false }); return; }
+      if (!out.dir && !out.prop.length && !out.jefe.length && !out.aud.length && !out.est.length && !(ses.last && ses.last.r === "est")) { res.status(200).json({ ok: false }); return; }
       ponerSes(res, ses);
       res.status(200).json(out); return;
     }
@@ -713,11 +706,10 @@ export default async function handler(req, res) {
       for (const [id, x] of Object.entries(d.obras || {})) {
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof x !== "object") continue;
         const o = {};
-        for (const f of ["clave", "j", "a", "e", "s"]) {
-          const n = norm(f === "s" && x[f] === undefined ? ((cods.obras || {})[id] || {}).s : x[f]);
+        for (const f of ["clave", "j", "a", "e"]) {
+          const n = norm(x[f]);
           if (n) { if (vistos.has(n)) { res.status(400).json({ error: "Código repetido: " + x[f] }); return; } vistos.add(n); }
-          // una versión vieja de la app no manda el código de sobrestante: no se pisa
-          o[f] = f === "s" && x[f] === undefined ? String(((cods.obras || {})[id] || {}).s || "") : String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
+          o[f] = String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
         }
         obras[id] = o;
       }
@@ -1612,7 +1604,6 @@ export default async function handler(req, res) {
       let quien = "";
       if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo)) quien = "jefe";
-      else if (b.op.startsWith("sem_") && (cr.rol === "sob" || cr.rol === "jefe") && norm(cr.codigo) && norm((cods.obras[obra] || {}).s) === norm(cr.codigo)) quien = "sob";
       else if (b.op === "sem_list" && cr.rol === "aud" && norm(cr.codigo) && norm((cods.obras[obra] || {}).a) === norm(cr.codigo)) quien = "aud";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para guardar el informe." }); return; }
       const dia = (t) => new Date(t - 108e5).toISOString().slice(0, 10);
@@ -1656,7 +1647,7 @@ export default async function handler(req, res) {
           pub: prev && prev.pub ? prev.pub : undefined, cierre: prev && prev.cierre ? prev.cierre : undefined, reab: prev && prev.reab ? prev.reab : undefined, cambios: prev && prev.cambios ? prev.cambios : undefined, editado: Date.now(),
         };
       };
-      const quienTxt = quien === "dir" ? "Dirección" : quien === "sob" ? "Sobrestante" : "Jefatura de obra";
+      const quienTxt = quien === "dir" ? "Dirección" : "Jefatura de obra";
       // el cierre arma el informe (v3) que ya leen el conforme a obra, Avances, el propietario y los PDF
       const informeDeSemana = (w) => {
         const hasta = w.hasta, T = w.tareas.filter((t) => t.res);
@@ -1671,13 +1662,13 @@ export default async function handler(req, res) {
         const sumas = [0, 1, 2, 3, 4].map((k) => Object.values((w.pres || {})[k] || {}).reduce((a, n) => a + n, 0)).filter((n) => n > 0);
         return { id: "sw" + w.id, v: 3, n: 0, desde: w.desde, hasta, cierre: hasta, etapa: w.enc.etapa, fase: w.enc.fase, av: 0, avPlan: 0, trab: diasTrab, lluvia: llu, dot: sumas.length ? Math.round(sumas.reduce((a, n) => a + n, 0) / sumas.length) : 0, fin: w.finObra,
           tareas, ejecutados: lineas(bloques) || "Sin tareas ejecutadas.", proxima: lineas(prox), obs: (w.pasos || []).map((x) => "- " + x.txt + (x.prio ? " (prioritario)" : "")).join("\n") || "Sin observaciones.",
-          resumen: w.resumen, fotos: w.fotos.map((f) => ({ u: f.u, f: f.f })), fecha: Date.now(), autor: quienTxt, editado: Date.now(), sem: w.id, semN: w.n,
+          resumen: w.resumen, fotos: w.fotos.map((f) => ({ u: f.u, f: f.f })), fecha: Date.now(), autor: quienTxt, editado: Date.now(), sw: w.id, semN: w.n,
           bloques, prox, hitos: w.hitos, pasos: w.pasos, cal: w.cal, reprog: w.reprog, fotoSec: w.fotos.map((f) => f.sec || "") };
       };
       const ponerInforme = async (inf) => {
         const v = await leer(H, clave); let items = ((v && v.items) || []).filter((x) => x.id !== inf.id && x.desde !== inf.desde); items.push(inf); items = items.sort((x, y) => x.desde - y.desde).slice(-300); await escribir(H, clave, { items });
         const { quedan } = await quitarAv(inf.id); const grupos = {}; inf.fotos.forEach((f) => { (grupos[dia(f.f)] = grupos[dia(f.f)] || []).push(f); }); const ds = Object.keys(grupos).sort(); const corto = inf.ejecutados.replace(/\s+/g, " ").trim().slice(0, 420);
-        const nuevos = ds.map((dk, k) => ({ id: "av" + inf.id + "_" + dk.replace(/-/g, ""), fecha: Math.min(...grupos[dk].map((f) => f.f)), sector: inf.etapa, txt: k === ds.length - 1 ? corto : "", autor: inf.autor, fotos: grupos[dk].map((f) => f.u), inf: inf.id, sem: inf.sem }));
+        const nuevos = ds.map((dk, k) => ({ id: "av" + inf.id + "_" + dk.replace(/-/g, ""), fecha: Math.min(...grupos[dk].map((f) => f.f)), sector: inf.etapa, txt: k === ds.length - 1 ? corto : "", autor: inf.autor, fotos: grupos[dk].map((f) => f.u), inf: inf.id, sw: inf.sw }));
         await escribir(H, claveAv, { items: [...quedan, ...nuevos].sort((x, y) => x.fecha - y.fecha).slice(-500) });
       };
       if (b.op === "sem_list") { const v = await leer(H, claveSem); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
@@ -1685,7 +1676,7 @@ export default async function handler(req, res) {
         const v = await leer(H, claveSem); let items = (v && v.items) || []; const q = b.semana || {}; const prev = items.find((x) => x.id === String(q.id || ""));
         const w = limpiarSem(q, prev); if (!w.id || !w.desde) { res.status(400).json({ error: "Semana inválida" }); return; }
         const otra = items.find((x) => x.id !== w.id && x.desde === w.desde); if (otra) { res.status(409).json({ ok: false, error: "dup", id: otra.id }); return; }
-        const infs = ((await leer(H, clave)) || {}).items || []; const viejo = infs.find((x) => x.desde === w.desde && x.sem !== w.id);
+        const infs = ((await leer(H, clave)) || {}).items || []; const viejo = infs.find((x) => x.desde === w.desde && x.sw !== w.id);
         if (viejo) { res.status(409).json({ ok: false, error: "dup_inf", id: viejo.id, msg: "Esa semana ya tiene un informe con el formato anterior. No puede haber informe viejo y Semana de obra en la misma semana." }); return; }
         const reg = [];
         if (prev && prev.est === "cerrada") {
@@ -1694,7 +1685,6 @@ export default async function handler(req, res) {
           reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "reabrir semana", antes: "cerrada", despues: "abierta" });
         }
         if (w.est === "cerrada") {
-          if (quien === "sob") { res.status(403).json({ error: "El cierre de la semana lo hace el jefe de obra." }); return; }
           const falta = []; const plan = w.tareas.filter((t) => !t.extra);
           if (plan.some((t) => !t.res) || w.tareas.some((t) => !t.res)) falta.push("el estado de cada tarea");
           if (w.tareas.some((t) => (t.res === "par" || t.res === "no") && !t.causa)) falta.push("la causa de las parciales o no cumplidas");
@@ -1721,13 +1711,12 @@ export default async function handler(req, res) {
       if (b.op === "sem_del") {
         const v = await leer(H, claveSem); const items = (v && v.items) || []; const x = items.find((y) => y.id === String(b.id || "")); if (!x) { res.status(200).json({ ok: true }); return; }
         if (x.est === "cerrada" && quien !== "dir") { res.status(403).json({ error: "Una semana cerrada solo la borra Dirección." }); return; }
-        if (quien === "sob" && x.est !== "plan") { res.status(403).json({ error: "Solo el jefe de obra o Dirección." }); return; }
         await escribir(H, claveSem, { items: items.filter((y) => y.id !== x.id) });
         if (x.est === "cerrada") { const infs = ((await leer(H, clave)) || {}).items || []; await escribir(H, clave, { items: infs.filter((y) => y.id !== "sw" + x.id) }); const { quedan } = await quitarAv("sw" + x.id); await escribir(H, claveAv, { items: quedan }); }
         res.status(200).json({ ok: true }); return;
       }
       if (b.op.startsWith("sem_")) { res.status(400).json({ error: "Operación inválida" }); return; }
-      if (quien === "sob" || quien === "aud") { res.status(403).json({ error: "No autorizado" }); return; }
+      if (quien === "aud") { res.status(403).json({ error: "No autorizado" }); return; }
       if (b.op === "inf_save") {
         const q = b.informe || {};
         const id = String(q.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
