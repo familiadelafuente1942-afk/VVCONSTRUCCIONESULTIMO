@@ -595,6 +595,17 @@ export default async function handler(req, res) {
     const cods = await leerCodigos(H);
     const dirOk = (c) => { if (MODO_PRUEBAS && norm(c) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(c) === d; };
 
+    if (b.op === "reg_nota") {
+      // CTL-01 · acciones explícitas de la app que tienen que quedar en el historial de cambios (quién, cuándo, qué)
+      const cr = b.cred || {}; const obra = String(b.obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40); if (!obra) { res.status(400).json({ error: "Obra inválida" }); return; }
+      let rol = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : "";
+      if (!rol && cr.rol === "jefe" && norm(cr.codigo) && norm(((cods.obras || {})[obra] || {}).j) === norm(cr.codigo)) rol = "jefe";
+      if (!rol) { await pausa(600); res.status(403).json({ error: "Sin permiso" }); return; }
+      const sx = (x, n) => String(x == null ? "" : x).slice(0, n);
+      const ACC = ["no aplica en esta obra", "volver a aplicar la tarea", "pedido de tarea nueva a Dirección"]; if (!ACC.includes(b.accion)) { res.status(400).json({ error: "Acción inválida" }); return; }
+      try { await registrar(H, [{ obra, campos: [sx(b.campo, 160)], res: "ok", accion: b.accion, antes: sx(b.antes, 200), despues: sx(b.despues, 300) }], { rol, nom: rol === "dir" ? "Dirección" : "Jefatura de obra" + (b.nom ? " · " + sx(b.nom, 40) : ""), panel: sx(b.panel, 40) || "Cronograma" }, sx(b.build, 20), req); } catch (e) { res.status(500).json({ error: "No se pudo registrar" }); return; }
+      res.status(200).json({ ok: true }); return;
+    }
     if (b.op === "reg_list") {
       // FIX-01 · registro de cambios de una obra (Dirección)
       const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { res.status(403).json({ error: "Solo Dirección" }); return; }
