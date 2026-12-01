@@ -1615,7 +1615,10 @@ export default async function handler(req, res) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const cr = b.cred || {};
-      if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código de Dirección." }); return; }
+      // CON-02: también la Jefatura de esa obra actualiza la foto que lee el conector (antes solo Dirección, y quedaba vieja)
+      let porSnap = cr.rol === "dir" && dirOk(cr.codigo) ? "Dirección" : "";
+      if (!porSnap && cr.rol === "jefe" && norm(cr.codigo)) { const cs = await leerCodigos(H); if (norm(((cs.obras || {})[obra] || {}).j) === norm(cr.codigo)) porSnap = "Jefatura de obra"; }
+      if (!porSnap) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       const str = (x, n) => String(x == null ? "" : x).slice(0, n);
       const num = (x) => Math.min(4e12, Math.max(0, Number(x) || 0));
       const cards = (Array.isArray(b.cards) ? b.cards : []).slice(0, 80).map((c) => ({
@@ -1624,7 +1627,7 @@ export default async function handler(req, res) {
       }));
       const I = b.info || {}; const dots = I.dots || {};
       const info = { avance: num(I.avance), modelo: str(I.modelo, 120), jefe: str(I.jefe, 60), estudio: str(I.estudio, 60), entrega: num(I.entrega), base: num(I.base), desvio: Math.max(-999, Math.min(999, Math.round(Number(I.desvio) || 0))), vencidas: num(I.vencidas), defsOk: num(I.defsOk), defsTot: num(I.defsTot), etapa: str(I.etapa, 120), foto: /^https:\/\//.test(String(I.foto || "")) ? str(I.foto, 600) : /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(I.foto || "")) && String(I.foto).length < 300000 ? String(I.foto) : "", ubic: str(I.ubic, 80), plan: num(I.plan), fotosLoc: num(I.fotosLoc), fotos: (Array.isArray(I.fotos) ? I.fotos : []).filter((u) => /^https:\/\//.test(String(u))).slice(0, 12).map((u) => str(u, 600)), aud: audSan(I.aud), dots: { rojo: num(dots.rojo), naranja: num(dots.naranja), amarillo: num(dots.amarillo), verde: num(dots.verde), ok: num(dots.ok) } };
-      await escribir(H, "snap_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), cards, info });
+      await escribir(H, "snap_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), cards, info, b: str(b.build, 20), por: porSnap });
       res.status(200).json({ ok: true });
       return;
     }

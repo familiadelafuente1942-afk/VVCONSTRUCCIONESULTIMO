@@ -22,6 +22,8 @@ async function filas(H, filtro) {
 async function leer(H, clave) { const x = await filas(H, "clave=eq." + encodeURIComponent(clave)); return x[0] ? x[0].valor : null; }
 
 // obras activas de la cartera (las 4 de base menos las eliminadas, más las nuevas) con su último estado
+// CON-02: cada respuesta dice de cuándo es el dato y con qué versión de la app se guardó
+const fh = (t) => { if (!t) return ""; const d = new Date(Number(t) - 3 * 3600e3); return isNaN(d) ? "" : fl(t) + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
 async function cartera(H) {
   const [cfgR, snaps] = await Promise.all([leerCfg({ leer, H, URL_BASE }), filas(H, "clave=like.snap_*")]);
   let C = {}; try { C = cfgR && cfgR.v ? JSON.parse(cfgR.v) : {}; } catch { }
@@ -29,7 +31,10 @@ async function cartera(H) {
   const S = {}; snaps.forEach((s) => (S[String(s.clave).slice(5)] = s.valor || {}));
   const ids = ["o1", "o2", "o3", "o4"].filter((i) => !del.has(i)).concat((C.nuevas || []).filter((x) => x && x.id && !dn.has(x.id)).map((x) => x.id));
   return ids.map((id) => { const s = S[id] || {}, nu = (C.nuevas || []).find((x) => x.id === id) || {}, i = s.info || {};
-    return { id, nombre: s.nombre || (C.mod && C.mod[id] && C.mod[id].nombre) || nu.nombre || id, avance: i.avance, etapa: i.etapa, jefe: i.jefe, entrega: i.entrega ? fl(i.entrega) : "", desvio_semanas: i.desvio, tarjetas_vencidas: i.vencidas, definiciones: i.defsTot ? i.defsOk + " de " + i.defsTot : "", nos_deben: (s.cards || []).filter((c) => (c.pend || []).length).slice(0, 10).map((c) => (c.tipo === "mat" ? "materiales" : "documentación") + " para " + c.tarea + ": " + c.pend.map((p) => p.txt + (p.resp ? " (debe " + p.resp + ")" : "")).join(", ")), actualizado: s.t ? fl(s.t) : "" };
+    return { id, nombre: s.nombre || (C.mod && C.mod[id] && C.mod[id].nombre) || nu.nombre || id, avance: i.avance, etapa: i.etapa, jefe: i.jefe, entrega: i.entrega ? fl(i.entrega) : "", desvio_semanas: i.desvio, tarjetas_vencidas: i.vencidas, definiciones: i.defsTot ? i.defsOk + " de " + i.defsTot : "", nos_deben: (s.cards || []).filter((c) => (c.pend || []).length).slice(0, 10).map((c) => (c.tipo === "mat" ? "materiales" : "documentación") + " para " + c.tarea + ": " + c.pend.map((p) => p.txt + (p.resp ? " (debe " + p.resp + ")" : "")).join(", ")), actualizado: s.t ? fh(s.t) : "",
+      dato: (() => { const cfgT = Number(((cfgR && cfgR._filas && cfgR._filas[id]) || {}).t) || 0; const viejo = !s.t || (cfgT && cfgT > s.t + 120000);
+        return { resumen_guardado: s.t ? fh(s.t) : "nunca", version_app: s.b || "sin dato (guardado con una versión anterior)", guardado_por: s.por || "Dirección", ultimo_cambio_de_la_obra_en_la_nube: cfgT ? fh(cfgT) : "", al_dia: !viejo,
+          aviso: !s.t ? "Todavía no hay un resumen guardado de esta obra: se guarda solo cuando Dirección o la Jefatura de esa obra abren NEXO 2." : viejo ? "El avance, la etapa y las tarjetas de este resumen son anteriores al último cambio guardado en la nube. Se actualizan solos cuando Dirección o la Jefatura de esa obra abren NEXO 2." : "" }; })() };
   });
 }
 const nombreDe = (O, id) => (O.find((o) => o.id === id) || {}).nombre || id;
@@ -51,7 +56,7 @@ const audTxt = (a) => a ? `Personal en obra: ${a.personal || 0}${a.ociosos ? " (
 async function ejecutar(name, a, H) {
   a = a || {};
   const O = await cartera(H);
-  if (name === "obras") return JSON.stringify({ obras: O });
+  if (name === "obras") return JSON.stringify({ leido: fh(Date.now()), obras: O });
   if (name === "novedades") {
     const dias = Math.max(1, Math.min(30, Number(a.dias) || 2)), d0 = Date.now() - dias * 864e5;
     const en = (...t) => t.some((x) => ts(x) >= d0);
@@ -72,7 +77,14 @@ async function ejecutar(name, a, H) {
     const rr = ((regs && regs.items) || []).filter((r) => r.obra === o.id || r.obra === segO.id).sort((p, q) => ts(q.fecha || q.creado) - ts(p.fecha || p.creado)).slice(0, 10);
     const ac = ((act && act.items) || []).filter((x) => x && x.tipo).sort((p, q) => (q.fecha || 0) - (p.fecha || 0)).slice(0, 5);
     const rc = rec.filter((x) => x.obra === o.nombre).slice(0, 10);
-    return JSON.stringify({ obra: o, ultimos_registros: rr.map((r) => fl(r.fecha || r.creado) + " " + (r.tipo === "retraso" ? "RETRASO " : "") + (r.titulo || "") + (r.causa ? " (" + r.causa + ")" : "") + (r.desc ? ": " + String(r.desc).slice(0, 250) : "")), ultimas_actas: ac.map((x) => fl(x.fecha) + " " + (TIPO_ACTA[x.tipo] || x.tipo) + " " + (x.num || "") + (x.resultado ? ": " + x.resultado : "")), reclamos_y_auditorias: rc.map((x) => ({ fecha: fl(x.creado), num: x.num, tipo: x.tipo, contratista: x.contratista, titulo: x.titulo, respondido: x.respondido, detalle: x.tipo === "auditoria" ? audTxt(x.aud).slice(0, 900) : x.desc.slice(0, 300) })) });
+    const [infs, sems] = await Promise.all([leer(H, "informes_" + o.id), leer(H, "semanas_" + o.id)]);
+    const dmU = (t) => { const x = new Date(Number(t)); return String(x.getUTCDate()).padStart(2, "0") + "/" + String(x.getUTCMonth() + 1).padStart(2, "0") + "/" + x.getUTCFullYear(); };
+    const ui = ((infs && infs.items) || []).slice().sort((p, q) => (q.hasta || q.desde || 0) - (p.hasta || p.desde || 0))[0];
+    const us = ((sems && sems.items) || []).slice().sort((p, q) => (q.desde || 0) - (p.desde || 0))[0];
+    const directo = { leido: fh(Date.now()),
+      ultimo_informe_semanal: ui ? { numero: ui.semN || ui.n || "", semana: dmU(ui.desde) + " al " + dmU(ui.hasta || ui.desde + 4 * 864e5), guardado: fh(ui.editado || ui.cierre), tareas: (ui.tareas || []).slice(0, 30).map((t) => (t.txt || t.nombre || "") + (t.av != null ? ": " + t.av + " %" : "")), dias_de_lluvia: ui.lluvia } : null,
+      semana_de_obra: us ? { numero: us.n || "", lunes: dmU(us.desde), estado: us.est === "cerrada" ? "cerrada" : us.est === "pub" ? "plan publicado" : "borrador", guardado: fh(us.editado), tareas: (us.tareas || []).slice(0, 30).map((t) => (t.txt || "") + (t.ctN ? " · " + t.ctN : "") + (t.res ? " · " + ({ ok: "cumplida", par: "parcial " + (t.pct || 0) + " %", no: "no cumplida", emp: "empezada" }[t.res] || "") : "")) } : null };
+    return JSON.stringify({ leido_directo_de_la_nube: directo, obra: o, ultimos_registros: rr.map((r) => fl(r.fecha || r.creado) + " " + (r.tipo === "retraso" ? "RETRASO " : "") + (r.titulo || "") + (r.causa ? " (" + r.causa + ")" : "") + (r.desc ? ": " + String(r.desc).slice(0, 250) : "")), ultimas_actas: ac.map((x) => fl(x.fecha) + " " + (TIPO_ACTA[x.tipo] || x.tipo) + " " + (x.num || "") + (x.resultado ? ": " + x.resultado : "")), reclamos_y_auditorias: rc.map((x) => ({ fecha: fl(x.creado), num: x.num, tipo: x.tipo, contratista: x.contratista, titulo: x.titulo, respondido: x.respondido, detalle: x.tipo === "auditoria" ? audTxt(x.aud).slice(0, 900) : x.desc.slice(0, 300) })) });
   }
   if (name === "reclamos") {
     let R = await reclamos(H, O); if (a.obra) { const o = buscarObra(O, a.obra); if (o) R = R.filter((x) => x.obra === o.nombre); }
