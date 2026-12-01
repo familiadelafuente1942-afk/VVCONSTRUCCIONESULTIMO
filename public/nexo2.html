@@ -1518,6 +1518,7 @@ function seedReal(o){
     t.start=ini;t.end=t.real.fin||nextWork(Math.round(finConforme(t)/DAY)*DAY);t.weeks=Math.max(1,Math.round((t.end-t.start+3*DAY)/(7*DAY)));
   });
 }
+const TARJETAS_ACTIVAS=new Set(['o4541']);
 function buildObra(o){
   if(o.tpl){o.base=tplGenBase(o);tplTasks(o);o.planos=[];o.cards=[];tplCards(o)}
   else{
@@ -1532,6 +1533,8 @@ function buildObra(o){
   if(!o.nuevo&&!o.tpl&&!o.cero)seedReal(o);
   if(o.cero)o.sup=o.sup.filter(s=>s.estado==='programada');
   if(o.sinTarjetas&&!o.tpl)o.cards=[];/* con cronograma generado la obra sí tiene tarjetas (antes se borraban al recargar) */
+  /* TARJETAS ACTIVAS: por ahora solo las de Golf 274. Las demás obras no muestran tarjetas hasta que se arme su cronograma: para volver a activarlas, sumar su id acá. */
+  if(!TARJETAS_ACTIVAS.has(o.id))o.cards=[];
   /* Dirección borró el cronograma de esta obra: sin tareas no se generan tarjetas, planos ni certificados */
   if(o.sinCrono){o.tasks=[];o.base=[];o.cards=[];o.planos=[];o.cert=[];o.sup=[]}
   return o;
@@ -1649,6 +1652,7 @@ const TPL_PREV=[
 function tplPrev(o,soloTareas){try{if(!(o.tasks||[]).length||inicioObraDe(o)<TODAY-7*DAY)return}catch(e){return}/* obras ya arrancadas: no se agregan pedidos previos vencidos */TPL_PREV.forEach(([id,cod,tp,it,ap,pz])=>{const t=(o.tasks||[]).filter(x=>x.cod===cod).sort((a,b)=>a.start-b.start)[0];if(!t||(soloTareas&&!soloTareas.has(t)))return;
   if(o.cards.some(c=>c.task===t&&c.rcod===id))return;addCard(o,t,tp,[{txt:it.txt,tipo:it.tipo,resp:it.resp}],{rcod:id,rtipo:it.tipo,rdesc:it.txt,apert:ap,plazo:pz,prev:true})})}
 function tplCards(o,soloTareas){
+  if(!TARJETAS_ACTIVAS.has(o.id)){o.cards=[];return}
   (tplT(o).restricciones||[]).forEach(r=>{
     const L=o.tasks.filter(t=>t.cod===r.tarea_ancla).sort((a,b)=>(a.li||0)-(b.li||0));if(!L.length)return;
     const dest=r.alcance_ancla==='N'?L:[L[0]],toda=r.alcance_ancla!=='N'&&L.length>1&&!!L[0].nivel;
@@ -3816,10 +3820,13 @@ function ovMapa(o){const m={r:{},c:{},p:{},dc:{},t:{},k:{}};(o.tasks||[]).forEac
   return m}
 function ovDiff(o){const cur=ovMapa(o),b=OV_B[o.id]||{r:{},c:{},p:{},dc:{},t:{},k:{}},out={};
   ['r','c','p','dc','t','k'].forEach(g=>{const ch={},de=[];Object.keys(cur[g]).forEach(k=>{if(cur[g][k]!==(b[g]||{})[k])ch[k]=JSON.parse(cur[g][k])});Object.keys(b[g]||{}).forEach(k=>{if(!(k in cur[g]))de.push(k)});if(Object.keys(ch).length)out[g]=ch;if(de.length)out['x'+g]=de});
+  /* obras sin tarjetas activas: lo guardado de sus tarjetas se conserva tal cual para cuando se vuelvan a activar */
+  if(!TARJETAS_ACTIVAS.has(o.id)){const pv=o.ov||{};delete out.c;delete out.xc;if(pv.c)out.c=pv.c;if(pv.xc)out.xc=pv.xc}
   return Object.keys(out).length?out:null}
 function ovQuitarSlot(o,sl){slotItems(sl).forEach(i=>{const c=i.card;if(i.origen==='manual'){c.items=c.items.filter(z=>z!==i);if(!c.items.length)o.cards=o.cards.filter(z=>z!==c)}else delete i.slot});
   for(let k=DOCS.length-1;k>=0;k--)if(DOCS[k].slot===sl.id)DOCS.splice(k,1);o.planos=o.planos.filter(p=>p!==sl)}
-function ovAplicar(o,ov){
+function ovAplicar(o,ov){try{return ovAplicarX(o,ov)}finally{if(!TARJETAS_ACTIVAS.has(o.id))o.cards=[]}}
+function ovAplicarX(o,ov){
   /* plantilla 2.0: el tipo y el nombre nuevo de la plantilla mandan; lo de una tarjeta que se juntó con otra se sigue aplicando */
   const tp=new Map(),tt=new Map(),vias=[];
   try{(o.cards||[]).forEach(c=>{if(!c.custom)tp.set(c,c.tipo);c.items.forEach(i=>{if(i._tt)tt.set(i,i._tt)})});if(ov&&ov.c)Object.entries(ov.c).forEach(([k,v])=>{if(!o.cards.some(x=>ckey(o,x)===k)){const c=o.cards.find(x=>x.alias&&x.alias.includes(k));if(c)vias.push([c,v])}})}catch(e){}
@@ -5232,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261201-213320';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261201-220120';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
