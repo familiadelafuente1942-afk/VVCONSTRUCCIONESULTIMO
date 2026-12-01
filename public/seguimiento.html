@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta name="app-build" content="20261114-210058"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
+<!doctype html><html lang="es"><head><meta name="app-build" content="20261201-182351"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
 .enm{width:100%;font:inherit;font-weight:600;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;color:inherit;min-width:0}.ghdr .glabel{background:var(--surface2,rgba(127,127,127,.12));font-weight:700}.gb-agg{position:absolute;top:50%;transform:translateY(-50%);height:10px;border-radius:5px;background:#6b6f7a;overflow:hidden}.gb-agg i{display:block;height:100%;background:var(--gold,#b8915a)}.gavi{color:#e08a00}.pe-row{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}.pe-et summary{cursor:pointer;padding:8px 0}.gman{opacity:.6;font-size:11px}.gnota{font-style:normal;font-size:10px;color:var(--gold)}.gpct{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:var(--tx,#334);white-space:nowrap;pointer-events:none;line-height:1}.grow.tall .gpct{top:15px;transform:none;line-height:14px}.gpct.done{color:#1f9d55}
 .acrow{display:grid;gap:4px;margin:2px 0 8px}.acrow>div{display:flex;gap:6px}.acrow input{flex:1;min-width:0}.acrow input:nth-child(2){max-width:80px}.acrow input:nth-child(3){max-width:130px}</style><script>/* tema claro/oscuro: se aplica antes de dibujar para que no parpadee */
 (function(){var K='nexo2_tema',mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
@@ -1629,6 +1629,7 @@ const byId=(c,id)=>col(c).find(x=>x.id===id);
 const nombreObra=id=>(byId('obras',id)||{}).nombre||'';
 const atrasada=t=>t.estado!=='hecha'&&t.fin&&t.fin<TODAY;
 const tareasDe=amb=>col('tareas').filter(t=>t.ambito===amb);
+const esNx=t=>!!t&&t.origen==='nexo';const nxAviso=()=>toast('Esta tarea viene del cronograma de NEXO 2: se cambia allá y acá se actualiza sola',true);
 const ordenT=(a,b)=>(a.estado==='hecha')-(b.estado==='hecha')||((a.inicio||a.fin||9e12)-(b.inicio||b.fin||9e12))||(a.orden||0)-(b.orden||0);
 const ordenF=(a,b)=>((a.inicio||a.fin||9e12)-(b.inicio||b.fin||9e12))||(a.orden||0)-(b.orden||0)||String(a.id).localeCompare(String(b.id));
 const generales=()=>col('tareas').filter(t=>t.ambito==='general');
@@ -1667,7 +1668,9 @@ async function importarNexo(manual){try{const j=await api({op:'importar_nexo'});
 let _rendOk=0;
 async function cargarRenders(){if(_rendOk&&Date.now()-_rendOk<600000)return;try{const j=await api({op:'renders_obras'});_rendOk=Date.now();S.REND=j.renders||{};redraw(true)}catch(e){}}
 async function cargarAudOld(){try{const j=await api({op:'aud_old'});S.AUDV=j.por||{};S.AUDI={leidas:j.leidas,sin:j.sinObra||[],error:j.error||'',forma:j.forma||''};redraw(true)}catch(e){}}
-async function cargarNexo(){cargarRenders();cargarAudOld();if(Date.now()-_imp>120000)importarNexo(false);if(!_impB)importarBitacora(false);try{const j=await api({op:'nexo'});S.NX=j.nexo||{};redraw(true)}catch(e){}}
+let _impC=0;
+async function importarCrono(manual){if(!col('obras').some(o=>o.cronoNexo)){return}try{_impC=Date.now();const j=await api({op:'importar_crono'});if(j.nuevas||j.actualizadas||j.quitadas){await cargar(true);if(manual)toast(`Cronograma de NEXO 2: ${j.nuevas} nuevas, ${j.actualizadas} actualizadas`)}else if(manual)toast((j.obras||[]).some(x=>x.estado==='sin_publicar')?'NEXO 2 todavía no publicó el cronograma':'El cronograma ya está al día con NEXO 2')}catch(e){if(manual)toast('No se pudo traer el cronograma de NEXO 2',true)}}
+async function cargarNexo(){cargarRenders();cargarAudOld();if(Date.now()-_impC>120000)importarCrono(false);if(Date.now()-_imp>120000)importarNexo(false);if(!_impB)importarBitacora(false);try{const j=await api({op:'nexo'});S.NX=j.nexo||{};redraw(true)}catch(e){}}
 function redraw(soft){if(document.querySelector('#layer .scrim'))return;if(S.gfull){if(!soft||!document.querySelector('#gfull input:focus,#gfull select:focus'))gfRender()}else draw()}
 async function guardar(c,item,quiet){
   closeSheet();
@@ -1733,7 +1736,7 @@ function tcardT(t,opts={}){
   const e=estadoTarea(t),f=t.inicio||t.fin?`${t.inicio?fmt(t.inicio):''}${t.inicio&&t.fin?' → ':''}${t.fin?(opts.limite?'vence '+fmt(t.fin):fmt(t.fin)):''}`:'';
   const real=t.estado==='curso'&&t.inicioReal?`arrancó ${fmt(t.inicioReal)}`:t.estado==='hecha'&&t.finReal?`terminada ${fmt(t.finReal)}`:'';
   const dias=t.estado!=='hecha'&&t.fin?(t.fin<TODAY?`<b class="t-rojo">${Math.round((TODAY-t.fin)/DAY)} d</b><span class="muted">de atraso</span>`:`<b>${Math.round((t.fin-TODAY)/DAY)} d</b><span class="muted">para el fin</span>`):'';
-  return `<div class="tcard" role="button" tabindex="0" data-act="editT" data-id="${t.id}"><span class="stripe c-${e.c}"></span><span class="tc-ico t-${e.c==='futuro'?'ok':e.c}" data-act="ciclo" data-id="${t.id}" title="Tocá para cambiar el estado">${svg(e.ic,18)}</span><span class="txt"><span class="tag t-${e.c==='futuro'?'ok':e.c}">${e.tag}${t.prio==='alta'&&t.estado!=='hecha'?' · prioridad alta':''}</span><span class="t1">${esc(t.titulo)}</span><span class="t2">${[opts.ctx,f,t.resp,real].filter(Boolean).map(esc).join(' · ')}</span>${t.nota?`<span class="t2">${esc(t.nota.slice(0,110))}${t.nota.length>110?'…':''}</span>`:''}</span><span class="when">${dias}</span><button class="delx" data-act="del" data-c="tareas" data-id="${t.id}" aria-label="Borrar" title="Borrar">✕</button></div>`;
+  return `<div class="tcard" role="button" tabindex="0" data-act="editT" data-id="${t.id}"><span class="stripe c-${e.c}"></span><span class="tc-ico t-${e.c==='futuro'?'ok':e.c}" data-act="ciclo" data-id="${t.id}" title="Tocá para cambiar el estado">${svg(e.ic,18)}</span><span class="txt"><span class="tag t-${e.c==='futuro'?'ok':e.c}">${e.tag}${t.prio==='alta'&&t.estado!=='hecha'?' · prioridad alta':''}${esNx(t)?' · NEXO 2':''}</span><span class="t1">${esc(t.titulo)}</span><span class="t2">${[opts.ctx,f,t.resp,real,esNx(t)&&t.etapa?t.etapa:'',esNx(t)?'avance '+(t.av||0)+'%':'',esNx(t)&&t.na?'no aplica en esta obra':''].filter(Boolean).map(esc).join(' · ')}</span>${t.nota?`<span class="t2">${esc(t.nota.slice(0,110))}${t.nota.length>110?'…':''}</span>`:''}</span><span class="when">${dias}</span>${esNx(t)?'':`<button class="delx" data-act="del" data-c="tareas" data-id="${t.id}" aria-label="Borrar" title="Borrar">✕</button>`}</div>`;
 }
 function ctxT(t){if(t.ambito==='general')return 'General';if(t.ambito==='nexo')return 'Nexo entorno app';if(t.ambito.startsWith('obra:'))return nombreObra(t.ambito.slice(5));return ''}
 
@@ -1805,7 +1808,7 @@ function tcardNx(o,c){const col2=c.color==='rojo'?'rojo':c.color==='naranja'?'na
 function ganttHTML(o,C){
   C=C||{};const W=C.W||S.gw,LBL=C.LBL||(innerWidth<600?150:230);
   const start=TODAY;
-  const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&t.fin>=start).sort(ordenF),H=hitosDe(o.id).filter(h=>h.fecha&&(h.fecha>=start||!h.hecho));
+  const nxO=!!o.cronoNexo,ordNx=(a,b)=>(esNx(a)?0:1)-(esNx(b)?0:1)||(esNx(a)&&esNx(b)?(a.orden||0)-(b.orden||0):ordenF(a,b));const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&t.fin>=start).sort(nxO?ordNx:ordenF),H=hitosDe(o.id).filter(h=>h.fecha&&(h.fecha>=start||!h.hecho));
   const fs=[TODAY,...T.flatMap(t=>[t.inicio,t.fin]),...H.map(h=>h.fecha)];
   const end=Math.max(...fs)+(C.edit?60:28)*DAY;
   const x=t=>(t-start)/(7*DAY)*W,weeks=Math.ceil((end-start)/(7*DAY)),width=weeks*W,pxd=W/7;
@@ -1819,9 +1822,11 @@ function ganttHTML(o,C){
   const lanes=[-1e9,-1e9];
   const hl=h=>{const dd=h.prevista&&!h.hecho?Math.round((h.prevista-h.fecha)/DAY):0;const fh=Math.max(h.fecha,start);const n=h.titulo+(dd?(dd>0?' (+':' (')+dd+' d)':''),px=x(h.fecha)+10,ln=lanes.findIndex(e=>px>=e+8);if(ln<0)return '';lanes[ln]=px+n.length*5.6;return `<span class="ghl" style="left:${px}px;top:${ln?27:5}px">${esc(n)}</span>`};
   const hit=`<div class="grow ghit" style="height:44px"><div class="glabel rubro">Fechas clave</div><div class="gtrack" style="width:${width}px">${H.map(h=>`<button class="ghito ${S.sel===h.id?'gsel':''}" data-act="${C.edit?'selH':'editH'}" data-id="${h.id}" data-drag="h" title="${esc(h.titulo)} · ${fmt(h.fecha)}" style="left:${x(Math.max(h.fecha,start))-7}px;${h.hecho?'background:var(--verde)':''}" aria-label="${esc(h.titulo)} ${fmt(h.fecha)}"></button>${hl(h)}`).join('')}</div></div>`;
+  let etPrev=null;
   const rows=T.map(t=>{const late=atrasada(t),cls=t.estado==='hecha'?'hecha':late?'late':t.estado==='curso'?'curso':'';
-    const pr=t.estado==='hecha'?100:t.estado==='curso'?Math.max(8,Math.min(95,Math.round((TODAY-(t.inicioReal||t.inicio))/Math.max(DAY,t.fin-(t.inicioReal||t.inicio))*100))):late?100:0;
-    return `<div class="grow"><button class="glabel" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" title="${esc(t.titulo)}"><span class="gl-n">${esc(t.titulo)}</span><span class="gl-d">${fmt(t.inicio)} → ${fmt(t.fin)}${t.resp?' · '+esc(t.resp):''}</span></button><div class="gtrack" style="width:${width}px"><button class="gbar ${cls} ${S.sel===t.id?'gsel':''}" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" data-drag="m" style="left:${x(Math.max(t.inicio,start))}px;width:${Math.max(8,x(t.fin+DAY)-x(Math.max(t.inicio,start)))}px" title="${esc(t.titulo)} · ${fmt(t.inicio)} → ${fmt(t.fin)}"><i style="width:${pr}%"></i><span class="gh l" data-drag="l"></span><span class="gh r" data-drag="r"></span></button><span class="gpct" style="left:${x(t.fin+DAY)+4}px">${fmt(t.fin)}</span></div></div>`}).join('');
+    const etH=nxO&&esNx(t)&&(t.etapa||'')!==etPrev?(etPrev=t.etapa||'',`<div class="grow ghit" style="height:30px"><div class="glabel rubro">${esc(t.etapa||'Sin etapa')}</div><div class="gtrack" style="width:${width}px"></div></div>`):(nxO&&!esNx(t)&&etPrev!=='__propias'?(etPrev='__propias',`<div class="grow ghit" style="height:30px"><div class="glabel rubro">Tareas propias del Seguimiento</div><div class="gtrack" style="width:${width}px"></div></div>`):'');
+    const pr=esNx(t)?Math.max(0,Math.min(100,t.av||0)):t.estado==='hecha'?100:t.estado==='curso'?Math.max(8,Math.min(95,Math.round((TODAY-(t.inicioReal||t.inicio))/Math.max(DAY,t.fin-(t.inicioReal||t.inicio))*100))):late?100:0;
+    return `${etH}<div class="grow"><button class="glabel" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" title="${esc(t.titulo)}"><span class="gl-n">${esc(t.titulo)}</span><span class="gl-d">${fmt(t.inicio)} → ${fmt(t.fin)}${esNx(t)?' · '+(t.av||0)+'%':''}${t.resp?' · '+esc(t.resp):''}</span></button><div class="gtrack" style="width:${width}px"><button class="gbar ${cls} ${S.sel===t.id?'gsel':''}" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" data-drag="m" style="left:${x(Math.max(t.inicio,start))}px;width:${Math.max(8,x(t.fin+DAY)-x(Math.max(t.inicio,start)))}px" title="${esc(t.titulo)} · ${fmt(t.inicio)} → ${fmt(t.fin)}"><i style="width:${pr}%"></i><span class="gh l" data-drag="l"></span><span class="gh r" data-drag="r"></span></button><span class="gpct" style="left:${x(t.fin+DAY)+4}px">${fmt(t.fin)}</span></div></div>`}).join('');
   const vacio=!T.length&&!H.length?`<p class="muted" style="padding:14px">Todavía no hay tareas con fechas. Agregá la primera con inicio y fin, o una fecha clave (hormigonado, etapa…).</p>`:'';
   return `<div class="gwrap" id="gwrap" data-scroll="${Math.max(0,x(TODAY)-220)}"><div class="gantt g6 ${full?'gfulld':''}" data-start="${start}" data-pxd="${pxd}" style="width:${width+LBL}px;--W:${W}px;--LBL:${LBL}px;--pxd:${pxd}px;--mon:${((8-new Date(start).getUTCDay())%7)*pxd}px">
   <div class="gmonths"><div class="glabel">${esc(o.nombre)}</div><div class="gtrack" style="width:${width}px">${months}</div></div>
@@ -1852,12 +1857,18 @@ function vObras(){
   ${S.ovista==='gantt'?`<div class="sub-h">${zoomBtns()}<button class="btn sm" data-act="gfull" data-o="todas">Pantalla completa</button></div>${ganttGeneral()}`
   :`<div class="list obras-l">${col('obras').map(filaObraRes).join('')}</div><button class="btn full ghost" data-act="nuevaObra">+ Agregar obra</button>`}`;
 }
+function cronoNxAviso(o,T){const N=T.filter(esNx),ed=Math.max(0,...N.map(t=>t.nexoEd||0));
+  return N.length?`<p class="muted small" style="margin:0">Cronograma copiado de NEXO 2 tal cual está: ${plural(N.length,'tarea','tareas')}${ed?' · publicado '+fmt(ed):''}. Se actualiza solo; las fechas y el avance se cambian en NEXO 2.</p>`
+   :`<div class="card muted">Esta obra copia su cronograma de NEXO 2, pero NEXO 2 todavía no lo publicó. Se publica solo la próxima vez que Dirección o la Jefatura abran NEXO 2. <button class="btn sm" data-act="traerCrono" style="margin-left:6px">Volver a buscar</button></div>`}
+function listaNx(T){const N=T.filter(esNx).sort((a,b)=>(a.orden||0)-(b.orden||0)),P=T.filter(t=>!esNx(t));let et=null,h='';
+  N.forEach(t=>{if((t.etapa||'')!==et){et=t.etapa||'';h+=`<span class="eyebrow" style="margin-top:8px">${esc(et||'Sin etapa')}</span>`}h+=tcardT(t)});
+  if(P.length)h+=`<span class="eyebrow" style="margin-top:8px">Tareas propias del Seguimiento</span>`+P.map(t=>tcardT(t)).join('');return h}
 function vObra(){
   const o=byId('obras',S.obra);if(!o){S.obra=null;return vObras()}
   const T=tareasDe('obra:'+o.id).sort(ordenT),at=T.filter(atrasada).length,gente=obreros(o.id),p=proxima(o),nx=nxDe(o),h=hitosDe(o.id);
   const tabs=[['crono','Cronograma'],['hitos','Fechas clave'],['regs','Registros ('+col('registros').filter(x=>x.obra===o.id).length+')'],['adic','Adicionales ('+col('adicionales').filter(x=>x.obra===o.id).length+')'],['gente','Personal ('+gente.length+')'],['nexo','NEXO 2'+(nxPend(o)?' ('+nxPend(o)+')':'')],['aud','Auditoría']];
-  const body=S.otab==='crono'?`<div class="sub-h"><button class="btn sm gold" data-act="nuevaT" data-amb="obra:${o.id}">+ Tarea</button><span style="display:flex;gap:6px;flex-wrap:wrap">${zoomBtns()}<button class="btn sm" data-act="gfull" data-o="${o.id}">Pantalla completa</button></span></div>${ganttHTML(o)}
-   <div style="display:flex;flex-direction:column;gap:8px">${T.length?T.map(t=>tcardT(t)).join(''):'<div class="card muted">Todavía no hay tareas. Agregá la primera con inicio y fin.</div>'}</div>`
+  const body=S.otab==='crono'?`<div class="sub-h"><button class="btn sm gold" data-act="nuevaT" data-amb="obra:${o.id}">+ Tarea</button><span style="display:flex;gap:6px;flex-wrap:wrap">${zoomBtns()}<button class="btn sm" data-act="gfull" data-o="${o.id}">Pantalla completa</button></span></div>${o.cronoNexo?cronoNxAviso(o,T):''}${ganttHTML(o)}
+   <div style="display:flex;flex-direction:column;gap:8px">${T.length?(o.cronoNexo?listaNx(T):T.map(t=>tcardT(t)).join('')):'<div class="card muted">Todavía no hay tareas. Agregá la primera con inicio y fin.</div>'}</div>`
   :S.otab==='hitos'?`<button class="btn sm gold" data-act="nuevoH" data-o="${o.id}" style="align-self:flex-start">+ Fecha clave</button><p class="muted small">Hormigonadas, cierres de etapa, entregas: aparecen como rombos en el Gantt.</p>
    <div style="display:flex;flex-direction:column;gap:8px">${h.length?h.map(x=>hitoCard(x,'')).join(''):'<div class="card muted">Todavía no hay fechas clave.</div>'}</div>`
   :S.otab==='regs'?vRegs(o)
@@ -2023,8 +2034,8 @@ function gfRender(first){
   const gl=g.querySelector('.gleft'),sx=gl?gl.scrollLeft:0,sy=gl?gl.scrollTop:0,gr=g.querySelector('.gright'),ry=gr?gr.scrollTop:0;
   const W=S.gw*(innerWidth>1000&&S.gw<150?1.2:1);
   const top=`<div class="gtop"><button class="btn sm ghost" data-act="gcerrar">${BACK} Salir</button><h2>${todas?'Todas las obras':esc(o.nombre)} · Gantt</h2>${todas?'':`<button class="btn sm gold" data-act="gnuevaT">+ Tarea</button><button class="btn sm" data-act="gnuevoH">+ Fecha clave</button>`}${zoomBtns()}<button class="btn sm ghost" data-act="gpanel">${S.gpanel?'Ocultar':'Mostrar'} panel</button><button class="btn sm ghost" data-act="gpantalla">Pantalla completa</button></div>`;
-  const T=todas?[]:tareasDe('obra:'+o.id).slice().sort(ordenF),H=todas?[]:hitosDe(o.id);
-  const panel=todas?'':`<div class="gright"><span class="eyebrow">Tareas · editá y el Gantt se actualiza</span><div style="margin-top:8px">${T.map(t=>`<div class="gp-row" data-id="${t.id}"><button class="dot ${t.estado}" data-act="ciclo" data-id="${t.id}" title="Estado"></button><input data-chg="gtit" data-id="${t.id}" value="${esc(t.titulo)}" placeholder="Tarea"><input type="date" data-chg="gini" data-id="${t.id}" value="${iso(t.inicio)}"><input type="date" data-chg="gfin" data-id="${t.id}" value="${iso(t.fin)}"><button class="x" data-act="gdelT" data-id="${t.id}" title="Eliminar">✕</button></div>`).join('')}</div>
+  const T=todas?[]:tareasDe('obra:'+o.id).slice().sort((a,b)=>o.cronoNexo?((esNx(a)?0:1)-(esNx(b)?0:1)||(esNx(a)&&esNx(b)?(a.orden||0)-(b.orden||0):ordenF(a,b))):ordenF(a,b)),H=todas?[]:hitosDe(o.id);
+  const panel=todas?'':`<div class="gright"><span class="eyebrow">Tareas · editá y el Gantt se actualiza</span><div style="margin-top:8px">${T.map(t=>esNx(t)?`<div class="gp-row" data-id="${t.id}" title="Viene del cronograma de NEXO 2"><button class="dot ${t.estado}" data-act="ciclo" data-id="${t.id}" title="Estado"></button><input value="${esc(t.titulo)}" readonly><input type="date" value="${iso(t.inicio)}" readonly tabindex="-1" style="pointer-events:none"><input type="date" value="${iso(t.fin)}" readonly tabindex="-1" style="pointer-events:none"><span class="x" style="visibility:hidden">✕</span></div>`:`<div class="gp-row" data-id="${t.id}"><button class="dot ${t.estado}" data-act="ciclo" data-id="${t.id}" title="Estado"></button><input data-chg="gtit" data-id="${t.id}" value="${esc(t.titulo)}" placeholder="Tarea"><input type="date" data-chg="gini" data-id="${t.id}" value="${iso(t.inicio)}"><input type="date" data-chg="gfin" data-id="${t.id}" value="${iso(t.fin)}"><button class="x" data-act="gdelT" data-id="${t.id}" title="Eliminar">✕</button></div>`).join('')}</div>
    <button class="btn sm gold full" data-act="gnuevaT" style="margin:4px 0 14px">+ Agregar fila</button>
    <span class="eyebrow">Fechas clave</span><div style="margin-top:8px">${H.map(h=>`<div class="gp-row h" data-id="${h.id}"><button class="dot ${h.hecho?'hecha':''}" data-act="hechoH" data-id="${h.id}" title="Marcar como hecha"></button><input data-chg="htit" data-id="${h.id}" value="${esc(h.titulo)}" placeholder="Hormigonado de platea"><input type="date" data-chg="hfec" data-id="${h.id}" value="${iso(h.fecha)}"><select data-chg="htipo" data-id="${h.id}">${[['hormigonado','Hormigonado'],['etapa','Etapa'],['entrega','Entrega'],['otro','Otro']].map(([k,l])=>`<option value="${k}" ${h.tipo===k?'selected':''}>${l}</option>`).join('')}</select><button class="x" data-act="gdelH" data-id="${h.id}" title="Eliminar">✕</button></div>`).join('')}</div>
    <button class="btn sm full" data-act="gnuevoH" style="margin-top:4px">+ Agregar fecha clave</button>
@@ -2041,7 +2052,7 @@ let DRAG=null;
 document.addEventListener('pointerdown',e=>{
   if(!S.gfull||S.gfull==='todas')return;const h=e.target.closest('[data-drag]');if(!h)return;
   const g=h.closest('.gbar,.ghito');if(!g)return;const id=g.dataset.id,kind=h.dataset.drag,gan=g.closest('.gantt');if(!id||!gan)return;
-  const it=g.dataset.drag==='h'?byId('hitos',id):byId('tareas',id);if(!it)return;
+  const it=g.dataset.drag==='h'?byId('hitos',id):byId('tareas',id);if(!it)return;if(esNx(it))return;
   DRAG={id,kind,g,x0:e.clientX,pxd:+gan.dataset.pxd,it,o:{...it},moved:false,esH:g.dataset.drag==='h',start:+gan.dataset.start};
   g.setPointerCapture&&g.setPointerCapture(e.pointerId);e.preventDefault();
 });
@@ -2123,6 +2134,7 @@ function formObra(o){
   <label class="f">Etapa actual de la obra<input id="f-etapa" value="${esc(o.etapa||'')}" placeholder="Ej: Estructura · platea" list="etapa-l"><datalist id="etapa-l"><option>Preliminares</option><option>Movimiento de suelo</option><option>Fundaciones</option><option>Estructura</option><option>Mampostería</option><option>Losa</option><option>Revoques</option><option>Pisos</option></datalist></label>
   <label class="f">Código de la obra en NEXO 2 (para traer lo que nos deben)<input id="f-nexo" value="${esc(o.nexo||'')}" placeholder="Ej: o1 (vacío si no está en NEXO 2)"></label>
   <label class="f">Capataz de obra<input id="f-cap" value="${esc(o.capataz||'')}" placeholder="Ej: Humberto" autocomplete="off"></label>
+  <label class="chk2"><input type="checkbox" id="f-crono" ${o.cronoNexo?'checked':''}> Copiar el cronograma de NEXO 2 tal cual está (se mantiene al día solo)</label>
   <label class="f">Nota (opcional)<input id="f-nota" value="${esc(o.nota||'')}"></label>${btns(o.id,'delO','Eliminar obra')}</form>`,'Obra');
 }
 function formAgenda(a,f){
@@ -2151,7 +2163,7 @@ const SUBMIT={
   gasto(){const con=val('f-con').trim(),m=+val('f-monto');if(!con){toast('Poné el concepto',true);return}if(!(m>0)){toast('Poné el monto',true);return}const id=val('f-id');guardar('gastos',{id:id||undefined,concepto:con,monto:m,fecha:dt(val('f-fec'))||TODAY,de:val('f-de'),obra:val('f-obra'),cat:val('f-cat').trim()})},
   sueldo(){const m=+val('f-monto'),mes=val('f-mes');if(!mes){toast('Elegí el mes',true);return}if(!(m>0)){toast('Poné el monto',true);return}const id=val('f-id'),pag=$('#f-pag').checked;guardar('sueldos',{id:id||undefined,mes,monto:m,fecha:dt(val('f-fec'))||(pag?TODAY:0),pagado:pag,nota:val('f-nota').trim()})},
   cap(){const id=val('f-id'),o=byId('obras',id);if(o)guardar('obras',{...o,capataz:val('f-cap').trim()})},
-  obra(){const n=val('f-nom').trim();if(!n){toast('Poné el nombre',true);return}const id=val('f-id');guardar('obras',{...(id?byId('obras',id):{}),id:id||undefined,nombre:n,etapa:val('f-etapa').trim(),nexo:val('f-nexo').trim(),capataz:val('f-cap').trim(),nota:val('f-nota').trim(),orden:id?(byId('obras',id).orden||0):col('obras').length}).then(()=>cargarNexo())},
+  obra(){const n=val('f-nom').trim();if(!n){toast('Poné el nombre',true);return}const id=val('f-id');guardar('obras',{...(id?byId('obras',id):{}),id:id||undefined,nombre:n,etapa:val('f-etapa').trim(),nexo:val('f-nexo').trim(),capataz:val('f-cap').trim(),cronoNexo:!!($('#f-crono')||{}).checked,nota:val('f-nota').trim(),orden:id?(byId('obras',id).orden||0):col('obras').length}).then(()=>{_impC=0;cargarNexo()})},
   agenda(){const id=val('f-id'),f=dt(val('f-fec'));if(!f){toast('Elegí el día',true);return}const base={hora:val('f-hora')||'',quien:val('f-q'),lugar:val('f-lugar').trim()||'Nordelta',obra:val('f-obra'),motivo:val('f-mot').trim(),hecho:$('#f-hecho').checked,fijar:$('#f-fijar').checked};const rep=+val('f-rep')||0;
     if(id){guardar('agenda',{...byId('agenda',id),...base,fecha:f});return}
     for(let k=0;k<=rep;k++)guardar('agenda',{...base,fecha:f+k*7*DAY,hecho:k?false:base.hecho})}
@@ -2184,7 +2196,7 @@ const A={
   editCap:ds=>{const o=byId('obras',ds.id);if(o)formCap(o)},
   fijarAg:ds=>{const a=byId('agenda',ds.id);if(a)guardar('agenda',{...a,fijar:!a.fijar})},
   traerBit:()=>importarBitacora(true),
-  traerNexo:()=>importarNexo(true),
+  traerNexo:()=>importarNexo(true),traerCrono:()=>importarCrono(true),
   nuevoReg:ds=>formReg(ds.t,null,ds.o),editReg:ds=>{const r=byId('registros',ds.id);if(r)formReg(r.tipo,r,r.obra)},
   delReg:ds=>{if(confirm('¿Eliminar este registro?')){RF=null;closeSheet();borrar('registros',ds.id)}},
   regMarcar:ds=>{col('registros').filter(r=>r.obra===ds.o).forEach(r=>{S.rsel[r.id]=ds.v==='1'});draw()},
@@ -2206,7 +2218,7 @@ const A={
   volver:()=>{S.obra=null;draw()},otab:ds=>{S.otab=ds.k;draw()},ovista:ds=>{S.ovista=ds.k;draw()},
   tfil:ds=>{S.tfil=ds.k;draw()},gtab:ds=>{S.gtab=ds.k;draw()},gde:ds=>{S.gde=ds.k;draw()},
   zoom:ds=>{S.gw=+ds.w;if(S.gfull)gfRender();else draw()},
-  nuevaT:ds=>formTarea(null,ds.amb),editT:ds=>{const t=byId('tareas',ds.id);if(t)formTarea(t)},
+  nuevaT:ds=>formTarea(null,ds.amb),editT:ds=>{const t=byId('tareas',ds.id);if(esNx(t)){nxAviso();return}if(t)formTarea(t)},
   nuevoH:ds=>formHito(null,ds.o),editH:ds=>{const h=byId('hitos',ds.id);if(h)formHito(h)},
   hechoH:ds=>{const h=byId('hitos',ds.id);if(h)guardar('hitos',{...h,hecho:!h.hecho})},
   nuevaP:ds=>formPersona(null,ds.obra),editP:ds=>{const p=byId('personal',ds.id);if(p)formPersona(p)},
@@ -2218,7 +2230,7 @@ const A={
   hechoAg:ds=>{const a=byId('agenda',ds.id);if(a)guardar('agenda',{...a,hecho:!a.hecho})},
   del:ds=>{if(confirm('¿Borrar? No se puede deshacer.'))borrar(ds.c,ds.id)},
   close:closeSheet,scrim:(ds,el,e)=>{if(e.target===el)closeSheet()},
-  ciclo:ds=>{const t=byId('tareas',ds.id);if(!t)return;const n={pend:'curso',curso:'hecha',hecha:'pend'}[t.estado];const u={...t,estado:n};
+  ciclo:ds=>{const t=byId('tareas',ds.id);if(!t)return;if(esNx(t)){nxAviso();return}const n={pend:'curso',curso:'hecha',hecha:'pend'}[t.estado];const u={...t,estado:n};
     if(n==='curso'){u.inicioReal=u.inicioReal||TODAY;u.finReal=0}if(n==='hecha'){u.inicioReal=u.inicioReal||TODAY;u.finReal=TODAY}if(n==='pend'){u.inicioReal=0;u.finReal=0}guardar('tareas',u)},
   pagarS:ds=>{const s=byId('sueldos',ds.id);if(s)guardar('sueldos',{...s,pagado:!s.pagado,fecha:!s.pagado?TODAY:s.fecha})},
   delT:ds=>{if(confirm('¿Eliminar esta tarea?')){closeSheet();borrar('tareas',ds.id)}},
@@ -2242,7 +2254,7 @@ const A={
   gventana:()=>{window.open(location.pathname+'?gantt='+encodeURIComponent(S.gfull),'_blank')},
   gnuevaT:async()=>{const o=S.gfull;if(!o||o==='todas')return;const t=await guardar('tareas',aTareaNueva(o),true);gfRender();if(t){S.sel=t.id;setTimeout(()=>{const i=document.querySelector(`#gfull .gp-row[data-id="${t.id}"] input`);if(i){i.focus();i.select()}},60)}},
   gnuevoH:async()=>{const o=S.gfull;if(!o||o==='todas')return;const h=await guardar('hitos',{obra:o,titulo:'Nueva fecha clave',fecha:TODAY,tipo:'hormigonado',hecho:false},true);gfRender();if(h)setTimeout(()=>{const i=document.querySelector(`#gfull .gp-row[data-id="${h.id}"] input`);if(i){i.focus();i.select()}},60)},
-  gdelT:ds=>{if(confirm('¿Eliminar esta tarea?'))borrar('tareas',ds.id)},gdelH:ds=>{if(confirm('¿Eliminar esta fecha clave?'))borrar('hitos',ds.id)},
+  gdelT:ds=>{if(esNx(byId('tareas',ds.id))){nxAviso();return}if(confirm('¿Eliminar esta tarea?'))borrar('tareas',ds.id)},gdelH:ds=>{if(confirm('¿Eliminar esta fecha clave?'))borrar('hitos',ds.id)},
   selT:ds=>{S.sel=ds.id;gfRender();const i=document.querySelector(`#gfull .gp-row[data-id="${ds.id}"]`);if(i)i.scrollIntoView({block:'nearest'})},
   selH:ds=>{S.sel=ds.id;gfRender();const i=document.querySelector(`#gfull .gp-row[data-id="${ds.id}"]`);if(i)i.scrollIntoView({block:'nearest'})}
 };

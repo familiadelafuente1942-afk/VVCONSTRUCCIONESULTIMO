@@ -3378,12 +3378,13 @@ function snapPublicar(){
       const cards=(o.cards||[]).filter(c=>(c.tipo==='doc'||c.tipo==='mat')&&!cDone(c)&&color(c)!=='futuro').map(c=>({id:String(c.id),tipo:c.tipo,tarea:c.task.name,limite:timing(c).limit,color:color(c),n:c.items.length,pend:c.items.filter(i=>!iDone(i)).map(i=>({txt:i.txt,resp:i.resp||'',tipo:i.tipo||''}))}));
       const docs=(o.cards||[]).filter(c=>c.tipo==='doc'),cn=k=>docs.filter(c=>color(c)===k).length;
       const info={avance:avance(o),modelo:modeloFull(o),jefe:o.jefe||'',estudio:o.estudio||'',entrega:finObra(o),base:finBase(o),desvio:desvioSem(o),vencidas:(o.cards||[]).filter(c=>color(c)==='rojo').length,ubic:o.ubic||'',plan:avancePlan(o),fotosLoc:rendersDe(o).filter(u=>!/^https:\/\//.test(u)).length,fotos:rendersDe(o).filter(u=>/^https:\/\//.test(u)).slice(0,12),defsOk:docs.filter(cDone).length,defsTot:docs.length,dots:{rojo:cn('rojo'),naranja:cn('naranja'),amarillo:cn('amarillo'),verde:cn('verde'),ok:cn('ok')},etapa:etapaDe(o),aud:audPub(o),foto:(rendersDe(o).find(u=>/^https:\/\//.test(u)))||(rendersDe(o).find(u=>/^data:image\//.test(u)&&u.length<300000))||''};
-      out.push({o,cards,info});
+      const crono=(o.tasks||[]).map(t=>{const bb=(o.base||[]).find(x=>x.id===t.id)||{};return{id:String(t.id),n:t.name||'',e:t.etapa||'',r:t.rubro||'',s:t.start||0,f:t.end||0,bs:bb.start||0,bf:bb.end||0,av:Math.round((t.real&&t.real.av)||0),h:!!t.hito,na:!!(t.ctl&&t.ctl.__na),eq:t.equipo||''}});
+      out.push({o,cards,info,crono});
     }
-    const h=JSON.stringify(out.map(x=>[x.o.id,x.cards,x.info]));
+    const h=JSON.stringify(out.map(x=>[x.o.id,x.cards,x.info,x.crono]));
     if(h===_snapH)return;
     _snapH=h;_snapT=Date.now();
-    out.forEach(x=>codApi({op:'snap_save',obra:x.o.id,nombre:x.o.nombre,cards:x.cards,info:x.info,build:(window.NEXO_BUILD_V||''),cred:credDe(x.o)}).catch(()=>{_snapH=''}));
+    out.forEach(x=>codApi({op:'snap_save',obra:x.o.id,nombre:x.o.nombre,cards:x.cards,info:x.info,crono:x.crono,build:(window.NEXO_BUILD_V||''),cred:credDe(x.o)}).catch(()=>{_snapH=''}));
   }catch(e){}
 }
 /* lo que estás escribiendo en un formulario de la pantalla no se borra cuando la app se actualiza sola (sincronización cada pocos segundos) */
@@ -5231,7 +5232,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261201-112757';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261201-212351';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};

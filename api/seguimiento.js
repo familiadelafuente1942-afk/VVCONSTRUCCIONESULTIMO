@@ -44,7 +44,7 @@ const ESTADOS = ["pend", "curso", "hecha"];
 
 // Campos permitidos por colección
 const COLS = {
-  obras: (q) => ({ nombre: str(q.nombre, 80), orden: num(q.orden, 0, 999), nota: str(q.nota, 400), etapa: str(q.etapa, 120), nexo: ident(q.nexo), capataz: str(q.capataz, 60) }),
+  obras: (q) => ({ nombre: str(q.nombre, 80), orden: num(q.orden, 0, 999), nota: str(q.nota, 400), etapa: str(q.etapa, 120), nexo: ident(q.nexo), capataz: str(q.capataz, 60), cronoNexo: !!q.cronoNexo }),
   hitos: (q) => ({ obra: ident(q.obra), titulo: str(q.titulo, 120), fecha: num(q.fecha, 0, 4e12), tipo: ["hormigonado", "etapa", "entrega", "otro"].includes(q.tipo) ? q.tipo : "otro", hecho: !!q.hecho, nota: str(q.nota, 300), prevista: num(q.prevista, 0, 4e12), motivo: str(q.motivo, 300) }),
   registros: (q) => ({
     obra: ident(q.obra), tipo: q.tipo === "retraso" ? "retraso" : "hecho", titulo: str(q.titulo, 200), fecha: num(q.fecha, 0, 4e12),
@@ -59,6 +59,8 @@ const COLS = {
     inicio: num(q.inicio, 0, 4e12), fin: num(q.fin, 0, 4e12), inicioReal: num(q.inicioReal, 0, 4e12), finReal: num(q.finReal, 0, 4e12),
     estado: ESTADOS.includes(q.estado) ? q.estado : "pend", resp: str(q.resp, 80), prio: ["alta", "normal"].includes(q.prio) ? q.prio : "normal",
     orden: num(q.orden, 0, 99999),
+    // CRO-01: tareas copiadas del cronograma de NEXO 2 (se mantienen al día solas)
+    ...(q.origen === "nexo" ? { origen: "nexo", etapa: str(q.etapa, 80), av: num(q.av, 0, 100), nexoEd: num(q.nexoEd, 0, 4e12), baseIni: num(q.baseIni, 0, 4e12), baseFin: num(q.baseFin, 0, 4e12), hito: !!q.hito, na: !!q.na } : {}),
   }),
   personal: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 80), rol: str(q.rol, 80), haciendo: str(q.haciendo, 200), nota: str(q.nota, 300), activo: q.activo !== false }),
   agenda: (q) => ({ fecha: num(q.fecha, 0, 4e12), quien: ["Nicolás", "Sebastián", "Ambos", "Nadie"].includes(q.quien) ? q.quien : "Nicolás", lugar: str(q.lugar, 80), obra: ident(q.obra), motivo: str(q.motivo, 400), hecho: !!q.hecho, fijar: !!q.fijar, hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(q.hora || "")) ? String(q.hora) : "" }),
@@ -337,6 +339,51 @@ export default async function handler(req, res) {
       if (nuevos || actualizados || quitados) await escribir(H, "seg_registros", { items: regs.slice(-3000) });
       if (obrasNuevas) await escribir(H, "seg_obras", { items: obras });
       res.status(200).json({ ok: true, nuevos, actualizados, quitados, obrasNuevas, adicionales: adCambio });
+      return;
+    }
+
+    // ---- CRO-01: copia el cronograma de NEXO 2 tal cual está, solo en las obras que lo piden (solo lectura sobre NEXO 2) ----
+    if (b.op === "importar_crono") {
+      const obras = await leerCol(H, "obras");
+      const pedidas = obras.filter((o) => o.cronoNexo);
+      if (!pedidas.length) { res.status(200).json({ ok: true, nuevas: 0, actualizadas: 0, quitadas: 0, obras: [] }); return; }
+      const MAP = { puentes132: "o1", castores475: "o2", puentes246: "o4", golf293: "o3" };
+      const nrm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "").replace(/(^|[^0-9])0+(?=[0-9])/g, "$1");
+      const porNom = {};
+      try {
+        const c = await leerCfg({ leer, H, URL_BASE });
+        const O = (c && typeof c.v === "string" && JSON.parse(c.v)) || {};
+        for (const n of Array.isArray(O.nuevas) ? O.nuevas : []) if (n && ident(n.id) && n.nombre) porNom[nrm(n.nombre)] = n.id;
+      } catch (e) { /* sin configuración: se usa el vínculo cargado a mano */ }
+      let tareas = await leerCol(H, "tareas");
+      let nuevas = 0, actualizadas = 0, quitadas = 0; const info = [];
+      for (const ob of pedidas) {
+        const nid = ob.nexo || MAP[ob.id] || porNom[nrm(ob.nombre)] || "";
+        if (!nid || !/^[A-Za-z0-9_-]{1,40}$/.test(nid)) { info.push({ obra: ob.id, estado: "sin_vinculo" }); continue; }
+        const cr = await leer(H, "crono_" + nid).catch(() => null);
+        const L = (cr && Array.isArray(cr.tasks) && cr.tasks) || [];
+        if (!L.length) { info.push({ obra: ob.id, estado: "sin_publicar" }); continue; }
+        const pref = "nc_" + nid + "_", amb = "obra:" + ob.id, vistos = new Set();
+        L.forEach((t, i) => {
+          const id = pref + ident(String(t.id).replace(/[^A-Za-z0-9_-]/g, "_")).slice(0, 30) + "_" + i;
+          vistos.add(id);
+          const prev = tareas.find((x) => x.id === id);
+          const av = Math.round(Number(t.av) || 0);
+          const cuerpo = COLS.tareas({ ambito: amb, titulo: t.n, nota: "", inicio: t.s, fin: t.f, inicioReal: 0, finReal: 0, estado: av >= 100 ? "hecha" : av > 0 ? "curso" : "pend", resp: t.eq || "", prio: "normal", orden: i, origen: "nexo", etapa: t.e || "", av, nexoEd: cr.t || 1, baseIni: t.bs, baseFin: t.bf, hito: t.h, na: t.na });
+          const firma = (x) => JSON.stringify([x.titulo, x.inicio, x.fin, x.estado, x.resp, x.orden, x.etapa, x.av, x.baseIni, x.baseFin, x.hito, x.na]);
+          if (prev && firma(prev) === firma(cuerpo)) return;
+          const it = { ...cuerpo, id, por: "NEXO 2", creado: (prev && prev.creado) || Date.now(), editado: Date.now(), editor: "NEXO 2" };
+          tareas = tareas.filter((x) => x.id !== id); tareas.push(it);
+          prev ? actualizadas++ : nuevas++;
+        });
+        const antes = tareas.length;
+        // las que ya no están en el cronograma de NEXO 2 se quitan; si NEXO 2 no publicó nada, acá no se borra nada
+        tareas = tareas.filter((x) => !(x.origen === "nexo" && x.ambito === amb && String(x.id).startsWith(pref) && !vistos.has(x.id)));
+        quitadas += antes - tareas.length;
+        info.push({ obra: ob.id, estado: "ok", tareas: L.length, publicado: cr.t || 0 });
+      }
+      if (nuevas || actualizadas || quitadas) await escribir(H, "seg_tareas", { items: tareas.slice(-3000) });
+      res.status(200).json({ ok: true, nuevas, actualizadas, quitadas, obras: info });
       return;
     }
 

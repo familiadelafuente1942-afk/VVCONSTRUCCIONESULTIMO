@@ -1639,6 +1639,11 @@ export default async function handler(req, res) {
       const I = b.info || {}; const dots = I.dots || {};
       const info = { avance: num(I.avance), modelo: str(I.modelo, 120), jefe: str(I.jefe, 60), estudio: str(I.estudio, 60), entrega: num(I.entrega), base: num(I.base), desvio: Math.max(-999, Math.min(999, Math.round(Number(I.desvio) || 0))), vencidas: num(I.vencidas), defsOk: num(I.defsOk), defsTot: num(I.defsTot), etapa: str(I.etapa, 120), foto: /^https:\/\//.test(String(I.foto || "")) ? str(I.foto, 600) : /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(I.foto || "")) && String(I.foto).length < 300000 ? String(I.foto) : "", ubic: str(I.ubic, 80), plan: num(I.plan), fotosLoc: num(I.fotosLoc), fotos: (Array.isArray(I.fotos) ? I.fotos : []).filter((u) => /^https:\/\//.test(String(u))).slice(0, 12).map((u) => str(u, 600)), aud: audSan(I.aud), dots: { rojo: num(dots.rojo), naranja: num(dots.naranja), amarillo: num(dots.amarillo), verde: num(dots.verde), ok: num(dots.ok) } };
       await escribir(H, "snap_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), cards, info, b: str(b.build, 20), por: porSnap });
+      // CRO-01: el cronograma tal cual está en NEXO 2 (conforme a obra + base), para que el Seguimiento lo copie. Va en su propia clave para no engordar la foto.
+      if (Array.isArray(b.crono) && b.crono.length) {
+        const tasks = b.crono.slice(0, 500).map((t) => ({ id: str(t.id, 60).replace(/[^A-Za-z0-9_:#.|-]/g, "_"), n: str(t.n, 160), e: str(t.e, 80), r: str(t.r, 60), s: num(t.s), f: num(t.f), bs: num(t.bs), bf: num(t.bf), av: Math.min(100, num(t.av)), h: !!t.h, na: !!t.na, eq: str(t.eq, 60) })).filter((t) => t.n && t.s && t.f);
+        if (tasks.length) await escribir(H, "crono_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), tasks, por: porSnap });
+      }
       res.status(200).json({ ok: true });
       return;
     }
