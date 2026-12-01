@@ -1641,7 +1641,7 @@ export default async function handler(req, res) {
       await escribir(H, "snap_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), cards, info, b: str(b.build, 20), por: porSnap });
       // CRO-01: el cronograma tal cual está en NEXO 2 (conforme a obra + base), para que el Seguimiento lo copie. Va en su propia clave para no engordar la foto.
       if (Array.isArray(b.crono) && b.crono.length) {
-        const tasks = b.crono.slice(0, 500).map((t) => ({ id: str(t.id, 60).replace(/[^A-Za-z0-9_:#.|-]/g, "_"), n: str(t.n, 160), e: str(t.e, 80), r: str(t.r, 60), s: num(t.s), f: num(t.f), bs: num(t.bs), bf: num(t.bf), av: Math.min(100, num(t.av)), h: !!t.h, na: !!t.na, eq: str(t.eq, 60) })).filter((t) => t.n && t.s && t.f);
+        const tasks = b.crono.slice(0, 500).map((t) => ({ id: str(t.id, 60).replace(/[^A-Za-z0-9_:#.|-]/g, "_"), n: str(t.n, 160), e: str(t.e, 80), r: str(t.r, 60), s: num(t.s), f: num(t.f), bs: num(t.bs), bf: num(t.bf), av: Math.min(100, num(t.av)), h: !!t.h, na: !!t.na, eq: str(t.eq, 60), k: (Array.isArray(t.k) ? t.k : []).slice(0, 6).map((c) => ({ p: ["doc", "mat", "ope", "ser"].includes(c && c.p) ? c.p : "ope", a: Math.min(26, Math.max(0, Number(c && c.a) || 0)), i: (Array.isArray(c && c.i) ? c.i : []).slice(0, 60).map((x) => [str(x[0], 200), str(x[1], 60), str(x[2], 40), str(x[3], 40), str(x[4], 12), num(x[5])]) })) })).filter((t) => t.n && t.s && t.f);
         if (tasks.length) await escribir(H, "crono_" + obra, { t: Date.now(), nombre: str(b.nombre, 80), tasks, por: porSnap });
       }
       res.status(200).json({ ok: true });

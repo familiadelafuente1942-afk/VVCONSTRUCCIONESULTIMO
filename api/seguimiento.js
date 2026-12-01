@@ -44,7 +44,7 @@ const ESTADOS = ["pend", "curso", "hecha"];
 
 // Campos permitidos por colección
 const COLS = {
-  obras: (q) => ({ nombre: str(q.nombre, 80), orden: num(q.orden, 0, 999), nota: str(q.nota, 400), etapa: str(q.etapa, 120), nexo: ident(q.nexo), capataz: str(q.capataz, 60), cronoNexo: !!q.cronoNexo }),
+  obras: (q) => ({ nombre: str(q.nombre, 80), orden: num(q.orden, 0, 999), nota: str(q.nota, 400), etapa: str(q.etapa, 120), nexo: ident(q.nexo), capataz: str(q.capataz, 60), cronoNexo: !!q.cronoNexo, cronoCopiado: num(q.cronoCopiado, 0, 4e12) }),
   hitos: (q) => ({ obra: ident(q.obra), titulo: str(q.titulo, 120), fecha: num(q.fecha, 0, 4e12), tipo: ["hormigonado", "etapa", "entrega", "otro"].includes(q.tipo) ? q.tipo : "otro", hecho: !!q.hecho, nota: str(q.nota, 300), prevista: num(q.prevista, 0, 4e12), motivo: str(q.motivo, 300) }),
   registros: (q) => ({
     obra: ident(q.obra), tipo: q.tipo === "retraso" ? "retraso" : "hecho", titulo: str(q.titulo, 200), fecha: num(q.fecha, 0, 4e12),
@@ -60,6 +60,8 @@ const COLS = {
     estado: ESTADOS.includes(q.estado) ? q.estado : "pend", resp: str(q.resp, 80), prio: ["alta", "normal"].includes(q.prio) ? q.prio : "normal",
     orden: num(q.orden, 0, 99999),
     // CRO-01: tareas copiadas del cronograma de NEXO 2 (se mantienen al día solas)
+    // tarjetas de la tarea (copiadas de NEXO 2 al principio; después son propias y se tildan acá)
+    ...(Array.isArray(q.tj) ? { tj: q.tj.slice(0, 8).map((c) => ({ p: ["doc", "mat", "ope", "ser"].includes(c && c.p) ? c.p : "ope", a: num(c && c.a, 0, 26), i: (Array.isArray(c && c.i) ? c.i : []).slice(0, 80).map((x) => ({ t: str(x && x.t, 200), g: str(x && x.g, 60), tp: str(x && x.tp, 40), r: str(x && x.r, 40), e: ["falta", "recibido", "pedido", "ok", "na"].includes(x && x.e) ? x.e : "falta", f: num(x && x.f, 0, 4e12), m: !!(x && x.m) })) })) } : {}),
     ...(q.origen === "nexo" ? { origen: "nexo", etapa: str(q.etapa, 80), av: num(q.av, 0, 100), nexoEd: num(q.nexoEd, 0, 4e12), baseIni: num(q.baseIni, 0, 4e12), baseFin: num(q.baseFin, 0, 4e12), hito: !!q.hito, na: !!q.na } : {}),
   }),
   personal: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 80), rol: str(q.rol, 80), haciendo: str(q.haciendo, 200), nota: str(q.nota, 300), activo: q.activo !== false }),
@@ -345,7 +347,7 @@ export default async function handler(req, res) {
     // ---- CRO-01: copia el cronograma de NEXO 2 tal cual está, solo en las obras que lo piden (solo lectura sobre NEXO 2) ----
     if (b.op === "importar_crono") {
       const obras = await leerCol(H, "obras");
-      const pedidas = obras.filter((o) => o.cronoNexo);
+      const pedidas = obras.filter((o) => o.cronoNexo && !o.cronoCopiado);
       if (!pedidas.length) { res.status(200).json({ ok: true, nuevas: 0, actualizadas: 0, quitadas: 0, obras: [] }); return; }
       const MAP = { puentes132: "o1", castores475: "o2", puentes246: "o4", golf293: "o3" };
       const nrm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "").replace(/(^|[^0-9])0+(?=[0-9])/g, "$1");
@@ -369,17 +371,22 @@ export default async function handler(req, res) {
           vistos.add(id);
           const prev = tareas.find((x) => x.id === id);
           const av = Math.round(Number(t.av) || 0);
-          const cuerpo = COLS.tareas({ ambito: amb, titulo: t.n, nota: "", inicio: t.s, fin: t.f, inicioReal: 0, finReal: 0, estado: av >= 100 ? "hecha" : av > 0 ? "curso" : "pend", resp: t.eq || "", prio: "normal", orden: i, origen: "nexo", etapa: t.e || "", av, nexoEd: cr.t || 1, baseIni: t.bs, baseFin: t.bf, hito: t.h, na: t.na });
-          const firma = (x) => JSON.stringify([x.titulo, x.inicio, x.fin, x.estado, x.resp, x.orden, x.etapa, x.av, x.baseIni, x.baseFin, x.hito, x.na]);
-          if (prev && firma(prev) === firma(cuerpo)) return;
-          const it = { ...cuerpo, id, por: "NEXO 2", creado: (prev && prev.creado) || Date.now(), editado: Date.now(), editor: "NEXO 2" };
-          tareas = tareas.filter((x) => x.id !== id); tareas.push(it);
-          prev ? actualizadas++ : nuevas++;
+          const tj = (Array.isArray(t.k) ? t.k : []).map((c) => ({ p: c.p, a: c.a, i: (c.i || []).map((x) => ({ t: x[0], g: x[1], tp: x[2], r: x[3], e: x[4], f: x[5] })) }));
+          // copia única: lo que ya está en Seguimiento es propio y no se pisa; solo se completan las tarjetas de las que todavía no las tienen
+          if (prev) {
+            if (Array.isArray(prev.tj) || !tj.length) return;
+            const u = COLS.tareas({ ...prev, tj });
+            tareas = tareas.filter((x) => x.id !== id); tareas.push({ ...prev, ...u, id });
+            actualizadas++; return;
+          }
+          const cuerpo = COLS.tareas({ ambito: amb, titulo: t.n, nota: "", inicio: t.s, fin: t.f, inicioReal: 0, finReal: 0, estado: av >= 100 ? "hecha" : av > 0 ? "curso" : "pend", resp: t.eq || "", prio: "normal", orden: i, origen: "nexo", etapa: t.e || "", av, nexoEd: cr.t || 1, baseIni: t.bs, baseFin: t.bf, hito: t.h, na: t.na, tj });
+          const it = { ...cuerpo, id, por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" };
+          tareas.push(it);
+          nuevas++;
         });
-        const antes = tareas.length;
-        // las que ya no están en el cronograma de NEXO 2 se quitan; si NEXO 2 no publicó nada, acá no se borra nada
-        tareas = tareas.filter((x) => !(x.origen === "nexo" && x.ambito === amb && String(x.id).startsWith(pref) && !vistos.has(x.id)));
-        quitadas += antes - tareas.length;
+        // copia única: nada se borra aunque en NEXO 2 cambie
+        // queda marcada: la copia se hace una sola vez y después el cronograma es propio de Seguimiento
+        { const ob2 = (await leerCol(H, "obras")).map((x) => (x.id === ob.id ? { ...x, cronoCopiado: Date.now() } : x)); await escribir(H, "seg_obras", { items: ob2 }); }
         info.push({ obra: ob.id, estado: "ok", tareas: L.length, publicado: cr.t || 0 });
       }
       if (nuevas || actualizadas || quitadas) await escribir(H, "seg_tareas", { items: tareas.slice(-3000) });
@@ -508,7 +515,7 @@ export default async function handler(req, res) {
 
     if (b.op === "guardar") {
       const q = b.item || {};
-      if (JSON.stringify(q).length > 6000) { res.status(400).json({ error: "Dato demasiado largo" }); return; }
+      if (JSON.stringify(q).length > (col === "tareas" ? 40000 : 6000)) { res.status(400).json({ error: "Dato demasiado largo" }); return; }
       const id = ident(q.id) || col[0] + Date.now().toString(36) + crypto.randomBytes(2).toString("hex");
       const items = await leerCol(H, col);
       const prev = items.find((x) => x.id === id);
