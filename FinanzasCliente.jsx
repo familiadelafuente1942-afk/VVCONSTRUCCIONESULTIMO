@@ -1873,7 +1873,7 @@ function graficoRubrosPresupuestoHTML(rubros) {
   const activos = (rubros || []).filter(r => num(r.pct) > 0);
   if (activos.length === 0) return "";
   const referencia = activos.map((r, i) => `<div style="display:flex;align-items:center;gap:7px;margin-bottom:5px"><span style="width:10px;height:10px;border-radius:3px;background:${RUBRO_COLORS[i % RUBRO_COLORS.length]};flex-shrink:0;display:inline-block"></span><span style="font-size:11.5px;color:#3A4658">${r.nombre || "—"} <b style="color:#1B3A5B">${num(r.pct).toFixed(1)}%</b></span></div>`).join("");
-  return `<div class="nb" style="page-break-inside:avoid;break-inside:avoid"><h2>Incidencia de cada rubro</h2><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><div>${svgTortaRubrosHTML(activos, 150)}</div><div style="flex:1;min-width:150px">${referencia}</div></div><div style="margin-bottom:10px">${svgBarrasRubrosHTML(activos, 320)}</div></div>`;
+  return `<div class="nb" style="page-break-inside:avoid;break-inside:avoid"><h2>Incidencia de cada rubro</h2><div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:10px"><div style="flex:0 0 235px"><div style="margin-bottom:10px">${svgTortaRubrosHTML(activos, 150)}</div>${referencia}</div><div style="flex:1;min-width:0">${svgBarrasRubrosHTML(activos, 320)}</div></div></div>`;
 }
 // Gráfico de barras del CERTIFICADO: una barra por rubro, dividida entre lo
 // ya certificado (acumulado, en dorado) y lo que resta (en gris) — para ver
