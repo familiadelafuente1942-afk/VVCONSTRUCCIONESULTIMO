@@ -1,4 +1,4 @@
-<!doctype html><html lang="es-AR"><head><meta name="app-build" content="20261203-170500"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
+<!doctype html><html lang="es-AR"><head><meta name="app-build" content="20261203-190500"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
 .enm{width:100%;font:inherit;font-weight:600;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;color:inherit;min-width:0}.ghdr .glabel{background:var(--surface2,rgba(127,127,127,.12));font-weight:700}.gb-agg{position:absolute;top:50%;transform:translateY(-50%);height:10px;border-radius:5px;background:#6b6f7a;overflow:hidden}.gb-agg i{display:block;height:100%;background:var(--gold,#b8915a)}.gavi{color:#e08a00}.pe-row{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}.pe-et summary{cursor:pointer;padding:8px 0}.gman{opacity:.6;font-size:11px}.gnota{font-style:normal;font-size:10px;color:var(--gold)}.gpct{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:var(--tx,#334);white-space:nowrap;pointer-events:none;line-height:1}.grow.tall .gpct{top:15px;transform:none;line-height:14px}.gpct.done{color:#1f9d55}
 .acrow{display:grid;gap:4px;margin:2px 0 8px}.acrow>div{display:flex;gap:6px}.acrow input{flex:1;min-width:0}.acrow input:nth-child(2){max-width:80px}.acrow input:nth-child(3){max-width:130px}</style><script>/* tema claro/oscuro: se aplica antes de dibujar para que no parpadee */
 (function(){var K='nexo2_tema',mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
@@ -443,6 +443,8 @@ div.glabel{cursor:default}
 .gbody{position:relative}
 .glines{position:absolute;top:27px;bottom:0;z-index:2;pointer-events:none}
 .ghline{position:absolute;top:0;bottom:0;border-left:1.5px dotted;opacity:.9}
+.gb-fase{background:var(--gold,#a8834e)!important;opacity:.85}
+.grow.fh .gl-n{font-weight:700;font-size:13px;white-space:normal;line-height:1.15}
 .ghito.orig{background:#9aa0a8!important;opacity:.85;width:10px;height:10px;margin-top:1px}
 .swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches label{cursor:pointer}.swatches input{position:absolute;opacity:0;pointer-events:none}.swatches span{display:block;width:34px;height:34px;border-radius:9px;border:3px solid transparent}.swatches input:checked+span{border-color:var(--fg);box-shadow:0 0 0 2px var(--bg)}
 .gseg.c-verde,.gseg.c-amarillo,.gseg.c-rojo{box-shadow:inset -2px 0 0 rgba(255,255,255,.9)}
@@ -1643,16 +1645,15 @@ function truncW(s,size,bold,max){s=pdfTxt(s);if(tw(s,size,bold)<=max)return s;wh
 function crModelo(o){const T0=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)),RU=rubrosDe(o.id),fs=faseSel(o),rows=[];
   const sin=T0.filter(t=>!esNx(t)&&(!t.rubroId||!byId('rubros',t.rubroId))).sort(ordenF),nx=T0.filter(esNx).sort((a,b)=>(a.orden||0)-(b.orden||0));
   if(sin.length){rows.push({k:'sec',txt:RU.length?'Sin rubro':'Tareas propias'});sin.forEach(t=>rows.push({k:'t',t}))}
-  let fp=0;rubrosVis(o).forEach(r=>{if(!fs&&etR(r)!==fp){fp=etR(r);rows.push({k:'fase',txt:FASES_ET[fp-1][1]})}const L=T0.filter(t=>t.rubroId===r.id).sort(ordenF);rows.push({k:'rub',r,L});L.forEach(t=>rows.push({k:'t',t,r}))});
+  let fp=0;rubrosVis(o).forEach(r=>{if(!fs&&etR(r)!==fp){fp=etR(r);const LF=T0.filter(t=>{const q=byId('rubros',t.rubroId);return q&&etR(q)===fp&&rOn(q)});rows.push({k:'fase',txt:FASES_ET[fp-1][1],LF})}const L=T0.filter(t=>t.rubroId===r.id).sort(ordenF);rows.push({k:'rub',r,L});L.forEach(t=>rows.push({k:'t',t,r}))});
   if(nx.length){rows.push({k:'sec',txt:'Cronograma copiado de NEXO 2'});nx.forEach(t=>rows.push({k:'t',t}))}
   return rows}
 const taskPr=t=>esNx(t)?(t.estado==='hecha'?100:Math.max(0,Math.min(100,t.av||0))):t.estado==='hecha'?100:t.estado==='curso'?Math.max(8,Math.min(95,Math.round((TODAY-(t.inicioReal||t.inicio))/Math.max(DAY,t.fin-(t.inicioReal||t.inicio))*100))):0;
 async function crPdf(o){
-  const rows0=crModelo(o),HH=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)),tasks=rows0.filter(r=>r.k==='t').map(r=>r.t);
+  const rows0=crModelo(o),RG=crRango(o),HH=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(!RG.fs||hitoFase(o,h)===RG.fs)),tasks=rows0.filter(r=>r.k==='t').map(r=>r.t);
   const hLate=h=>!h.hecho&&h.prevista&&h.prevista!==h.fecha,hNew=h=>hLate(h)?h.prevista:h.fecha;
   const hCol=h=>hLate(h)?(h.prevista>h.fecha?PD.rojo:PD.verde):h.hecho?PD.verde:(PD.hc[h.tipo]||PD.hc.otro);
-  const lo=Math.min(TODAY,...tasks.map(t=>t.inicio),...HH.map(h=>Math.min(h.fecha,h.prevista||h.fecha))),hi=Math.max(TODAY,...tasks.map(t=>t.fin),...HH.map(h=>Math.max(h.fecha,h.prevista||0)));
-  let s0=Math.max(lo,TODAY-90*DAY);s0-=((new Date(s0).getUTCDay()+6)%7)*DAY;let e0=hi+7*DAY;e0+=((7-new Date(e0).getUTCDay())%7)*DAY;
+  let s0=RG.lo;s0-=((new Date(s0).getUTCDay()+6)%7)*DAY;let e0=RG.hi;e0+=((7-new Date(e0).getUTCDay())%7)*DAY;
   const nd=Math.round((e0-s0)/DAY)+1,ppd=(S.gw/7)*.5,chartW=nd*ppd,M=24,NC=172;
   let PW=842,PH=595,hoja='A4';if(chartW>PW-2*M-NC){PW=1191;PH=842;hoja='A3'}
   const CW=PW-2*M-NC,sliceDays=Math.max(7,Math.floor(CW/ppd/7)*7),hp=Math.ceil(nd/sliceDays),cx0=M+NC;
@@ -1699,7 +1700,8 @@ async function crPdf(o){
     /* filas: bandas y barras */
     R.forEach((r,i)=>{const y=rowsY[i],h=RH[r.k]||20;
       if(r.k==='rub'){const e=rEst(r.r);P.rect(cx0,y,sw,h,mixC(e.c,.86));const A=r.L;if(A.length){const a=Math.min(...A.map(t=>t.inicio)),b=Math.max(...A.map(t=>t.fin));const x1=px(a,hj),x2=px(b+DAY,hj);P.rect(x1,y+5,x2-x1,7,mixC(e.c,.55));P.rect(x1,y+5,x2-x1,7,null,e.c);const av=avEt(A.map(t=>({...t,av:taskPr(t)})));P.rect(x1,y+5,(x2-x1)*av/100,7,e.c)}}
-      else if(r.k==='fase'||r.k==='sec'){P.rect(cx0,y,sw,h,'#ebe6db')}
+      else if(r.k==='fase'){P.rect(cx0,y,sw,h,'#ebe6db');if(r.LF&&r.LF.length){const a=Math.min(...r.LF.map(t=>t.inicio)),b=Math.max(...r.LF.map(t=>t.fin)),x1=px(a,hj),x2=px(b+DAY,hj),av=avEt(r.LF.map(t=>({...t,av:taskPr(t)})));P.rect(x1,y+4,x2-x1,7,'#d9c9a6');P.rect(x1,y+4,x2-x1,7,null,'#a8834e');P.rect(x1,y+4,(x2-x1)*av/100,7,'#a8834e');P.text(x2+3,y+4.5,av+' %',5.5,true,PD.mut)}}
+      else if(r.k==='sec'){P.rect(cx0,y,sw,h,'#ebe6db')}
       else if(r.k==='t'){const t=r.t,e=r.r?rEst(r.r):null,c=e?e.c:'#8a93a3',x1=px(t.inicio,hj),x2=px(t.fin+DAY,hj),bw=Math.max(2,x2-x1),by=y+5,bh=10,pr=taskPr(t);
         P.rect(x1,by,bw,bh,mixC(c,e&&!e.vv?.75:.62));if(e&&!e.vv){P.clip(x1,by,bw,bh);for(let k=-bh;k<bw;k+=3.4)P.line(x1+k,by+bh,x1+k+bh,by,c,.6);P.unclip()}
         P.rect(x1,by,bw*pr/100,bh,c);P.rect(x1,by,bw,bh,null,atrasada(t)?PD.rojo:c);
@@ -1720,7 +1722,7 @@ async function crPdf(o){
     /* nombres de filas (repetidos en cada hoja) */
     R.forEach((r,i)=>{const y=rowsY[i],h=RH[r.k]||20;
       if(r.k==='hito'){P.rect(M,y,NC,h,'#faf8f3',PD.line);P.text(M+6,y+12,'Fechas clave',7.5,true,'#a8834e')}
-      else if(r.k==='fase'||r.k==='sec'){P.rect(M,y,NC,h,'#ebe6db',PD.line);P.text(M+6,y+4,r.txt,7,true,PD.ink)}
+      else if(r.k==='fase'||r.k==='sec'){P.rect(M,y,NC,h,'#ebe6db',PD.line);P.text(M+6,y+4,r.txt,7,true,PD.ink);if(r.LF&&r.LF.length){const av=avEt(r.LF.map(t=>({...t,av:taskPr(t)})))+' % · '+r.LF.length+' tar.';P.text(M+NC-4-tw(av,6,false),y+5,av,6,false,PD.mut)}}
       else if(r.k==='rub'){const e=rEst(r.r);P.rect(M,y,NC,h,mixC(e.c,.86),PD.line);P.rect(M,y,4,h,e.c);const av=r.L.length?avEt(r.L.map(t=>({...t,av:taskPr(t)}))):0;P.text(M+8,y+3,truncW(r.r.nombre+' · '+(esVV(r.r.ejecutor)?'V+V':r.r.ejecutor),7,true,NC-52),7,true,PD.ink);const st=r.L.length+' tar. · '+av+' %';P.text(M+NC-4-tw(st,6,false),y+4,st,6,false,PD.mut)}
       else if(r.k==='t'){const t=r.t;P.rect(M,y,NC,h,'#ffffff',PD.line);if(r.r)P.rect(M,y,2.5,h,rcol(r.r));P.text(M+8,y+3,truncW(t.titulo,6.8,true,NC-14),6.8,true,PD.ink);P.text(M+8,y+11.5,truncW(dmS(t.inicio)+' -> '+dmS(t.fin)+(t.resp?' · '+t.resp:''),5.8,false,NC-14),5.8,false,PD.mut)}});
     if(!rows0.length)P.text(cx0+10,bodyY+RH.hito+10,'No hay rubros prendidos en esta etapa.',8,false,PD.mut);
@@ -1981,13 +1983,27 @@ const rcol=r=>rEst(r).c;
 function rcls(r){const e=rEst(r);if(e.vv)return e.pat===0?'':e.pat===1?'h-f':'h-d';return 'ot '+(e.pat===0?'h-f':e.pat===1?'h-b':'h-d')}
 function ejecutores(){const m=new Map([['V+V',1e9]]);col('rubros').forEach(r=>{const k=(r.ejecutor||'V+V').trim()||'V+V';m.set(k,(m.get(k)||0)+1)});return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 /* ---- capas por rubro y etapas (se recuerdan por obra en este equipo) ---- */
-function capaGet(oid){S.capa=S.capa||{};if(!S.capa[oid]){let v={};try{v=JSON.parse(localStorage.getItem('segcapa_'+oid)||'{}')||{}}catch(e){}S.capa[oid]={off:Array.isArray(v.off)?v.off:[],fase:v.fase||''}}return S.capa[oid]}
+function capaGet(oid){S.capa=S.capa||{};if(!S.capa[oid]){let v={};try{v=JSON.parse(localStorage.getItem('segcapa_'+oid)||'{}')||{}}catch(e){}S.capa[oid]={off:Array.isArray(v.off)?v.off:[],fase:v.fase||'',fold:Array.isArray(v.fold)?v.fold:[],ff:Array.isArray(v.ff)?v.ff:[]}}return S.capa[oid]}
 function capaSave(oid){try{localStorage.setItem('segcapa_'+oid,JSON.stringify(S.capa[oid]))}catch(e){}}
 const rOn=r=>!capaGet(r.obra).off.includes(r.id);
+const plg=r=>capaGet(r.obra).fold.includes(r.id),fPlg=(o,f)=>capaGet(o.id).ff.includes(f);
 const etR=r=>(r&&[1,2,3].includes(+r.etapa))?+r.etapa:2;
-function faseCur(o){const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&t.rubroId&&byId('rubros',t.rubroId)),wk=TODAY+6*DAY;
-  for(const n of [1,2,3])if(T.some(t=>t.inicio<=wk&&t.fin>=TODAY&&etR(byId('rubros',t.rubroId))===n))return n;
+function faseCur(o){const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&t.rubroId&&byId('rubros',t.rubroId)),wk=TODAY+6*DAY,n={1:0,2:0,3:0};
+  T.forEach(t=>{if(t.estado!=='hecha'&&t.inicio<=wk&&t.fin>=TODAY)n[etR(byId('rubros',t.rubroId))]++});
+  let best=0;[1,2,3].forEach(f=>{if(n[f]>0&&(!best||n[f]>=n[best]))best=f});if(best)return best;
   const nx=T.filter(t=>t.fin>=TODAY).sort((a,b)=>a.inicio-b.inicio)[0];return nx?etR(byId('rubros',nx.rubroId)):0}
+/* fase de una fecha clave: la elegida, o la que tiene tareas ese día (si no hay, la más cercana en el tiempo) */
+function hitoFase(o,h){if([1,2,3].includes(+h.etapa))return +h.etapa;
+  const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)&&t.rubroId&&byId('rubros',t.rubroId));if(!T.length)return 0;
+  const n={1:0,2:0,3:0};T.forEach(t=>{if(t.inicio<=h.fecha&&t.fin>=h.fecha)n[etR(byId('rubros',t.rubroId))]++});
+  let best=0;[1,2,3].forEach(f=>{if(n[f]>0&&(!best||n[f]>=n[best]))best=f});if(best)return best;
+  let md=1e18;T.forEach(t=>{const d=h.fecha<t.inicio?t.inicio-h.fecha:h.fecha-t.fin;if(d<md||(d===md&&etR(byId('rubros',t.rubroId))>best)){md=d;best=etR(byId('rubros',t.rubroId))}});return best}
+/* rango del Gantt/PDF: de la primera tarea (y fecha clave) de la fase a la última, +1 semana */
+function crRango(o){const fs=faseSel(o),T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)&&(!fs||(byId('rubros',t.rubroId)&&etR(byId('rubros',t.rubroId))===fs))),
+  H=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(!fs||hitoFase(o,h)===fs));
+  const a=[...T.map(t=>t.inicio),...H.map(h=>Math.min(h.fecha,h.prevista||h.fecha))],b=[...T.map(t=>t.fin),...H.map(h=>Math.max(h.fecha,h.prevista||0))];
+  if(!a.length)return {fs,lo:TODAY-14*DAY,hi:TODAY+60*DAY};
+  return {fs,lo:Math.min(...a),hi:Math.max(...b)+7*DAY}}
 function faseSel(o){const c=capaGet(o.id);if(c.fase==='todas')return 0;if([1,2,3].includes(+c.fase))return +c.fase;return faseCur(o)}
 const visR=(o,r)=>rOn(r)&&(!faseSel(o)||etR(r)===faseSel(o));
 const rubrosVis=o=>{const R=rubrosDe(o.id).filter(r=>visR(o,r));return faseSel(o)?R:R.slice().sort((a,b)=>etR(a)-etR(b)||(a.orden||0)-(b.orden||0))};
@@ -1996,7 +2012,7 @@ function rubrosBar(o){const R=rubrosDe(o.id);if(!R.length)return '';const fs=fas
   const fb=[[1,'Fase 1'],[2,'Fase 2'],[3,'Fase 3'],[0,'Todas']].map(([n,l])=>`<button class="btn sm ${fs===n?'gold':''}" data-act="faseSel" data-k="${n||'todas'}" title="${n?esc(FASES_ET[n-1][1]):'Todas las etapas'}">${l}${n&&n===cur?' ·':''}</button>`).join('');
   const sw=r=>{const e=rEst(r);return `<i class="sw ${rcls(r)}" style="--rc:${e.c}"></i>`};
   const RB=R.filter(r=>!fs||etR(r)===fs).map(r=>{const on=!off.includes(r.id);return `<button class="rbtn ${on?'on':'off'}" data-act="capaTg" data-id="${r.id}" aria-pressed="${on}" title="${on?'Apagar':'Prender'} este rubro">${sw(r)}<span>${esc(r.nombre)} · ${esc(esVV(r.ejecutor)?'V+V':r.ejecutor)}</span></button>`}).join('');
-  return `<div class="rleg"><span class="eyebrow" style="margin:0">Etapa</span>${fb}<span class="muted small">${fs?esc(FASES_ET[fs-1][1]):'Todas las etapas'}${fs&&fs===cur&&!(capaGet(o.id).fase)?' · en curso':''}</span></div>
+  return `<div class="rleg"><span class="eyebrow" style="margin:0">Etapa</span>${fb}<span class="muted small">${fs?esc(FASES_ET[fs-1][1]):'Todas las etapas'}${fs&&fs===cur&&!(capaGet(o.id).fase)?' · en curso':''}</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm ghost" data-act="despTodo">Desplegar todo</button><button class="btn sm ghost" data-act="plegTodo">Plegar todo</button></span></div>
   <div class="rleg"><span class="eyebrow" style="margin:0">Rubros</span><button class="btn sm ${!off.length?'gold':''}" data-act="capaTodo">Todo</button><button class="btn sm ${off.length&&R.every(r=>esVV(r.ejecutor)===!off.includes(r.id))?'gold':''}" data-act="capaVV">Solo V+V</button>${RB}</div>`}
 function rubroRedraw(){S.gfull?gfRender():draw()}
 function formRubro(r,obra){
@@ -2015,7 +2031,7 @@ function rubroOrden(r,d){const R=rubrosDe(r.obra),i=R.findIndex(x=>x.id===r.id),
 function rubroBorrar(r){const n=tareasDe('obra:'+r.obra).filter(t=>t.rubroId===r.id).length;
   openSheet(`<span class="eyebrow">${esc(r.nombre)}</span><h2>¿Borrar este rubro?</h2><p class="muted">Tiene ${plural(n,'tarea','tareas')}. ¿Qué hacemos con ${n===1?'esa tarea':'esas tareas'}?</p><div style="display:flex;flex-direction:column;gap:8px"><button class="btn full" data-act="rubroDel2" data-id="${r.id}">Borrar solo el rubro y pasar las tareas a «Sin rubro»</button><button class="btn full" data-act="rubroDel1" data-id="${r.id}" style="color:var(--rojo)">Borrar el rubro y también sus tareas</button><button class="btn full ghost" data-act="close">Cancelar</button></div>`,'Borrar rubro')}
 
-function etapasRows(o,T,rowT,width,x,start,C){
+function etapasRows(o,T,rowT,width,x,start,C,end){
   const v=vistaS(o),propias=T.filter(t=>!esNx(t)&&!t.rubroId);let h='',pre='';
   const TA=tareasDe('obra:'+o.id).filter(t=>esNx(t)&&t.inicio&&t.fin);
   const G=gruposEt(TA).filter(([k,L])=>(v==='gen'||'f'+faseDeEt(k)===v)&&Math.max(...L.map(t=>t.fin))>=start);
@@ -2025,17 +2041,23 @@ function etapasRows(o,T,rowT,width,x,start,C){
   else h+=G.map(([k,l])=>fila(k,l)).join('');
   const RU=rubrosDe(o.id);
   if(propias.length)pre+=`<div class="grow ghit" style="height:30px"><div class="glabel rubro">${RU.length?'Sin rubro':'Tareas propias del Seguimiento'}</div><div class="gtrack" style="width:${width}px"></div></div>`+propias.map(rowT).join('');
-  let fPrev=0;rubrosVis(o).forEach(r=>{if(!faseSel(o)&&etR(r)!==fPrev){fPrev=etR(r);pre+=`<div class="grow ghdr"><div class="glabel ghd"><span class="gl-n">${FASES_ET[fPrev-1][1]}</span></div><div class="gtrack" style="width:${width}px"></div></div>`}const A=tareasDe('obra:'+o.id).filter(t=>t.rubroId===r.id&&t.inicio&&t.fin),L=T.filter(t=>t.rubroId===r.id),c=rcol(r),av=A.length?avEt(A):0,hechas=A.filter(t=>t.estado==='hecha').length;
+  let fPrev=0,fSkip=false;rubrosVis(o).forEach(r=>{if(!faseSel(o)&&etR(r)!==fPrev){fPrev=etR(r);fSkip=fPlg(o,fPrev);
+      const LF=T.filter(t=>{const q=rubroDe(t);return q&&etR(q)===fPrev&&rOn(q)}),fa=LF.length?Math.min(...LF.map(t=>t.inicio)):0,fb=LF.length?Math.max(...LF.map(t=>t.fin)):0,fav=LF.length?avEt(LF):0,fh=LF.filter(t=>t.estado==='hecha').length;
+      pre+=`<div class="grow ghdr fh"><div class="glabel ghd"><button data-act="faseFold" data-f="${fPrev}" aria-expanded="${!fSkip}" aria-label="Plegar o desplegar la fase" title="Plegar o desplegar la fase">${fSkip?'▸':'▾'}</button><span class="rb-nm" style="padding:0 6px;display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0"><span class="gl-n">${FASES_ET[fPrev-1][1]}</span><span class="gl-d">${plural(LF.length,'tarea','tareas')}${LF.length?' · '+fh+' hechas · '+fav+' %':''}</span></span></div><div class="gtrack" style="width:${width}px">${LF.length?`<span class="gbar gb-agg gb-fase" style="left:${x(Math.max(fa,start))}px;width:${Math.max(6,x(Math.min(fb+DAY,end))-x(Math.max(fa,start))-2)}px" title="${esc(FASES_ET[fPrev-1][1])} · ${fmt(fa)} → ${fmt(fb)} · ${fav} %"><i style="width:${fav}%"></i></span><span class="gpct" style="left:${x(Math.min(fb+DAY,end))+3}px">${fav} %</span>`:''}</div></div>`}
+    if(fSkip&&!faseSel(o))return;
+    const A=tareasDe('obra:'+o.id).filter(t=>t.rubroId===r.id&&t.inicio&&t.fin),L=T.filter(t=>t.rubroId===r.id),c=rcol(r),av=A.length?avEt(A):0,hechas=A.filter(t=>t.estado==='hecha').length;
     const a=A.length?Math.min(...A.map(t=>t.inicio)):0,b=A.length?Math.max(...A.map(t=>t.fin)):0;
-    pre+=`<div class="grow ghdr rb ${esVV(r.ejecutor)?'':'ot'}" style="--rc:${c}"><div class="glabel ghd"><button data-act="rubroTg" data-id="${r.id}" aria-expanded="${!r.plegado}" aria-label="Plegar o desplegar" title="Plegar o desplegar">${r.plegado?'▸':'▾'}</button><button class="rb-nm" data-act="rubroEd" data-id="${r.id}" title="Editar rubro"><span class="gl-n">${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)}</span><span class="gl-d">${plural(A.length,'tarea','tareas')}${A.length?' · '+hechas+' hechas · '+av+' %':''}</span></button><button data-act="rubroTarea" data-id="${r.id}" title="Agregar tarea a este rubro" aria-label="Agregar tarea">＋</button></div><div class="gtrack" style="width:${width}px">${A.length&&b>=start?`<span class="gbar gb-agg" data-id="${r.id}" data-drag="rm" style="left:${x(Math.max(a,start))}px;width:${Math.max(6,x(b+DAY)-x(Math.max(a,start))-2)}px;cursor:${C.edit?'grab':'default'}" title="${C.edit?'Arrastrá para mover todo el rubro':esc(r.nombre)}"><i style="width:${av}%"></i></span><span class="gpct" style="left:${x(b+DAY)+3}px">${av} %</span>`:''}</div></div>`+(r.plegado?'':L.map(rowT).join(''))});
+    pre+=`<div class="grow ghdr rb ${esVV(r.ejecutor)?'':'ot'}" style="--rc:${c}"><div class="glabel ghd"><button data-act="rubroTg" data-id="${r.id}" aria-expanded="${!plg(r)}" aria-label="Plegar o desplegar" title="Plegar o desplegar">${plg(r)?'▸':'▾'}</button><button class="rb-nm" data-act="rubroEd" data-id="${r.id}" title="Editar rubro"><span class="gl-n">${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)}</span><span class="gl-d">${plural(A.length,'tarea','tareas')}${A.length?' · '+hechas+' hechas · '+av+' %':''}</span></button><button data-act="rubroTarea" data-id="${r.id}" title="Agregar tarea a este rubro" aria-label="Agregar tarea">＋</button></div><div class="gtrack" style="width:${width}px">${A.length&&b>=start?`<span class="gbar gb-agg" data-id="${r.id}" data-drag="rm" style="left:${x(Math.max(a,start))}px;width:${Math.max(6,x(b+DAY)-x(Math.max(a,start))-2)}px;cursor:${C.edit?'grab':'default'}" title="${C.edit?'Arrastrá para mover todo el rubro':esc(r.nombre)}"><i style="width:${av}%"></i></span><span class="gpct" style="left:${x(b+DAY)+3}px">${av} %</span>`:''}</div></div>`+(plg(r)?'':L.map(rowT).join(''))});
   return {rows:pre+h}}
 function ganttHTML(o,C){
   C=C||{};const W=C.W||S.gw,LBL=C.LBL||(innerWidth<600?150:230);
   const _T0=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)),_H0=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha));
-  let start=Math.max(Math.min(TODAY,..._T0.map(t=>t.inicio),..._H0.map(h=>Math.min(h.fecha,h.prevista||h.fecha))),TODAY-90*DAY);start-=((new Date(start).getUTCDay()+6)%7)*DAY;
-  const nxO=true,ordNx=(a,b)=>(esNx(a)?0:1)-(esNx(b)?0:1)||(esNx(a)&&esNx(b)?(a.orden||0)-(b.orden||0):ordenF(a,b));const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)&&t.fin>=start).sort(nxO?ordNx:ordenF),H=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(h.fecha>=start||(h.prevista||0)>=start||!h.hecho));
+  const lg=!!o.cronoNexo,fsv=faseSel(o);let start,endR=0;
+  if(lg){start=Math.max(Math.min(TODAY,..._T0.map(t=>t.inicio),..._H0.map(h=>Math.min(h.fecha,h.prevista||h.fecha))),TODAY-90*DAY)}else{const R=crRango(o);start=R.lo;endR=R.hi}
+  start-=((new Date(start).getUTCDay()+6)%7)*DAY;if(!lg)endR=Math.max(endR,start+28*DAY);
+  const nxO=true,ordNx=(a,b)=>(esNx(a)?0:1)-(esNx(b)?0:1)||(esNx(a)&&esNx(b)?(a.orden||0)-(b.orden||0):ordenF(a,b));const T=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)&&t.fin>=start&&(lg||t.inicio<=endR)).sort(nxO?ordNx:ordenF),H=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(lg?(h.fecha>=start||(h.prevista||0)>=start||!h.hecho):((!fsv||hitoFase(o,h)===fsv)&&Math.max(h.fecha,h.prevista||0)>=start&&Math.min(h.fecha,h.prevista||h.fecha)<=endR)));
   const fs=[TODAY,...T.flatMap(t=>[t.inicio,t.fin]),...H.map(h=>h.fecha)];
-  const end=Math.max(...fs)+(C.edit?60:28)*DAY;
+  const end=lg?Math.max(...fs)+(C.edit?60:28)*DAY:endR;
   const x=t=>(t-start)/(7*DAY)*W,weeks=Math.ceil((end-start)/(7*DAY)),width=weeks*W,pxd=W/7;
   let months='',quin='',days='';
   for(let m=Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth(),1);m<end;){const q=new Date(m),nm=Date.UTC(q.getUTCFullYear(),q.getUTCMonth()+1,1),q16=Date.UTC(q.getUTCFullYear(),q.getUTCMonth(),16);
@@ -2071,15 +2093,15 @@ function ganttHTML(o,C){
   const rowT=t=>{const rb=rubroDe(t),late=atrasada(t),cls=t.estado==='hecha'?'hecha':late?'late':t.estado==='curso'?'curso':'';
     const etH='';
     const pr=esNx(t)?(t.estado==='hecha'?100:Math.max(0,Math.min(100,t.av||0))):t.estado==='hecha'?100:t.estado==='curso'?Math.max(8,Math.min(95,Math.round((TODAY-(t.inicioReal||t.inicio))/Math.max(DAY,t.fin-(t.inicioReal||t.inicio))*100))):late?100:0;
-    return `${etH}<div class="grow ${nxO&&GL.tarj?'tall':''}"><button class="glabel" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" title="${esc(t.titulo)}"><span class="gl-n">${esc(t.titulo)}</span><span class="gl-d">${fmt(t.inicio)} → ${fmt(t.fin)}${esNx(t)?' · '+(t.av||0)+'%':''}${t.resp?' · '+esc(t.resp):''}</span></button><div class="gtrack" style="width:${width}px">${semaf(t)}${baseB(t)}<button class="gbar ${cls} ${rb?'rcb '+rcls(rb):''} ${S.sel===t.id?'gsel':''}" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" data-drag="m" style="${rb?'--rc:'+rcol(rb)+';':''}left:${x(Math.max(t.inicio,start))}px;width:${Math.max(8,x(t.fin+DAY)-x(Math.max(t.inicio,start)))}px" title="${esc(t.titulo)} · ${fmt(t.inicio)} → ${fmt(t.fin)}"><i style="width:${pr}%"></i><span class="gh l" data-drag="l"></span><span class="gh r" data-drag="r"></span></button><span class="gpct" style="left:${x(t.fin+DAY)+4}px">${fmt(t.fin)}</span></div></div>${tjRows(t)}`};
-  const {rows:rowsG}=nxO?etapasRows(o,T,rowT,width,x,start,C):{rows:null};
+    return `${etH}<div class="grow ${nxO&&GL.tarj?'tall':''}"><button class="glabel" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" title="${esc(t.titulo)}"><span class="gl-n">${esc(t.titulo)}</span><span class="gl-d">${fmt(t.inicio)} → ${fmt(t.fin)}${esNx(t)?' · '+(t.av||0)+'%':''}${t.resp?' · '+esc(t.resp):''}</span></button><div class="gtrack" style="width:${width}px">${semaf(t)}${baseB(t)}<button class="gbar ${cls} ${rb?'rcb '+rcls(rb):''} ${S.sel===t.id?'gsel':''}" data-act="${C.edit?'selT':'editT'}" data-id="${t.id}" data-drag="m" style="${rb?'--rc:'+rcol(rb)+';':''}left:${x(Math.max(t.inicio,start))}px;width:${Math.max(8,x(Math.min(t.fin+DAY,end))-x(Math.max(t.inicio,start)))}px" title="${esc(t.titulo)} · ${fmt(t.inicio)} → ${fmt(t.fin)}"><i style="width:${pr}%"></i><span class="gh l" data-drag="l"></span><span class="gh r" data-drag="r"></span></button>${t.fin<end?`<span class="gpct" style="left:${x(t.fin+DAY)+4}px">${fmt(t.fin)}</span>`:''}</div></div>${tjRows(t)}`};
+  const {rows:rowsG}=nxO?etapasRows(o,T,rowT,width,x,start,C,end):{rows:null};
   const rows=rowsG!==null?rowsG:T.map(rowT).join('');
   const vacio=!T.length&&!H.length?`<p class="muted" style="padding:14px">Todavía no hay tareas con fechas. Agregá la primera con inicio y fin, o una fecha clave (hormigonado, etapa…).</p>`:'';
-  return `<div class="gwrap" id="gwrap" data-scroll="${Math.max(0,x(TODAY)-220)}"><div class="gantt g6 ${full?'gfulld':''}" data-start="${start}" data-pxd="${pxd}" style="width:${width+LBL}px;--W:${W}px;--LBL:${LBL}px;--pxd:${pxd}px;--mon:${((8-new Date(start).getUTCDay())%7)*pxd}px">
+  return `<div class="gwrap" id="gwrap" data-scroll="${x(TODAY)>width?0:Math.max(0,x(TODAY)-220)}"><div class="gantt g6 ${full?'gfulld':''}" data-start="${start}" data-pxd="${pxd}" style="width:${width+LBL}px;--W:${W}px;--LBL:${LBL}px;--pxd:${pxd}px;--mon:${((8-new Date(start).getUTCDay())%7)*pxd}px">
   <div class="gmonths"><div class="glabel">${esc(o.nombre)}</div><div class="gtrack" style="width:${width}px">${months}</div></div>
   <div class="gquin"><div class="glabel muted">Quincena</div><div class="gtrack" style="width:${width}px">${quin}</div></div>
   <div class="gdays"><div class="glabel muted">${full?'Día':'Día (lunes)'}</div><div class="gtrack" style="width:${width}px">${days}</div></div>
-  <div class="gbody">${hit}${hitN}${rows}${hlines}</div>${x(TODAY)>0?`<span class="gpast" style="left:${LBL}px;width:${x(TODAY)}px"></span>`:''}<span class="gtoday" style="left:${LBL+x(TODAY)}px"><b>hoy ${new Date(TODAY).getUTCDate()}/${new Date(TODAY).getUTCMonth()+1}</b></span></div>${vacio}${rarasHTML(o)}</div>`;
+  <div class="gbody">${hit}${hitN}${rows}${hlines}</div>${x(TODAY)>0?`<span class="gpast" style="left:${LBL}px;width:${Math.min(x(TODAY),width)}px"></span>`:''}${x(TODAY)>=0&&x(TODAY)<=width?`<span class="gtoday" style="left:${LBL+x(TODAY)}px"><b>hoy ${new Date(TODAY).getUTCDate()}/${new Date(TODAY).getUTCMonth()+1}</b></span>`:''}</div>${vacio}${rarasHTML(o)}</div>`;
 }
 function rarasHTML(o){const R=tareasDe('obra:'+o.id).filter(tRara);if(!R.length)return '';
   return `<div class="card" style="margin-top:12px;border-color:var(--rojo)"><span class="eyebrow">Sin fechas o con fechas raras (${R.length})</span><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">${R.map(t=>`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span class="small"><b>${esc(t.titulo)}</b> · ${t.inicio?fmt(t.inicio)+' '+new Date(t.inicio).getUTCFullYear():'sin inicio'} → ${t.fin?fmt(t.fin)+' '+new Date(t.fin).getUTCFullYear():'sin fin'}</span><button class="btn sm gold" data-act="editT" data-id="${t.id}">Corregir</button></div>`).join('')}</div></div>`}
@@ -2112,7 +2134,7 @@ function cronoNxAviso(o,T){const N=T.filter(esNx);
 function listaNx(T,o){const N=T.filter(esNx),P=T.filter(t=>!esNx(t)&&!t.rubroId),RU=rubrosVis(o);let h='';
   gruposEt(N).forEach(([k,L])=>{const ab=etAbierta(o,k);h+=`<button class="btn sm ${ab?'gold':''}" data-act="etapaTg" data-k="${esc(k)}" style="margin-top:8px;justify-content:space-between;width:100%"><span>${ab?'▾':'▸'} ${esc(k)}</span><span class="muted small">${plural(L.length,'tarea','tareas')} · ${L.filter(t=>t.estado==='hecha').length} hechas · ${avEt(L)} %</span></button>`;if(ab)h+=L.map(t=>tcardT(t)).join('')});
   if(P.length)h+=`<span class="eyebrow" style="margin-top:8px">${rubrosDe(o.id).length?'Sin rubro':'Tareas propias del Seguimiento'}</span>`+P.map(t=>tcardT(t)).join('');
-  RU.forEach(r=>{const L=T.filter(t=>t.rubroId===r.id).sort((a,b)=>(a.inicio||0)-(b.inicio||0));h+=`<div style="display:flex;gap:6px;margin-top:8px;--rc:${rcol(r)}"><button class="btn sm ${r.plegado?'':'gold'}" data-act="rubroTg" data-id="${r.id}" style="flex:1;display:flex;justify-content:space-between;gap:10px;text-align:left;border-left:5px solid var(--rc)"><span>${r.plegado?'▸':'▾'} ${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)}</span><span class="muted small">${plural(L.length,'tarea','tareas')}</span></button><button class="btn sm" data-act="rubroEd" data-id="${r.id}" aria-label="Editar rubro">✎</button><button class="btn sm" data-act="rubroTarea" data-id="${r.id}" aria-label="Agregar tarea">＋</button></div>`+(r.plegado?'':L.map(t=>tcardT(t)).join(''))});
+  RU.forEach(r=>{const L=T.filter(t=>t.rubroId===r.id).sort((a,b)=>(a.inicio||0)-(b.inicio||0));h+=`<div style="display:flex;gap:6px;margin-top:8px;--rc:${rcol(r)}"><button class="btn sm ${plg(r)?'':'gold'}" data-act="rubroTg" data-id="${r.id}" style="flex:1;display:flex;justify-content:space-between;gap:10px;text-align:left;border-left:5px solid var(--rc)"><span>${plg(r)?'▸':'▾'} ${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)}</span><span class="muted small">${plural(L.length,'tarea','tareas')}</span></button><button class="btn sm" data-act="rubroEd" data-id="${r.id}" aria-label="Editar rubro">✎</button><button class="btn sm" data-act="rubroTarea" data-id="${r.id}" aria-label="Agregar tarea">＋</button></div>`+(r.plegado?'':L.map(t=>tcardT(t)).join(''))});
   return h}
 /* ---------- tarjetas por tarea (copiadas de NEXO 2 al arrancar; después son propias de Seguimiento) ---------- */
 const TJN={doc:'Planos y definiciones',mat:'Materiales y recursos',ope:'Condiciones operativas y servicios',ser:'Condiciones operativas y servicios'};
@@ -2299,7 +2321,7 @@ function vGastos(){
 function draw(){
   if(!S.tk){$('#view').innerHTML=vLogin();$('#who').innerHTML='';$('#nav').parentElement.hidden=true;return}
   const V={inicio:vInicio,obras:vObras,agenda:vAgenda,tareas:vTareas,gente:vGente,nexo:vNexo,gastos:vGastos}[S.tab];
-  const y=window.scrollY,gs=$('#gwrap'),gsl=gs?gs.scrollLeft:null;
+  const y=window.scrollY,gs=$('#gwrap'),gsl=(gs&&!S.gReset)?gs.scrollLeft:null;S.gReset=0;
   $('#view').innerHTML=`${S.err?`<p class="small t-rojo">${esc(S.err)}</p>`:''}${S.cargado?V():'<p class="muted">Cargando…</p>'}`;
   $('#view').className=(S.tab==='inicio')?'cols':'';
   $('#who').innerHTML=`<span><b>${esc(S.quien)}</b><span class="rol">Seguimiento interno</span></span><button class="btn ghost sm" data-act="actualizar" aria-label="Actualizar" title="Actualizar">↻</button><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Aspecto"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v16" /></svg></button>`;
@@ -2320,7 +2342,7 @@ function gfRender(first){
   const top=`<div class="gtop"><button class="btn sm ghost" data-act="gcerrar">${BACK} Salir</button><h2>${todas?'Todas las obras':esc(o.nombre)} · Gantt</h2>${todas?'':`<button class="btn sm gold" data-act="gnuevaT">+ Tarea</button><button class="btn sm" data-act="nuevoR" data-o="${o.id}">+ Rubro</button><button class="btn sm" data-act="gnuevoH">+ Fecha clave</button><button class="btn sm" data-act="crPdf" data-o="${o.id}">Descargar PDF</button>`}${zoomBtns()}<button class="btn sm ghost" data-act="gpanel">${S.gpanel?'Ocultar':'Mostrar'} panel</button><button class="btn sm ghost" data-act="gpantalla">Pantalla completa</button></div>`;
   const T=todas?[]:tareasDe('obra:'+o.id).slice().sort((a,b)=>o.cronoNexo?((esNx(a)?0:1)-(esNx(b)?0:1)||(esNx(a)&&esNx(b)?(a.orden||0)-(b.orden||0):ordenF(a,b))):ordenF(a,b)),H=todas?[]:hitosDe(o.id);
   const panel=todas?'':`<div class="gright"><span class="eyebrow">Tareas · editá y el Gantt se actualiza</span><div style="margin-top:8px">${panelT(o,T)}</div>
-   <span class="eyebrow">Fechas clave</span><div style="margin-top:8px">${H.map(h=>`<div class="gp-row h" data-id="${h.id}"><button class="dot ${h.hecho?'hecha':''}" data-act="hechoH" data-id="${h.id}" title="Marcar como hecha"></button><input data-chg="htit" data-id="${h.id}" value="${esc(h.titulo)}" placeholder="Hormigonado de platea"><select data-chg="htipo" data-id="${h.id}">${[['hormigonado','Hormigonado'],['etapa','Etapa'],['entrega','Entrega'],['otro','Otro']].map(([k,l])=>`<option value="${k}" ${h.tipo===k?'selected':''}>${l}</option>`).join('')}</select><button class="x" data-act="gdelH" data-id="${h.id}" title="Eliminar">✕</button><div class="gp-d">${fdHTML('hfec',h.id,h.fecha)}</div></div>`).join('')}</div>
+   <span class="eyebrow">Fechas clave</span><div style="margin-top:8px">${H.map(h=>`<div class="gp-row h" data-id="${h.id}"><button class="dot ${h.hecho?'hecha':''}" data-act="hechoH" data-id="${h.id}" title="Marcar como hecha"></button><input data-chg="htit" data-id="${h.id}" value="${esc(h.titulo)}" placeholder="Hormigonado de platea"><select data-chg="htipo" data-id="${h.id}">${[['hormigonado','Hormigonado'],['etapa','Etapa'],['entrega','Entrega'],['otro','Otro']].map(([k,l])=>`<option value="${k}" ${h.tipo===k?'selected':''}>${l}</option>`).join('')}</select><select data-chg="hetapa" data-id="${h.id}" title="Etapa de la fecha clave">${[[0,'Etapa: auto · F'+hitoFase(o,h)],[1,'Fase 1'],[2,'Fase 2'],[3,'Fase 3']].map(([k,l])=>`<option value="${k}" ${+(h.etapa||0)===k?'selected':''}>${l}</option>`).join('')}</select><button class="x" data-act="gdelH" data-id="${h.id}" title="Eliminar">✕</button><div class="gp-d">${fdHTML('hfec',h.id,h.fecha)}</div></div>`).join('')}</div>
    <button class="btn sm full" data-act="gnuevoH" style="margin-top:4px">+ Agregar fecha clave</button>
    <p class="muted small" style="margin-top:14px">También podés <b>arrastrar</b> las barras del Gantt para moverlas, y los bordes para cambiar inicio y fin. Todo se guarda solo.</p>`;
   g.classList.toggle('sinpanel',!S.gpanel||todas);
@@ -2331,7 +2353,7 @@ function gfRender(first){
 function panelFila(t){return `<div class="gp-row" data-id="${t.id}"><button class="dot ${t.estado}" data-act="ciclo" data-id="${t.id}" title="Estado"></button><input data-chg="gtit" data-id="${t.id}" value="${esc(t.titulo)}" placeholder="Tarea"><button class="x" data-act="gdelT" data-id="${t.id}" title="Eliminar">✕</button><div class="gp-d">${fdHTML('gini',t.id,t.inicio)}<span class="ar">→</span>${fdHTML('gfin',t.id,t.fin)}</div></div>`}
 function panelT(o,T){const RU=rubrosVis(o);if(!rubrosDe(o.id).length)return T.map(panelFila).join('')+`<button class="btn sm gold full" data-act="gnuevaT" style="margin:4px 0 14px">+ Agregar fila</button>`;
   const sin=T.filter(t=>!t.rubroId||!byId('rubros',t.rubroId));let h='';
-  RU.forEach(r=>{const L=T.filter(t=>t.rubroId===r.id);h+=`<div class="gp-rb" style="--rc:${rcol(r)}"><button data-act="rubroTg" data-id="${r.id}" aria-label="Plegar o desplegar">${r.plegado?'▸':'▾'}</button><b data-act="rubroEd" data-id="${r.id}" style="cursor:pointer">${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)} <span class="muted small">(${L.length})</span></b><button data-act="gnuevaT" data-r="${r.id}" title="Agregar tarea a este rubro">+ tarea</button></div>`+(r.plegado?'':L.map(panelFila).join(''))});
+  RU.forEach(r=>{const L=T.filter(t=>t.rubroId===r.id);h+=`<div class="gp-rb" style="--rc:${rcol(r)}"><button data-act="rubroTg" data-id="${r.id}" aria-label="Plegar o desplegar">${plg(r)?'▸':'▾'}</button><b data-act="rubroEd" data-id="${r.id}" style="cursor:pointer">${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)} <span class="muted small">(${L.length})</span></b><button data-act="gnuevaT" data-r="${r.id}" title="Agregar tarea a este rubro">+ tarea</button></div>`+(plg(r)?'':L.map(panelFila).join(''))});
   h+=`<div class="gp-rb" style="--rc:#8a8f98"><b>Sin rubro <span class="muted small">(${sin.length})</span></b><button data-act="gnuevaT" title="Agregar tarea sin rubro">+ tarea</button></div>`+sin.map(panelFila).join('');
   return h}
 const aTareaNueva=(oid,rid)=>{const T=tareasDe('obra:'+oid).filter(t=>t.fin).sort((a,b)=>b.fin-a.fin);const ini=T.length?Math.max(TODAY,T[0].fin+DAY):TODAY;return {ambito:'obra:'+oid,titulo:'Nueva tarea',inicio:ini,fin:ini+6*DAY,estado:'pend',prio:'normal',resp:'',...(rid?{rubroId:rid}:{})}};
@@ -2389,6 +2411,7 @@ function formHito(h,obra){
   openSheet(`<span class="eyebrow">${esc(nombreObra(h.obra))}</span><h2>${h.id?'Editar fecha clave':'Nueva fecha clave'}</h2><form class="frm" data-submit="hito"><input type="hidden" id="f-id" value="${h.id||''}"><input type="hidden" id="f-obra" value="${esc(h.obra)}">
   <label class="f">¿Qué es?<input id="f-tit" value="${esc(h.titulo||'')}" placeholder="Ej: Hormigonado de losa PB"></label>
   <div class="row2"><label class="f">Fecha prevista originalmente<input id="f-fec" type="date" min="2020-01-01" max="2099-12-31" value="${iso(h.fecha)}"></label><label class="f">Tipo<select id="f-tipo">${[['hormigonado','Hormigonado'],['etapa','Cambio de etapa'],['entrega','Entrega'],['otro','Otro']].map(([k,l])=>`<option value="${k}" ${h.tipo===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
+  <label class="f">Etapa<select id="f-eta">${[[0,'Automática (la de la fecha)'],[1,'Fase 1 · Estructura'],[2,'Fase 2 · Obra gruesa e instalaciones'],[3,'Fase 3 · Terminaciones y entrega']].map(([k,l])=>`<option value="${k}" ${+(h.etapa||0)===k?'selected':''}>${l}</option>`).join('')}</select></label>
   <span class="eyebrow">¿Cómo venimos con este hito?</span>
   <label class="f">Fecha en que se va a cumplir ahora<input id="f-prev" type="date" min="2020-01-01" max="2099-12-31" value="${iso(h.prevista||h.fecha)}"></label>
   <p class="muted small" id="f-dif" style="margin:-4px 0 0"></p>
@@ -2459,7 +2482,7 @@ const SUBMIT={
     if(nuevoR)guardar('rubros',nuevoR,true);guardar('tareas',t)},
   rubro(){const id=val('f-id'),nom=val('f-tit').trim();if(!nom){toast('Poné el nombre del rubro',true);return}let ej=val('f-ej');if(ej==='__otro')ej=val('f-ejnew').trim();if(!ej){toast('Poné quién lo hace',true);return}const ck=document.querySelector('input[name=f-col]:checked'),cv=ck?ck.value:'',obra=val('f-obra'),prev=id?byId('rubros',id):null,nota=val('f-nota').trim(),eta=+val('f-eta')||2;
     guardar('rubros',{...(prev||{}),id:id||undefined,obra,nombre:nom,ejecutor:ej,color:cv,etapa:eta,nota,orden:prev?prev.orden:rubrosDe(obra).length*10,plegado:prev?!!prev.plegado:false}).then(async()=>{if(cv&&!esVV(ej)){for(const x of col('rubros').filter(x=>x.id!==id&&!esVV(x.ejecutor)&&nrmE(x.ejecutor)===nrmE(ej)&&x.color!==cv))await guardar('rubros',{...x,color:cv},true)}rubroRedraw()})},
-  hito(){const id=val('f-id'),tit=val('f-tit').trim();if(!tit){toast('Poné qué es',true);return}const f=dt(val('f-fec'));if(!f){toast('Elegí la fecha',true);return}guardar('hitos',{...(id?byId('hitos',id):{}),id:id||undefined,obra:val('f-obra'),titulo:tit,fecha:f,tipo:val('f-tipo'),hecho:$('#f-hecho').checked,nota:val('f-nota').trim(),prevista:(dt(val('f-prev'))&&dt(val('f-prev'))!==f)?dt(val('f-prev')):0,motivo:val('f-mot').trim()})},
+  hito(){const id=val('f-id'),tit=val('f-tit').trim();if(!tit){toast('Poné qué es',true);return}const f=dt(val('f-fec'));if(!f){toast('Elegí la fecha',true);return}guardar('hitos',{...(id?byId('hitos',id):{}),id:id||undefined,obra:val('f-obra'),titulo:tit,fecha:f,tipo:val('f-tipo'),etapa:+val('f-eta')||0,hecho:$('#f-hecho').checked,nota:val('f-nota').trim(),prevista:(dt(val('f-prev'))&&dt(val('f-prev'))!==f)?dt(val('f-prev')):0,motivo:val('f-mot').trim()})},
   persona(){const nom=val('f-nom').trim();if(!nom){toast('Poné el nombre',true);return}const id=val('f-id');guardar('personal',{...(id?byId('personal',id):{}),id:id||undefined,nombre:nom,rol:val('f-rol').trim(),obra:val('f-obra'),haciendo:val('f-hac').trim(),nota:val('f-nota').trim(),activo:true})},
   gasto(){const con=val('f-con').trim(),m=+val('f-monto');if(!con){toast('Poné el concepto',true);return}if(!(m>0)){toast('Poné el monto',true);return}const id=val('f-id');guardar('gastos',{id:id||undefined,concepto:con,monto:m,fecha:dt(val('f-fec'))||TODAY,de:val('f-de'),obra:val('f-obra'),cat:val('f-cat').trim()})},
   sueldo(){const m=+val('f-monto'),mes=val('f-mes');if(!mes){toast('Elegí el mes',true);return}if(!(m>0)){toast('Poné el monto',true);return}const id=val('f-id'),pag=$('#f-pag').checked;guardar('sueldos',{id:id||undefined,mes,monto:m,fecha:dt(val('f-fec'))||(pag?TODAY:0),pagado:pag,nota:val('f-nota').trim()})},
@@ -2520,7 +2543,10 @@ const A={
   tfil:ds=>{S.tfil=ds.k;draw()},gtab:ds=>{S.gtab=ds.k;draw()},gde:ds=>{S.gde=ds.k;draw()},
   zoom:ds=>{S.gw=+ds.w;if(S.gfull)gfRender();else draw()},
   nuevoR:ds=>formRubro(null,ds.o),rubroEd:ds=>{const r=byId('rubros',ds.id);if(r)formRubro(r)},
-  rubroTg:ds=>{const r=byId('rubros',ds.id);if(r){guardar('rubros',{...r,plegado:!r.plegado},true);rubroRedraw()}},
+  rubroTg:ds=>{const r=byId('rubros',ds.id);if(!r)return;const c=capaGet(r.obra),i=c.fold.indexOf(r.id);if(i<0)c.fold.push(r.id);else c.fold.splice(i,1);capaSave(r.obra);rubroRedraw()},
+  faseFold:ds=>{const id=S.obra||S.gfull,c=capaGet(id),f=+ds.f,i=c.ff.indexOf(f);if(i<0)c.ff.push(f);else c.ff.splice(i,1);capaSave(id);rubroRedraw()},
+  plegTodo:()=>{const id=S.obra||S.gfull,c=capaGet(id);c.fold=rubrosDe(id).map(r=>r.id);c.ff=[1,2,3];capaSave(id);rubroRedraw()},
+  despTodo:()=>{const id=S.obra||S.gfull,c=capaGet(id);c.fold=[];c.ff=[];capaSave(id);rubroRedraw()},
   rubroTarea:ds=>{const r=byId('rubros',ds.id);if(r)formTarea(null,'obra:'+r.obra,r.id)},
   rubroUp:ds=>{const r=byId('rubros',ds.id);if(r)rubroOrden(r,-1)},rubroDn:ds=>{const r=byId('rubros',ds.id);if(r)rubroOrden(r,1)},
   rubroDel:ds=>{const r=byId('rubros',ds.id);if(r)rubroBorrar(r)},
@@ -2529,7 +2555,7 @@ const A={
   capaTg:ds=>{const c=capaGet(S.obra||S.gfull),i=c.off.indexOf(ds.id);if(i<0)c.off.push(ds.id);else c.off.splice(i,1);capaSave(S.obra||S.gfull);rubroRedraw()},
   capaTodo:()=>{const id=S.obra||S.gfull;capaGet(id).off=[];capaSave(id);rubroRedraw()},
   capaVV:()=>{const id=S.obra||S.gfull;capaGet(id).off=rubrosDe(id).filter(r=>!esVV(r.ejecutor)).map(r=>r.id);capaSave(id);rubroRedraw()},
-  faseSel:ds=>{const id=S.obra||S.gfull;capaGet(id).fase=ds.k;capaSave(id);rubroRedraw()},
+  faseSel:ds=>{const id=S.obra||S.gfull;capaGet(id).fase=ds.k;capaSave(id);if(ds.k==='todas'){if(S.gwPrev==null)S.gwPrev=S.gw;S.gw=34}else if(S.gwPrev!=null){S.gw=S.gwPrev;S.gwPrev=null}S.gReset=1;if(S.gfull)gfRender(true);else draw()},
   traerRubros:async ds=>{try{const j=await api({op:'traer_rubros',obra:ds.o});if(j.estado==='ok'){toast(j.rubros||j.tareas?'Se trajeron '+plural(j.rubros,'rubro','rubros')+' y '+plural(j.tareas,'tarea','tareas'):'No había nada nuevo para traer');await cargar(true)}else toast(j.estado==='sin_publicar'?'Todavía no hay cronograma publicado en Nexo 2 para esta obra.':'Esta obra no está vinculada a Nexo 2',true)}catch(e){toast('No se pudo traer el cronograma',true)}},
   nuevaT:ds=>formTarea(null,ds.amb),editT:ds=>{S.tjS=null;const t=byId('tareas',ds.id);if(t)formTarea(t)},
   nuevoH:ds=>formHito(null,ds.o),editH:ds=>{const h=byId('hitos',ds.id);if(h)formHito(h)},
@@ -2591,7 +2617,8 @@ const CHG={
   gfin:(v,el)=>{const t=byId('tareas',el.dataset.id),f=FOK(v);if(!t||!f)return;if(t.inicio&&!fRara(t.inicio)&&f<t.inicio){toast('El fin no puede ser antes del inicio',true);gfSoft(true);return}guardar('tareas',{...t,fin:f},true).then(()=>gfSoft());gfSoft()},
   htit:(v,el)=>{const h=byId('hitos',el.dataset.id);if(h&&v.trim())guardar('hitos',{...h,titulo:v.trim()},true).then(()=>gfSoft())},
   hfec:(v,el)=>{const h=byId('hitos',el.dataset.id),f=FOK(v);if(h&&f){guardar('hitos',{...h,fecha:f},true).then(()=>gfSoft());gfSoft()}},
-  htipo:(v,el)=>{const h=byId('hitos',el.dataset.id);if(h)guardar('hitos',{...h,tipo:v},true)}
+  htipo:(v,el)=>{const h=byId('hitos',el.dataset.id);if(h)guardar('hitos',{...h,tipo:v},true)},
+  hetapa:(v,el)=>{const h=byId('hitos',el.dataset.id);if(h){guardar('hitos',{...h,etapa:+v||0},true);rubroRedraw()}}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f){f(el.dataset,el,e)}});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.tcard')){e.preventDefault();e.target.click()}});
