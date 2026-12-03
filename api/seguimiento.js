@@ -58,12 +58,14 @@ const COLS = {
     ambito: str(q.ambito, 60), titulo: str(q.titulo, 200), nota: str(q.nota, 1000),
     inicio: num(q.inicio, 0, 4e12), fin: num(q.fin, 0, 4e12), inicioReal: num(q.inicioReal, 0, 4e12), finReal: num(q.finReal, 0, 4e12),
     estado: ESTADOS.includes(q.estado) ? q.estado : "pend", resp: str(q.resp, 80), prio: ["alta", "normal"].includes(q.prio) ? q.prio : "normal",
-    orden: num(q.orden, 0, 99999),
+    orden: num(q.orden, 0, 99999), rubroId: ident(q.rubroId),
     // CRO-01: tareas copiadas del cronograma de NEXO 2 (se mantienen al día solas)
     // tarjetas de la tarea (copiadas de NEXO 2 al principio; después son propias y se tildan acá)
     ...(Array.isArray(q.tj) ? { tj: q.tj.slice(0, 8).map((c) => ({ p: ["doc", "mat", "ope", "ser"].includes(c && c.p) ? c.p : "ope", a: num(c && c.a, 0, 26), i: (Array.isArray(c && c.i) ? c.i : []).slice(0, 80).map((x) => ({ t: str(x && x.t, 200), g: str(x && x.g, 60), tp: str(x && x.tp, 40), r: str(x && x.r, 40), e: ["falta", "recibido", "pedido", "ok", "na"].includes(x && x.e) ? x.e : "falta", f: num(x && x.f, 0, 4e12), m: !!(x && x.m) })) })) } : {}),
     ...(q.origen === "nexo" ? { origen: "nexo", etapa: str(q.etapa, 80), av: num(q.av, 0, 100), nexoEd: num(q.nexoEd, 0, 4e12), baseIni: num(q.baseIni, 0, 4e12), baseFin: num(q.baseFin, 0, 4e12), hito: !!q.hito, na: !!q.na } : {}),
   }),
+  // SEG-02: rubros del cronograma propio (quién lo hace, color, orden, plegado)
+  rubros: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 120), ejecutor: str(q.ejecutor, 80) || "V+V", color: /^#[0-9a-fA-F]{6}$/.test(String(q.color || "")) ? String(q.color) : "", orden: num(q.orden, 0, 9999), plegado: !!q.plegado, nota: str(q.nota, 300) }),
   personal: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 80), rol: str(q.rol, 80), haciendo: str(q.haciendo, 200), nota: str(q.nota, 300), activo: q.activo !== false }),
   agenda: (q) => ({ fecha: num(q.fecha, 0, 4e12), quien: ["Nicolás", "Sebastián", "Ambos", "Nadie"].includes(q.quien) ? q.quien : "Nicolás", lugar: str(q.lugar, 80), obra: ident(q.obra), motivo: str(q.motivo, 400), hecho: !!q.hecho, fijar: !!q.fijar, hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(q.hora || "")) ? String(q.hora) : "" }),
   gastos: (q) => ({
@@ -208,7 +210,7 @@ export default async function handler(req, res) {
           obrasVer = obras.filter((o) => !fuera.has(nid(o)));
         }
       } catch (e) { obrasVer = obras; }
-      const [tareas, personal, gastos, sueldos, agenda, hitos, bitOld, adicionales] = await Promise.all(["tareas", "personal", "gastos", "sueldos", "agenda", "hitos", "bitacora", "adicionales"].map((c) => leerCol(H, c)));
+      const [tareas, personal, gastos, sueldos, agenda, hitos, bitOld, adicionales, rubros] = await Promise.all(["tareas", "personal", "gastos", "sueldos", "agenda", "hitos", "bitacora", "adicionales", "rubros"].map((c) => leerCol(H, c)));
       let registros = await leerCol(H, "registros");
       if (bitOld.length) { // la "bitácora" pasó a llamarse Registros: se traen las anotaciones viejas
         const nuevos = bitOld.map((x) => ({ id: "r" + x.id, obra: x.obra, tipo: "hecho", titulo: String(x.texto || "").split("\n")[0].slice(0, 80) || "Anotación", fecha: x.fecha, resp: "", personal: "", imputable: "", costo: 0, desc: x.texto || "", tarea: "", desde: 0, hasta: 0, causa: "", evitable: false, fotos: [], por: x.por, creado: x.creado, editado: x.editado, editor: x.editor }));
@@ -216,7 +218,7 @@ export default async function handler(req, res) {
         await escribir(H, "seg_registros", { items: registros });
         await escribir(H, "seg_bitacora", { items: [] });
       }
-      res.status(200).json({ ok: true, quien, obras: obrasVer, tareas, personal, gastos, sueldos, agenda, hitos, registros, adicionales, ahora: Date.now() });
+      res.status(200).json({ ok: true, quien, obras: obrasVer, tareas, personal, gastos, sueldos, agenda, hitos, registros, adicionales, rubros, ahora: Date.now() });
       return;
     }
 
@@ -394,6 +396,39 @@ export default async function handler(req, res) {
       return;
     }
 
+    // SEG-02: trae los rubros (etapas) y tareas del cronograma de NEXO 2 sin pisar lo ya cargado
+    if (b.op === "traer_rubros") {
+      const oid = ident(b.obra);
+      const obras = await leerCol(H, "obras"); const ob = obras.find((o) => o.id === oid);
+      if (!ob) { res.status(400).json({ error: "Obra desconocida" }); return; }
+      const MAP = { puentes132: "o1", castores475: "o2", puentes246: "o4", golf293: "o3" };
+      const nrm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+      let nid = ob.nexo || MAP[ob.id] || "";
+      if (!nid) { try { const c = await leerCfg({ leer, H, URL_BASE }); const O = (c && typeof c.v === "string" && JSON.parse(c.v)) || {}; for (const n of Array.isArray(O.nuevas) ? O.nuevas : []) if (n && ident(n.id) && nrm(n.nombre) === nrm(ob.nombre)) nid = n.id; } catch (e) { /* sin vínculo */ } }
+      if (!nid || !/^[A-Za-z0-9_-]{1,40}$/.test(nid)) { res.status(200).json({ ok: true, estado: "sin_vinculo", rubros: 0, tareas: 0 }); return; }
+      const cr = await leer(H, "crono_" + nid).catch(() => null);
+      const L = (cr && Array.isArray(cr.tasks) && cr.tasks) || [];
+      if (!L.length) { res.status(200).json({ ok: true, estado: "sin_publicar", rubros: 0, tareas: 0 }); return; }
+      let rubros = await leerCol(H, "rubros"), tareas = await leerCol(H, "tareas");
+      const amb = "obra:" + ob.id; let nr = 0, nt = 0;
+      const rid = () => "u" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex");
+      const delObra = rubros.filter((r) => r.obra === ob.id);
+      const yaTit = new Set(tareas.filter((t) => t.ambito === amb).map((t) => nrm(t.titulo)));
+      L.forEach((t, i) => {
+        const nom = String(t.e || "Sin rubro").trim().slice(0, 120) || "Sin rubro";
+        let r = rubros.find((x) => x.obra === ob.id && nrm(x.nombre) === nrm(nom));
+        if (!r) { r = { ...COLS.rubros({ obra: ob.id, nombre: nom, ejecutor: "V+V", orden: delObra.length + nr }), id: rid(), por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" }; rubros.push(r); nr++; }
+        if (!t.n || !t.s || !t.f || yaTit.has(nrm(t.n))) return;
+        yaTit.add(nrm(t.n));
+        tareas.push({ ...COLS.tareas({ ambito: amb, titulo: t.n, inicio: t.s, fin: t.f, estado: "pend", resp: t.eq || "", orden: i, rubroId: r.id }), id: rid(), por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" });
+        nt++;
+      });
+      if (nr) await escribir(H, "seg_rubros", { items: rubros.slice(-1500) });
+      if (nt) await escribir(H, "seg_tareas", { items: tareas.slice(-3000) });
+      res.status(200).json({ ok: true, estado: "ok", rubros: nr, tareas: nt });
+      return;
+    }
+
     // ---- trae las bitácoras de la app anterior de V+V (solo lectura sobre esa app) ----
     if (b.op === "aud_old") {
       const OLD = "https://bxhjgxzvayszfqwlwinq.supabase.co", OK = "sb_publishable_13lg1fm-zw7UHvCkVPdFFQ_07TSH4i5";
@@ -545,7 +580,7 @@ export default async function handler(req, res) {
       const items = await leerCol(H, col);
       await escribir(H, "seg_" + col, { items: items.filter((x) => x.id !== id) });
       if (col === "obras") {
-        for (const c of ["tareas", "personal", "hitos", "registros", "adicionales"]) {
+        for (const c of ["tareas", "personal", "hitos", "registros", "adicionales", "rubros"]) {
           const L = await leerCol(H, c);
           const k = c === "tareas" ? (x) => x.ambito === "obra:" + id : (x) => x.obra === id;
           if (L.some(k)) await escribir(H, "seg_" + c, { items: L.filter((x) => !k(x)) });
