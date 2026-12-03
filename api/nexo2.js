@@ -387,6 +387,22 @@ export default async function handler(req, res) {
       }
       res.status(200).json(out); return;
     }
+    if (b.op === "pc_restaurar") {
+      // vuelve los montos (presupuesto, compras, pagos, cash flow) desde una copia; deja intactas las visitas y lo demás. Solo si hoy está en cero.
+      if (pcKey !== "barracas_db" || !/^_(prev|h\d{1,2})$/.test(String(b.de || ""))) { res.status(400).json({ error: "Copia inválida" }); return; }
+      const cur = await leer(H, pcKey), cop = await leer(H, pcKey + b.de).catch(() => null);
+      if (!cur || !cur.v || !cop || !cop.v) { res.status(404).json({ error: "No hay copia" }); return; }
+      const n = JSON.parse(cur.v), o2 = JSON.parse(cop.v);
+      const cuenta = (d) => (d.obras || []).reduce((a2, o) => a2 + (o.rub || []).filter((r) => r.m || r.e).length + (o.compras || []).filter((c) => c.pu).length, 0);
+      if (cuenta(n) > 0) { res.status(409).json({ error: "La nube ya tiene montos; no se pisa" }); return; }
+      if (cuenta(o2) === 0) { res.status(409).json({ error: "Esa copia no tiene montos" }); return; }
+      const CAMPOS = ["rub", "int", "compras", "cot", "m2c", "m2v", "gg", "ut", "imp", "lote", "plus", "zona", "cotiz", "cotped", "cotcmp", "cf", "hot", "pub"];
+      (n.obras || []).forEach((o, i) => { const so = (o2.obras || [])[i]; if (!so) return; CAMPOS.forEach((k) => { if (so[k] !== undefined) o[k] = JSON.parse(JSON.stringify(so[k])); }); });
+      await escribir(H, pcKey + "_prev", cur);
+      const nv = { t: Date.now(), v: JSON.stringify(n) };
+      await escribir(H, pcKey, nv);
+      res.status(200).json({ ok: true, restaurado: cuenta(n) }); return;
+    }
     if (b.op === "pc_get") {
       let v = await leer(H, pcKey);
       // una sola vez: recupera visitas, fotos, audios y videos que un equipo desactualizado haya pisado
@@ -421,6 +437,13 @@ export default async function handler(req, res) {
       if (typeof b.v !== "string" || b.v.length > 4_000_000 || typeof b.t !== "number") { res.status(400).json({ error: "Datos inválidos" }); return; }
       const cur = await leer(H, pcKey);
       if (cur && Number(cur.t) > b.t) { res.status(409).json({ error: "Hay una versión más nueva", doc: cur }); return; }
+      // guardia: un equipo viejo o vacío no puede pisar con ceros un presupuesto ya cargado
+      if (pcKey === "barracas_db" && cur && cur.v) {
+        try {
+          const cuenta = (d) => (d.obras || []).reduce((a2, o) => a2 + (o.rub || []).filter((r) => r.m || r.e).length + (o.compras || []).filter((c) => c.pu).length + (o.int || []).reduce((a3, gr) => a3 + (gr.items || []).filter((i) => i.m || i.e).length, 0), 0);
+          if (cuenta(JSON.parse(cur.v)) >= 3 && cuenta(JSON.parse(b.v)) === 0) { res.status(409).json({ error: "Ese equipo tiene el presupuesto vacío; se conserva el de la nube", doc: cur }); return; }
+        } catch {}
+      }
       let v = b.v, t = b.t, unido = false;
       // lo que viene nunca borra visitas, fotos, audios ni videos que ya estaban (salvo los que se borraron a propósito)
       if (cur && cur.v && cur.v !== b.v) {
