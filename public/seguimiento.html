@@ -1,4 +1,4 @@
-<!doctype html><html lang="es-AR"><head><meta name="app-build" content="20261203-190500"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
+<!doctype html><html lang="es-AR"><head><meta name="app-build" content="20261203-223000"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="V+V Seguimiento"><meta name="theme-color" content="#0d0e10"><title>Seguimiento V+V</title><link rel="apple-touch-icon" href="/seguimiento-icon.png"><link rel="icon" href="/seguimiento-icon.png"><link rel="manifest" href="/seguimiento.webmanifest"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
 .enm{width:100%;font:inherit;font-weight:600;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;color:inherit;min-width:0}.ghdr .glabel{background:var(--surface2,rgba(127,127,127,.12));font-weight:700}.gb-agg{position:absolute;top:50%;transform:translateY(-50%);height:10px;border-radius:5px;background:#6b6f7a;overflow:hidden}.gb-agg i{display:block;height:100%;background:var(--gold,#b8915a)}.gavi{color:#e08a00}.pe-row{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}.pe-et summary{cursor:pointer;padding:8px 0}.gman{opacity:.6;font-size:11px}.gnota{font-style:normal;font-size:10px;color:var(--gold)}.gpct{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:var(--tx,#334);white-space:nowrap;pointer-events:none;line-height:1}.grow.tall .gpct{top:15px;transform:none;line-height:14px}.gpct.done{color:#1f9d55}
 .acrow{display:grid;gap:4px;margin:2px 0 8px}.acrow>div{display:flex;gap:6px}.acrow input{flex:1;min-width:0}.acrow input:nth-child(2){max-width:80px}.acrow input:nth-child(3){max-width:130px}</style><script>/* tema claro/oscuro: se aplica antes de dibujar para que no parpadee */
 (function(){var K='nexo2_tema',mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
@@ -1645,47 +1645,53 @@ function truncW(s,size,bold,max){s=pdfTxt(s);if(tw(s,size,bold)<=max)return s;wh
 function crModelo(o){const T0=tareasDe('obra:'+o.id).filter(t=>t.inicio&&t.fin&&!fRara(t.inicio)&&!fRara(t.fin)),RU=rubrosDe(o.id),fs=faseSel(o),rows=[];
   const sin=T0.filter(t=>!esNx(t)&&(!t.rubroId||!byId('rubros',t.rubroId))).sort(ordenF),nx=T0.filter(esNx).sort((a,b)=>(a.orden||0)-(b.orden||0));
   if(sin.length){rows.push({k:'sec',txt:RU.length?'Sin rubro':'Tareas propias'});sin.forEach(t=>rows.push({k:'t',t}))}
-  let fp=0;rubrosVis(o).forEach(r=>{if(!fs&&etR(r)!==fp){fp=etR(r);const LF=T0.filter(t=>{const q=byId('rubros',t.rubroId);return q&&etR(q)===fp&&rOn(q)});rows.push({k:'fase',txt:FASES_ET[fp-1][1],LF})}const L=T0.filter(t=>t.rubroId===r.id).sort(ordenF);rows.push({k:'rub',r,L});L.forEach(t=>rows.push({k:'t',t,r}))});
+  let fp=0;rubrosVis(o).forEach(r=>{if(!fs&&etR(r)!==fp){fp=etR(r);const LF=T0.filter(t=>{const q=byId('rubros',t.rubroId);return q&&etR(q)===fp&&rOn(q)});rows.push({k:'fase',txt:FASES_ET[fp-1][1],LF})}
+    if(!fs&&fPlg(o,fp))return;const L=T0.filter(t=>t.rubroId===r.id).sort(ordenF),rr={k:'rub',r,L};rows.push(rr);if(!plg(r))L.forEach(t=>rows.push({k:'t',t,r,rr}))});
   if(nx.length){rows.push({k:'sec',txt:'Cronograma copiado de NEXO 2'});nx.forEach(t=>rows.push({k:'t',t}))}
   return rows}
 const taskPr=t=>esNx(t)?(t.estado==='hecha'?100:Math.max(0,Math.min(100,t.av||0))):t.estado==='hecha'?100:t.estado==='curso'?Math.max(8,Math.min(95,Math.round((TODAY-(t.inicioReal||t.inicio))/Math.max(DAY,t.fin-(t.inicioReal||t.inicio))*100))):0;
 async function crPdf(o){
-  const rows0=crModelo(o),RG=crRango(o),HH=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(!RG.fs||hitoFase(o,h)===RG.fs)),tasks=rows0.filter(r=>r.k==='t').map(r=>r.t);
+  const rows0=crModelo(o),RG=crRango(o),fs=RG.fs,HH=hitosDe(o.id).filter(h=>h.fecha&&!fRara(h.fecha)&&(!fs||hitoFase(o,h)===fs));
   const hLate=h=>!h.hecho&&h.prevista&&h.prevista!==h.fecha,hNew=h=>hLate(h)?h.prevista:h.fecha;
   const hCol=h=>hLate(h)?(h.prevista>h.fecha?PD.rojo:PD.verde):h.hecho?PD.verde:(PD.hc[h.tipo]||PD.hc.otro);
   let s0=RG.lo;s0-=((new Date(s0).getUTCDay()+6)%7)*DAY;let e0=RG.hi;e0+=((7-new Date(e0).getUTCDay())%7)*DAY;
-  const nd=Math.round((e0-s0)/DAY)+1,ppd=(S.gw/7)*.5,chartW=nd*ppd,M=24,NC=172;
-  let PW=842,PH=595,hoja='A4';if(chartW>PW-2*M-NC){PW=1191;PH=842;hoja='A3'}
-  const CW=PW-2*M-NC,sliceDays=Math.max(7,Math.floor(CW/ppd/7)*7),hp=Math.ceil(nd/sliceDays),cx0=M+NC;
-  const fs=faseSel(o),capOff=capaGet(o.id).off.length,hoy=dmS(TODAY)+'/'+new Date(TODAY).getUTCFullYear();
-  const zoomN=S.gw>=150?'Día':S.gw>=60?'Semana':'Mes';
+  const nd=Math.round((e0-s0)/DAY)+1,M=24,NC=172,HT=38,DH=30,HITO=32,lh=10;
+  const hoy=dmS(TODAY)+'/'+new Date(TODAY).getUTCFullYear(),zoomN=S.gw>=150?'Día':S.gw>=60?'Semana':'Mes',desc=crDesc(o);
+  const BASE={t:20,rub:17,fase:15,sec:15},MINH={t:11.5,rub:13,fase:13,sec:11};
+  const sumB=rows0.reduce((a,r)=>a+BASE[r.k],0),sumM=rows0.reduce((a,r)=>a+MINH[r.k],0);
+  /* leyenda chica: solo los rubros visibles, en una o dos líneas */
   const vis=rubrosVis(o);
-  /* leyenda */
-  const leg=[];vis.forEach(r=>leg.push({t:'sw',r,l:r.nombre+' · '+(esVV(r.ejecutor)?'V+V':r.ejecutor)}));
-  [['hormigonado','Hormigonado'],['etapa','Etapa'],['entrega','Entrega'],['otro','Otra fecha clave']].forEach(([k,l])=>leg.push({t:'dia',c:PD.hc[k],l}));
-  leg.push({t:'dia',c:PD.gris,l:'Fecha original (atrasada)'},{t:'dia',c:PD.rojo,l:'Fecha nueva'},{t:'hoy',l:'Hoy'},{t:'txt',l:'Lo anterior a hoy se ve desvanecido · rayado = otro contratista'});
-  const lh=11,legLines=(()=>{let x=0,n=1;leg.forEach(it=>{const w=(it.t==='txt'?tw(it.l,6.5,false):tw(it.l,6.5,false)+16)+10;if(x+w>PW-2*M){n++;x=0}x+=w});return n})(),legH=legLines*lh+13;
-  const HT=34,DH=30,RH={hito:34,sec:15,fase:15,rub:17,t:20};
-  const topFirst=M+HT+legH+DH,topNext=M+HT+DH,bottom=PH-M-4,blocks=[];let cur=[],y=topFirst+RH.hito;
-  rows0.forEach(r=>{const h=RH[r.k]||20;if(cur.length&&y+h>bottom){const carry=[];while(cur.length>1&&['rub','fase','sec'].includes(cur[cur.length-1].k))carry.unshift(cur.pop());blocks.push(cur);cur=carry;y=topNext+RH.hito+carry.reduce((a,c)=>a+(RH[c.k]||20),0)}cur.push(r);y+=h});
-  blocks.push(cur);
-  const total=blocks.length*hp;let pg=0;
+  const legArm=(mx,sz)=>{const L=vis.map(r=>({t:'sw',r,l:truncW(r.nombre+(esVV(r.ejecutor)?'':' · '+r.ejecutor),sz,false,mx)}));L.push({t:'dia',c:PD.hc.otro,l:'fecha clave (color por tipo)'},{t:'dia',c:PD.rojo,l:'nueva (la original, en gris)'},{t:'hoy',l:'hoy'});if(vis.some(r=>!esVV(r.ejecutor)))L.push({t:'txt',l:'rayado = otro contratista'});return L};
+  const legW=it=>(it.t==='txt'?tw(it.l,6,false):tw(it.l,6,false)+14)+8;
+  const legLay=(PW)=>{let sz=6,mx=150,L=legArm(mx,sz);const n=L2=>{let x=0,k=1;L2.forEach(it=>{const w=legW(it);if(x+w>PW-2*M&&x>0){k++;x=0}x+=w});return k};if(n(L)>2){mx=70;L=legArm(mx,sz)}if(n(L)>2){mx=46;L=legArm(mx,sz)}return {L,lines:n(L)}};
+  const geo=(PW,PH)=>{const lg=legLay(PW),legH=lg.lines*lh+12,avail=PH-M-(M+HT+legH+DH+HITO);return {PW,PH,lg,legH,avail,CW:PW-2*M-NC}};
+  const ppd0=Math.max(4.8,(S.gw/7)*.5);
+  let G=geo(842,595),hoja='A4';if(!(nd*ppd0<=G.CW&&sumM<=G.avail)){G=geo(1191,842);hoja='A3'}
+  const {PW,PH,lg,legH,avail,CW}=G,cx0=M+NC;
+  let hp=Math.max(1,Math.ceil(nd*ppd0/CW)),sliceDays=hp===1?nd:Math.ceil(nd/hp/7)*7;hp=Math.ceil(nd/sliceDays);const ppd=Math.min(CW/sliceDays,18);
+  /* alto de fila: se achica hasta el mínimo legible; si aun así no entran, se parten las filas (tramo por tramo) */
+  const blocks=[];
+  if(sumM<=avail){const f=sumB<=avail?1:(avail-sumM)/(sumB-sumM);blocks.push(rows0.map(r=>({...r,h:MINH[r.k]+(BASE[r.k]-MINH[r.k])*f})))}
+  else{let cur=[],y=0;rows0.forEach((r0,i)=>{const r={...r0,h:MINH[r0.k]};if(cur.length&&y+r.h>avail){const carry=[];while(cur.length&&['rub','fase','sec'].includes(cur[cur.length-1].k))carry.unshift(cur.pop());blocks.push(cur);cur=carry;y=carry.reduce((a,c)=>a+c.h,0);if(r.k==='t'&&r.rr&&!carry.some(c=>c.k==='rub'&&c.r===r.rr.r)){const cp={...r.rr,h:MINH.rub,cont:true};cur.push(cp);y+=cp.h}}cur.push(r);y+=r.h});if(cur.length)blocks.push(cur)}
+  const nb=blocks.length,total=nb*hp;let pg=0;
   const P=new PdfDoc(PW,PH,M);
+  const mesY=t=>{const g=new Date(t);return MES[g.getUTCMonth()]+' '+g.getUTCFullYear()};
   const px=(t,j)=>cx0+((t-s0)/DAY-j*sliceDays)*ppd;
-  for(let vb=0;vb<blocks.length;vb++)for(let hj=0;hj<hp;hj++){
+  for(let hj=0;hj<hp;hj++)for(let vb=0;vb<nb;vb++){
     if(pg>0)P.newPage();pg++;
-    const dA=j=>s0+j*sliceDays*DAY,d0=hj*sliceDays,d1=Math.min(nd,(hj+1)*sliceDays),sw=(d1-d0)*ppd;
+    const d0=hj*sliceDays,d1=Math.min(nd,(hj+1)*sliceDays),sw=(d1-d0)*ppd,primera=hj===0&&vb===0;
     /* encabezado */
     P.text(M,M,'Cronograma interno V+V',13,true,PD.ink);P.text(M,M+16,pdfTxt(o.nombre),9.5,true,'#a8834e');
-    const meta=`Emitido ${hoy} · ${fs?FASES_ET[fs-1][1]:'Todas las etapas'} · Zoom ${zoomN}${capOff?' · con rubros apagados':''}`;P.text(PW-M-tw(meta,7,false),M+3,meta,7,false,PD.mut);const hojaT=`Hoja ${pg} de ${total} · ${hoja} apaisado`;P.text(PW-M-tw(hojaT,7,false),M+13,hojaT,7,false,PD.mut);
+    const meta=pdfTxt(`Emitido ${hoy} · ${desc}`),rg=`${mesY(s0+d0*DAY)} - ${mesY(s0+(d1-1)*DAY)}`,hojaT=pdfTxt(`Hoja ${pg} de ${total} · ${rg}${nb>1?` · filas ${vb+1} de ${nb}`:''} · ${hoja}`);
+    P.text(PW-M-tw(meta,6.5,false),M+3,meta,6.5,false,PD.mut);P.text(PW-M-tw(hojaT,7,true),M+13,hojaT,7,true,PD.ink);
     let yy=M+HT;
-    if(vb===0){let x=M,y0=yy;leg.forEach(it=>{const w=(it.t==='txt'?tw(it.l,6.5,false):tw(it.l,6.5,false)+16)+10;if(x+w>PW-M&&x>M){x=M;y0+=lh}
-      if(it.t==='sw'){const e=rEst(it.r);P.rect(x,y0+1,10,7,mixC(e.c,e.vv?0:.55));P.rect(x,y0+1,10,7,null,e.c);if(!e.vv){P.clip(x,y0+1,10,7);for(let k=-8;k<14;k+=3)P.line(x+k,y0+8,x+k+7,y0+1,e.c,.7);P.unclip()}P.text(x+14,y0,it.l,6.5,false,PD.ink)}
-      else if(it.t==='dia'){P.poly([[x+4,y0+0.5],[x+8,y0+4.5],[x+4,y0+8.5],[x,y0+4.5]],it.c);P.text(x+12,y0,it.l,6.5,false,PD.ink)}
-      else if(it.t==='hoy'){P.dash(true);P.line(x+4,y0,x+4,y0+9,PD.rojo,1.2);P.dash(false);P.text(x+12,y0,it.l,6.5,false,PD.ink)}
-      else P.text(x,y0,it.l,6.5,false,PD.mut);x+=w});yy+=legH}
-    const hdrY=yy,bodyY=hdrY+DH;let ry=bodyY;const R=[{k:'hito'},...blocks[vb]];
-    const rowsY=[];R.forEach(r=>{rowsY.push(ry);ry+=RH[r.k]||20});const endY=ry;
+    if(primera){let x=M,y0=yy;lg.L.forEach(it=>{const w=legW(it);if(x+w>PW-M&&x>M){x=M;y0+=lh}
+      if(it.t==='sw'){const e=rEst(it.r);P.rect(x,y0+1,10,6,mixC(e.c,e.vv?0:.55));P.rect(x,y0+1,10,6,null,e.c);if(!e.vv){P.clip(x,y0+1,10,6);for(let k=-8;k<14;k+=3)P.line(x+k,y0+7,x+k+6,y0+1,e.c,.7);P.unclip()}P.text(x+13,y0,it.l,6,false,PD.ink)}
+      else if(it.t==='dia'){P.poly([[x+3.5,y0+0.5],[x+7,y0+4],[x+3.5,y0+7.5],[x,y0+4]],it.c);P.text(x+11,y0,it.l,6,false,PD.ink)}
+      else if(it.t==='hoy'){P.dash(true);P.line(x+3,y0,x+3,y0+8,PD.rojo,1.2);P.dash(false);P.text(x+9,y0,it.l,6,false,PD.ink)}
+      else P.text(x,y0,it.l,6,false,PD.mut);x+=w});yy+=legH}
+    const hdrY=yy,bodyY=hdrY+DH;let ry=bodyY;const R=[{k:'hito',h:HITO},...blocks[vb]];
+    const rowsY=[];R.forEach(r=>{rowsY.push(ry);ry+=r.h});const endY=ry;
     /* columna de nombres */
     P.rect(M,hdrY,NC,DH,'#f3f0e9',PD.line);P.text(M+6,hdrY+11,'Tarea / rubro',7.5,true,PD.ink);
     /* zona del cronograma */
@@ -1693,19 +1699,20 @@ async function crPdf(o){
     P.rect(cx0,hdrY,sw,DH,'#f3f0e9');
     for(let d=d0;d<d1;d++){const t=s0+d*DAY,g=new Date(t),dw=g.getUTCDay(),x=cx0+(d-d0)*ppd;
       if(g.getUTCDate()===1||d===d0){const nm=Date.UTC(g.getUTCFullYear(),g.getUTCMonth()+1,1),dEnd=Math.min(d1,Math.round((nm-s0)/DAY)),w=(dEnd-d)*ppd;P.rect(x,hdrY,w,13,g.getUTCMonth()%2?'#ebe6db':'#f3f0e9',PD.line);P.text(x+3,hdrY+3,MESL[g.getUTCMonth()]+' '+g.getUTCFullYear(),7,true,PD.ink)}
-      if(ppd>=5.5){if(dw===0||dw===6)P.rect(x,hdrY+13,ppd,endY-hdrY-13,'#f1efe9');P.text(x+ppd/2-tw(String(g.getUTCDate()),5.5,false)/2,hdrY+19,String(g.getUTCDate()),5.5,false,PD.ink);P.text(x+ppd/2-2,hdrY+14,'DLMMJVS'[dw],4.5,false,PD.mut)}
+      if(ppd>=3&&(dw===0||dw===6))P.rect(x,hdrY+13,ppd,endY-hdrY-13,'#f1efe9');
+      if(ppd>=7.5){P.text(x+ppd/2-tw(String(g.getUTCDate()),5.5,false)/2,hdrY+19,String(g.getUTCDate()),5.5,false,PD.ink);P.text(x+ppd/2-2,hdrY+14,'DLMMJVS'[dw],4.5,false,PD.mut)}
       else if(dw===1){P.text(x+2,hdrY+17,String(g.getUTCDate()),6,false,PD.ink)}
       if(dw===1)P.line(x,hdrY+13,x,endY,'#e6e2d9',.4)}
     P.line(cx0,hdrY+DH,cx0+sw,hdrY+DH,PD.line,.8);
     /* filas: bandas y barras */
-    R.forEach((r,i)=>{const y=rowsY[i],h=RH[r.k]||20;
-      if(r.k==='rub'){const e=rEst(r.r);P.rect(cx0,y,sw,h,mixC(e.c,.86));const A=r.L;if(A.length){const a=Math.min(...A.map(t=>t.inicio)),b=Math.max(...A.map(t=>t.fin));const x1=px(a,hj),x2=px(b+DAY,hj);P.rect(x1,y+5,x2-x1,7,mixC(e.c,.55));P.rect(x1,y+5,x2-x1,7,null,e.c);const av=avEt(A.map(t=>({...t,av:taskPr(t)})));P.rect(x1,y+5,(x2-x1)*av/100,7,e.c)}}
-      else if(r.k==='fase'){P.rect(cx0,y,sw,h,'#ebe6db');if(r.LF&&r.LF.length){const a=Math.min(...r.LF.map(t=>t.inicio)),b=Math.max(...r.LF.map(t=>t.fin)),x1=px(a,hj),x2=px(b+DAY,hj),av=avEt(r.LF.map(t=>({...t,av:taskPr(t)})));P.rect(x1,y+4,x2-x1,7,'#d9c9a6');P.rect(x1,y+4,x2-x1,7,null,'#a8834e');P.rect(x1,y+4,(x2-x1)*av/100,7,'#a8834e');P.text(x2+3,y+4.5,av+' %',5.5,true,PD.mut)}}
+    R.forEach((r,i)=>{const y=rowsY[i],h=r.h;
+      if(r.k==='rub'){const e=rEst(r.r);P.rect(cx0,y,sw,h,mixC(e.c,.86));const A=r.L;if(A.length){const a=Math.min(...A.map(t=>t.inicio)),b=Math.max(...A.map(t=>t.fin)),bh=Math.min(7,h-5),by=y+(h-bh)/2,x1=px(a,hj),x2=px(b+DAY,hj),av=avEt(A.map(t=>({...t,av:taskPr(t)})));P.rect(x1,by,x2-x1,bh,mixC(e.c,.55));P.rect(x1,by,x2-x1,bh,null,e.c);P.rect(x1,by,(x2-x1)*av/100,bh,e.c);P.text(x2+3,by+(bh-5.5)/2,av+' %',5.5,true,PD.mut)}}
+      else if(r.k==='fase'){P.rect(cx0,y,sw,h,'#ebe6db');if(r.LF&&r.LF.length){const a=Math.min(...r.LF.map(t=>t.inicio)),b=Math.max(...r.LF.map(t=>t.fin)),bh=Math.min(7,h-5),by=y+(h-bh)/2,x1=px(a,hj),x2=px(b+DAY,hj),av=avEt(r.LF.map(t=>({...t,av:taskPr(t)})));P.rect(x1,by,x2-x1,bh,'#d9c9a6');P.rect(x1,by,x2-x1,bh,null,'#a8834e');P.rect(x1,by,(x2-x1)*av/100,bh,'#a8834e');P.text(x2+3,by+(bh-5.5)/2,av+' %',5.5,true,PD.mut)}}
       else if(r.k==='sec'){P.rect(cx0,y,sw,h,'#ebe6db')}
-      else if(r.k==='t'){const t=r.t,e=r.r?rEst(r.r):null,c=e?e.c:'#8a93a3',x1=px(t.inicio,hj),x2=px(t.fin+DAY,hj),bw=Math.max(2,x2-x1),by=y+5,bh=10,pr=taskPr(t);
+      else if(r.k==='t'){const t=r.t,e=r.r?rEst(r.r):null,c=e?e.c:'#8a93a3',x1=px(t.inicio,hj),x2=px(t.fin+DAY,hj),bw=Math.max(2,x2-x1),bh=h>=17?10:Math.max(5,h-5),by=y+(h-bh)/2,pr=taskPr(t);
         P.rect(x1,by,bw,bh,mixC(c,e&&!e.vv?.75:.62));if(e&&!e.vv){P.clip(x1,by,bw,bh);for(let k=-bh;k<bw;k+=3.4)P.line(x1+k,by+bh,x1+k+bh,by,c,.6);P.unclip()}
         P.rect(x1,by,bw*pr/100,bh,c);P.rect(x1,by,bw,bh,null,atrasada(t)?PD.rojo:c);
-        const lab=dmS(t.fin);P.text(x2+3,by+2.5,lab,5.5,false,PD.mut)}
+        P.text(x2+3,by+(bh-5)/2,dmS(t.fin),5.5,false,PD.mut)}
       P.line(cx0,y+h,cx0+sw,y+h,'#e8e4db',.4)});
     /* fechas clave: líneas punteadas que cruzan todo + rombos con nombre */
     const hy=rowsY[0],lanes=[-1e9,-1e9];
@@ -1713,21 +1720,33 @@ async function crPdf(o){
       pts.forEach(([t,c])=>{const x=px(t,hj);if(x<cx0-1||x>cx0+sw+1)return;P.dash(true);P.line(x,hy+22,x,endY,c,.8);P.dash(false)});
       const dm=(t,c,sz)=>{const x=px(t,hj);if(x<cx0-6||x>cx0+sw+6)return;const yc=hy+14;P.poly([[x,yc-sz],[x+sz,yc],[x,yc+sz],[x-sz,yc]],c)};
       if(hLate(h))dm(h.fecha,PD.gris,3.4);dm(f,hCol(h),4.2);
-      const nm=h.titulo+(hLate(h)?` (orig. ${dmS(h.fecha)} → ${dmS(f)})`:''),xl=px(f,hj)+7,ln=lanes.findIndex(e=>xl>=e+4);if(ln>=0){lanes[ln]=xl+tw(nm,6,true);P.text(xl,hy+(ln?20:5),nm,6,true,hLate(h)?hCol(h):PD.ink)}});
+      const nm=h.titulo+(hLate(h)?` (orig. ${dmS(h.fecha)} → ${dmS(f)})`:''),xl=px(f,hj)+7,ln=lanes.findIndex(e=>xl>=e+4);if(ln>=0){lanes[ln]=xl+tw(pdfTxt(nm),6,true);P.text(xl,hy+(ln?20:5),pdfTxt(nm),6,true,hLate(h)?hCol(h):PD.ink)}});
     /* desvanecido del pasado + línea de hoy */
     const tx=px(TODAY,hj);if(tx>cx0)P.veil(cx0,hdrY,Math.min(tx,cx0+sw)-cx0,endY-hdrY);
     if(tx>=cx0&&tx<=cx0+sw){P.dash(true);P.line(tx,hdrY+13,tx,endY,PD.rojo,1.3);P.dash(false)}
     P.unclip();
     if(tx>=cx0&&tx<=cx0+sw){const lt='hoy '+dmS(TODAY),lw=tw(lt,6,true)+8;P.rect(tx-lw/2,hdrY-10,lw,9,PD.rojo);P.text(tx-lw/2+4,hdrY-9,lt,6,true,'#ffffff')}
     /* nombres de filas (repetidos en cada hoja) */
-    R.forEach((r,i)=>{const y=rowsY[i],h=RH[r.k]||20;
-      if(r.k==='hito'){P.rect(M,y,NC,h,'#faf8f3',PD.line);P.text(M+6,y+12,'Fechas clave',7.5,true,'#a8834e')}
-      else if(r.k==='fase'||r.k==='sec'){P.rect(M,y,NC,h,'#ebe6db',PD.line);P.text(M+6,y+4,r.txt,7,true,PD.ink);if(r.LF&&r.LF.length){const av=avEt(r.LF.map(t=>({...t,av:taskPr(t)})))+' % · '+r.LF.length+' tar.';P.text(M+NC-4-tw(av,6,false),y+5,av,6,false,PD.mut)}}
-      else if(r.k==='rub'){const e=rEst(r.r);P.rect(M,y,NC,h,mixC(e.c,.86),PD.line);P.rect(M,y,4,h,e.c);const av=r.L.length?avEt(r.L.map(t=>({...t,av:taskPr(t)}))):0;P.text(M+8,y+3,truncW(r.r.nombre+' · '+(esVV(r.r.ejecutor)?'V+V':r.r.ejecutor),7,true,NC-52),7,true,PD.ink);const st=r.L.length+' tar. · '+av+' %';P.text(M+NC-4-tw(st,6,false),y+4,st,6,false,PD.mut)}
-      else if(r.k==='t'){const t=r.t;P.rect(M,y,NC,h,'#ffffff',PD.line);if(r.r)P.rect(M,y,2.5,h,rcol(r.r));P.text(M+8,y+3,truncW(t.titulo,6.8,true,NC-14),6.8,true,PD.ink);P.text(M+8,y+11.5,truncW(dmS(t.inicio)+' -> '+dmS(t.fin)+(t.resp?' · '+t.resp:''),5.8,false,NC-14),5.8,false,PD.mut)}});
-    if(!rows0.length)P.text(cx0+10,bodyY+RH.hito+10,'No hay rubros prendidos en esta etapa.',8,false,PD.mut);
-    P.line(cx0,endY,cx0+sw,endY,PD.line,.8)}
+    R.forEach((r,i)=>{const y=rowsY[i],h=r.h,ty=(sz)=>y+(h-sz)/2-.3;
+      if(r.k==='hito'){P.rect(M,y,NC,h,'#faf8f3',PD.line);P.text(M+6,y+(h-7.5)/2,'Fechas clave',7.5,true,'#a8834e')}
+      else if(r.k==='fase'||r.k==='sec'){P.rect(M,y,NC,h,'#ebe6db',PD.line);const st=r.LF&&r.LF.length?avEt(r.LF.map(t=>({...t,av:taskPr(t)})))+' % · '+r.LF.length+' tar.':'';P.text(M+6,ty(7),truncW(r.txt,7,true,NC-14-tw(st,6,false)),7,true,PD.ink);if(st)P.text(M+NC-4-tw(st,6,false),ty(6),st,6,false,PD.mut)}
+      else if(r.k==='rub'){const e=rEst(r.r),av=r.L.length?avEt(r.L.map(t=>({...t,av:taskPr(t)}))):0,st=r.L.length+' tar. · '+av+' %'+(plg(r.r)?' · plegado':'');P.rect(M,y,NC,h,mixC(e.c,.86),PD.line);P.rect(M,y,4,h,e.c);P.text(M+NC-4-tw(st,6,false),ty(6),st,6,false,PD.mut);P.text(M+8,ty(7),truncW(r.r.nombre+(r.cont?' (cont.)':'')+' · '+(esVV(r.r.ejecutor)?'V+V':r.r.ejecutor),7,true,NC-20-tw(st,6,false)),7,true,PD.ink)}
+      else if(r.k==='t'){const t=r.t,dts=dmS(t.inicio)+' -> '+dmS(t.fin)+(t.resp?' · '+t.resp:'');P.rect(M,y,NC,h,'#ffffff',PD.line);if(r.r)P.rect(M,y,2.5,h,rcol(r.r));
+        if(h>=17){P.text(M+8,y+(h-17)/2+.5,truncW(t.titulo,7,true,NC-14),7,true,PD.ink);P.text(M+8,y+(h-17)/2+9.5,truncW(dts,6,false,NC-14),6,false,PD.mut)}
+        else{const d2=dmS(t.inicio)+'-'+dmS(t.fin),dw=tw(d2,6,false);P.text(M+NC-4-dw,ty(6),d2,6,false,PD.mut);P.text(M+8,ty(7),truncW(t.titulo,7,true,NC-20-dw),7,true,PD.ink)}}});
+    if(!rows0.length)P.text(cx0+10,bodyY+HITO+10,'No hay rubros prendidos en esta etapa.',8,false,PD.mut);
+    P.line(cx0,endY,cx0+sw,endY,PD.line,.8);
+    /* bordes: de dónde viene y a dónde sigue */
+    const by2=PH-M+5;
+    if(hj>0){P.poly([[cx0,by2+4],[cx0+5,by2],[cx0+5,by2+8]],PD.mut);P.text(cx0+9,by2+1,pdfTxt('viene de '+mesY(s0+(d0-1)*DAY)),6.5,true,PD.mut)}
+    if(hj<hp-1){const tt='continúa',w2=tw(pdfTxt(tt),6.5,true);P.text(cx0+sw-9-w2,by2+1,pdfTxt(tt),6.5,true,PD.mut);P.poly([[cx0+sw,by2+4],[cx0+sw-5,by2],[cx0+sw-5,by2+8]],PD.mut)}
+    if(vb<nb-1)P.text(M,by2+1,pdfTxt(`Siguen más filas del mismo tramo en la hoja ${pg+1}`),6.5,false,PD.mut)}
   return P.build()}
+/* línea que describe cómo se va a imprimir (igual a lo que se ve) */
+function crDesc(o){const fs=faseSel(o),V=rubrosVis(o),np=V.filter(plg).length,c=capaGet(o.id),RU=rubrosDe(o.id),offN=c.off.filter(i=>RU.some(r=>r.id===i)).length,zoomN=S.gw>=150?'Día':S.gw>=60?'Semana':'Mes';
+  const soloVV=offN>0&&RU.every(r=>esVV(r.ejecutor)?!c.off.includes(r.id):c.off.includes(r.id)),nfp=[1,2,3].filter(f=>fPlg(o,f)&&V.some(r=>etR(r)===f)).length;
+  const capTxt=offN===0?'todas':soloVV?'solo V+V':`${RU.length-offN} de ${RU.length} prendidas`;
+  return `${fs?'Fase '+fs:'Todas las fases'} · ${V.length} ${V.length===1?'rubro':'rubros'}${np?` (${np} ${np===1?'plegado':'plegados'})`:''}${!fs&&nfp?` · ${nfp} ${nfp===1?'fase plegada':'fases plegadas'}`:''} · capas: ${capTxt} · zoom ${zoomN}`}
 const slug=s=>pdfTxt(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2595,7 +2614,8 @@ tjX:ds=>{S.tjX=S.tjX||{};S.tjX[ds.id]=!S.tjX[ds.id];redraw()},gmov:()=>{S.gmov=!
   cambiarCod:()=>{const c=prompt('Código nuevo (mínimo 4 letras o números). Los otros aparatos van a pedirlo de nuevo.');if(!c)return;closeSheet();api({op:'cambiar_codigo',codigo:c}).then(()=>toast('Código cambiado')).catch(e=>toast('No se pudo cambiar: '+e.message,true))},
   salir:()=>{closeSheet();LS('seg_q',null);S.quien='';salirLocal()},
   /* Gantt grande */
-  crPdf:async ds=>{const o=byId('obras',ds.o);if(!o)return;toast('Generando PDF…');try{const bl=await crPdf(o);await bajar(bl,`Cronograma interno - ${o.nombre} - ${new Date(Date.now()-108e5).toISOString().slice(0,10)}.pdf`)}catch(e){console.error(e);toast('No se pudo generar el PDF',true)}},
+  crPdf:ds=>{const o=byId('obras',ds.o);if(!o)return;openSheet(`<h3 style="margin:0 0 8px">Descargar PDF</h3><p style="margin:0 0 14px">Se va a imprimir como lo ves:<br><b>${esc(crDesc(o))}</b></p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn gold" data-act="crPdfGo" data-o="${o.id}">Descargar</button></div>`,'Descargar PDF')},
+  crPdfGo:async ds=>{const o=byId('obras',ds.o);closeSheet();if(!o)return;toast('Generando PDF…');try{const bl=await crPdf(o);await bajar(bl,`Cronograma interno - ${o.nombre} - ${new Date(Date.now()-108e5).toISOString().slice(0,10)}.pdf`)}catch(e){console.error(e);toast('No se pudo generar el PDF',true)}},
   gfull:ds=>gfAbrir(ds.o),gcerrar:()=>gfCerrar(),gpanel:()=>{S.gpanel=!S.gpanel;gfRender()},
   gpantalla:()=>{try{const g=$('#gfull');if(document.fullscreenElement)document.exitFullscreen();else g.requestFullscreen&&g.requestFullscreen()}catch(e){}},
   gventana:()=>{window.open(location.pathname+'?gantt='+encodeURIComponent(S.gfull),'_blank')},
