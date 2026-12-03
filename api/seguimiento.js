@@ -65,7 +65,7 @@ const COLS = {
     ...(q.origen === "nexo" ? { origen: "nexo", etapa: str(q.etapa, 80), av: num(q.av, 0, 100), nexoEd: num(q.nexoEd, 0, 4e12), baseIni: num(q.baseIni, 0, 4e12), baseFin: num(q.baseFin, 0, 4e12), hito: !!q.hito, na: !!q.na } : {}),
   }),
   // SEG-02: rubros del cronograma propio (quién lo hace, color, orden, plegado)
-  rubros: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 120), ejecutor: str(q.ejecutor, 80) || "V+V", color: /^#[0-9a-fA-F]{6}$/.test(String(q.color || "")) ? String(q.color) : "", orden: num(q.orden, 0, 9999), plegado: !!q.plegado, nota: str(q.nota, 300) }),
+  rubros: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 120), ejecutor: str(q.ejecutor, 80) || "V+V", color: /^#[0-9a-fA-F]{6}$/.test(String(q.color || "")) ? String(q.color) : "", orden: num(q.orden, 0, 9999), plegado: !!q.plegado, etapa: [1, 2, 3].includes(Number(q.etapa)) ? Number(q.etapa) : 0, nota: str(q.nota, 300) }),
   personal: (q) => ({ obra: ident(q.obra), nombre: str(q.nombre, 80), rol: str(q.rol, 80), haciendo: str(q.haciendo, 200), nota: str(q.nota, 300), activo: q.activo !== false }),
   agenda: (q) => ({ fecha: num(q.fecha, 0, 4e12), quien: ["Nicolás", "Sebastián", "Ambos", "Nadie"].includes(q.quien) ? q.quien : "Nicolás", lugar: str(q.lugar, 80), obra: ident(q.obra), motivo: str(q.motivo, 400), hecho: !!q.hecho, fijar: !!q.fijar, hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(q.hora || "")) ? String(q.hora) : "" }),
   gastos: (q) => ({
