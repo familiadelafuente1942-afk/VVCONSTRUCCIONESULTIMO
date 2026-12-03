@@ -377,6 +377,16 @@ export default async function handler(req, res) {
       }
       res.status(200).json(out); return;
     }
+    if (b.op === "pc_diag2") {
+      // solo cantidades (sin importes): cuántos rubros, ítems y compras con monto tiene cada copia
+      const out = {};
+      for (const k of [pcKey, pcKey + "_prev", ...Array.from({ length: 24 }, (_, h) => pcKey + "_h" + h)]) {
+        const d = await leer(H, k).catch(() => null);
+        if (!d || !d.v) continue;
+        try { const n = JSON.parse(d.v); out[k] = { t: d.t, iso: new Date(Number(d.t)).toISOString(), obras: (n.obras || []).map((o) => ({ rubConMonto: (o.rub || []).filter((r) => r.m || r.e).length, intConMonto: (o.int || []).reduce((a2, g) => a2 + (g.items || []).filter((i) => i.m || i.e).length, 0), comprasConPrecio: (o.compras || []).filter((c) => c.pu).length, compras: (o.compras || []).length, cotiz: (o.cotiz || []).length, cfv: ((o.cf || {}).v || []).length, gg: o.gg || 0, rz: o.rz })) }; } catch {}
+      }
+      res.status(200).json(out); return;
+    }
     if (b.op === "pc_get") {
       let v = await leer(H, pcKey);
       // una sola vez: recupera visitas, fotos, audios y videos que un equipo desactualizado haya pisado
