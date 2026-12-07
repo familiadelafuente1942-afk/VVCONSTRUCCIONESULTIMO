@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-build" content="20261206-212000">
+<meta name="theme-color" content="#0d2a21">
+<title>Oro Verde | Gestión de alfalfa</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="oro-verde-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oro Verde">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--g1:#0d2a21;--g2:#123c30;--gold:#d2ab57;--gold2:#b8903f;--pos:#5fcf94;--neg:#ff7b72;
+ --bg:#0b1f18;--bg2:#12382c;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--txt:#f4efe2;--mut:#b9c7bd;--inp:rgba(0,0,0,.28);--nav:rgba(10,30,23,.78);--navtxt:#ffffff;--shadow:0 14px 34px -16px rgba(0,0,0,.7)}
+html[data-theme=light]{--bg:#f6f1e4;--bg2:#e7efe6;--card:rgba(255,255,255,.62);--line:rgba(18,60,48,.16);--txt:#10241c;--mut:#4b6157;--inp:rgba(255,255,255,.8);--nav:rgba(255,255,255,.8);--navtxt:#10241c;--pos:#0e7a4b;--neg:#c23b30;--shadow:0 14px 30px -18px rgba(18,60,48,.45)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font:15px/1.45 'Playfair Display',Georgia,serif;color:var(--txt);min-height:100vh;
+ background:radial-gradient(1100px 700px at 8% -10%,var(--bg2),transparent 60%),radial-gradient(900px 600px at 100% 0,rgba(210,171,87,.16),transparent 55%),var(--bg);
+ background-attachment:fixed;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 calc(92px + env(safe-area-inset-bottom,0px))}
+header{display:flex;align-items:center;gap:12px;padding:6px 16px 10px;max-width:980px;margin:0 auto}
+header img{width:74px;height:74px;object-fit:contain;border-radius:18px;background:#fff;padding:4px;box-shadow:var(--shadow)}
+header .t{flex:1;min-width:0}
+header .eb{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+header h1{margin:2px 0 0;font-size:22px;font-weight:700;line-height:1.15}
+header .sub{font-size:12px;color:var(--mut)}
+.hb{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#ind{font-size:11px;color:var(--mut);min-height:14px;letter-spacing:.04em}
+.ic{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:18px;cursor:pointer;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+main{max-width:980px;margin:0 auto;padding:0 14px}
+.sim{margin:4px 0 12px;padding:10px 14px;border-radius:14px;border:1px solid rgba(210,171,87,.45);background:rgba(210,171,87,.12);font-size:13px}
+.sim b{color:var(--gold);letter-spacing:.08em;font-size:11px;display:block;margin-bottom:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 14px 12px;margin:0 0 12px;backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);box-shadow:var(--shadow)}
+.card h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.card h2 small{font-weight:400;color:var(--mut);font-size:12px;margin-left:6px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:700px){.grid.k{grid-template-columns:repeat(4,minmax(0,1fr))}.grid.f{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.kpi{padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.kpi span{display:block;font-size:11px;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+.kpi b{display:block;font-size:20px;margin-top:3px;line-height:1.15;word-break:break-word}
+.kpi i{display:block;font-style:normal;font-size:11.5px;color:var(--mut);margin-top:2px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.fld label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:3px}
+.fld .w{display:flex;align-items:center;border:1px solid var(--line);background:var(--inp);border-radius:12px;overflow:hidden}
+.fld .w:focus-within{border-color:var(--gold)}
+.fld .w em{font-style:normal;padding:0 0 0 10px;color:var(--gold);font-size:13px;white-space:nowrap}
+.fld .w u{text-decoration:none;padding:0 10px 0 4px;color:var(--mut);font-size:12.5px;white-space:nowrap}
+.fld input,.fld textarea{flex:1;min-width:0;width:100%;border:0;background:transparent;color:var(--txt);font:inherit;font-size:16px;padding:10px 10px;outline:none}
+.fld .h{font-size:11.5px;color:var(--mut);margin-top:3px}
+.fld.wide{grid-column:1/-1}
+.live{position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:5;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;margin:0 0 12px;border-radius:16px;border:1px solid var(--line);background:var(--nav);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:13px}
+.live b{font-size:18px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600}
+tr.sec td{font-weight:700;background:rgba(210,171,87,.1);color:var(--gold)}
+tr.tot td{font-weight:700;border-top:2px solid var(--gold)}
+.pies{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:700px){.pies{grid-template-columns:1fr 1fr}}
+.pie{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pie svg{width:132px;height:132px;flex:none}
+.pie ul{list-style:none;margin:0;padding:0;font-size:13px;flex:1;min-width:150px}
+.pie li{display:flex;gap:8px;align-items:center;padding:3px 0}
+.pie li i{width:11px;height:11px;border-radius:3px;flex:none}
+.pie li span{flex:1}
+.sens{overflow:auto}
+.sens td,.sens th{text-align:center;padding:9px 4px;font-size:12.5px;border:1px solid var(--line)}
+.sens td.b{outline:2px solid var(--gold);outline-offset:-2px;font-weight:700}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:14px;padding:10px 14px;border-radius:12px;cursor:pointer}
+.btn.gold{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#1b1405;border:0;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+.warn{color:var(--neg);font-size:12.5px;margin-top:6px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--nav);border-top:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+nav div{display:flex;gap:2px;max-width:640px;width:100%}
+nav button{flex:1;min-width:0;border:0;background:transparent;color:var(--navtxt);font:inherit;font-size:10px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;opacity:.78;cursor:pointer}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{opacity:1;background:rgba(210,171,87,.22);color:var(--navtxt)}
+nav button.on svg{stroke:var(--gold)}
+.foot{text-align:center;font-size:11.5px;color:var(--mut);margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <img src="oro-verde-logo.png" alt="ORO VERDE — fardo de alfalfa verde y dorado">
+  <div class="t"><div class="eb">Cultivo · Industria · Exportación</div><h1>Viabilidad del proyecto</h1><div class="sub">Del campo al mercado · Argentina · Valores en U$s</div></div>
+  <div class="hb"><button class="ic" id="th" aria-label="Cambiar tema">☾</button><span id="ind"></span></div>
+</header>
+<main id="m"></main>
+<nav><div id="nv"></div></nav>
+<input type="file" id="imp" accept="application/json,.json" hidden>
+<script>
+(function(){
+'use strict';
+var KEY='oroverde_v1',TKEY='oroverde_theme';
+var HOY=(function(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})();
+var DEF={fecha:HOY,notas:'',
+ ha:100,rend:12,merma:8,vida:5,
+ sh_loc:40,sh_exp:40,sh_pel:20,
+ p_loc:180,p_exp:260,p_pel:240,
+ c_impl:450,c_fert:90,c_riego:120,c_sanid:70,c_labor:110,c_arr:300,
+ i_enf:18,i_pel:45,i_mo:30000,i_mant:12000,
+ l_loc:12,l_flete:35,l_port:25,l_com:3,
+ k_maq:180000,k_gal:90000,k_rie:100000,k_pel:150000};
+var G=[
+ {t:'Superficie y producción',f:[
+  ['ha','Hectáreas en producción','n','ha'],['rend','Rendimiento','n','tn MS/ha/año',1],['merma','Merma poscosecha','p','%'],['vida','Vida útil de la pastura','n','años']]},
+ {t:'Mix de venta',s:'Debe sumar 100%',f:[
+  ['sh_loc','Fardo · mercado local','p','%'],['sh_exp','Fardo · exportación','p','%'],['sh_pel','Pellet · exportación','p','%']]},
+ {t:'Precios de venta',f:[
+  ['p_loc','Fardo mercado local','u','por tn'],['p_exp','Fardo exportación','u','por tn'],['p_pel','Pellet exportación','u','por tn']]},
+ {t:'Cultivo',s:'Costo por hectárea y por año',f:[
+  ['c_impl','Implantación (se amortiza)','u','por ha'],['c_fert','Fertilización y enmiendas','u','por ha/año'],['c_riego','Riego y energía','u','por ha/año'],['c_sanid','Control sanitario','u','por ha/año'],['c_labor','Corte y rastrillado','u','por ha/año'],['c_arr','Arrendamiento de la tierra','u','por ha/año']]},
+ {t:'Industria',f:[
+  ['i_enf','Enfardado y manipuleo','u','por tn'],['i_pel','Procesado de pellet (solo tn de pellet)','u','por tn'],['i_mo','Mano de obra y estructura fija','u','por año'],['i_mant','Mantenimiento y seguros','u','por año']]},
+ {t:'Logística y exportación',f:[
+  ['l_loc','Flete mercado local','u','por tn'],['l_flete','Flete a puerto','u','por tn'],['l_port','Gastos portuarios y contenedor','u','por tn'],['l_com','Comisión comercial (sobre exportación)','p','%']]},
+ {t:'Inversión inicial',s:'Solo para calcular el retorno',f:[
+  ['k_maq','Maquinaria (segadora, rastrillo, enfardadora)','u','total'],['k_gal','Galpón y acopio','u','total'],['k_rie','Sistema de riego','u','total'],['k_pel','Planta de pelletizado (si hay pellet)','u','total']]}
+];
+var S=load(),tab='cam',tmr=null;
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);return Object.assign({},DEF,clean(o))}}catch(e){}return Object.assign({},DEF)}
+function clean(o){var r={};Object.keys(DEF).forEach(function(k){if(o&&o[k]!==undefined){r[k]=typeof DEF[k]==='number'?(isFinite(+o[k])?+o[k]:DEF[k]):String(o[k])}});return r}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}flash('Guardado')}
+function flash(t){var e=document.getElementById('ind');e.textContent=t;clearTimeout(tmr);tmr=setTimeout(function(){e.textContent=''},1400)}
+function fm(n,d){n=+n||0;var neg=n<0;n=Math.abs(n);var s=n.toFixed(d||0),p=s.split('.'),i=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');return(neg?'-':'')+i+(p[1]?','+p[1]:'')}
+function usd(n){return(n<0?'-':'')+'U$s '+fm(Math.abs(Math.round(n)))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* ---------- modelo ---------- */
+function calc(s,pm,rm){pm=pm||1;rm=rm||1;
+ var tb=s.ha*s.rend*rm,tv=tb*(1-s.merma/100);
+ var tl=tv*s.sh_loc/100,te=tv*s.sh_exp/100,tp=tv*s.sh_pel/100;
+ var il=tl*s.p_loc*pm,ie=te*s.p_exp*pm,ip=tp*s.p_pel*pm,ing=il+ie+ip;
+ var cu={impl:s.ha*s.c_impl/Math.max(1,s.vida),fert:s.ha*s.c_fert,riego:s.ha*s.c_riego,sanid:s.ha*s.c_sanid,labor:s.ha*s.c_labor,arr:s.ha*s.c_arr};
+ var ci={enf:tv*s.i_enf,pel:tp*s.i_pel,mo:s.i_mo,mant:s.i_mant};
+ var cl={loc:tl*s.l_loc,flete:(te+tp)*s.l_flete,port:(te+tp)*s.l_port,com:(ie+ip)*s.l_com/100};
+ var Tc=sum(cu),Ti=sum(ci),Tl=sum(cl),cost=Tc+Ti+Tl,res=ing-cost;
+ var capex=s.k_maq+s.k_gal+s.k_rie+(s.sh_pel>0?s.k_pel:0);
+ return{tb:tb,tv:tv,tl:tl,te:te,tp:tp,il:il,ie:ie,ip:ip,ing:ing,cu:cu,ci:ci,cl:cl,Tc:Tc,Ti:Ti,Tl:Tl,cost:cost,res:res,
+  mar:ing?res/ing*100:0,ctn:tv?cost/tv:0,ptn:tv?ing/tv:0,capex:capex,pay:res>0?capex/res:null}}
+function sum(o){return Object.keys(o).reduce(function(a,k){return a+o[k]},0)}
+function equil(s){var lo=0,hi=200,i;if(calc(s,1,hi/Math.max(.0001,s.rend)).res<0)return null;
+ for(i=0;i<60;i++){var mid=(lo+hi)/2;if(calc(s,1,mid/Math.max(.0001,s.rend)).res>=0)hi=mid;else lo=mid}return hi}
+function mixOk(){return Math.abs(S.sh_loc+S.sh_exp+S.sh_pel-100)<.001}
+
+/* ---------- gráficos ---------- */
+function pie(items){var tot=items.reduce(function(a,x){return a+Math.max(0,x.v)},0),a0=-Math.PI/2,p='';
+ if(tot<=0)return'<svg viewBox="-1 -1 2 2"><circle r=".98" fill="none" stroke="currentColor" opacity=".2"/></svg>';
+ items.forEach(function(x){var v=Math.max(0,x.v);if(!v)return;var fr=v/tot;
+  if(fr>.9999){p+='<circle r="1" fill="'+x.c+'"/>';return}
+  var a1=a0+fr*2*Math.PI,l=fr>.5?1:0;
+  p+='<path d="M0 0 L'+Math.cos(a0).toFixed(4)+' '+Math.sin(a0).toFixed(4)+' A1 1 0 '+l+' 1 '+Math.cos(a1).toFixed(4)+' '+Math.sin(a1).toFixed(4)+' Z" fill="'+x.c+'"/>';a0=a1});
+ return'<svg viewBox="-1.02 -1.02 2.04 2.04" role="img">'+p+'<circle r=".5" fill="var(--bg)" opacity=".88"/></svg>'}
+function pieBox(title,items){var tot=items.reduce(function(a,x){return a+Math.max(0,x.v)},0);
+ return'<div class="card"><h2>'+title+'</h2><div class="pie">'+pie(items)+'<ul>'+items.map(function(x){return'<li><i style="background:'+x.c+'"></i><span>'+x.l+'</span><b>'+(tot?Math.round(Math.max(0,x.v)/tot*100):0)+'%</b></li>'}).join('')+'</ul></div>'+
+ '<div class="note">'+items.map(function(x){return x.l+': '+usd(x.v)}).join(' · ')+'</div></div>'}
+var CL=['#d2ab57','#2f9e6e','#7fc8a9','#8c6d2d','#4d7c63'];
+
+/* ---------- pantallas ---------- */
+function vRes(){var r=calc(S),eq=equil(S),
+ sc=[['Conservador',.85,.9],['Base',1,1],['Optimista',1.15,1.1]].map(function(x){var c=calc(S,x[1],x[2]);return'<div class="kpi"><span>'+x[0]+'</span><b class="'+(c.res>=0?'pos':'neg')+'">'+usd(c.res)+'</b><i>Precios '+(x[1]<1?'−15%':x[1]>1?'+15%':'base')+' · rinde '+(x[2]<1?'−10%':x[2]>1?'+10%':'base')+'</i></div>'}).join('');
+ return(mixOk()?'':'<div class="card warn">El mix de venta suma '+(S.sh_loc+S.sh_exp+S.sh_pel)+'%. Ajustalo en Supuestos para que sume 100%.</div>')+
+ '<div class="sim"><b>SIMULACIÓN INICIAL</b>Los valores cargados son supuestos, no cotizaciones locales. Reemplazalos por datos de tu campo y compradores.</div>'+
+ '<div class="grid k">'+
+ kpi('Ingresos anuales',usd(r.ing),fm(r.tv)+' tn vendidas')+
+ kpi('Costos anuales',usd(r.cost),usd(r.ctn)+' por tn')+
+ kpi('Resultado anual',usd(r.res),'Margen '+fm(r.mar)+'%',r.res>=0?'pos':'neg')+
+ kpi('Retorno de la inversión',r.pay?fm(r.pay,1)+' años':'Sin retorno',usd(r.capex)+' invertidos')+
+ '</div><div style="height:12px"></div>'+
+ '<div class="grid k">'+
+ kpi('Precio medio',usd(r.ptn),'por tn vendida')+
+ kpi('Producción bruta',fm(r.tb)+' tn','MS por año')+
+ kpi('Rinde de equilibrio',eq===null?'No alcanza':fm(eq,1)+' tn/ha','Actual: '+fm(S.rend,1)+' tn/ha')+
+ kpi('Precio de equilibrio',usd(r.ctn),'por tn vendida')+
+ '</div><div style="height:12px"></div>'+
+ '<div class="card"><h2>Escenarios <small>resultado anual</small></h2><div class="grid f">'+sc+'</div></div>'+
+ '<div class="pies">'+
+ pieBox('Ingresos por canal',[{l:'Fardo local',v:r.il,c:CL[0]},{l:'Fardo exportación',v:r.ie,c:CL[1]},{l:'Pellet exportación',v:r.ip,c:CL[2]}])+
+ pieBox('Costos por etapa',[{l:'Cultivo',v:r.Tc,c:CL[0]},{l:'Industria',v:r.Ti,c:CL[1]},{l:'Logística y exportación',v:r.Tl,c:CL[2]}])+
+ '</div><div class="foot">Modelo anual estabilizado · Sin IVA, impuestos ni financiación.</div>'}
+function kpi(a,b,c,cls){return'<div class="kpi"><span>'+a+'</span><b class="'+(cls||'')+'">'+b+'</b><i>'+(c||'')+'</i></div>'}
+
+function vSup(){var r=calc(S);
+ return'<div class="live"><span>Resultado anual con estos supuestos</span><b id="lv" class="'+(r.res>=0?'pos':'neg')+'">'+usd(r.res)+'</b></div>'+
+ '<div class="card"><h2>Datos de la simulación</h2><div class="grid"><div class="fld"><label>Fecha de los supuestos</label><div class="w"><input type="date" data-k="fecha" value="'+esc(S.fecha)+'"></div></div></div>'+
+ '<div class="fld wide" style="margin-top:10px"><label>Notas (campo, comprador, fuente de los datos)</label><div class="w"><textarea data-k="notas" rows="2">'+esc(S.notas)+'</textarea></div></div></div>'+
+ G.map(function(g){return'<div class="card"><h2>'+g.t+(g.s?'<small>'+g.s+'</small>':'')+'</h2><div class="grid">'+g.f.map(field).join('')+'</div>'+(g.t==='Mix de venta'?'<div class="warn" id="mixw">'+(mixOk()?'':'Suma '+(S.sh_loc+S.sh_exp+S.sh_pel)+'%, debe ser 100%')+'</div>':'')+'</div>'}).join('')+
+ '<div class="row"><button class="btn" data-a="reset">Volver a los supuestos iniciales</button></div>'}
+function field(f){var k=f[0],t=f[2],v=S[k],pre=t==='u'?'<em>U$s</em>':'',sf=t==='p'?'<u>%</u>':'<u>'+f[3]+'</u>';
+ var h=t==='u'?'<div class="h">'+f[3]+'</div>':(t==='p'?'':'');
+ return'<div class="fld"><label>'+f[1]+'</label><div class="w">'+pre+'<input type="text" inputmode="decimal" data-k="'+k+'" data-d="'+(f[4]||0)+'" value="'+fm(v,f[4]||0)+'" autocomplete="off">'+(t==='u'?'':sf)+'</div>'+h+'</div>'}
+
+function vCos(){var r=calc(S),tv=r.tv||1;
+ function row(n,v){return'<tr><td>'+n+'</td><td>'+usd(v)+'</td><td>'+usd(v/tv)+'</td><td>'+(r.cost?fm(v/r.cost*100)+'%':'-')+'</td></tr>'}
+ function sec(n,v){return'<tr class="sec"><td>'+n+'</td><td>'+usd(v)+'</td><td>'+usd(v/tv)+'</td><td>'+(r.cost?fm(v/r.cost*100)+'%':'-')+'</td></tr>'}
+ return'<div class="card"><h2>Costos del año <small>por etapa</small></h2><div style="overflow:auto"><table><tr><th>Concepto</th><th>U$s/año</th><th>U$s/tn</th><th>%</th></tr>'+
+ sec('Cultivo',r.Tc)+row('Implantación (amortizada)',r.cu.impl)+row('Fertilización y enmiendas',r.cu.fert)+row('Riego y energía',r.cu.riego)+row('Control sanitario',r.cu.sanid)+row('Corte y rastrillado',r.cu.labor)+row('Arrendamiento',r.cu.arr)+
+ sec('Industria',r.Ti)+row('Enfardado y manipuleo',r.ci.enf)+row('Procesado de pellet',r.ci.pel)+row('Mano de obra y estructura',r.ci.mo)+row('Mantenimiento y seguros',r.ci.mant)+
+ sec('Logística y exportación',r.Tl)+row('Flete mercado local',r.cl.loc)+row('Flete a puerto',r.cl.flete)+row('Gastos portuarios y contenedor',r.cl.port)+row('Comisión comercial',r.cl.com)+
+ '<tr class="tot"><td>Total costos</td><td>'+usd(r.cost)+'</td><td>'+usd(r.ctn)+'</td><td>100%</td></tr></table></div></div>'+
+ '<div class="card"><h2>Ingresos del año</h2><div style="overflow:auto"><table><tr><th>Canal</th><th>Tn</th><th>U$s/tn</th><th>U$s/año</th></tr>'+
+ '<tr><td>Fardo mercado local</td><td>'+fm(r.tl)+'</td><td>'+usd(S.p_loc)+'</td><td>'+usd(r.il)+'</td></tr>'+
+ '<tr><td>Fardo exportación</td><td>'+fm(r.te)+'</td><td>'+usd(S.p_exp)+'</td><td>'+usd(r.ie)+'</td></tr>'+
+ '<tr><td>Pellet exportación</td><td>'+fm(r.tp)+'</td><td>'+usd(S.p_pel)+'</td><td>'+usd(r.ip)+'</td></tr>'+
+ '<tr class="tot"><td>Total ingresos</td><td>'+fm(r.tv)+'</td><td>'+usd(r.ptn)+'</td><td>'+usd(r.ing)+'</td></tr></table></div>'+
+ '<div class="note">Ingresos − costos = <b class="'+(r.res>=0?'pos':'neg')+'">'+usd(r.res)+'</b> por año (antes de impuestos y sin financiación).</div></div>'}
+
+function vSen(){var D=[-20,-10,0,10,20],mx=0,cells=[];
+ D.forEach(function(rd){var row=[];D.forEach(function(pd){var c=calc(S,1+pd/100,1+rd/100).res;mx=Math.max(mx,Math.abs(c));row.push(c)});cells.push(row)});
+ function bg(v){var a=mx?Math.min(.55,Math.abs(v)/mx*.55):0;return v>=0?'rgba(46,160,110,'+a.toFixed(2)+')':'rgba(220,70,60,'+a.toFixed(2)+')'}
+ return'<div class="card"><h2>Resultado anual <small>según precio y rendimiento</small></h2><div class="sens"><table><tr><th>Rinde ↓ / Precio →</th>'+D.map(function(d){return'<th>'+(d>0?'+':'')+d+'%</th>'}).join('')+'</tr>'+
+ cells.map(function(row,i){return'<tr><th>'+(D[i]>0?'+':'')+D[i]+'%<br><span style="font-weight:400;text-transform:none;letter-spacing:0">'+fm(S.rend*(1+D[i]/100),1)+' tn/ha</span></th>'+row.map(function(v,j){return'<td class="'+(i===2&&j===2?'b':'')+' '+(v>=0?'pos':'neg')+'" style="background:'+bg(v)+'">'+usd(v)+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>'+
+ '<div class="note">Cada celda cambia a la vez el rendimiento por hectárea y todos los precios de venta. El recuadro dorado es tu caso base.</div></div>'}
+
+function bkJson(){return JSON.stringify({app:'oro-verde',version:2,fecha:new Date().toISOString(),supuestos:S,campo:C},null,2)}
+function impBk(o){S=Object.assign({},DEF,clean(o.supuestos||o));if(o.campo)C=cleanC(o.campo);save();saveC()}
+function vResp(){return'<div class="card"><h2>Respaldo <small>guardá tus supuestos</small></h2>'+
+ '<div class="row"><button class="btn gold" data-a="cp">Copiar respaldo</button><button class="btn" data-a="exp">↓ Descargar archivo</button><button class="btn" data-a="imp">↑ Importar archivo</button></div>'+
+ '<div class="fld wide" style="margin-top:12px"><label>Texto del respaldo (pegá acá uno guardado para importarlo)</label><div class="w"><textarea id="bk" rows="8" spellcheck="false" style="font-size:12px;font-family:ui-monospace,Menlo,monospace">'+esc(bkJson())+'</textarea></div></div>'+
+ '<div class="row" style="margin-top:8px"><button class="btn" data-a="impt">Importar desde el cuadro</button></div>'+
+ '<div class="note">El respaldo tiene todos los supuestos y las tandas de campo. Al importarlo se reemplazan los valores actuales. Los datos también se guardan solos en este dispositivo.</div></div>'}
+
+
+/* ---------- campo: peletizadora ---------- */
+var CK='oroverde_campo_v1';
+function cleanC(r){var o={cfg:{pg:1,pm:60},list:[]};
+ if(r&&r.cfg){o.cfg.pg=isFinite(+r.cfg.pg)?+r.cfg.pg:1;o.cfg.pm=isFinite(+r.cfg.pm)?+r.cfg.pm:60}
+ if(r&&Array.isArray(r.list))r.list.slice(0,500).forEach(function(t){if(!t)return;var n={id:+t.id||Date.now(),fecha:String(t.fecha||HOY),lote:String(t.lote||''),nota:String(t.nota||'')};
+  ['hs','kin','hin','kout','hout','lt'].forEach(function(k){n[k]=isFinite(+t[k])?+t[k]:0});o.list.push(n)});
+ return o}
+function loadC(){try{return cleanC(JSON.parse(localStorage.getItem(CK)))}catch(e){return cleanC(null)}}
+function saveC(){try{localStorage.setItem(CK,JSON.stringify(C))}catch(e){}flash('Guardado')}
+var C=loadC(),F={fecha:HOY,lote:'',hs:0,kin:0,hin:0,kout:0,hout:0,lt:0,nota:''},armed=-1,cmsg='';
+function tc(t){var g=C.cfg,tn=t.kout/1000,cost=t.lt*g.pg+t.hs*g.pm;
+ return{tn:tn,rend:t.kin?t.kout/t.kin*100:0,kgh:t.hs?t.kout/t.hs:0,ltn:tn?t.lt/tn:0,cost:cost,ctn:tn?cost/tn:0}}
+function totC(){var a={hs:0,kin:0,kout:0,lt:0};C.list.forEach(function(t){a.hs+=t.hs;a.kin+=t.kin;a.kout+=t.kout;a.lt+=t.lt});return a}
+function fd(s){return String(s).split('-').reverse().join('/')}
+function cf(k,label,unit,d,src,pre){var v=src[k];return'<div class="fld"><label>'+label+'</label><div class="w">'+(pre?'<em>U$s</em>':'')+'<input type="text" inputmode="decimal" data-c="'+k+'" data-n="1" data-d="'+d+'" placeholder="0" value="'+(v?fm(v,d):'')+'" autocomplete="off"><u>'+unit+'</u></div></div>'}
+function vCam(){var T=totC(),r=tc(T),n=C.list.length,
+ rows=C.list.slice().sort(function(a,b){return a.fecha<b.fecha?1:a.fecha>b.fecha?-1:b.id-a.id}).map(function(t){var x=tc(t);
+  return'<tr><td>'+fd(t.fecha)+'</td><td style="text-align:left">'+esc(t.lote||'-')+(t.nota?'<br><span style="color:var(--mut);font-size:11.5px">'+esc(t.nota)+'</span>':'')+'</td><td>'+fm(t.kout)+'</td><td>'+fm(x.rend)+'%</td><td>'+fm(x.kgh)+'</td><td>'+fm(x.ltn)+'</td><td>'+usd(x.ctn)+'</td><td><button class="btn" data-a="cdel" data-i="'+t.id+'" style="padding:6px 9px;font-size:12px">'+(armed===t.id?'¿Borrar?':'✕')+'</button></td></tr>'}).join('');
+ return'<div class="card"><h2>Peletizadora en campo <small>cargá cada tanda</small></h2><div class="grid">'+
+ '<div class="fld"><label>Fecha</label><div class="w"><input type="date" data-c="fecha" value="'+esc(F.fecha)+'"></div></div>'+
+ '<div class="fld"><label>Lote o potrero</label><div class="w"><input type="text" data-c="lote" value="'+esc(F.lote)+'" autocomplete="off"></div></div>'+
+ cf('hs','Horas de máquina','hs',1,F)+cf('kin','Alfalfa que entró','kg',0,F)+cf('hin','Humedad de entrada','%',1,F)+
+ cf('kout','Pellet que salió','kg',0,F)+cf('hout','Humedad del pellet','%',1,F)+cf('lt','Combustible usado','litros',0,F)+'</div>'+
+ '<div class="fld wide" style="margin-top:10px"><label>Notas (máquina, matriz, clima, problemas)</label><div class="w"><textarea data-c="nota" rows="2">'+esc(F.nota)+'</textarea></div></div>'+
+ '<div class="row" style="margin-top:10px"><button class="btn gold" data-a="cadd">Guardar tanda</button></div><div class="warn" id="cm">'+cmsg+'</div></div>'+
+ '<div class="card"><h2>Costo de operación <small>para el cálculo por tn</small></h2><div class="grid">'+cf('pg','Precio del combustible','por litro',2,C.cfg,1)+cf('pm','Máquina y personal','por hora',0,C.cfg,1)+'</div>'+
+ '<div class="note">Valores de ejemplo: cargá los reales (alquiler o amortización de la máquina, jornales y gasoil).</div></div>'+
+ (n?'<div class="grid k">'+kpi('Pellet producido',fm(r.tn,1)+' tn',n+(n===1?' tanda':' tandas')+' · '+fm(T.hs,1)+' hs')+
+  kpi('Rendimiento',fm(r.rend)+'%','kg de pellet por kg de alfalfa')+
+  kpi('Producción',fm(r.kgh)+' kg/h',fm(r.ltn)+' litros por tn')+
+  kpi('Costo de peletizado',usd(r.ctn),'por tn de pellet')+'</div>'+
+  '<div class="card" style="margin-top:12px"><h2>Tandas cargadas</h2><div style="overflow:auto"><table><tr><th>Fecha</th><th>Lote</th><th>Pellet kg</th><th>Rend.</th><th>kg/h</th><th>Lt/tn</th><th>U$s/tn</th><th></th></tr>'+rows+'</table></div>'+
+  '<div class="row" style="margin-top:10px"><button class="btn gold" data-a="cuse">Usar '+usd(r.ctn)+' por tn en Supuestos</button></div>'+
+  '<div class="note">Reemplaza "Procesado de pellet" en Supuestos por el costo medio real de estas tandas.</div></div>'
+  :'<div class="card"><div class="note" style="margin:0">Todavía no hay tandas. Cargá la primera arriba y acá aparecen los rendimientos y el costo por tn.</div></div>')}
+var V={res:vRes,sup:vSup,cam:vCam,cos:vCos,sen:vSen,resp:vResp};
+var NAV=[['res','Resumen','<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>'],
+ ['sup','Supuestos','<svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'],
+ ['cam','Campo','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>'],
+ ['cos','Costos','<svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>'],
+ ['sen','Sensib.','<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9M15 7h5v5"/></svg>'],
+ ['resp','Respaldo','<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>']];
+function nav(){document.getElementById('nv').innerHTML=NAV.map(function(n){return'<button data-t="'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+n[2]+'<span>'+n[1]+'</span></button>'}).join('')}
+function render(top){document.getElementById('m').innerHTML=V[tab]();nav();if(top)window.scrollTo(0,0)}
+
+/* ---------- eventos ---------- */
+function parse(s){s=String(s).replace(/\./g,'').replace(',','.').replace(/[^0-9.\-]/g,'');var n=parseFloat(s);return isFinite(n)?n:0}
+function liveFmt(inp){var dec=+inp.dataset.d||0,v=inp.value,pos=inp.selectionStart,digitsBefore=v.slice(0,pos).replace(/[^0-9]/g,'').length;
+ var keepComma=dec&&/,\d*$/.test(v),parts=v.replace(/\./g,'').split(','),ip=parts[0].replace(/[^0-9]/g,''),dp=(parts[1]||'').replace(/[^0-9]/g,'').slice(0,dec);
+ var out=ip.replace(/\B(?=(\d{3})+(?!\d))/g,'.');if(keepComma)out+=','+dp;inp.value=out;
+ var c=0,i=0;for(;i<out.length&&c<digitsBefore;i++){if(/[0-9]/.test(out[i]))c++}if(pos>=v.length)i=out.length;try{inp.setSelectionRange(i,i)}catch(e){}}
+document.addEventListener('input',function(e){var t=e.target,c=t.dataset&&t.dataset.c;
+ if(c){if(!t.dataset.n){F[c]=t.value;return}liveFmt(t);var v=parse(t.value);if(c==='pg'||c==='pm'){C.cfg[c]=v;saveC()}else F[c]=v;return}
+ var k=t.dataset&&t.dataset.k;if(!k)return;
+ if(t.type==='date'||t.tagName==='TEXTAREA'){S[k]=t.value;save();return}
+ liveFmt(t);S[k]=parse(t.value);save();
+ var r=calc(S),lv=document.getElementById('lv');if(lv){lv.textContent=usd(r.res);lv.className=r.res>=0?'pos':'neg'}
+ var w=document.getElementById('mixw');if(w)w.textContent=mixOk()?'':'Suma '+(S.sh_loc+S.sh_exp+S.sh_pel)+'%, debe ser 100%'});
+document.addEventListener('focusout',function(e){var t=e.target;
+ if(t.dataset&&t.dataset.n){var c=t.dataset.c,v=(c==='pg'||c==='pm')?C.cfg[c]:F[c];t.value=v?fm(v,+t.dataset.d||0):'';return}
+if(t.dataset&&t.dataset.k&&t.type==='text'){t.value=fm(S[t.dataset.k],+t.dataset.d||0)}});
+document.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){tab=b.dataset.t;render(true);return}
+ var a=b.dataset.a;if(a==='reset'){S=Object.assign({},DEF);save();render()}
+ else if(a==='cadd'){if(!(F.hs>0&&F.kin>0&&F.kout>0)){cmsg='Cargá horas de máquina, alfalfa que entró y pellet que salió.';render();return}
+  C.list.push({id:Date.now(),fecha:F.fecha||HOY,lote:F.lote,hs:F.hs,kin:F.kin,hin:F.hin,kout:F.kout,hout:F.hout,lt:F.lt,nota:F.nota});
+  F={fecha:F.fecha,lote:F.lote,hs:0,kin:0,hin:0,kout:0,hout:0,lt:0,nota:''};cmsg='';saveC();render()}
+ else if(a==='cdel'){var id=+b.dataset.i;if(armed===id){C.list=C.list.filter(function(t){return t.id!==id});armed=-1;saveC()}else armed=id;render()}
+ else if(a==='cuse'){var rr=tc(totC());if(C.list.length){S.i_pel=Math.round(rr.ctn);save();flash('Cargado en Supuestos')}}
+ else if(a==='exp'){try{var blob=new Blob([bkJson()],{type:'application/json'}),u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='oro-verde-respaldo-'+HOY+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);flash('Respaldo descargado')}catch(x){flash('No se pudo descargar: usá Copiar respaldo')}}
+ else if(a==='cp'){var ta=document.getElementById('bk');ta.value=bkJson();ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(x){}if(!ok&&navigator.clipboard){navigator.clipboard.writeText(ta.value).then(function(){flash('Respaldo copiado')},function(){flash('Seleccioná el texto y copialo')});return}flash(ok?'Respaldo copiado':'Seleccioná el texto y copialo')}
+ else if(a==='impt'){var tx=document.getElementById('bk').value;try{var o=JSON.parse(tx);impBk(o);flash('Respaldo importado');render()}catch(x){flash('El texto no es un respaldo válido')}}
+ else if(a==='imp'){document.getElementById('imp').click()}});
+document.getElementById('imp').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var o=JSON.parse(rd.result);impBk(o);flash('Respaldo importado');render()}catch(x){flash('El archivo no es un respaldo válido')}};rd.readAsText(f);e.target.value=''});
+function theme(t){document.documentElement.setAttribute('data-theme',t);document.getElementById('th').textContent=t==='dark'?'☾':'☀';document.querySelector('meta[name=theme-color]').setAttribute('content',t==='dark'?'#0d2a21':'#f6f1e4');try{localStorage.setItem(TKEY,t)}catch(e){}}
+document.getElementById('th').addEventListener('click',function(){theme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');render()});
+var th='dark';try{th=localStorage.getItem(TKEY)||'dark'}catch(e){}theme(th);
+render();
+})();
+</script>
+</body>
+</html>
