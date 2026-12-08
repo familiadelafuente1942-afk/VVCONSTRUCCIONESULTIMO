@@ -1902,6 +1902,8 @@ const cantNum = (v) => { const n = parseFloat(String(v == null ? "" : v).replace
 const adicionalesTotal = (o) => (o?.adicionales || []).reduce((a, x) => a + num(x.monto), 0);
 const diasDe = (x) => (x?.modo === "mo" ? num(x.dias) : num(x?.atraso));
 const adicionalesDias = (o) => (o?.adicionales || []).reduce((a, x) => a + diasDe(x), 0);
+// del N° 1 al último; los sin número van al final, en el orden en que se cargaron
+const adOrden = (l) => (l || []).map((a, i) => [a, i]).sort((x, y) => { const p = parseInt(x[0].nro), q = parseInt(y[0].nro); const a = isNaN(p) ? 1e9 : p, b = isNaN(q) ? 1e9 : q; return a - b || x[1] - y[1]; }).map(x => x[0]);
 const adTexto = (a) => (a.nro ? `Adicional N° ${a.nro} — ` : "Adicional — ") + String(a.texto || "").replace(/^Adicional( —)?\s*$/, "").trim();
 // numera los adicionales cargados a mano (sin número), del más viejo al más nuevo, siguiendo el último número de la obra
 function numerar(lista) {
@@ -1965,7 +1967,7 @@ function AdicionalesTab({ data, save, obras }) {
         <span style={{ fontSize: 12, color: T.muted }}>{n} adicionales{dias ? ` · ${dias} días de atraso` : ""}</span>
         <b style={{ fontSize: 16, color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(total)}</b>
       </div>
-      {(o.adicionales || []).map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: T.sub, padding: "5px 0", borderTop: `1px solid ${T.border}`, marginTop: 5 }}>
+      {adOrden(o.adicionales).map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: T.sub, padding: "5px 0", borderTop: `1px solid ${T.border}`, marginTop: 5 }}>
         <span style={{ flex: 1, minWidth: 0 }}>{adTexto(a)}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</span>
       </div>)}
     </div>)}
@@ -2032,7 +2034,7 @@ function AdicionalesObra({ o, onChange }) {
     <button onClick={() => setAbierto(a => !a)} style={{ width: "100%", background: "none", border: `1px dashed ${T.border}`, color: T.accent, borderRadius: 9, padding: "10px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{abierto ? "Ocultar adicionales ▲" : `＋ Adicionales${lista.length ? ` (${lista.length} · ${money(total)}${adicionalesDias(o) ? ` · ${adicionalesDias(o)} días de atraso` : ""})` : ""} ▼`}</button>
     {abierto && <div style={{ marginTop: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><button onClick={() => traer(true)} style={{ background: "none", border: `1px solid ${T.border}`, color: T.accent, borderRadius: 8, padding: "6px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>↻ Traer de la app general</button>{sync && <span style={{ fontSize: 11, color: T.muted }}>{sync}</span>}</div>
-      {lista.map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: T.sub, padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
+      {adOrden(lista).map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: T.sub, padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{adTexto(a)}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}{diasDe(a) > 0 ? ` · atraso ${diasDe(a)} ${diasDe(a) === 1 ? "día" : "días"}` : ""}</span></span>
         <b style={{ color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</b>
         <button onClick={() => editar(a)} title="Editar" style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", fontSize: 14 }}>✎</button>
@@ -2101,7 +2103,7 @@ function PresupuestoTab({ obras, data, save, certsDe, indices }) {
     // número a un presupuesto ya emitido y firmado.
     const nro = (data.obras || []).findIndex(x => x.id === o.id) + 1;
     const rows = (o.rubros || []).map(r => { const inc = num(r.pct); return `<tr><td>${r.nombre}</td><td class="ctr">${inc.toFixed(1)}%</td><td class="rgt">${money(inc / 100 * pc)}</td></tr>`; }).join("");
-    const adL = o.adicionales || [], adT = adicionalesTotal(o);
+    const adL = adOrden(o.adicionales), adT = adicionalesTotal(o);
     const adHtml = adL.length ? `<h2>Adicionales</h2><table class="nb"><thead><tr><th>Concepto</th><th class="ctr">Fecha</th><th class="ctr">Cantidad</th><th class="rgt">Precio unit.</th><th class="rgt">Monto</th></tr></thead><tbody>${adL.map(a => `<tr><td>${adTexto(a)}</td><td class="ctr">${fmtISO(a.fecha)}</td><td class="ctr">${a.modo === "mo" ? num(a.dias) + " d × " + num(a.pers) + " p" : a.modo === "pct" ? Math.round(num(a.pct) * 100) / 100 + "%" : Math.round(num(a.cant) * 100) / 100}</td><td class="rgt">${a.modo === "mo" ? money(num(a.jornal)) + "/jornal" : a.modo === "pct" ? money(num(a.base)) : money(num(a.precio))}</td><td class="rgt">${money(num(a.monto))}</td></tr>`).join("")}</tbody></table><table class="tot"><tr><td class="rgt">Presupuesto sin adicionales</td><td class="rgt">${money(pc)}</td></tr><tr><td class="rgt">Adicionales</td><td class="rgt">${money(adT)}</td></tr>${adicionalesDias(o) ? `<tr><td class="rgt">Días de atraso por adicionales</td><td class="rgt">${adicionalesDias(o)} días</td></tr>` : ""}<tr class="big"><td class="rgt">TOTAL CON ADICIONALES</td><td class="rgt">${money(pc + adT)}</td></tr></table>` : "";
     const fp = o.firmasPresup || {};
     const firmaBox = (f, rol) => `<div style="width:240px;text-align:center">${f?.dataUrl ? `<img src="${f.dataUrl}" style="height:44px;display:block;margin:0 auto"/>` : `<div style="height:44px"></div>`}<div style="border-top:1px solid #0F1B2D;padding-top:5px;font-size:11px;color:#5B6B7F">${rol}${f?.nombre ? `<br><b style="color:#0F1B2D">${f.nombre}</b>` : "<br>&nbsp;"}${f?.codigo ? `<br><span style="font-size:8.5px;color:#94A3B8">Cód. ${f.codigo} · ${f.ts || ""}</span>` : ""}</div></div>`;
