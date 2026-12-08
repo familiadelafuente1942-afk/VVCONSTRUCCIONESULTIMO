@@ -1928,11 +1928,9 @@ function AdicionalesObra({ o, onChange }) {
       let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
       for (const x of mios) {
         const i = lista2.findIndex(a => a.nexoId === x.id);
-        if (x.estado === "rechazado") { if (i >= 0) { lista2.splice(i, 1); cambio = true; } continue; }
-        const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim() + (x.estado === "pendiente" ? " (pendiente)" : "");
+        const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
         if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nexoEd: x.editado }); cambio = true; nuevos++; }
         else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nexoEd: x.editado }; cambio = true; }
-        else if (/\(pendiente\)$/.test(lista2[i].texto || "") !== (x.estado === "pendiente")) { lista2[i] = { ...lista2[i], texto }; cambio = true; }
       }
       if (cambio) oc(lista2);
       if (manual) setSync(nuevos ? `Se trajeron ${nuevos} adicionales nuevos.` : cambio ? "Actualizado." : mios.length ? "Ya estaba todo al día." : "No hay adicionales cargados para esta obra en la app general.");
