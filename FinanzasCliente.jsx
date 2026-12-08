@@ -1477,9 +1477,10 @@ export default function App() {
             ? <CertTab modo="cliente" obras={obras} data={data} save={save} certsDe={certsDe} indices={indices} />
             : <CertGeneral obras={obras} data={data} save={save} certsDe={certsDe} indices={indices} modo="cliente" />}
         </div>}
+        {tab === "adics" && <AdicionalesTab data={data} save={save} obras={obras} />}
         {tab === "cobrosgen" && <><SaldosParcialesTab data={data} save={save} obras={obras} /></>}
       </div>
-      <NavInferior actual={tab} onIr={setTab} items={[["ia", "IA"], ["precios", "Valores"], ["presupuesto", "Presup."], ["cliente", "Certificado"], ["cobrosgen", "Cobros"]]} />
+      <NavInferior actual={tab} onIr={setTab} items={[["ia", "IA"], ["precios", "Valores"], ["presupuesto", "Presup."], ["cliente", "Certificado"], ["adics", "Adicionales"], ["cobrosgen", "Cobros"]]} />
       {verConfig && <ConfigModal data={data} save={save} onClose={() => setVerConfig(false)} />}
     </>}
   </div>);
@@ -1901,6 +1902,55 @@ const cantNum = (v) => { const n = parseFloat(String(v == null ? "" : v).replace
 const adicionalesTotal = (o) => (o?.adicionales || []).reduce((a, x) => a + num(x.monto), 0);
 const diasDe = (x) => (x?.modo === "mo" ? num(x.dias) : num(x?.atraso));
 const adicionalesDias = (o) => (o?.adicionales || []).reduce((a, x) => a + diasDe(x), 0);
+function mezclarNexo(oo, items) {
+  const k = normObra(oo.nombre);
+  const mios = items.filter(x => { const n = normObra(x.obra); return n && (n === k || n.includes(k) || k.includes(n)); });
+  let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
+  for (const x of mios) {
+    const i = lista2.findIndex(a => a.nexoId === x.id);
+    const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
+    if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nexoEd: x.editado }); cambio = true; nuevos++; }
+    else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nexoEd: x.editado }; cambio = true; }
+  }
+  return { lista: lista2, cambio, nuevos, hallados: mios.length };
+}
+
+// pestaña "Adicionales": por obra y total general
+function AdicionalesTab({ data, save, obras }) {
+  const [msg, setMsg] = useState("");
+  const traer = async () => {
+    try {
+      const j = await (await fetch("/api/adicionales-nexo", { cache: "no-store" })).json(); if (!j.ok) throw new Error();
+      let n = 0, hay = 0;
+      const nuevas = (data.obras || []).map(o => { const r = mezclarNexo(o, j.items); n += r.nuevos; hay += r.hallados; return r.cambio ? { ...o, adicionales: r.lista } : o; });
+      if (nuevas.some((o, i) => o !== data.obras[i])) save(logH({ ...data, obras: nuevas }, "Adicionales traídos de la app general"));
+      setMsg(n ? `Se trajeron ${n} adicionales nuevos.` : hay ? "Ya estaba todo al día." : "No hay adicionales cargados en la app general.");
+    } catch { setMsg("No pude conectar con la app general."); }
+  };
+  const filas = obras.map(o => ({ o, total: adicionalesTotal(o), dias: adicionalesDias(o), n: (o.adicionales || []).length }));
+  const totalGral = filas.reduce((t, f) => t + f.total, 0), diasGral = filas.reduce((t, f) => t + f.dias, 0);
+  return (<div style={{ padding: "14px 16px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <button onClick={traer} style={{ background: "none", border: `1px solid ${T.border}`, color: T.accent, borderRadius: 8, padding: "7px 11px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>↻ Traer de la app general</button>
+      {msg && <span style={{ fontSize: 11.5, color: T.muted }}>{msg}</span>}
+    </div>
+    {filas.map(({ o, total, dias, n }) => <div key={o.id} style={{ background: T.card, border: `1px solid ${T.border}`, borderRadius: 14, padding: "12px 14px", marginBottom: 10 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: T.text, marginBottom: 4 }}>{o.nombre}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+        <span style={{ fontSize: 12, color: T.muted }}>{n} adicionales{dias ? ` · ${dias} días de atraso` : ""}</span>
+        <b style={{ fontSize: 16, color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(total)}</b>
+      </div>
+      {(o.adicionales || []).map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 11.5, color: T.sub, padding: "5px 0", borderTop: `1px solid ${T.border}`, marginTop: 5 }}>
+        <span style={{ flex: 1, minWidth: 0 }}>{a.texto || "Adicional"}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</span>
+      </div>)}
+    </div>)}
+    <div style={{ marginTop: 6, padding: "14px", borderRadius: 14, background: T.card, border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>Adicionales totales{diasGral ? ` · ${diasGral} días` : ""}</span>
+      <b style={{ fontSize: 18, color: T.accent, fontVariantNumeric: "tabular-nums" }}>{money(totalGral)}</b>
+    </div>
+  </div>);
+}
+
 function AdicionalesObra({ o, onChange }) {
   const lista = o.adicionales || [];
   const [abierto, setAbierto] = useState(false);
@@ -1923,17 +1973,10 @@ function AdicionalesObra({ o, onChange }) {
     try {
       const r = await fetch("/api/adicionales-nexo", { cache: "no-store" }); const j = await r.json();
       if (!j.ok) throw new Error(j.error || "error");
-      const { o: oo, onChange: oc } = ref.current, k = normObra(oo.nombre);
-      const mios = j.items.filter(x => { const n = normObra(x.obra); return n && (n === k || n.includes(k) || k.includes(n)); });
-      let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
-      for (const x of mios) {
-        const i = lista2.findIndex(a => a.nexoId === x.id);
-        const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
-        if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nexoEd: x.editado }); cambio = true; nuevos++; }
-        else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nexoEd: x.editado }; cambio = true; }
-      }
+      const { o: oo, onChange: oc } = ref.current;
+      const { lista: lista2, cambio, nuevos, hallados } = mezclarNexo(oo, j.items);
       if (cambio) oc(lista2);
-      if (manual) setSync(nuevos ? `Se trajeron ${nuevos} adicionales nuevos.` : cambio ? "Actualizado." : mios.length ? "Ya estaba todo al día." : "No hay adicionales cargados para esta obra en la app general.");
+      if (manual) setSync(nuevos ? `Se trajeron ${nuevos} adicionales nuevos.` : cambio ? "Actualizado." : hallados ? "Ya estaba todo al día." : "No hay adicionales cargados para esta obra en la app general.");
     } catch (e) { if (manual) setSync("No pude conectar con la app general."); }
   };
   useEffect(() => { traer(false); const t = setInterval(() => traer(false), 60000); return () => clearInterval(t); }, [o.id]);
