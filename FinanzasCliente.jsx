@@ -1480,7 +1480,7 @@ export default function App() {
         {tab === "adics" && <AdicionalesTab data={data} save={save} obras={obras} />}
         {tab === "cobrosgen" && <><SaldosParcialesTab data={data} save={save} obras={obras} /></>}
       </div>
-      <NavInferior actual={tab} onIr={setTab} items={[["ia", "IA"], ["precios", "Valores"], ["presupuesto", "Presup."], ["cliente", "Certificado"], ["adics", "Adicionales"], ["cobrosgen", "Cobros"]]} />
+      <NavInferior actual={tab} onIr={setTab} items={[["ia", "IA"], ["precios", "Valores"], ["presupuesto", "Presup."], ["cliente", "Certificado"], ["adics", "Adicionales"], ["cobrosgen", "Saldos"]]} />
       {verConfig && <ConfigModal data={data} save={save} onClose={() => setVerConfig(false)} />}
     </>}
   </div>);
