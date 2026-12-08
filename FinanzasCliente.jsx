@@ -1504,7 +1504,12 @@ function SaldosParcialesTab({ data, save, obras }) {
         if (hubo) { nuevas.forEach(o => { mapa[o.id] = o; }); save(logH({ ...data, obras: nuevas }, "Adicionales traídos de la app general")); }
       }
     } catch { }
-    setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => { const t = adicionalesTotal(mapa[o.id] || o); return { ...filaVacia(), obra: o.nombre || "", saldoAd: t ? fmtMiles(t) : "" }; }) });
+    // saldo de obra = presupuesto − cobrado · ajustes = redeterminación por inflación acumulada · adicionales = total de la solapa
+    setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => {
+      const t = adicionalesTotal(mapa[o.id] || o); let sal = 0, aj = 0;
+      try { const c = ajusteInflacionSaldo(o, data.movimientos, data.cacMensual, data.obras); sal = Math.max(0, Math.round(presupCliente(o) - num(c.cobrado))); aj = Math.max(0, Math.round(num(c.ajuste))); } catch { }
+      return { ...filaVacia(), obra: o.nombre || "", saldo: sal ? fmtMiles(sal) : "", ajuste: aj ? fmtMiles(aj) : "", incl: !aj, saldoAd: t ? fmtMiles(t) : "" };
+    }) });
   };
   const setF = (i, k, v) => setNuevo(n => ({ ...n, filas: n.filas.map((f, j) => j === i ? { ...f, [k]: v } : f) }));
   const tot = (fs, k) => fs.reduce((a, f) => a + numMoney(f[k]), 0);
@@ -1556,13 +1561,12 @@ function SaldosParcialesTab({ data, save, obras }) {
       <div key={c.id} style={{ marginTop: 10, borderRadius: 14, border: `1px solid ${T.border}`, overflow: "hidden" }}>
         <button onClick={() => setAbierto(ab ? null : c.id)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "12px 12px", background: "transparent", border: "none", cursor: "pointer", color: T.text, textAlign: "left" }}>
           <span><b style={{ fontSize: 15 }}>{c.titulo}</b><span style={{ display: "block", fontSize: 12.5, color: T.muted }}>{fmtISO(c.fecha)} · {c.filas.length} obras{ta ? " · ajustes " + money(ta) : ""}</span></span>
-          <span style={{ textAlign: "right", whiteSpace: "nowrap", color: T.accent }}><span style={{ display: "block", fontWeight: 700, fontSize: 15.5 }}>{money(ts)} {ab ? "▴" : "▾"}</span>{tad ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: T.sub }}>+ adicionales {money(tad)}</span> : null}</span>
+          <span style={{ textAlign: "right", whiteSpace: "nowrap", color: T.accent }}><span style={{ display: "block", fontWeight: 700, fontSize: 15.5 }}>{money(ts + tad + ta)} {ab ? "▴" : "▾"}</span><span style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: T.sub }}>obra {money(ts)}{tad ? " · adic. " + money(tad) : ""}{ta ? " · ajustes " + money(ta) : ""}</span></span>
         </button>
         {ab && <div style={{ padding: "0 12px 12px" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={th}>Obra</th><th style={{ ...th, textAlign: "right" }}>Saldo de obra</th><th style={{ ...th, textAlign: "right" }}>Saldo adic.</th><th style={{ ...th, textAlign: "right" }}>Ajustes</th><th style={{ ...th, textAlign: "right" }}>%</th></tr></thead>
-            <tbody>{c.filas.map((f, i) => <tr key={i}><td style={td}>{f.obra}</td><td style={tdn}>{money(f.saldo)}</td><td style={{ ...tdn, fontWeight: f.saldoAd ? 600 : 400, color: f.saldoAd ? T.text : T.muted }}>{f.saldoAd ? money(f.saldoAd) : "—"}</td><td style={{ ...tdn, fontWeight: f.ajuste ? 600 : 400, color: f.ajuste ? T.text : T.muted, fontSize: f.ajuste ? 14 : 12 }}>{f.ajuste ? money(f.ajuste) : "Incluido"}</td><td style={tdn}>{ts ? Math.round(f.saldo * 100 / ts) : 0}%</td></tr>)}
-              <tr><td style={{ ...td, fontWeight: 700 }}>Total</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(tad)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ta)}</td><td style={tdn}>100%</td></tr>
-              <tr><td style={{ ...td, fontWeight: 700 }} colSpan={2}>Obra + adicionales</td><td style={{ ...tdn, fontWeight: 800 }} colSpan={3}>{money(ts + tad)}</td></tr></tbody></table>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={th}>Obra</th><th style={{ ...th, textAlign: "right" }}>Saldo de obra</th><th style={{ ...th, textAlign: "right" }}>Saldo adic.</th><th style={{ ...th, textAlign: "right" }}>Ajustes</th><th style={{ ...th, textAlign: "right" }}>Total</th></tr></thead>
+            <tbody>{c.filas.map((f, i) => <tr key={i}><td style={td}>{f.obra}</td><td style={tdn}>{money(f.saldo)}</td><td style={{ ...tdn, fontWeight: f.saldoAd ? 600 : 400, color: f.saldoAd ? T.text : T.muted }}>{f.saldoAd ? money(f.saldoAd) : "—"}</td><td style={{ ...tdn, fontWeight: f.ajuste ? 600 : 400, color: f.ajuste ? T.text : T.muted, fontSize: f.ajuste ? 14 : 12 }}>{f.ajuste ? money(f.ajuste) : "Incluido"}</td><td style={{ ...tdn, fontWeight: 800 }}>{money((f.saldo || 0) + (f.saldoAd || 0) + (f.ajuste || 0))}</td></tr>)}
+              <tr><td style={{ ...td, fontWeight: 700 }}>Total</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(tad)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ta)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts + tad + ta)}</td></tr></tbody></table>
           {c.nota && <div style={{ marginTop: 8, fontSize: 12.5, color: T.sub }}>{c.nota}</div>}
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button onClick={() => borrar(c)} style={{ border: "none", background: "transparent", color: "#c0392b", fontSize: 12.5, cursor: "pointer" }}>Borrar este saldo parcial</button></div>
         </div>}
