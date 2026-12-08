@@ -1913,8 +1913,23 @@ function mezclarNexo(oo, items) {
   const k = normObra(oo.nombre);
   const mios = items.filter(x => { const n = normObra(x.obra); return n && (n === k || n.includes(k) || k.includes(n)); });
   let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
+  const ocultos = new Set(oo.nexoOcultos || []);
+  // limpieza de duplicados: mismo adicional de la app general repetido, o copia editada a mano + copia traída de nuevo
+  const vistos = new Set(), n0 = lista2.length;
+  lista2 = lista2.filter(a => { if (!a.nexoId) return true; if (vistos.has(a.nexoId)) return false; vistos.add(a.nexoId); return true; });
+  for (const a of lista2.slice()) {
+    if (!a.nexoId) continue;
+    const j = lista2.findIndex(b => b !== a && !b.nexoId && b.texto && b.texto === a.texto);
+    if (j >= 0) { lista2[j] = { ...lista2[j], nexoId: a.nexoId, nexoEd: a.nexoEd, nro: a.nro != null ? a.nro : lista2[j].nro }; lista2 = lista2.filter(b => b !== a); }
+  }
+  if (lista2.length !== n0) cambio = true;
   for (const x of mios) {
-    const i = lista2.findIndex(a => a.nexoId === x.id);
+    if (ocultos.has(x.id)) continue;
+    const i0 = lista2.findIndex(a => a.nexoId === x.id);
+    const t0 = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
+    const adop = i0 < 0 ? lista2.findIndex(a => !a.nexoId && a.texto === t0) : -1;
+    if (adop >= 0) { lista2[adop] = { ...lista2[adop], nexoId: x.id, nexoEd: x.editado, nro: x.nro }; cambio = true; continue; }
+    const i = i0;
     const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
     if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nro: x.nro, nexoEd: x.editado }); cambio = true; nuevos++; }
     else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nro: x.nro, nexoEd: x.editado }; cambio = true; }
@@ -2018,7 +2033,7 @@ function AdicionalesObra({ o, onChange }) {
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{adTexto(a)}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}{diasDe(a) > 0 ? ` · atraso ${diasDe(a)} ${diasDe(a) === 1 ? "día" : "días"}` : ""}</span></span>
         <b style={{ color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</b>
         <button onClick={() => editar(a)} title="Editar" style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", fontSize: 14 }}>✎</button>
-        <button onClick={() => { if (confirm("¿Quitar este adicional?")) onChange(lista.filter(x => x.id !== a.id)); }} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", fontSize: 14 }}>✕</button>
+        <button onClick={() => { if (confirm("¿Quitar este adicional?")) onChange(lista.filter(x => x.id !== a.id), a.nexoId ? [...(o.nexoOcultos || []), a.nexoId] : undefined); }} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", fontSize: 14 }}>✕</button>
       </div>)}
       {lista.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700, padding: "8px 0", borderBottom: `1px solid ${T.border}` }}><span style={{ color: T.sub }}>Total adicionales</span><span style={{ color: T.text }}>{money(total)} · {adicionalesDias(o)} {adicionalesDias(o) === 1 ? "día" : "días"} de atraso</span></div>}
       <div style={{ background: T.bg, borderRadius: 9, padding: 10, marginTop: 8 }}>
@@ -2141,7 +2156,7 @@ function PresupuestoTab({ obras, data, save, certsDe, indices }) {
     const sInc = rubros.reduce((a, r) => a + r.pct, 0);
     if (Math.abs(sInc - 100) > 0.5) { if (!confirm(`Las incidencias suman ${sInc}% (no 100%). ¿Guardar igual?`)) return; }
     const extra = (form.costoExtra || []).filter(l => l.nombre?.trim() && String(l.valor).trim() !== "").map(l => ({ id: l.id || uid(), nombre: l.nombre.trim(), tipo: l.tipo === "pct" ? "pct" : "monto", valor: l.tipo === "pct" ? num(l.valor) : numMoney(l.valor) }));
-    const ob = { id: form.id || uid() + Date.now(), nombre: form.nombre.trim(), tipoRubros: form.tipoRubros || plantillaDe(form.rubros), inicio: form.inicio || hoyISO(), mesBase: form.mesBase || mesDe(form.inicio || hoyISO()), anticipoTipo: form.anticipoTipo || "pct", anticipoPct: num(form.anticipoPct), anticipoMontoFijo: numMoney(form.anticipoMontoFijo), imprevistosPct: num(form.imprevistosPct), plazoMeses: num(form.plazoMeses), m2: numMoney(form.m2), precioCliente: numMoney(form.precioCliente), costoM2: numMoney(form.costoM2), adicionales: (obras.find(x => x.id === form.id) || {}).adicionales || [], rubros, costoExtra: extra, histPagado: numMoney(form.histPagado), histCobrado: form.histCobrado != null && form.histCobrado !== "" ? numMoney(form.histCobrado) : null, esHistorico: !!form._histAbierto };
+    const ob = { id: form.id || uid() + Date.now(), nombre: form.nombre.trim(), tipoRubros: form.tipoRubros || plantillaDe(form.rubros), inicio: form.inicio || hoyISO(), mesBase: form.mesBase || mesDe(form.inicio || hoyISO()), anticipoTipo: form.anticipoTipo || "pct", anticipoPct: num(form.anticipoPct), anticipoMontoFijo: numMoney(form.anticipoMontoFijo), imprevistosPct: num(form.imprevistosPct), plazoMeses: num(form.plazoMeses), m2: numMoney(form.m2), precioCliente: numMoney(form.precioCliente), costoM2: numMoney(form.costoM2), adicionales: (obras.find(x => x.id === form.id) || {}).adicionales || [], nexoOcultos: (obras.find(x => x.id === form.id) || {}).nexoOcultos || [], rubros, costoExtra: extra, histPagado: numMoney(form.histPagado), histCobrado: form.histCobrado != null && form.histCobrado !== "" ? numMoney(form.histCobrado) : null, esHistorico: !!form._histAbierto };
     save(logH({ ...data, obras: form.id ? obras.map(o => o.id === ob.id ? ob : o) : [...obras, ob] }, `${form.id ? "Editó" : "Creó"} obra ${ob.nombre}`)); setForm(null);
   }
   function borrar(id) { if (!confirm("¿Eliminar esta obra y sus certificados?")) return; save({ ...data, obras: obras.filter(o => o.id !== id), certs: (data.certs || []).filter(c => c.obraId !== id) }); }
@@ -2313,7 +2328,7 @@ function PresupuestoTab({ obras, data, save, certsDe, indices }) {
         </div>
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}><Box t="Presupuesto sin adicionales" v={money(presupCliente(o))} c={T.accent} /></div>
-      <AdicionalesObra o={o} onChange={(lista) => save(logH({ ...data, obras: obras.map(x => x.id === o.id ? { ...x, adicionales: lista } : x) }, `Adicionales de ${o.nombre}`))} />
+      <AdicionalesObra o={o} onChange={(lista, ocultos) => save(logH({ ...data, obras: obras.map(x => x.id === o.id ? { ...x, adicionales: lista, ...(ocultos ? { nexoOcultos: ocultos } : {}) } : x) }, `Adicionales de ${o.nombre}`))} />
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}><Box t="Presupuesto con adicionales" v={money(presupCliente(o) + adicionalesTotal(o))} c={adicionalesTotal(o) > 0 ? BRASS : T.accent} />{adicionalesDias(o) > 0 && <Box t="Días de atraso por adicionales" v={`${adicionalesDias(o)} ${adicionalesDias(o) === 1 ? "día" : "días"}`} c={BRASS} />}</div>
       <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
         <button onClick={() => imprimirPresupuesto(o)} style={{ flex: 2, background: T.navy, color: "#fff", border: "none", borderRadius: 9, padding: "10px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>📄 Presupuesto PDF</button>
