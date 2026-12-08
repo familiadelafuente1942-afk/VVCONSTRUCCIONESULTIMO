@@ -1902,6 +1902,7 @@ const adicionalesTotal = (o) => (o?.adicionales || []).reduce((a, x) => a + num(
 function AdicionalesObra({ o, onChange }) {
   const lista = o.adicionales || [];
   const [abierto, setAbierto] = useState(false);
+  const [editId, setEditId] = useState(null);
   const [f, setF] = useState({ texto: "", cant: "", precio: "", fecha: hoyISO(), modo: "cant", pct: "", base: "total", baseOtro: "", dias: "", pers: "", jornal: "", mat: "", util: "" });
   const cant = cantNum(f.cant) || (numMoney(f.precio) > 0 ? 1 : 0);
   const pcO = presupCliente(o), rubs = o.rubros || [];
@@ -1913,6 +1914,16 @@ function AdicionalesObra({ o, onChange }) {
   const utilMonto = Math.round(costoBase * utilPct / 100);
   const monto = costoBase + utilMonto;
   const total = adicionalesTotal(o);
+  const dec = (v) => v ? String(num(v)).replace(".", ",") : "";
+  const editar = (a) => {
+    const m = a.modo || "cant";
+    setEditId(a.id); setAbierto(true);
+    setF({ texto: a.texto || "", fecha: a.fecha || hoyISO(), modo: m,
+      cant: m === "cant" ? dec(a.cant) : "", precio: m === "cant" ? fmtMiles(num(a.precio)) : "",
+      pct: m === "pct" ? dec(a.pct) : "", base: "otro", baseOtro: m === "pct" ? fmtMiles(num(a.base)) : "",
+      dias: m === "mo" ? dec(a.dias) : "", pers: m === "mo" ? dec(a.pers) : "", jornal: m === "mo" ? fmtMiles(num(a.jornal)) : "", mat: m === "mo" && num(a.mat) ? fmtMiles(num(a.mat)) : "",
+      util: dec(a.util) });
+  };
   const add = () => {
     if (monto <= 0) { alert(f.modo === "pct" ? "Cargá el porcentaje y el monto base del adicional." : f.modo === "mo" ? "Cargá los días, la cantidad de gente y el jornal." : "Cargá la cantidad y el precio del adicional."); return; }
     const it = f.modo === "mo"
@@ -1920,7 +1931,8 @@ function AdicionalesObra({ o, onChange }) {
       : f.modo === "pct"
       ? { id: uid(), texto: f.texto.trim() || `${cantNum(f.pct)}% más en ${baseNom}`, modo: "pct", pct: cantNum(f.pct), base: baseMonto, baseNombre: baseNom, cant: 1, precio: monto, monto, fecha: f.fecha || hoyISO() }
       : { id: uid(), texto: f.texto.trim() || "Adicional", cant, precio: numMoney(f.precio), costo: costoBase, util: utilPct, monto, fecha: f.fecha || hoyISO() };
-    onChange([...lista, it]);
+    onChange(editId ? lista.map(x => x.id === editId ? { ...it, id: editId } : x) : [...lista, it]);
+    setEditId(null);
     setF({ texto: "", cant: "", precio: "", fecha: hoyISO(), modo: f.modo, pct: "", base: f.base, baseOtro: "", dias: "", pers: "", jornal: f.jornal, mat: "", util: f.util });
   };
   return (<div style={{ marginTop: 10 }}>
@@ -1929,10 +1941,11 @@ function AdicionalesObra({ o, onChange }) {
       {lista.map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: T.sub, padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{a.texto || "Adicional"}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}</span></span>
         <b style={{ color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</b>
+        <button onClick={() => editar(a)} title="Editar" style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", fontSize: 14 }}>✎</button>
         <button onClick={() => { if (confirm("¿Quitar este adicional?")) onChange(lista.filter(x => x.id !== a.id)); }} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", fontSize: 14 }}>✕</button>
       </div>)}
       <div style={{ background: T.bg, borderRadius: 9, padding: 10, marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, color: T.sub, textTransform: "uppercase", marginBottom: 6 }}>Calcular un adicional</div>
+        <div style={{ fontSize: 10.5, fontWeight: 700, color: T.sub, textTransform: "uppercase", marginBottom: 6 }}>{editId ? "Editando adicional" : "Calcular un adicional"}</div>
         <input value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder="Descripción (ej: losa extra, quincho)" style={{ ...inpSm, width: "100%", boxSizing: "border-box" }} />
         <div style={{ display: "flex", gap: 5, marginTop: 6 }}>{[["cant", "Cantidad × precio"], ["mo", "Días × gente"], ["pct", "% sobre tarea"]].map(([k, l]) => <button key={k} onClick={() => setF({ ...f, modo: k })} style={{ flex: 1, background: f.modo === k ? T.navy : T.card, color: f.modo === k ? "#fff" : T.sub, border: `1px solid ${T.border}`, borderRadius: 7, padding: "7px 3px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{l}</button>)}</div>
         {f.modo === "mo" ? <div style={{ marginTop: 6 }}>
@@ -1970,7 +1983,8 @@ function AdicionalesObra({ o, onChange }) {
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
           <span style={{ fontSize: 12, color: T.sub }}>Total del adicional: <Money v={monto} c={T.accent} /></span>
-          <button onClick={add} style={{ background: T.accent, color: "#fff", border: "none", borderRadius: 8, padding: "9px 16px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>＋ Sumar</button>
+          <button onClick={add} style={{ background: T.accent, color: "#fff", border: "none", borderRadius: 8, padding: "9px 16px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{editId ? "Guardar cambios" : "＋ Sumar"}</button>
+          {editId && <button onClick={() => { setEditId(null); setF({ ...f, texto: "", cant: "", precio: "", pct: "", baseOtro: "", dias: "", pers: "", mat: "" }); }} style={{ background: T.al, color: T.sub, border: "none", borderRadius: 8, padding: "9px 12px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Cancelar</button>}
         </div>
       </div>
     </div>}
