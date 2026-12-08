@@ -463,10 +463,11 @@ function redetReplay(cert, obra, certsDeObra, cac) {
     const provisorio = meses.some(m => m.provisorio);
     const saldoBase = saldo;                    // lo que quedaba pendiente antes de este certificado
     const base = saldoBase - bruto;              // pendiente después de restar lo que se certifica ahora
-    const ajuste = base * (factor - 1);
+    const manual = cc.ajusteManual != null && cc.ajusteManual !== "";   // ajuste CAC fijado a mano (0 = sin ajuste)
+    const ajuste = manual ? num(cc.ajusteManual) : base * (factor - 1);
     saldo = base + ajuste;                       // saldo que le queda al PRÓXIMO certificado
     mesRef = mesCC;
-    if (cc.id === cert.id) { out = { ajuste, provisorio, rate: factor - 1, factor, saldoBase }; break; }
+    if (cc.id === cert.id) { out = { ajuste, provisorio: manual ? false : provisorio, rate: factor - 1, factor, saldoBase, manual }; break; }
   }
   return out;
 }
@@ -2686,13 +2687,13 @@ function CertTab({ modo, obras, data, save, certsDe, indices }) {
     const cert = { id: uid() + Date.now(), obraId, fecha, fechaPago, cantidades: { ...acumulado }, ts: Date.now() };
     save(logH({ ...data, certs: [...(data.certs || []), cert] }, `Certificado ${esCosto ? "costo" : "cliente"} · ${obra.nombre}`)); setNuevo({}); alert("Certificado guardado.");
   }
-  function abrirEditar(c) { const cant = {}; (obra?.rubros || []).forEach(r => { const v = num(c.cantidades?.[r.id]); cant[r.id] = v ? String(v).replace(".", ",") : ""; }); setEditC({ id: c.id, fecha: c.fecha || hoyISO(), fechaPago: c.fechaPago || "", cant }); }
+  function abrirEditar(c) { const cant = {}; (obra?.rubros || []).forEach(r => { const v = num(c.cantidades?.[r.id]); cant[r.id] = v ? String(v).replace(".", ",") : ""; }); setEditC({ id: c.id, fecha: c.fecha || hoyISO(), fechaPago: c.fechaPago || "", cant, ajuste: c.ajusteManual != null && c.ajusteManual !== "" ? (num(c.ajusteManual) ? "$ " + fmtMiles(num(c.ajusteManual)) : "0") : "" }); }
   function guardarEdicion() {
     const idx = cs.findIndex(x => x.id === editC.id); const ant = idx > 0 ? cs[idx - 1] : null, sig = idx >= 0 ? cs[idx + 1] : null;
     const cantidades = {}; let aviso = false;
     (obra?.rubros || []).forEach(r => { let v = Math.max(0, Math.min(100, num(editC.cant[r.id]))); cantidades[r.id] = v; if (ant && v < num(ant.cantidades?.[r.id])) aviso = true; if (sig && v > num(sig.cantidades?.[r.id])) aviso = true; });
     if (aviso && !confirm("Algún rubro queda por debajo del certificado anterior o por encima del siguiente. ¿Guardar igual?")) return;
-    save(logH({ ...data, certs: (data.certs || []).map(c => c.id === editC.id ? { ...c, fecha: editC.fecha, fechaPago: editC.fechaPago, cantidades } : c) }, `Certificado editado · ${obra?.nombre || ""}`)); setEditC(null);
+    save(logH({ ...data, certs: (data.certs || []).map(c => c.id === editC.id ? { ...c, fecha: editC.fecha, fechaPago: editC.fechaPago, cantidades, ajusteManual: String(editC.ajuste || "").trim() === "" ? null : numMoney(editC.ajuste) } : c) }, `Certificado editado · ${obra?.nombre || ""}`)); setEditC(null);
   }
   function borrarCert(id) { if (confirm("¿Eliminar este certificado?")) save({ ...data, certs: (data.certs || []).filter(c => c.id !== id) }); }
   function imprimirCertificado(c) {
@@ -2801,7 +2802,7 @@ function CertTab({ modo, obras, data, save, certsDe, indices }) {
               <button onClick={() => borrarCert(c.id)} style={{ background: "none", border: "1px solid #FECACA", color: "#EF4444", borderRadius: 7, padding: "6px 9px", fontSize: 11, cursor: "pointer" }}>✕</button>
             </div>
           </div>
-          {editC && editC.id === c.id && (() => { const tmp = { ...c, fecha: editC.fecha, cantidades: Object.fromEntries((obra?.rubros || []).map(r => [r.id, Math.max(0, Math.min(100, num(editC.cant[r.id])))])) }; let rr = null; try { rr = calcCert(tmp, obra, cs.map(x => x.id === c.id ? tmp : x), indices); } catch { } return (
+          {editC && editC.id === c.id && (() => { const tmp = { ...c, fecha: editC.fecha, ajusteManual: String(editC.ajuste || "").trim() === "" ? null : numMoney(editC.ajuste), cantidades: Object.fromEntries((obra?.rubros || []).map(r => [r.id, Math.max(0, Math.min(100, num(editC.cant[r.id])))])) }; let rr = null; try { rr = calcCert(tmp, obra, cs.map(x => x.id === c.id ? tmp : x), indices); } catch { } return (
             <div style={{ marginTop: 10, padding: "10px 11px", borderRadius: 12, border: `1px solid ${T.border}`, background: T.al }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: T.sub, textTransform: "uppercase", marginBottom: 6 }}>Editar certificado · avance acumulado por rubro</div>
               <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
@@ -2812,6 +2813,14 @@ function CertTab({ modo, obras, data, save, certsDe, indices }) {
                 <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: T.text }}>{r.nombre}</span>
                 <input inputMode="decimal" value={editC.cant[r.id] || ""} onChange={e => setEditC({ ...editC, cant: { ...editC.cant, [r.id]: e.target.value.replace(/[^0-9,.]/g, "") } })} placeholder="0" style={{ ...inpSm, width: 70, textAlign: "right", boxSizing: "border-box" }} /><span style={{ fontSize: 11, color: T.muted }}>%</span>
               </div>)}
+              {!esCosto && <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${T.border}` }}>
+                <div style={{ fontSize: 10.5, color: T.muted, marginBottom: 4 }}>Ajuste CAC de este certificado (vacío = automático)</div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input inputMode="numeric" value={editC.ajuste} onChange={e => setEditC({ ...editC, ajuste: e.target.value.trim() === "" ? "" : e.target.value.trim() === "0" ? "0" : "$ " + fmtMiles(e.target.value) })} placeholder={rr ? "Automático: " + money(calcCert({ ...c, ajusteManual: null }, obra, cs, indices).ajuste) : "Automático"} style={{ ...inpSm, flex: 1, boxSizing: "border-box" }} />
+                  <button onClick={() => setEditC({ ...editC, ajuste: "0" })} style={{ background: "none", border: "1px solid #FECACA", color: "#EF4444", borderRadius: 8, padding: "6px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>Sacar ajuste CAC</button>
+                  {editC.ajuste !== "" && <button onClick={() => setEditC({ ...editC, ajuste: "" })} style={{ background: "none", border: `1px solid ${T.border}`, color: T.muted, borderRadius: 8, padding: "6px 10px", fontSize: 11.5, cursor: "pointer" }}>Automático</button>}
+                </div>
+              </div>}
               {rr && !esCosto && <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 12, color: T.sub }}><span>Neto a cobrar con estos valores</span><b style={{ color: T.accent }}>{money(rr.neto)}</b></div>}
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                 <button onClick={guardarEdicion} className="vv-gema" style={{ flex: 1, borderRadius: 999, padding: "10px", fontWeight: 700, cursor: "pointer" }}>Guardar cambios</button>
