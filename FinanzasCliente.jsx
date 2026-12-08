@@ -1916,6 +1916,29 @@ function AdicionalesObra({ o, onChange }) {
   const utilMonto = Math.round(costoBase * utilPct / 100);
   const monto = costoBase + utilMonto;
   const total = adicionalesTotal(o);
+  // ---- adicionales cargados en la app general (NEXO 2): se traen solos y también con el botón ----
+  const ref = useRef({ o, onChange }); ref.current = { o, onChange };
+  const [sync, setSync] = useState("");
+  const traer = async (manual) => {
+    try {
+      const r = await fetch("/api/adicionales-nexo", { cache: "no-store" }); const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "error");
+      const { o: oo, onChange: oc } = ref.current, k = normObra(oo.nombre);
+      const mios = j.items.filter(x => { const n = normObra(x.obra); return n && (n === k || n.includes(k) || k.includes(n)); });
+      let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
+      for (const x of mios) {
+        const i = lista2.findIndex(a => a.nexoId === x.id);
+        if (x.estado === "rechazado") { if (i >= 0) { lista2.splice(i, 1); cambio = true; } continue; }
+        const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim() + (x.estado === "pendiente" ? " (pendiente)" : "");
+        if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nexoEd: x.editado }); cambio = true; nuevos++; }
+        else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nexoEd: x.editado }; cambio = true; }
+        else if (/\(pendiente\)$/.test(lista2[i].texto || "") !== (x.estado === "pendiente")) { lista2[i] = { ...lista2[i], texto }; cambio = true; }
+      }
+      if (cambio) oc(lista2);
+      if (manual) setSync(nuevos ? `Se trajeron ${nuevos} adicionales nuevos.` : cambio ? "Actualizado." : mios.length ? "Ya estaba todo al día." : "No hay adicionales cargados para esta obra en la app general.");
+    } catch (e) { if (manual) setSync("No pude conectar con la app general."); }
+  };
+  useEffect(() => { traer(false); const t = setInterval(() => traer(false), 60000); return () => clearInterval(t); }, [o.id]);
   const dec = (v) => v ? String(num(v)).replace(".", ",") : "";
   const editar = (a) => {
     const m = a.modo || "cant";
@@ -1940,6 +1963,7 @@ function AdicionalesObra({ o, onChange }) {
   return (<div style={{ marginTop: 10 }}>
     <button onClick={() => setAbierto(a => !a)} style={{ width: "100%", background: "none", border: `1px dashed ${T.border}`, color: T.accent, borderRadius: 9, padding: "10px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{abierto ? "Ocultar adicionales ▲" : `＋ Adicionales${lista.length ? ` (${lista.length} · ${money(total)}${adicionalesDias(o) ? ` · ${adicionalesDias(o)} días de atraso` : ""})` : ""} ▼`}</button>
     {abierto && <div style={{ marginTop: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><button onClick={() => traer(true)} style={{ background: "none", border: `1px solid ${T.border}`, color: T.accent, borderRadius: 8, padding: "6px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>↻ Traer de la app general</button>{sync && <span style={{ fontSize: 11, color: T.muted }}>{sync}</span>}</div>
       {lista.map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: T.sub, padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
         <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{a.texto || "Adicional"}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}{diasDe(a) > 0 ? ` · atraso ${diasDe(a)} ${diasDe(a) === 1 ? "día" : "días"}` : ""}</span></span>
         <b style={{ color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</b>
