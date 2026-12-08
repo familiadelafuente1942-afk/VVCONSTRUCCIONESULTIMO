@@ -1488,7 +1488,14 @@ export default function App() {
 
 
 // ═══════════ SALDOS PARCIALES: cortes de saldo por obra guardados con su fecha (quedan en data.saldosParciales; la IA también los ve)
+function htmlSaldosParcial(c) {
+  const fs = c.filas || [], ts = fs.reduce((a, f) => a + (f.saldo || 0), 0), tad = fs.reduce((a, f) => a + (f.saldoAd || 0), 0), ta = fs.reduce((a, f) => a + (f.ajuste || 0), 0);
+  const esc = (x) => String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const filas = fs.map(f => `<tr><td>${esc(f.obra)}</td><td class="r">${money(f.saldo || 0)}</td><td class="r">${f.saldoAd ? money(f.saldoAd) : "—"}</td><td class="r">${f.ajuste ? money(f.ajuste) : "Incluido"}</td><td class="r b">${money((f.saldo || 0) + (f.saldoAd || 0) + (f.ajuste || 0))}</td></tr>`).join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(c.titulo)}</title><style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,Arial,sans-serif;color:#1a1a1a;padding:28px 26px;font-size:13px}.top{border-bottom:3px solid #7A5A24;padding-bottom:10px;margin-bottom:18px}h1{font-size:21px;color:#7A5A24}.sub{color:#666;margin-top:3px;font-size:12px}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#777;padding:8px 6px;border-bottom:2px solid #ddd}td{padding:10px 6px;border-bottom:1px solid #eee;font-size:13px}.r{text-align:right;font-variant-numeric:tabular-nums}th.r{text-align:right}.b{font-weight:700}tfoot td{border-top:2px solid #7A5A24;border-bottom:none;font-weight:800;font-size:14px}.nota{margin-top:14px;color:#555;font-size:12px}</style></head><body><div class="top"><h1>${esc(c.titulo || "Saldos de obra")}</h1><div class="sub">V+V Construcciones · ${fmtISO(c.fecha)}</div></div><table><thead><tr><th>Obra</th><th class="r">Saldo de obra</th><th class="r">Saldo adicionales</th><th class="r">Ajustes</th><th class="r">Total a cobrar</th></tr></thead><tbody>${filas}</tbody><tfoot><tr><td>Total</td><td class="r">${money(ts)}</td><td class="r">${money(tad)}</td><td class="r">${money(ta)}</td><td class="r">${money(ts + tad + ta)}</td></tr></tfoot></table>${c.nota ? `<div class="nota">${esc(c.nota)}</div>` : ""}</body></html>`;
+}
 function SaldosParcialesTab({ data, save, obras, certs, certsDe, indices }) {
+  const [pdfHtml, setPdfHtml] = useState(null);
   const cortes = [...(data.saldosParciales || [])].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0));
   const [abierto, setAbierto] = useState(null);
   const [nuevo, setNuevo] = useState(null);
@@ -1572,9 +1579,11 @@ function SaldosParcialesTab({ data, save, obras, certs, certsDe, indices }) {
             <tbody>{c.filas.map((f, i) => <tr key={i}><td style={td}>{f.obra}</td><td style={tdn}>{money(f.saldo)}</td><td style={{ ...tdn, fontWeight: f.saldoAd ? 600 : 400, color: f.saldoAd ? T.text : T.muted }}>{f.saldoAd ? money(f.saldoAd) : "—"}</td><td style={{ ...tdn, fontWeight: f.ajuste ? 600 : 400, color: f.ajuste ? T.text : T.muted, fontSize: f.ajuste ? 14 : 12 }}>{f.ajuste ? money(f.ajuste) : "Incluido"}</td><td style={{ ...tdn, fontWeight: 800 }}>{money((f.saldo || 0) + (f.saldoAd || 0) + (f.ajuste || 0))}</td></tr>)}
               <tr><td style={{ ...td, fontWeight: 700 }}>Total</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(tad)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ta)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts + tad + ta)}</td></tr></tbody></table>
           {c.nota && <div style={{ marginTop: 8, fontSize: 12.5, color: T.sub }}>{c.nota}</div>}
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}><button onClick={() => setPdfHtml({ html: htmlSaldosParcial(c), nombre: `Saldos-${c.fecha}.pdf`, titulo: c.titulo })} style={{ flex: 1, border: "none", background: "#25D366", color: "#fff", borderRadius: 10, padding: "11px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>PDF · Guardar / WhatsApp</button></div>
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button onClick={() => borrar(c)} style={{ border: "none", background: "transparent", color: "#c0392b", fontSize: 12.5, cursor: "pointer" }}>Borrar este saldo parcial</button></div>
         </div>}
       </div>); })}
+    {pdfHtml && <PdfOverlay html={pdfHtml.html} nombre={pdfHtml.nombre} titulo={pdfHtml.titulo} onClose={() => setPdfHtml(null)} />}
   </div>);
 }
 
