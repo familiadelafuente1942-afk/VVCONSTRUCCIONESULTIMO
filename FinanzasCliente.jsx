@@ -1478,7 +1478,7 @@ export default function App() {
             : <CertGeneral obras={obras} data={data} save={save} certsDe={certsDe} indices={indices} modo="cliente" />}
         </div>}
         {tab === "adics" && <AdicionalesTab data={data} save={save} obras={obras} />}
-        {tab === "cobrosgen" && <><SaldosParcialesTab data={data} save={save} obras={obras} /></>}
+        {tab === "cobrosgen" && <><SaldosParcialesTab data={data} save={save} obras={obras} certs={certs} certsDe={certsDe} indices={indices} /></>}
       </div>
       <NavInferior actual={tab} onIr={setTab} items={[["ia", "IA"], ["precios", "Valores"], ["presupuesto", "Presup."], ["cliente", "Certificado"], ["adics", "Adicionales"], ["cobrosgen", "Saldos"]]} />
       {verConfig && <ConfigModal data={data} save={save} onClose={() => setVerConfig(false)} />}
@@ -1488,7 +1488,7 @@ export default function App() {
 
 
 // ═══════════ SALDOS PARCIALES: cortes de saldo por obra guardados con su fecha (quedan en data.saldosParciales; la IA también los ve)
-function SaldosParcialesTab({ data, save, obras }) {
+function SaldosParcialesTab({ data, save, obras, certs, certsDe, indices }) {
   const cortes = [...(data.saldosParciales || [])].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0));
   const [abierto, setAbierto] = useState(null);
   const [nuevo, setNuevo] = useState(null);
@@ -1504,14 +1504,15 @@ function SaldosParcialesTab({ data, save, obras }) {
         if (hubo) { nuevas.forEach(o => { mapa[o.id] = o; }); save(logH({ ...data, obras: nuevas }, "Adicionales traídos de la app general")); }
       }
     } catch { }
-    // saldo de obra y ajustes: se parte del último corte guardado de esa obra (con saldo cargado); se corrigen a mano.
-    // Los adicionales sí vienen solos de la solapa Adicionales.
-    const prev = [...(data.saldosParciales || [])].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)) || (y.creado || 0) - (x.creado || 0));
+    // saldo de obra = "Resto a cobrar" del certificado al cliente (presupuesto − lo cobrado/certificado neto). Los ajustes se cargan a mano.
     setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => {
-      const t = adicionalesTotal(mapa[o.id] || o); let fila = null;
-      for (const c of prev) { fila = (c.filas || []).find(f => String(f.obra).trim() === String(o.nombre).trim() && (f.saldo || 0) > 0); if (fila) break; }
-      const sal = fila ? fila.saldo : 0, aj = fila ? (fila.ajuste || 0) : 0;
-      return { ...filaVacia(), obra: o.nombre || "", saldo: sal ? fmtMiles(sal) : "", ajuste: aj ? fmtMiles(aj) : "", incl: !aj, saldoAd: t ? fmtMiles(t) : "" };
+      const t = adicionalesTotal(mapa[o.id] || o); let sal = 0;
+      try {
+        if (o.esHistorico) sal = Math.max(0, presupCliente(o) - num(ajusteInflacionSaldo(o, data.movimientos, data.cacMensual, data.obras).cobrado));
+        else sal = Math.max(0, presupCliente(o) - (certs || []).filter(c => c.obraId === o.id).reduce((a, c) => a + num(calcCert(c, o, certsDe(c.obraId), indices).neto), 0));
+      } catch { }
+      sal = Math.round(sal);
+      return { ...filaVacia(), obra: o.nombre || "", saldo: sal ? fmtMiles(sal) : "", ajuste: "", incl: false, saldoAd: t ? fmtMiles(t) : "" };
     }) });
   };
   const setF = (i, k, v) => setNuevo(n => ({ ...n, filas: n.filas.map((f, j) => j === i ? { ...f, [k]: v } : f) }));
