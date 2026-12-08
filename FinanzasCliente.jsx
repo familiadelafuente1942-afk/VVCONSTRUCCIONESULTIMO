@@ -1902,7 +1902,7 @@ const cantNum = (v) => { const n = parseFloat(String(v == null ? "" : v).replace
 const adicionalesTotal = (o) => (o?.adicionales || []).reduce((a, x) => a + num(x.monto), 0);
 const diasDe = (x) => (x?.modo === "mo" ? num(x.dias) : num(x?.atraso));
 const adicionalesDias = (o) => (o?.adicionales || []).reduce((a, x) => a + diasDe(x), 0);
-const adTexto = (a) => (a.nexoId || !a.nro ? "" : `N° ${a.nro} · `) + (a.texto || "Adicional");
+const adTexto = (a) => (a.nro ? `Adicional N° ${a.nro} — ` : "Adicional — ") + String(a.texto || "").replace(/^Adicional( —)?\s*$/, "").trim();
 // numera los adicionales cargados a mano (sin número), del más viejo al más nuevo, siguiendo el último número de la obra
 function numerar(lista) {
   let mx = lista.reduce((m, a) => Math.max(m, parseInt(a.nro) || 0), 0), cambio = false;
@@ -1914,6 +1914,8 @@ function mezclarNexo(oo, items) {
   const mios = items.filter(x => { const n = normObra(x.obra); return n && (n === k || n.includes(k) || k.includes(n)); });
   let lista2 = (oo.adicionales || []).slice(), cambio = false, nuevos = 0;
   const ocultos = new Set(oo.nexoOcultos || []);
+  // formato único: el número va aparte (campo nro) y el título no lleva "Adicional N° …" adentro
+  lista2 = lista2.map(a => { const m = /^Adicional N° (\S+?) [·—] ([\s\S]*)$/.exec(a.texto || ""); if (!m) return a; cambio = true; return { ...a, nro: a.nro || m[1], texto: m[2] }; });
   // limpieza de duplicados: mismo adicional de la app general repetido, o copia editada a mano + copia traída de nuevo
   const vistos = new Set(), n0 = lista2.length;
   lista2 = lista2.filter(a => { if (!a.nexoId) return true; if (vistos.has(a.nexoId)) return false; vistos.add(a.nexoId); return true; });
@@ -1926,11 +1928,11 @@ function mezclarNexo(oo, items) {
   for (const x of mios) {
     if (ocultos.has(x.id)) continue;
     const i0 = lista2.findIndex(a => a.nexoId === x.id);
-    const t0 = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
+    const t0 = (x.ubicacion || "") + (x.ubicacion && x.texto ? " — " : "") + (x.texto || "");
     const adop = i0 < 0 ? lista2.findIndex(a => !a.nexoId && a.texto === t0) : -1;
     if (adop >= 0) { lista2[adop] = { ...lista2[adop], nexoId: x.id, nexoEd: x.editado, nro: x.nro }; cambio = true; continue; }
     const i = i0;
-    const texto = ("Adicional " + (x.nro ? "N° " + x.nro : "") + (x.ubicacion ? " · " + x.ubicacion : "") + (x.texto ? " — " + x.texto : "")).trim();
+    const texto = t0;
     if (i < 0) { lista2.unshift({ id: uid(), texto, cant: 1, precio: x.monto, costo: x.monto, util: 0, atraso: x.dias, monto: x.monto, fecha: /^\d{4}-\d{2}-\d{2}/.test(x.fecha) ? x.fecha.slice(0, 10) : hoyISO(), nexoId: x.id, nro: x.nro, nexoEd: x.editado }); cambio = true; nuevos++; }
     else if ((lista2[i].nexoEd || 0) < x.editado) { const a = lista2[i], util = num(a.util), costo = x.monto, m = costo + Math.round(costo * util / 100); lista2[i] = { ...a, texto, cant: 1, precio: m, costo, monto: m, atraso: x.dias, nro: x.nro, nexoEd: x.editado }; cambio = true; }
   }
@@ -1978,7 +1980,7 @@ function AdicionalesObra({ o, onChange }) {
   const lista = o.adicionales || [];
   const [abierto, setAbierto] = useState(false);
   const [editId, setEditId] = useState(null);
-  const [f, setF] = useState({ texto: "", cant: "", precio: "", fecha: hoyISO(), modo: "cant", pct: "", base: "total", baseOtro: "", dias: "", pers: "", jornal: "", mat: "", util: "", atraso: "" });
+  const [f, setF] = useState({ nro: "", texto: "", cant: "", precio: "", fecha: hoyISO(), modo: "cant", pct: "", base: "total", baseOtro: "", dias: "", pers: "", jornal: "", mat: "", util: "", atraso: "" });
   const cant = cantNum(f.cant) || (numMoney(f.precio) > 0 ? 1 : 0);
   const pcO = presupCliente(o), rubs = o.rubros || [];
   const rubSel = rubs.find(r => r.id === f.base);
@@ -2007,7 +2009,7 @@ function AdicionalesObra({ o, onChange }) {
   const editar = (a) => {
     const m = a.modo || "cant";
     setEditId(a.id); setAbierto(true);
-    setF({ texto: a.texto || "", fecha: a.fecha || hoyISO(), modo: m,
+    setF({ nro: a.nro != null ? String(a.nro) : "", texto: a.texto || "", fecha: a.fecha || hoyISO(), modo: m,
       cant: m === "cant" ? dec(a.cant) : "", precio: m === "cant" ? fmtMiles(num(a.precio)) : "",
       pct: m === "pct" ? dec(a.pct) : "", base: "otro", baseOtro: m === "pct" ? fmtMiles(num(a.base)) : "",
       dias: m === "mo" ? dec(a.dias) : "", pers: m === "mo" ? dec(a.pers) : "", jornal: m === "mo" ? fmtMiles(num(a.jornal)) : "", mat: m === "mo" && num(a.mat) ? fmtMiles(num(a.mat)) : "",
@@ -2021,9 +2023,10 @@ function AdicionalesObra({ o, onChange }) {
       ? { id: uid(), texto: f.texto.trim() || `${cantNum(f.pct)}% más en ${baseNom}`, modo: "pct", pct: cantNum(f.pct), base: baseMonto, baseNombre: baseNom, atraso: cantNum(f.atraso), cant: 1, precio: monto, monto, fecha: f.fecha || hoyISO() }
       : { id: uid(), texto: f.texto.trim() || "Adicional", cant, precio: numMoney(f.precio), costo: costoBase, util: utilPct, atraso: cantNum(f.atraso), monto, fecha: f.fecha || hoyISO() };
     const nuevoNro = Math.max(0, ...lista.map(a => parseInt(a.nro) || 0)) + 1;
-    onChange(editId ? lista.map(x => x.id === editId ? { ...it, id: editId, ...(x.nro ? { nro: x.nro } : {}), ...(x.nexoId ? { nexoId: x.nexoId, nexoEd: x.nexoEd } : {}) } : x) : [...lista, { ...it, nro: nuevoNro }]);
+    const nroFin = f.nro.trim() || (editId ? (lista.find(x => x.id === editId) || {}).nro : nuevoNro);
+    onChange(editId ? lista.map(x => x.id === editId ? { ...it, id: editId, nro: nroFin, ...(x.nexoId ? { nexoId: x.nexoId, nexoEd: x.nexoEd } : {}) } : x) : [...lista, { ...it, nro: nroFin }]);
     setEditId(null);
-    setF({ texto: "", cant: "", precio: "", fecha: hoyISO(), modo: f.modo, pct: "", base: f.base, baseOtro: "", dias: "", pers: "", jornal: f.jornal, mat: "", util: f.util, atraso: "" });
+    setF({ nro: "", texto: "", cant: "", precio: "", fecha: hoyISO(), modo: f.modo, pct: "", base: f.base, baseOtro: "", dias: "", pers: "", jornal: f.jornal, mat: "", util: f.util, atraso: "" });
   };
   return (<div style={{ marginTop: 10 }}>
     <button onClick={() => setAbierto(a => !a)} style={{ width: "100%", background: "none", border: `1px dashed ${T.border}`, color: T.accent, borderRadius: 9, padding: "10px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{abierto ? "Ocultar adicionales ▲" : `＋ Adicionales${lista.length ? ` (${lista.length} · ${money(total)}${adicionalesDias(o) ? ` · ${adicionalesDias(o)} días de atraso` : ""})` : ""} ▼`}</button>
@@ -2038,7 +2041,10 @@ function AdicionalesObra({ o, onChange }) {
       {lista.length > 0 && <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700, padding: "8px 0", borderBottom: `1px solid ${T.border}` }}><span style={{ color: T.sub }}>Total adicionales</span><span style={{ color: T.text }}>{money(total)} · {adicionalesDias(o)} {adicionalesDias(o) === 1 ? "día" : "días"} de atraso</span></div>}
       <div style={{ background: T.bg, borderRadius: 9, padding: 10, marginTop: 8 }}>
         <div style={{ fontSize: 10.5, fontWeight: 700, color: T.sub, textTransform: "uppercase", marginBottom: 6 }}>{editId ? "Editando adicional" : "Calcular un adicional"}</div>
-        <input value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder="Descripción (ej: losa extra, quincho)" style={{ ...inpSm, width: "100%", boxSizing: "border-box" }} />
+        <div style={{ display: "flex", gap: 6 }}>
+          <input value={f.nro} onChange={e => setF({ ...f, nro: e.target.value })} placeholder="N°" style={{ ...inpSm, width: 64, boxSizing: "border-box", textAlign: "center" }} />
+          <input value={f.texto} onChange={e => setF({ ...f, texto: e.target.value })} placeholder="Descripción (ej: losa extra, quincho)" style={{ ...inpSm, flex: 1, minWidth: 0, boxSizing: "border-box" }} />
+        </div>
         <div style={{ display: "flex", gap: 5, marginTop: 6 }}>{[["cant", "Cantidad × precio"], ["mo", "Días × gente"], ["pct", "% sobre tarea"]].map(([k, l]) => <button key={k} onClick={() => setF({ ...f, modo: k })} style={{ flex: 1, background: f.modo === k ? T.navy : T.card, color: f.modo === k ? "#fff" : T.sub, border: `1px solid ${T.border}`, borderRadius: 7, padding: "7px 3px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{l}</button>)}</div>
         {f.modo === "mo" ? <div style={{ marginTop: 6 }}>
           <div style={{ display: "flex", gap: 6 }}>
