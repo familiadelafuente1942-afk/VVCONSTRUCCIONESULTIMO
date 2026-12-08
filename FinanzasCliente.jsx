@@ -1899,7 +1899,8 @@ function graficoCertificadoHTML(det) {
 /* ═══ Adicionales de obra: se calculan (cantidad × precio) y suman al presupuesto → "Presupuesto con adicionales" */
 const cantNum = (v) => { const n = parseFloat(String(v == null ? "" : v).replace(/\./g, "").replace(",", ".")); return isFinite(n) ? n : 0; };
 const adicionalesTotal = (o) => (o?.adicionales || []).reduce((a, x) => a + num(x.monto), 0);
-const adicionalesDias = (o) => (o?.adicionales || []).reduce((a, x) => a + num(x.atraso), 0);
+const diasDe = (x) => (x?.modo === "mo" ? num(x.dias) : num(x?.atraso));
+const adicionalesDias = (o) => (o?.adicionales || []).reduce((a, x) => a + diasDe(x), 0);
 function AdicionalesObra({ o, onChange }) {
   const lista = o.adicionales || [];
   const [abierto, setAbierto] = useState(false);
@@ -1928,7 +1929,7 @@ function AdicionalesObra({ o, onChange }) {
   const add = () => {
     if (monto <= 0) { alert(f.modo === "pct" ? "Cargá el porcentaje y el monto base del adicional." : f.modo === "mo" ? "Cargá los días, la cantidad de gente y el jornal." : "Cargá la cantidad y el precio del adicional."); return; }
     const it = f.modo === "mo"
-      ? { id: uid(), texto: f.texto.trim() || "Adicional (mano de obra)", modo: "mo", dias: cantNum(f.dias), pers: cantNum(f.pers), jornal: numMoney(f.jornal), mat: numMoney(f.mat), costo: costoBase, util: utilPct, atraso: cantNum(f.atraso), cant: 1, precio: monto, monto, fecha: f.fecha || hoyISO() }
+      ? { id: uid(), texto: f.texto.trim() || "Adicional (mano de obra)", modo: "mo", dias: cantNum(f.dias), pers: cantNum(f.pers), jornal: numMoney(f.jornal), mat: numMoney(f.mat), costo: costoBase, util: utilPct, atraso: cantNum(f.dias), cant: 1, precio: monto, monto, fecha: f.fecha || hoyISO() }
       : f.modo === "pct"
       ? { id: uid(), texto: f.texto.trim() || `${cantNum(f.pct)}% más en ${baseNom}`, modo: "pct", pct: cantNum(f.pct), base: baseMonto, baseNombre: baseNom, atraso: cantNum(f.atraso), cant: 1, precio: monto, monto, fecha: f.fecha || hoyISO() }
       : { id: uid(), texto: f.texto.trim() || "Adicional", cant, precio: numMoney(f.precio), costo: costoBase, util: utilPct, atraso: cantNum(f.atraso), monto, fecha: f.fecha || hoyISO() };
@@ -1940,7 +1941,7 @@ function AdicionalesObra({ o, onChange }) {
     <button onClick={() => setAbierto(a => !a)} style={{ width: "100%", background: "none", border: `1px dashed ${T.border}`, color: T.accent, borderRadius: 9, padding: "10px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>{abierto ? "Ocultar adicionales ▲" : `＋ Adicionales${lista.length ? ` (${lista.length} · ${money(total)}${adicionalesDias(o) ? ` · ${adicionalesDias(o)} días de atraso` : ""})` : ""} ▼`}</button>
     {abierto && <div style={{ marginTop: 8 }}>
       {lista.map(a => <div key={a.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 12, color: T.sub, padding: "6px 0", borderBottom: `1px solid ${T.border}` }}>
-        <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{a.texto || "Adicional"}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}{num(a.atraso) > 0 ? ` · atraso ${num(a.atraso)} ${num(a.atraso) === 1 ? "día" : "días"}` : ""}</span></span>
+        <span style={{ flex: 1, minWidth: 0 }}><b style={{ color: T.text }}>{a.texto || "Adicional"}</b><br /><span style={{ fontSize: 11, color: T.muted }}>{fmtISO(a.fecha)} · {a.modo === "mo" ? `${Math.round(num(a.dias) * 100) / 100} días × ${Math.round(num(a.pers) * 100) / 100} personas × ${money(num(a.jornal))} de jornal${num(a.mat) ? ` + materiales ${money(num(a.mat))}` : ""}` : a.modo === "pct" ? `${Math.round(num(a.pct) * 100) / 100}% de ${a.baseNombre || "la base"} (${money(num(a.base))})` : `${Math.round(num(a.cant) * 100) / 100} × ${money(num(a.precio))}`}{num(a.util) > 0 ? ` · costo ${money(num(a.costo))} + utilidad ${num(a.util)}%` : ""}{diasDe(a) > 0 ? ` · atraso ${diasDe(a)} ${diasDe(a) === 1 ? "día" : "días"}` : ""}</span></span>
         <b style={{ color: T.text, fontVariantNumeric: "tabular-nums" }}>{money(num(a.monto))}</b>
         <button onClick={() => editar(a)} title="Editar" style={{ background: "none", border: "none", color: T.accent, cursor: "pointer", fontSize: 14 }}>✎</button>
         <button onClick={() => { if (confirm("¿Quitar este adicional?")) onChange(lista.filter(x => x.id !== a.id)); }} style={{ background: "none", border: "none", color: T.muted, cursor: "pointer", fontSize: 14 }}>✕</button>
@@ -1959,7 +1960,7 @@ function AdicionalesObra({ o, onChange }) {
             <input value={f.jornal} onChange={e => setF({ ...f, jornal: fmtMiles(e.target.value) })} inputMode="numeric" placeholder="Jornal por persona $" style={{ ...inpSm, flex: 1, textAlign: "right" }} />
             <input value={f.mat} onChange={e => setF({ ...f, mat: fmtMiles(e.target.value) })} inputMode="numeric" placeholder="Materiales $ (opcional)" style={{ ...inpSm, flex: 1, textAlign: "right" }} />
           </div>
-          <div style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>{cantNum(f.dias) || 0} días × {cantNum(f.pers) || 0} personas = {Math.round((cantNum(f.dias) * cantNum(f.pers)) * 100) / 100} jornales{numMoney(f.jornal) ? ` × ${money(numMoney(f.jornal))}` : ""}</div>
+          <div style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>{cantNum(f.dias) || 0} días × {cantNum(f.pers) || 0} personas = {Math.round((cantNum(f.dias) * cantNum(f.pers)) * 100) / 100} jornales{numMoney(f.jornal) ? ` × ${money(numMoney(f.jornal))}` : ""} · esos {cantNum(f.dias) || 0} días cuentan como días de atraso</div>
         </div> : f.modo === "cant" ? <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
           <input value={f.cant} onChange={e => setF({ ...f, cant: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="Cantidad (m² / un.)" style={{ ...inpSm, flex: 1, textAlign: "right" }} />
           <input value={f.precio} onChange={e => setF({ ...f, precio: fmtMiles(e.target.value) })} inputMode="numeric" placeholder="Precio unitario $" style={{ ...inpSm, flex: 1, textAlign: "right" }} />
@@ -1981,7 +1982,7 @@ function AdicionalesObra({ o, onChange }) {
         </div>}
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
           <input type="date" value={f.fecha} onChange={e => setF({ ...f, fecha: e.target.value })} style={{ ...inpSm, flex: 1 }} />
-          <input value={f.atraso} onChange={e => setF({ ...f, atraso: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="Días de atraso" style={{ ...inpSm, flex: 1, textAlign: "right" }} />
+          {f.modo !== "mo" && <input value={f.atraso} onChange={e => setF({ ...f, atraso: e.target.value.replace(/[^\d.,]/g, "") })} inputMode="decimal" placeholder="Días de atraso" style={{ ...inpSm, flex: 1, textAlign: "right" }} />}
           {f.modo === "cant" && numMoney(o.precioCliente) > 0 && <button onClick={() => setF({ ...f, precio: fmtMiles(numMoney(o.precioCliente)) })} style={{ background: T.al, color: T.accent, border: "none", borderRadius: 8, padding: "0 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>$/m² del contrato</button>}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
