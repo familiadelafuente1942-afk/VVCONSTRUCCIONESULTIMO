@@ -1504,10 +1504,13 @@ function SaldosParcialesTab({ data, save, obras }) {
         if (hubo) { nuevas.forEach(o => { mapa[o.id] = o; }); save(logH({ ...data, obras: nuevas }, "Adicionales traídos de la app general")); }
       }
     } catch { }
-    // saldo de obra = presupuesto − cobrado · ajustes = redeterminación por inflación acumulada · adicionales = total de la solapa
+    // saldo de obra y ajustes: se parte del último corte guardado de esa obra (con saldo cargado); se corrigen a mano.
+    // Los adicionales sí vienen solos de la solapa Adicionales.
+    const prev = [...(data.saldosParciales || [])].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)) || (y.creado || 0) - (x.creado || 0));
     setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => {
-      const t = adicionalesTotal(mapa[o.id] || o); let sal = 0, aj = 0;
-      try { const c = ajusteInflacionSaldo(o, data.movimientos, data.cacMensual, data.obras); sal = Math.max(0, Math.round(presupCliente(o) - num(c.cobrado))); aj = Math.max(0, Math.round(num(c.ajuste))); } catch { }
+      const t = adicionalesTotal(mapa[o.id] || o); let fila = null;
+      for (const c of prev) { fila = (c.filas || []).find(f => String(f.obra).trim() === String(o.nombre).trim() && (f.saldo || 0) > 0); if (fila) break; }
+      const sal = fila ? fila.saldo : 0, aj = fila ? (fila.ajuste || 0) : 0;
       return { ...filaVacia(), obra: o.nombre || "", saldo: sal ? fmtMiles(sal) : "", ajuste: aj ? fmtMiles(aj) : "", incl: !aj, saldoAd: t ? fmtMiles(t) : "" };
     }) });
   };
