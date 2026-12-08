@@ -513,7 +513,7 @@ function resumenFinanciero(data) {
   L.push(`\nDETALLE POR OBRA:`);
   Object.values(porO).forEach(p => { const o = p.o, pc = presupCliente(o), pco = presupCosto(o), ult = certsDe(o.id).slice(-1)[0]; const avance = (pc > 0 && ult) ? clienteAcumDe(ult.cantidades, o) / pc * 100 : 0; const anticipo = anticipoDe(o), dispAnt = anticipo - p.amort, res = (p.fact - p.cd) - p.imp - p.impr - p.fijo; L.push(`· ${o.nombre}: presupuesto cliente ${money(pc)}, presupuesto costo ${money(pco)}, avance ${avance.toFixed(0)}%. Facturado ${money(p.fact)}, costo de obra ${money(p.cd)}, utilidad ${money(p.fact - p.cd)}, resultado ${money(res)}. Anticipo ${money(anticipo)} (disponible ${money(dispAnt)}). Certificados emitidos: ${p.nCert}. Plazo ${num(o.plazoMeses) || "?"} meses (${quincenasObra(o)} certificados quincenales previstos).`); });
   if (!obras.length) L.push("(Todavía no hay obras cargadas.)");
-  try { (data.saldosParciales || []).slice(-6).forEach(c => { L.push(`\nSALDO PARCIAL "${c.titulo}" del ${fmtISO(c.fecha)}:`); c.filas.forEach(f => L.push(`- ${f.obra}: saldo ${money(f.saldo)}${f.ajuste ? ", ajustes a la fecha " + money(f.ajuste) : " (ajuste incluido)"}`)); L.push(`  Total ${money(c.filas.reduce((a, f) => a + (f.saldo || 0), 0))}`); }); } catch { }
+  try { (data.saldosParciales || []).slice(-6).forEach(c => { L.push(`\nSALDO PARCIAL "${c.titulo}" del ${fmtISO(c.fecha)}:`); c.filas.forEach(f => L.push(`- ${f.obra}: saldo de obra ${money(f.saldo)}${f.saldoAd ? ", saldo de adicionales " + money(f.saldoAd) : ""}${f.ajuste ? ", ajustes a la fecha " + money(f.ajuste) : " (ajuste incluido)"}`)); L.push(`  Total saldo de obra ${money(c.filas.reduce((a, f) => a + (f.saldo || 0), 0))} · saldo de adicionales ${money(c.filas.reduce((a, f) => a + (f.saldoAd || 0), 0))}`); }); } catch { }
   return L.join("\n");
 }
 function limpiarTel(t) { return String(t || "").replace(/[^\d]/g, ""); }
@@ -1492,12 +1492,12 @@ function SaldosParcialesTab({ data, save, obras }) {
   const cortes = [...(data.saldosParciales || [])].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.creado || 0) - (a.creado || 0));
   const [abierto, setAbierto] = useState(null);
   const [nuevo, setNuevo] = useState(null);
-  const filaVacia = () => ({ id: uid(), obra: "", saldo: "", ajuste: "", incl: true });
-  const empezar = () => setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => ({ ...filaVacia(), obra: o.nombre || "" })) });
+  const filaVacia = () => ({ id: uid(), obra: "", saldo: "", saldoAd: "", ajuste: "", incl: true });
+  const empezar = () => setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => ({ ...filaVacia(), obra: o.nombre || "", saldoAd: adicionalesTotal(o) ? fmtMiles(adicionalesTotal(o)) : "" })) });
   const setF = (i, k, v) => setNuevo(n => ({ ...n, filas: n.filas.map((f, j) => j === i ? { ...f, [k]: v } : f) }));
   const tot = (fs, k) => fs.reduce((a, f) => a + numMoney(f[k]), 0);
   function guardar() {
-    const filas = nuevo.filas.filter(f => f.obra.trim() && numMoney(f.saldo)).map(f => ({ obra: f.obra.trim(), saldo: numMoney(f.saldo), ajuste: f.incl ? 0 : numMoney(f.ajuste), incl: !!f.incl || !numMoney(f.ajuste) }));
+    const filas = nuevo.filas.filter(f => f.obra.trim() && (numMoney(f.saldo) || numMoney(f.saldoAd))).map(f => ({ obra: f.obra.trim(), saldo: numMoney(f.saldo), saldoAd: numMoney(f.saldoAd), ajuste: f.incl ? 0 : numMoney(f.ajuste), incl: !!f.incl || !numMoney(f.ajuste) }));
     if (!filas.length) { alert("Cargá al menos una obra con su saldo."); return; }
     const c = { id: uid(), fecha: nuevo.fecha || hoyISO(), titulo: (nuevo.titulo || "Saldos de obra").trim(), nota: nuevo.nota || "", filas, creado: Date.now() };
     save({ ...data, saldosParciales: [...(data.saldosParciales || []), c] });
@@ -1523,30 +1523,34 @@ function SaldosParcialesTab({ data, save, obras }) {
           <button onClick={() => setNuevo(n => ({ ...n, filas: n.filas.filter((_, j) => j !== i) }))} aria-label="Quitar obra" style={{ border: `1px solid ${T.border}`, background: "transparent", color: T.sub, borderRadius: 10, padding: "8px 11px", cursor: "pointer" }}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
-          <input inputMode="numeric" value={f.saldo ? "$ " + fmtMiles(f.saldo) : ""} placeholder="Saldo $" onChange={e => setF(i, "saldo", e.target.value)} style={{ ...inpSm, flex: 1 }} />
+          <input inputMode="numeric" value={f.saldo ? "$ " + fmtMiles(f.saldo) : ""} placeholder="Saldo de obra $" onChange={e => setF(i, "saldo", e.target.value)} style={{ ...inpSm, flex: 1 }} />
+          <input inputMode="numeric" value={f.saldoAd ? "$ " + fmtMiles(f.saldoAd) : ""} placeholder="Saldo adicionales $" onChange={e => setF(i, "saldoAd", e.target.value)} style={{ ...inpSm, flex: 1 }} />
+        </div>
+        <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}>
           {f.incl ? <span style={{ flex: 1, fontSize: 12.5, color: T.muted }}>Ajuste incluido en el saldo</span> : <input inputMode="numeric" value={f.ajuste ? "$ " + fmtMiles(f.ajuste) : ""} placeholder="Ajustes a la fecha $" onChange={e => setF(i, "ajuste", e.target.value)} style={{ ...inpSm, flex: 1 }} />}
         </div>
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5, color: T.sub, marginTop: 6 }}><input type="checkbox" checked={f.incl} onChange={e => setF(i, "incl", e.target.checked)} /> El ajuste ya está incluido en el saldo</label>
       </div>))}
       <button onClick={() => setNuevo(n => ({ ...n, filas: [...n.filas, filaVacia()] }))} style={{ marginTop: 10, border: `1px dashed ${T.border}`, background: "transparent", color: T.sub, borderRadius: 10, padding: "9px", width: "100%", cursor: "pointer" }}>+ Sumar otra obra</button>
       <label style={{ display: "block", fontSize: 12, color: T.sub, marginTop: 10 }}>Nota (opcional)<input value={nuevo.nota} onChange={e => setNuevo({ ...nuevo, nota: e.target.value })} style={inp} /></label>
-      <div style={{ marginTop: 10, fontSize: 13.5, color: T.text }}>Total saldo: <b>{money(tot(nuevo.filas, "saldo"))}</b> · Ajustes: <b>{money(nuevo.filas.reduce((a, f) => a + (f.incl ? 0 : numMoney(f.ajuste)), 0))}</b></div>
+      <div style={{ marginTop: 10, fontSize: 13.5, color: T.text }}>Saldo de obra: <b>{money(tot(nuevo.filas, "saldo"))}</b> · Saldo adicionales: <b>{money(tot(nuevo.filas, "saldoAd"))}</b> · Ajustes: <b>{money(nuevo.filas.reduce((a, f) => a + (f.incl ? 0 : numMoney(f.ajuste)), 0))}</b></div>
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
         <button onClick={() => setNuevo(null)} style={{ flex: 1, border: `1px solid ${T.border}`, background: "transparent", color: T.sub, borderRadius: 999, padding: 11, fontWeight: 700, cursor: "pointer" }}>Cancelar</button>
         <button onClick={guardar} className="vv-gema" style={{ flex: 2, border: "none", borderRadius: 999, padding: 11, fontWeight: 700, color: "#2A1C05", cursor: "pointer" }}>Guardar saldo parcial</button>
       </div>
     </div>}
     {!cortes.length && !nuevo && <div style={{ marginTop: 10, fontSize: 13, color: T.muted }}>Todavía no hay saldos parciales guardados.</div>}
-    {cortes.map(c => { const ts = c.filas.reduce((a, f) => a + (f.saldo || 0), 0), ta = c.filas.reduce((a, f) => a + (f.ajuste || 0), 0), ab = abierto === c.id; return (
+    {cortes.map(c => { const ts = c.filas.reduce((a, f) => a + (f.saldo || 0), 0), tad = c.filas.reduce((a, f) => a + (f.saldoAd || 0), 0), ta = c.filas.reduce((a, f) => a + (f.ajuste || 0), 0), ab = abierto === c.id; return (
       <div key={c.id} style={{ marginTop: 10, borderRadius: 14, border: `1px solid ${T.border}`, overflow: "hidden" }}>
         <button onClick={() => setAbierto(ab ? null : c.id)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "12px 12px", background: "transparent", border: "none", cursor: "pointer", color: T.text, textAlign: "left" }}>
           <span><b style={{ fontSize: 15 }}>{c.titulo}</b><span style={{ display: "block", fontSize: 12.5, color: T.muted }}>{fmtISO(c.fecha)} · {c.filas.length} obras{ta ? " · ajustes " + money(ta) : ""}</span></span>
-          <span style={{ fontWeight: 700, fontSize: 15.5, color: T.accent, whiteSpace: "nowrap" }}>{money(ts)} {ab ? "▴" : "▾"}</span>
+          <span style={{ textAlign: "right", whiteSpace: "nowrap", color: T.accent }}><span style={{ display: "block", fontWeight: 700, fontSize: 15.5 }}>{money(ts)} {ab ? "▴" : "▾"}</span>{tad ? <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: T.sub }}>+ adicionales {money(tad)}</span> : null}</span>
         </button>
         {ab && <div style={{ padding: "0 12px 12px" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={th}>Obra</th><th style={{ ...th, textAlign: "right" }}>Saldo</th><th style={{ ...th, textAlign: "right" }}>Ajustes</th><th style={{ ...th, textAlign: "right" }}>%</th></tr></thead>
-            <tbody>{c.filas.map((f, i) => <tr key={i}><td style={td}>{f.obra}</td><td style={tdn}>{money(f.saldo)}</td><td style={{ ...tdn, fontWeight: f.ajuste ? 600 : 400, color: f.ajuste ? T.text : T.muted, fontSize: f.ajuste ? 14 : 12 }}>{f.ajuste ? money(f.ajuste) : "Incluido"}</td><td style={tdn}>{ts ? Math.round(f.saldo * 100 / ts) : 0}%</td></tr>)}
-              <tr><td style={{ ...td, fontWeight: 700 }}>Total</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ta)}</td><td style={tdn}>100%</td></tr></tbody></table>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={th}>Obra</th><th style={{ ...th, textAlign: "right" }}>Saldo de obra</th><th style={{ ...th, textAlign: "right" }}>Saldo adic.</th><th style={{ ...th, textAlign: "right" }}>Ajustes</th><th style={{ ...th, textAlign: "right" }}>%</th></tr></thead>
+            <tbody>{c.filas.map((f, i) => <tr key={i}><td style={td}>{f.obra}</td><td style={tdn}>{money(f.saldo)}</td><td style={{ ...tdn, fontWeight: f.saldoAd ? 600 : 400, color: f.saldoAd ? T.text : T.muted }}>{f.saldoAd ? money(f.saldoAd) : "—"}</td><td style={{ ...tdn, fontWeight: f.ajuste ? 600 : 400, color: f.ajuste ? T.text : T.muted, fontSize: f.ajuste ? 14 : 12 }}>{f.ajuste ? money(f.ajuste) : "Incluido"}</td><td style={tdn}>{ts ? Math.round(f.saldo * 100 / ts) : 0}%</td></tr>)}
+              <tr><td style={{ ...td, fontWeight: 700 }}>Total</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ts)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(tad)}</td><td style={{ ...tdn, fontWeight: 800 }}>{money(ta)}</td><td style={tdn}>100%</td></tr>
+              <tr><td style={{ ...td, fontWeight: 700 }} colSpan={2}>Obra + adicionales</td><td style={{ ...tdn, fontWeight: 800 }} colSpan={3}>{money(ts + tad)}</td></tr></tbody></table>
           {c.nota && <div style={{ marginTop: 8, fontSize: 12.5, color: T.sub }}>{c.nota}</div>}
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}><button onClick={() => borrar(c)} style={{ border: "none", background: "transparent", color: "#c0392b", fontSize: 12.5, cursor: "pointer" }}>Borrar este saldo parcial</button></div>
         </div>}
@@ -3549,7 +3553,7 @@ function contextoDatos(data) {
   } catch { }
   const obras = ordenarObras(data.obras), gastos = data.gastos || [], movs = data.movimientos || [], propias = ordenarObras(data.propias), soc = data.sociedad || [], edif = data.edificios || [], cont = data.contactos || [], pres = data.presupuestosSoc || [];
   const nomObra = (id) => (obras.find(o => o.id === id) || {}).nombre || "General/sin asignar";
-  try { (data.saldosParciales || []).slice(-6).forEach(c => { L.push(`== SALDO PARCIAL "${c.titulo}" del ${fmtISO(c.fecha)} ==`); c.filas.forEach(f => L.push(`- ${f.obra}: saldo ${money(f.saldo)}${f.ajuste ? ", ajustes a la fecha " + money(f.ajuste) : " (ajuste incluido en el saldo)"}`)); L.push(`  Total saldo ${money(c.filas.reduce((a, f) => a + (f.saldo || 0), 0))}${c.nota ? " · " + c.nota : ""}`); L.push(""); }); } catch { }
+  try { (data.saldosParciales || []).slice(-6).forEach(c => { L.push(`== SALDO PARCIAL "${c.titulo}" del ${fmtISO(c.fecha)} ==`); c.filas.forEach(f => L.push(`- ${f.obra}: saldo de obra ${money(f.saldo)}${f.saldoAd ? ", saldo de adicionales " + money(f.saldoAd) : ""}${f.ajuste ? ", ajustes a la fecha " + money(f.ajuste) : " (ajuste incluido en el saldo)"}`)); L.push(`  Total saldo de obra ${money(c.filas.reduce((a, f) => a + (f.saldo || 0), 0))} · saldo de adicionales ${money(c.filas.reduce((a, f) => a + (f.saldoAd || 0), 0))}${c.nota ? " · " + c.nota : ""}`); L.push(""); }); } catch { }
   if (obras.length) { L.push("== OBRAS DE CLIENTE =="); obras.forEach(o => L.push(`- ${o.nombre}: ${num(o.m2) || 0} m2, precio cliente ${m(o.precioCliente)}/m2, costo ${m(o.costoM2)}/m2, plazo ${o.plazoMeses || "?"} meses`)); }
   // Avance por rubro: el % ACUMULADO de cada rubro del último certificado de
   // cliente cargado (lo mismo que se ve en la pantalla de "Certificado").
