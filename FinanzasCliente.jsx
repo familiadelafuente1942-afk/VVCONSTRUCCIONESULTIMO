@@ -1493,7 +1493,19 @@ function SaldosParcialesTab({ data, save, obras }) {
   const [abierto, setAbierto] = useState(null);
   const [nuevo, setNuevo] = useState(null);
   const filaVacia = () => ({ id: uid(), obra: "", saldo: "", saldoAd: "", ajuste: "", incl: true });
-  const empezar = () => setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => ({ ...filaVacia(), obra: o.nombre || "", saldoAd: adicionalesTotal(o) ? fmtMiles(adicionalesTotal(o)) : "" })) });
+  const empezar = async () => {
+    // trae los adicionales de la app general y toma el total de la solapa Adicionales de cada obra
+    let mapa = {}; (data.obras || []).forEach(o => { mapa[o.id] = o; });
+    try {
+      const j = await (await fetch("/api/adicionales-nexo", { cache: "no-store" })).json();
+      if (j.ok) {
+        let hubo = false;
+        const nuevas = (data.obras || []).map(o => { const r = mezclarNexo(o, j.items); if (!r.cambio) return o; hubo = true; return { ...o, adicionales: r.lista }; });
+        if (hubo) { nuevas.forEach(o => { mapa[o.id] = o; }); save(logH({ ...data, obras: nuevas }, "Adicionales traídos de la app general")); }
+      }
+    } catch { }
+    setNuevo({ fecha: hoyISO(), titulo: "Saldos de obra", nota: "", filas: (obras.length ? obras : [{ nombre: "" }]).map(o => { const t = adicionalesTotal(mapa[o.id] || o); return { ...filaVacia(), obra: o.nombre || "", saldoAd: t ? fmtMiles(t) : "" }; }) });
+  };
   const setF = (i, k, v) => setNuevo(n => ({ ...n, filas: n.filas.map((f, j) => j === i ? { ...f, [k]: v } : f) }));
   const tot = (fs, k) => fs.reduce((a, f) => a + numMoney(f[k]), 0);
   function guardar() {
