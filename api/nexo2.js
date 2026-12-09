@@ -1251,8 +1251,8 @@ export default async function handler(req, res) {
         if (!it || it.tipo !== "noconv") { res.status(404).json({ error: "No existe esa constancia" }); return; }
         const t = Date.now(); const H2 = (x) => { it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([x]).slice(-100); it.editado = t; };
         if (b.op === "ct_nc_resp") {
-          // Jefatura o Dirección: Conforme · Conforme con otro tiempo · Observado
-          if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Solo la jefatura o la Dirección" }); return; }
+          // NX-01 · 6: Conforme · Conforme con otro tiempo · Observado: SOLO Dirección (la jefatura recibe el aviso y lo ve, sin botones)
+          if (quien !== "dir") { res.status(403).json({ error: "Solo la Dirección da la conformidad" }); return; }
           const acc = ["conf", "otro", "obs"].includes(b.acc) ? b.acc : ""; if (!acc) { res.status(400).json({ error: "Elegí una respuesta" }); return; }
           const nom = str(b.nombre, 80).trim(), cmt = str(b.cmt, 1500).trim();
           if (acc !== "obs" && !nom) { res.status(400).json({ error: "Escribí el nombre de quien da la conformidad" }); return; }

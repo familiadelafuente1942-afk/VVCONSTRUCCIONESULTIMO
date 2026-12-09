@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261209-152233';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261209-152403';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7235,7 +7235,7 @@ CT_TIPO.noconv='Tarea no convencional';
 const esNC=r=>r&&r.tipo==='noconv';
 const ncDe=o=>{const a=CTR[o.id];return a&&a.items?a.items.filter(esNC):[]};
 window.ncDe=ncDe;
-const puedeResp=()=>ROLE()==='direccion'||ROLE()==='jefe'||MODO_PRUEBAS;
+const puedeResp=()=>ROLE()==='direccion'||MODO_PRUEBAS;
 function ncColor(r){const e=NC.estado(r);return e==='Observado'?'#d9605a':e==='Informado'?'#e0894f':'#3fa66b'}
 function ncBloque(o,r,soloLeer){const nc=r.nc||{},c=NC.calc(nc.hab,nc.real),re=nc.res;
   return `<div class="infobox" style="border-color:${ncColor(r)};display:flex;flex-direction:column;gap:4px;margin:6px 0">
@@ -8486,5 +8486,40 @@ window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filte
 /* ---------- NEXO IA ---------- */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object')r.registro_de_obra=items(o).slice(-15).map(x=>({fecha:iso(x.t),tipo:tl(x.tipo),texto:x.txt,provoco:x.quien||'',dias:x.dias||0,resuelto:x.tipo==='traba'?!!x.res:undefined}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-01b',e)}})();
+</script>
+<script id="nx-01c">
+/* NX-01 · punto 6 · tarea no convencional y adicionales del contratista: directo a Dirección, dentro de la pestaña Adicionales de la obra.
+   Conforme / Conforme con otro tiempo / Observado: solo Dirección. Un solo «Ver PDF» y un solo «Mandar por WhatsApp» por constancia. */
+(function(){try{
+const esAdC=r=>r&&r.tipo==='adicional',esNCr=r=>r&&r.tipo==='noconv';
+/* un solo Ver PDF y un solo WhatsApp: sacar el «Ver PDF del reclamo» y, en las no convencionales, el segundo par de botones */
+{const f=ctCard;ctCard=window.ctCard=function(o,r){let h=f.apply(this,arguments);try{
+  h=h.replace(/<p style="margin:6px 0"><a class="btn sm" href="[^"]*" target="_blank" rel="noopener">📄 Ver PDF del reclamo<\/a><\/p>/,'');
+  if(esNCr(r))h=h.replace(/<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px"><button class="btn sm" style="background:#25D366;color:#fff;border:0" type="button" data-act="ctPdfShare"[\s\S]*?<\/a><\/div>/,'');
+  if(esNCr(r)||esAdC(r))h=h.replace(/<button class="btn sm" data-act="ctEscPedir"[^>]*>[^<]*<\/button>/,'');
+  return h}catch(e){return h}}}
+/* Contratistas (hasta que se saque la pestaña): estas dos clases ya no se ven acá, están en Adicionales */
+{const f=tabReclamos;tabReclamos=window.tabReclamos=function(o){const a=CTR[o.id];if(!a||!a.items)return f.apply(this,arguments);const all=a.items;a.items=all.filter(r=>!esAdC(r)&&!esNCr(r));
+  let h;try{h=f.apply(this,arguments)}finally{a.items=all}
+  const n=all.length-all.filter(r=>!esAdC(r)&&!esNCr(r)).length;
+  return (n?`<div class="infobox small">Los adicionales y las tareas no convencionales (${n}) pasaron a la pestaña <b>Adicionales</b> de la obra.</div>`:'')+h}}
+/* pestaña Adicionales: los adicionales de siempre + los del contratista + las tareas no convencionales, con filtro */
+S.adF=S.adF||'todos';
+A.adFiltro=ds=>{S.adF=ds.f;draw()};
+const sinBotonesNc=h=>h.replace(/<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm ghost" type="button" data-act="ncPdf"[\s\S]*?<\/div>/,'');
+function cardLectura(o,r){const nc=esNCr(r);
+  return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b>${nc?'Tarea no convencional':'Adicional del contratista'} · ${esc(r.ctNombre||'')}${r.rubro?' ('+esc(r.rubro)+')':''}</b><span class="tag">${nc?esc(NC.estado(r)):esc(CT_EST[r.estado]||r.estado)}</span></div>
+  <h3 style="margin:6px 0">${r.num?`<span style="color:var(--gold,#b8915a)">N° ${esc(r.num)} · </span>`:''}${esc(r.titulo||'')}</h3>${r.desc?`<p class="small">${esc(r.desc)}</p>`:''}
+  ${nc?sinBotonesNc(ncBloque(o,r,true)):''}<p class="muted small">Cargado ${fAR(r.creado)} ${hAR(r.creado)}${r.monto?' · adicional estimado $ '+Number(r.monto).toLocaleString('es-AR'):''}${r.diasRetraso?' · '+r.diasRetraso+' día(s)':''} · La Dirección lo resuelve.</p>
+  ${(r.fotos||[]).length?`<div class="fbtns">${r.fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px"></a>`).join('')}</div>`:''}</div>`}
+{const f=tabAdic;tabAdic=window.tabAdic=function(o){const h=f.apply(this,arguments);try{
+  const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000){try{ctLoad(o)}catch(e){}}
+  const dir=ROLE()==='direccion',I=(a&&a.items)||[],cA=I.filter(esAdC).sort((p,q)=>(q.creado||0)-(p.creado||0)),cN=I.filter(esNCr).sort((p,q)=>(q.creado||0)-(p.creado||0));
+  if(!cA.length&&!cN.length)return h;
+  const F=S.adF||'todos',nA=cA.length+ADIC.filter(x=>x.obra===o).length,card=r=>dir?ctCard(o,r):cardLectura(o,r);
+  const chips=`<div class="chips" style="margin:6px 0">${[['todos','Todos'],['adic','Adicionales ('+nA+')'],['nc','Tareas no convencionales ('+cN.length+')']].map(([k,l])=>`<button class="chip${F===k?' on':''}" data-act="adFiltro" data-f="${k}">${l}</button>`).join('')}</div>`;
+  const sec=(t,L)=>L.length?`<span class="eyebrow">${t}</span><div class="list">${L.map(card).join('')}</div>`:'';
+  return chips+(F==='nc'?'':h)+(F==='nc'?'':sec('Adicionales cargados por contratistas',cA))+(F==='adic'?'':sec('Tareas no convencionales',cN))}catch(e){return h}}}
+}catch(e){console.error('nx-01c',e)}})();
 </script>
 </body></html>
