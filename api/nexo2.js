@@ -1032,8 +1032,8 @@ export default async function handler(req, res) {
       // ===== SEM-01 · Semana de obra en el panel del contratista: sus compromisos, el cierre de sus tareas y su respuesta (48 h) =====
       if (b.op === "ct_sem_mine" || b.op === "ct_sem_resp") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
-        // SEM-02: la parte de Contratistas se va a redefinir. Queda apagada (no se borra nada); se prende con SEM_CT=1.
-        if (process.env.SEM_CT !== "1") { if (b.op === "ct_sem_mine") res.status(200).json({ ok: true, semanas: [], obrasPlan: [], off: true }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
+        // NX-01 · 8: la respuesta al informe de la Semana de obra reemplaza a «Contestar el informe de la jefatura». Prendida por defecto; SEM_CT=0 la apaga.
+        if (process.env.SEM_CT === "0") { if (b.op === "ct_sem_mine") res.status(200).json({ ok: true, semanas: [], obrasPlan: [], off: true }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
         const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
         const esMia = (c, t) => t.ct === c.id || (t.ctN && nrmN(t.ctN) === nrmN(c.nombre));
         const H48 = 48 * 36e5, CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
@@ -1063,7 +1063,7 @@ export default async function handler(req, res) {
             const pres = {}; [0, 1, 2, 3, 4].forEach((d) => { const o = (w.pres || {})[d] || {}; const n = o[c.id] != null ? o[c.id] : Object.entries(o).find(([id]) => T.some((t) => t.ct === id)); if (n != null) pres[d] = Array.isArray(n) ? n[1] : n; });
             out.push({ obra: c.obra, obraNombre: c.obraNombre, id: w.id, n: w.n, desde: w.desde, est: w.est, fer: w.fer || {}, pub: w.pub ? w.pub.t : 0, cambio: ((w.cambios || []).filter((x) => (x.cts || []).includes(c.id)).slice(-1)[0] || {}).t || 0,
               cierre: cerr && w.cierre ? w.cierre.t : 0, vence: cerr && w.cierre ? w.cierre.t + H48 : 0,
-              tareas: T.map((t) => ({ id: t.id, txt: t.txt, sec: t.sec, obj: t.obj, objPct: t.objPct, extra: !!t.extra, dias: t.dias || {}, ...(cerr ? { res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, rta: t.rta, final: t.final } : {}) })),
+              tareas: (w.tareas || []).map((t) => { const mia = esMia(c, t); return { id: t.id, txt: t.txt, sec: t.sec, obj: t.obj, objPct: t.objPct, extra: !!t.extra, dias: t.dias || {}, mia, ctN: t.ctN || "", ...(cerr ? { res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, ...(mia ? { rta: t.rta, final: t.final } : {}) } : {}) }; }),
               avisos, pres }); // Compras es interna: se la muestra Dirección en la discusión, no viaja al contratista
           }
         }
@@ -1686,7 +1686,7 @@ export default async function handler(req, res) {
     if (b.op === "semd_all" || b.op === "semd_final") {
       const cr = b.cred || {};
       if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Solo Dirección" }); return; }
-      if (process.env.SEM_CT !== "1") { if (b.op === "semd_all") res.status(200).json({ ok: true, obras: {}, off: true, t: Date.now() }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
+      if (process.env.SEM_CT === "0") { if (b.op === "semd_all") res.status(200).json({ ok: true, obras: {}, off: true, t: Date.now() }); else res.status(403).json({ error: "Todavía no está disponible." }); return; }
       const OKID = (x) => /^[A-Za-z0-9_-]{1,40}$/.test(x), CAUS = ["Contratista", "Jefatura", "Corralón / proveedor", "Estudio", "Comitente", "Clima", "Otro gremio"];
       const nrmN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9+]/g, "");
       if (b.op === "semd_final") {
@@ -1757,14 +1757,14 @@ export default async function handler(req, res) {
         return { items, quedan };
       };
       // ===== NX-01 · Registro de obra: UNO SOLO. Lo carga Jefatura; Dirección solo lo lee. Las trabas son las «Trabas de la semana» =====
-      if (b.op === "rego_list") {
+      if (b.op === "sem_rego_list") {
         const v = await leer(H, "regobra_" + obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).slice(-400) }); return;
       }
-      if (b.op === "rego_add" || b.op === "rego_res" || b.op === "rego_del") {
+      if (b.op === "sem_rego_add" || b.op === "sem_rego_res" || b.op === "sem_rego_del") {
         if (quien !== "jefe") { res.status(403).json({ ok: false, error: "Dirección no carga registros: los carga la jefatura de obra." }); return; }
         const kk = "regobra_" + obra; const v = await leer(H, kk); let items = (v && v.items) || [];
         const sx = (x, n) => String(x == null ? "" : x).slice(0, n);
-        if (b.op === "rego_add") {
+        if (b.op === "sem_rego_add") {
           const q = b.reg || {}; const tipo = ["novedad", "traba", "cambio"].includes(q.tipo) ? q.tipo : "novedad"; const txt = sx(q.txt, 1200).trim();
           if (!txt) { res.status(400).json({ ok: false, error: "Escribí qué pasó" }); return; }
           const id = sx(q.id, 40).replace(/[^A-Za-z0-9_-]/g, "") || ("g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
@@ -1774,7 +1774,7 @@ export default async function handler(req, res) {
           items.push(r); await escribir(H, kk, { items: items.slice(-600) }); res.status(200).json({ ok: true, item: r }); return;
         }
         const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { res.status(404).json({ ok: false, error: "No existe" }); return; }
-        if (b.op === "rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; await escribir(H, kk, { items }); res.status(200).json({ ok: true, item: it }); return; }
+        if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; await escribir(H, kk, { items }); res.status(200).json({ ok: true, item: it }); return; }
         items = items.filter((x) => x.id !== it.id); await escribir(H, kk, { items }); res.status(200).json({ ok: true }); return;
       }
       // ===== SEM-01 · Semana de obra: plan del lunes, seguimiento diario y cierre del viernes (un documento por obra y por semana) =====
