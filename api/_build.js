@@ -1,2 +1,2 @@
 // generado por scripts/nexo2-version.py: versión vigente de NEXO 2 (mínima para guardar)
-export const NEXO_BUILD = '20261209-161943';
+export const NEXO_BUILD = '20261209-201917';

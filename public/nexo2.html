@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261209-161943';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261209-201917';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7482,6 +7482,7 @@ function logHTML(o){const L=(o.tarLog||[]).slice().reverse();const pv=previa(o);
   <div class="fbtns"><button class="btn sm${o.tarOn?' ghost':' gold'}" data-act="tar01Abrir">Cerrar las tarjetas de tareas terminadas · todas las obras…</button></div>
   ${L.length?`<div style="overflow-x:auto"><table class="tbl small"><tr><th>Fecha y hora</th><th>Quién</th><th>Qué pasó</th><th>Tarea</th><th>Tarjetas</th><th>Ítems</th></tr>${L.slice(0,120).map(r=>`<tr><td>${fAR(r.t)} ${hAR(r.t)}</td><td>${esc(r.por||'')}</td><td>${esc(TXT[r.k]||r.k)}${r.mano?' · a mano':''}${r.k==='r'&&!r.mano?' · bajó a '+(r.av||0)+' %':''}</td><td>${esc(r.tarea||(r.ta?r.ta+' tareas':''))}${r.fin?' · fin '+fmt(r.fin):''}</td><td>${r.tj!=null?r.tj:''}</td><td>${r.it!=null?r.it:''}</td></tr>`).join('')}</table></div>`:'<p class="muted small">Todavía no hubo cierres en esta obra.</p>'}</section>`}
 {const f=tabGestion;tabGestion=window.tabGestion=function(o){const h=f.apply(this,arguments);try{if(ROLE()!=='direccion')return h;return h+logHTML(o)}catch(e){return h}}}
+window.__tarLogHTML=logHTML;
 
 /* ---- pasada única a todas las obras: primero la tabla, después se aplica ---- */
 let MS=null;
@@ -8393,7 +8394,7 @@ const ctHistHtml=o=>{const a=CTR[o.id];if(!a||!a.items)return `<div class="sec b
 const f=AA.editarObra;
 AA.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('nx01-eq'))return r;
   const wrap=document.createElement('div');wrap.id='nx01-wrap';
-  wrap.innerHTML=equipoHtml(o)+ctAccesoHtml(o)+ctHistHtml(o)+`<div class="sec boxed"><span class="eyebrow">Historial de cambios</span><p class="muted small">Quién guardó qué en esta obra (solo Dirección).</p><div id="nx01-hist">${window.__regHTML?window.__regHTML(o):''}</div></div>`;
+  wrap.innerHTML=equipoHtml(o)+ctAccesoHtml(o)+ctHistHtml(o)+`<div class="sec boxed"><span class="eyebrow">Historial de cambios</span><p class="muted small">Quién guardó qué en esta obra (solo Dirección).</p><div id="nx01-hist">${window.__regHTML?window.__regHTML(o):''}</div>${typeof window.__tarLogHTML==='function'?window.__tarLogHTML(o):''}</div>`;
   const anchor=[...sh.querySelectorAll('.sec.boxed')].find(x=>/Modelo de obra/.test(x.textContent));if(anchor)anchor.before(wrap);else sh.appendChild(wrap);
   /* trae los contratistas con acceso y repinta esa caja cuando llegan */
   ctLoad(o,true).then(()=>{const b=document.getElementById('nx01-ct');if(b)b.outerHTML=ctAccesoHtml(o);const h=document.getElementById('nx01-ch');if(h)h.outerHTML=ctHistHtml(o)}).catch(()=>{})}catch(e){console.error('nx-01',e)}return r};
@@ -8484,6 +8485,7 @@ window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filte
 /* ---------- Dirección: pestaña Registros de la obra = solo lectura ---------- */
 {const f=tabGestion;tabGestion=window.tabGestion=function(o){load(o);let h=f.apply(this,arguments);
   if(!esDir())return h;
+  h=h.replace(/<section class="sec" id="tar01-reg">[\s\S]*?<\/section>/,'');
   h=h.replace(/<div class="fbtns"><button class="btn gold" data-act="gesNuevo"[\s\S]*?<\/div>/,'').replace(/<button class="btn sm" data-act="gesEditar"[^>]*>[^<]*<\/button>/g,'').replace(/<button class="btn sm ghost" data-act="gesBorrar"[^>]*>[^<]*<\/button>/g,'').replace(/<p class="muted">Todavía no hay[^<]*<\/p>/,'').replace(/<b>Registros de obra · internos<\/b><br><span class="small">[\s\S]*?<\/span>/,'<b>Registro de obra</b><br><span class="small">Lo carga la jefatura de obra. Dirección recibe un aviso por cada registro y acá los ve en solo lectura. Abajo quedan los registros anteriores.</span>');
   const L=items(o).slice().sort((a,b)=>b.t-a.t);
   return `<section class="sec"><span class="eyebrow">Registro de obra · cargado por la jefatura</span><div class="list">${L.map(r=>fila(o,r,false)).join('')||'<p class="muted">La jefatura todavía no cargó registros en esta obra.</p>'}</div></section>`+h}}
@@ -8514,7 +8516,7 @@ const sinBotonesNc=h=>h.replace(/<div style="display:flex;gap:6px;flex-wrap:wrap
 function cardLectura(o,r){const nc=esNCr(r);
   return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b>${nc?'Tarea no convencional':'Adicional del contratista'} · ${esc(r.ctNombre||'')}${r.rubro?' ('+esc(r.rubro)+')':''}</b><span class="tag">${nc?esc(NC.estado(r)):esc(CT_EST[r.estado]||r.estado)}</span></div>
   <h3 style="margin:6px 0">${r.num?`<span style="color:var(--gold,#b8915a)">N° ${esc(r.num)} · </span>`:''}${esc(r.titulo||'')}</h3>${r.desc?`<p class="small">${esc(r.desc)}</p>`:''}
-  ${nc?sinBotonesNc(ncBloque(o,r,true)):''}<p class="muted small">Cargado ${fAR(r.creado)} ${hAR(r.creado)}${r.monto?' · adicional estimado $ '+Number(r.monto).toLocaleString('es-AR'):''}${r.diasRetraso?' · '+r.diasRetraso+' día(s)':''} · La Dirección lo resuelve.</p>
+  ${nc?ncBloque(o,r,true):''}<p class="muted small">Cargado ${fAR(r.creado)} ${hAR(r.creado)}${r.monto?' · adicional estimado $ '+Number(r.monto).toLocaleString('es-AR'):''}${r.diasRetraso?' · '+r.diasRetraso+' día(s)':''} · La Dirección lo resuelve.</p>
   ${(r.fotos||[]).length?`<div class="fbtns">${r.fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px"></a>`).join('')}</div>`:''}</div>`}
 {const f=tabAdic;tabAdic=window.tabAdic=function(o){const h=f.apply(this,arguments);try{
   const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000){try{ctLoad(o)}catch(e){}}
@@ -8535,5 +8537,21 @@ function cardLectura(o,r){const nc=esNCr(r);
   if(ROLE()==='direccion'){S.obra=ds.o;S.tab='obra';S.otab='gestion';draw();scrollTo(0,0);A.editarObra({o:ds.o});return}
   S.obra=ds.o;S.tab='obra';S.otab='adic';draw();scrollTo(0,0)}}
 }catch(e){console.error('nx-01c',e)}})();
+</script>
+<script id="nx-01d">
+/* NX-01 · detalles 09/12 (pedido 2): un solo «Ver PDF» y un solo «Mandar por WhatsApp» por constancia;
+   las tareas no convencionales en solo lectura (Jefatura) llevan «Ver PDF». */
+(function(){try{
+const VER=/<a class="btn sm ghost" href="[^"]*" target="_blank" rel="noopener">📄 Ver PDF<\/a>/g;
+const WA=/<button[^>]*data-act="(ctPdfShare|ncPdfWa)"[^>]*>[^<]*<\/button>/g;
+function uno(h){if(typeof h!=='string')return h;
+  if(h.includes('data-act="ncPdfWa"')||h.includes('data-act="ncPdf"')){h=h.replace(/<button[^>]*data-act="ctPdfShare"[^>]*>[^<]*<\/button>/g,'').replace(VER,'')}
+  let w=0;h=h.replace(WA,m=>w++?'':m);let v=0;h=h.replace(VER,m=>v++?'':m);
+  let n=0;h=h.replace(/<button[^>]*data-act="ncPdf"[^>]*>[^<]*<\/button>/g,m=>n++?'':m);return h}
+{const f=ctCard;ctCard=window.ctCard=function(){return uno(f.apply(this,arguments))}}
+{const f=window.ncBloque;if(typeof f==='function'){window.ncBloque=function(o,r,soloLeer){let h=f.apply(this,arguments);
+  /* solo lectura (Jefatura, Auditoría, propietario): queda «Ver PDF», sin WhatsApp */
+  if(soloLeer)h=h.replace(/<button[^>]*data-act="ncPdfWa"[^>]*>[^<]*<\/button>/g,'');return uno(h)}}}
+}catch(e){console.error('nx-01d',e)}})();
 </script>
 </body></html>
