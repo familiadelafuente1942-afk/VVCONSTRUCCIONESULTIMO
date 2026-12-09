@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261209-145533';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261209-152233';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7704,6 +7704,7 @@ const puedeDeshacer=(o,W)=>!W._nueva&&(esDir()||(puedeEditar(o)&&!respondida(W))
 /* avisos de traba de la semana: los que cargó la jefatura acá + los reclamos que ya cargan los contratistas en su app */
 function avisosDe(o,W){const L=(W.avisos||[]).map(a=>({...a,src:'jef'}));const R=((typeof CTR!=='undefined'&&CTR[o.id]&&CTR[o.id].items)||[]).filter(r=>['material','definicion','retraso','otro'].includes(r.tipo)&&(r.creado||r.t||0)>=W.desde&&(r.creado||r.t||0)<W.desde+7*DAY);
   R.forEach(r=>L.push({id:r.id,t:r.creado||r.t,por:r.ctNombre||'Contratista',tipo:({material:'Falta material',definicion:'Falta definición o plano',retraso:'Aviso de retraso'})[r.tipo]||'Otro',txt:String(r.titulo||r.desc||'').replace(/^(Falta material|Falta definici[oó]n(es)?( o plano)?|Aviso de retraso)\s*[:·-]\s*/i,''),ct:r.ctId||'',ctN:r.ctNombre||'',res:(r.estado==='cerrado'||r.estado==='resuelto')?{t:r.editado||0,por:''}:undefined,src:'ct'}));
+  try{(((window.__RGO||{})[o.id]||{}).items||[]).filter(r=>r.tipo==='traba'&&r.t>=W.desde&&r.t<W.desde+7*DAY).forEach(r=>L.push({id:r.id,t:r.t,por:r.por||'Jefatura',tipo:'Traba',txt:r.txt,ct:r.ct||'',ctN:r.ctN||'',res:r.res,foto:(r.fotos||[])[0]||'',quien:r.quien||'',dias:r.dias||0,src:'reg'}))}catch(e){}
   return L.sort((a,b)=>b.t-a.t)}
 const fhora=t=>{const x=new Date(t-108e5);return DIASC[(x.getUTCDay()+6)%7]+' '+String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
 const DIASC=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
@@ -7759,8 +7760,8 @@ function vDia(o,W){const fut=W.desde+SW.dia*DAY>TODAY,ed=puedeDia(o,W)&&!fut,k=S
   <div class="sx-card"><span class="sx-lab">Presentismo de hoy · personas por equipo</span>
    ${cts.map(([id,n])=>`<label class="sx-row" style="flex-wrap:nowrap">${ctPill(n)}<span style="flex:1"></span><input type="number" min="0" max="999" inputmode="numeric" style="max-width:96px" data-sw="pres.${k}.${esc(id)}" data-num="1" value="${P[id]??''}" ${ed?'':'disabled'} aria-label="Personas de ${esc(n)}"></label>`).join('')||'<span class="sx-mut">Aparecen los contratistas de las tareas del plan.</span>'}
    <label class="sx-row" style="cursor:pointer"><input type="checkbox" data-sw="lluvia.${k}" data-bool="1" ${(W.lluvia||{})[k]?'checked':''} ${ed?'':'disabled'}><b style="font-weight:600">Llovió hoy</b></label></div>`}
-  <div class="sx-card"><div class="sx-row" style="justify-content:space-between"><span class="sx-lab">Trabas de la semana (${AV.filter(a=>!a.res).length} sin resolver)</span>${ed?`<button class="sx-btn sec sm" data-act="semAviso">Avisar una traba</button>`:''}</div>
-   ${AV.map(a=>`<div class="${a.res?'sx-az':'sx-amb'}"><div class="sx-row" style="justify-content:space-between"><b>${esc(a.tipo)}${a.ctN?' · '+esc(a.ctN):''}</b><span class="sx-pill ${a.res?'p-ok':'p-par'}">${a.res?'Resuelto':'Sin resolver'}</span></div><div>${esc(a.txt)}</div><span class="sx-mut">${esc(a.por||'')} · ${fhora(a.t)}${a.src==='ct'?' · cargado por el contratista en su app':''}</span>${!a.res&&a.src==='jef'&&ed?`<div><button class="sx-btn sec sm" data-act="semAvisoOk" data-id="${a.id}">Marcar resuelto</button></div>`:''}${a.foto?`<img src="${esc(a.foto)}" alt="" style="max-width:160px;border-radius:8px">`:''}</div>`).join('')||'<span class="sx-mut">Sin trabas avisadas esta semana.</span>'}</div>`}
+  <div class="sx-card"><div class="sx-row" style="justify-content:space-between"><span class="sx-lab">Trabas de la semana (${AV.filter(a=>!a.res).length} sin resolver)</span>${ed?`<button class="sx-btn sec sm" data-act="rgoNuevo" data-o="${o.id}" data-t="traba">Registrar una traba</button>`:''}</div>
+   ${AV.map(a=>`<div class="${a.res?'sx-az':'sx-amb'}"><div class="sx-row" style="justify-content:space-between"><b>${esc(a.tipo)}${a.ctN?' · '+esc(a.ctN):''}</b><span class="sx-pill ${a.res?'p-ok':'p-par'}">${a.res?'Resuelto':'Sin resolver'}</span></div><div>${esc(a.txt)}</div><span class="sx-mut">${esc(a.por||'')} · ${fhora(a.t)}${a.src==='ct'?' · cargado por el contratista en su app':''}${a.src==='reg'?' · Registro de obra'+(a.quien?' · lo provocó: '+esc(a.quien):'')+(a.dias?' · afecta '+a.dias+' días':''):''}</span>${!a.res&&a.src==='jef'&&ed?`<div><button class="sx-btn sec sm" data-act="semAvisoOk" data-id="${a.id}">Marcar resuelto</button></div>`:''}${a.src==='reg'&&ed?`<div><button class="sx-btn sec sm" data-act="rgoRes" data-o="${o.id}" data-id="${a.id}">${a.res?'Volver a sin resolver':'Marcar resuelto'}</button></div>`:''}${a.foto?`<img src="${esc(a.foto)}" alt="" style="max-width:160px;border-radius:8px">`:''}</div>`).join('')||'<span class="sx-mut">Sin trabas avisadas esta semana.</span>'}${window.__rgoSem?window.__rgoSem(o,W):''}</div>`}
 function tareaCierre(o,W,t,i,ed){const c=contradice(o,W,t),mal=t.res==='par'||t.res==='no',av=avCierre(t);
   const RES=[['ok','Cumplida','r-ok'],['par','Parcial','r-par'],['no','No cumplida','r-no']];
   if(!ed)return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between"><b>${esc(t.txt)}</b><span class="sx-pill ${t.res==='ok'?'p-ok':t.res==='par'?'p-par':t.res==='no'?'p-no':'p-gr'}">${t.res==='ok'?'Cumplida':t.res==='par'?'Parcial '+(t.pct||0)+' %':t.res==='no'?'No cumplida':'Sin estado'}</span></div><div class="sx-row">${ctPill(t.ctN)}${grilla(W,t)}${t.extra?'<span class="sx-pill p-gr">No estaba en el plan</span>':''}</div>${mal&&t.causa?`<span class="sx-mut">Causa: ${esc(CAUSA_TXT[t.causa]||t.causa)}${t.causaTxt?' · '+esc(t.causaTxt):''}</span>`:''}${mal&&t.final?`<div class="sx-az"><b>Responsable final (Dirección): ${esc(CAUSA_TXT[t.final.causa]||t.final.causa)}</b>${t.final.txt?' · '+esc(t.final.txt):''}</div>`:mal&&t.rta?`<div class="${t.rta.de==='ok'?'sx-az':'sx-amb'}"><b>${esc(t.ctN||'El contratista')}:</b> ${t.rta.de==='ok'?'de acuerdo':'no está de acuerdo · '+esc(CAUSA_TXT[t.rta.causa]||t.rta.causa)+(t.rta.txt?': '+esc(t.rta.txt):'')+' · lo define Dirección'}</div>`:''}${t.est2?`<span class="sx-mut">${({frenada:'Frenada',reanudada:'Reanudada',adelantada:'Adelantada'})[t.est2]}${t.fCausa?' · '+esc(t.fCausa):''}</span>`:''}</div>`;
@@ -7788,7 +7789,7 @@ function vCierre(o,W){const ed=puedeCierre(o,W),cal=K.calendarioEn(o,W.desde,W),
   ${F.length?`<div class="sx-amb">Para cerrar falta: ${F.join(', ')}.</div>`:''}
   <button class="sx-btn full" data-act="semCerrar" ${F.length?'disabled':''}>Cerrar la semana y generar el informe</button>`:''}
   ${cerr?`<button class="sx-btn sec full" data-act="semPdf">Descargar el informe semanal (PDF)</button>`:''}`}
-function tabSemana(o){const a=K.SEM[o.id];if(!a||Date.now()-a.t>30000)K.semLoad(o).then(x=>{if(SW.o===o.id&&SW.W&&SW.W._nueva&&!SW.dirty&&(x.items||[]).some(w=>w.desde===SW.desde)){abrir(o,SW.desde);pinta()}});
+function tabSemana(o){try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}const a=K.SEM[o.id];if(!a||Date.now()-a.t>30000)K.semLoad(o).then(x=>{if(SW.o===o.id&&SW.W&&SW.W._nueva&&!SW.dirty&&(x.items||[]).some(w=>w.desde===SW.desde)){abrir(o,SW.desde);pinta()}});
   try{if(typeof CTR!=='undefined'&&(!CTR[o.id]||!CTR[o.id].items))ctLoad(o)}catch(e){}
   if(SW.o!==o.id||!SW.W)abrir(o,SW.desde&&SW.o===o.id?SW.desde:lunesDe(TODAY));
   const W=SW.W,vie=W.desde+4*DAY,E=W.enc||{},fs=[0,1,2,3,4].filter(k=>W.fer[k]),rolTxt=esDir()?'DIRECCIÓN':ROLE()==='auditor'?'AUDITORÍA':'JEFATURA DE OBRA';
@@ -7796,7 +7797,7 @@ function tabSemana(o){const a=K.SEM[o.id];if(!a||Date.now()-a.t>30000)K.semLoad(
   const lista=((a&&a.items)||[]).slice().sort((x,y)=>y.desde-x.desde);
   return `<div class="semx" id="semx"><div><span class="sx-lab">${rolTxt} · ${esc(o.nombre)}</span>
    <div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><button class="sx-x" data-act="semIr" data-k="-1" aria-label="Semana anterior">‹</button><h2 class="sx-t" style="flex:1;text-align:center">Semana N° ${K.semNum(o,W.desde)} · lunes ${dm2(W.desde)} al viernes ${dm2(vie)}</h2><button class="sx-x" data-act="semIr" data-k="1" aria-label="Semana siguiente" ${W.desde>=lunesDe(TODAY)+7*DAY?'disabled':''}>›</button></div>
-   <div class="sx-row" style="justify-content:center"><span class="sx-sub">FASE ${E.fase||'-'} / ${esc(String(E.etapa||'').toUpperCase())} / <b>${esc(E.mes||'')}</b></span>${estP}${fs.map(k=>`<span class="sx-pill p-gr">Feriado ${['lu','ma','mi','ju','vi'][k]} ${dm2(W.desde+k*DAY)}</span>`).join('')}${SW.sub?`<span class="sx-mut">${esc(SW.sub)}</span>`:SW.dirty?'<span class="sx-mut">Borrador sin guardar</span>':''}</div>
+   <div class="sx-row" style="justify-content:center"><span class="sx-sub">FASE ${E.fase||'-'} / ${esc(String(E.etapa||'').toUpperCase())} / <b>${esc(E.mes||'')}</b></span>${estP}${ROLE()==='jefe'?`<button class="sx-btn sec sm" data-act="rgoNuevo" data-o="${o.id}" data-t="novedad">+ Registro de obra</button>`:''}${fs.map(k=>`<span class="sx-pill p-gr">Feriado ${['lu','ma','mi','ju','vi'][k]} ${dm2(W.desde+k*DAY)}</span>`).join('')}${SW.sub?`<span class="sx-mut">${esc(SW.sub)}</span>`:SW.dirty?'<span class="sx-mut">Borrador sin guardar</span>':''}</div>
    ${puedeEditar(o)&&W.est!=='cerrada'?`<details><summary class="sx-mut" style="cursor:pointer;text-align:center">Corregir fase, etapa o mes</summary><div class="sx-row" style="margin-top:6px"><label class="sx-f" style="max-width:90px">Fase<input type="number" min="0" max="9" data-sw="enc.fase" data-num="1" data-encm="1" value="${E.fase||0}"></label><label class="sx-f">Etapa${sel('enc.etapa',[...new Set([E.etapa,...etapasObra(o)].filter(Boolean))],E.etapa,'data-encm="1"')}</label><label class="sx-f">Mes<input data-sw="enc.mes" data-encm="1" value="${esc(E.mes||'')}"></label></div></details>`:''}
    ${W.est==='pub'&&puedeDeshacer(o,W)?`<div style="text-align:center;margin-top:8px"><button class="sx-btn sec sm" style="width:auto" data-act="semEliminar">Descartar el plan</button></div>`:''}</div>
    <div class="sx-seg" role="tablist">${[['plan','1 · Plan del lunes'],['dia','2 · Seguimiento'],['cierre','3 · Cierre']].map(([k,l])=>`<button role="tab" data-act="semTab" data-k="${k}" aria-pressed="${SW.tab===k}">${l}</button>`).join('')}</div>
@@ -8397,5 +8398,93 @@ const reabrir=(fn,getO)=>{if(typeof fn!=='function')return fn;return function(x)
 ['guardarClave','genClave','ctBaja'].forEach(k=>{AA[k]=reabrir(AA[k],x=>x&&x.o)});
 SUBMIT.ctAlta=reabrir(SUBMIT.ctAlta,f=>f&&f.dataset&&f.dataset.o);
 }catch(e){console.error('nx-01',e)}})();
+</script>
+<script id="nx-01b">
+/* NX-01 · punto 1 · REGISTRO DE OBRA: uno solo. Lo carga Jefatura (barra de abajo y dentro de cada obra); Dirección lo ve en solo lectura y recibe un aviso por cada uno.
+   Lo que se carga como «Traba o retraso» es el mismo dato de las «Trabas de la semana». */
+(function(){try{
+const RGO=window.__RGO={};
+const TIPOS=[['novedad','Novedad'],['traba','Traba o retraso'],['cambio','Cambio']];
+const tl=t=>(TIPOS.find(x=>x[0]===t)||['',t])[1];
+const cred=o=>ROLE()==='direccion'?{rol:'dir',codigo:dirAuthGet()}:credAv(o);
+const libre=()=>!document.querySelector('input:focus,textarea:focus,select:focus');
+function repinta(){try{if(S.otab==='semana'&&window.semUI&&libre()){semUI.pinta();return}}catch(e){}if(libre()&&(S.tab==='registro'||S.otab==='gestion'))draw()}
+async function load(o,f){const x=RGO[o.id]=RGO[o.id]||{items:null,t:0,c:false};if(x.c||(!f&&x.items&&Date.now()-x.t<20000))return x;x.c=true;
+  try{const cr=cred(o);if(!cr||!cr.codigo){x.items=x.items||[];x.err=''}else{const r=await codApi({op:'rego_list',obra:o.id,cred:cr});if(r&&r.ok){x.items=r.items||[];x.err=''}else{x.items=x.items||[];x.err=(r&&r.error)||''}}}catch(e){x.items=x.items||[];x.err='No se pudo leer el registro'}
+  x.c=false;x.t=Date.now();repinta();return x}
+window.__rgoLoad=load;
+const items=o=>((RGO[o.id]||{}).items||[]);
+/* ---------- lista (Jefatura con acciones, Dirección solo lectura) ---------- */
+const ADICS=()=>{try{return JSON.parse(localStorage.getItem('nx_rgo_adic')||'{}')}catch(e){return{}}};
+function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'t-rojo':'';
+  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}</span>${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
+  <span>${esc(r.txt)}</span>${r.quien||r.dias||r.ctN?`<span class="muted small" style="display:block">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' '+(r.dias===1?'día':'días'):'',r.ctN?'Contratista: '+esc(r.ctN):''].filter(Boolean).join(' · ')}</span>`:''}
+  <span class="muted small" style="display:block">Cargó: ${esc(r.por||'Jefatura')}</span>
+  ${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}
+  ${own&&r.tipo==='traba'?`<span class="fbtns"><button class="btn sm ghost" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">${r.res?'Volver a sin resolver':'Marcar resuelto'}</button></span>`:''}
+  ${own&&r.tipo==='cambio'&&!ADICS()[r.id]?`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`:''}</div>`}
+/* ---------- formulario (página de la barra de abajo y hoja dentro de la obra) ---------- */
+S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};
+function leerForm(){const g=id=>{const e=document.getElementById(id);return e?e.value:''};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt'),quien:g('r-quien'),dias:g('r-dias'),ct:g('r-ct')}}
+function formHTML(o,obras,sheet){const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
+  return `<form class="${sheet?'frm':'sec'}" id="rgo-form" data-submit="rgoSave">
+  ${sheet?`<input type="hidden" id="r-obra" value="${o.id}">`:`<label class="f">Obra<select id="r-obra" data-chg="rgoObra">${obras.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`}
+  <span class="eyebrow">Tipo</span>
+  <div class="tipos" role="group" aria-label="Tipo de registro">${TIPOS.map(([k,l])=>`<button type="button" class="${k==='cambio'?'tc':''}" data-act="rgoTipo" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>
+  ${t==='traba'?'<div class="infobox small">Queda en las «Trabas de la semana» de la Semana de obra: es el mismo dato.</div>':''}${t==='cambio'?'<div class="infobox alert small">Un cambio puede iniciar un adicional desde el registro.</div>':''}
+  <label class="f">Qué pasó<textarea id="r-txt" rows="3" placeholder="Escribí o dictá lo que pasó">${esc(D.txt||'')}</textarea></label>
+  <div class="row2"><label class="f">Quién lo provocó (opcional)<input id="r-quien" list="r-quien-l" value="${esc(D.quien||'')}" placeholder="Ej: Corralón, Estudio…"><datalist id="r-quien-l"><option>Belfast</option><option>Estudio</option><option>Propietario</option><option>Gremios</option><option>Clima</option><option>Corralón / proveedor</option></datalist></label><label class="f">Días que afecta (opcional)<input id="r-dias" type="number" min="0" inputmode="numeric" value="${esc(D.dias||'')}"></label></div>
+  ${t==='traba'&&cts.length?`<label class="f">Contratista afectado (opcional)<select id="r-ct"><option value="">A la obra en general</option>${cts.map(c=>`<option value="${esc(c.id)}" ${D.ct===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
+  ${S.rgFotos.length?`<div class="infph">${S.rgFotos.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarFoto" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}</div>`:''}
+  <div class="row2"><label class="btn ghost" for="r-fotos" style="cursor:pointer">${S.rgFotos.length?'+ Más fotos':'Adjuntar fotos'}</label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden><button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':'Guardar registro'}</button></div>
+  <p class="muted small">Fecha y hora se ponen solas. Dirección recibe el aviso.</p></form>`}
+function reabrir(){const o=findO((document.getElementById('r-obra')||{}).value||S.rgO);if(!o)return;if(document.querySelector('.sheet #rgo-form'))A.rgoNuevo({o:o.id,t:S.rgT,keep:1});else draw()}
+A.rgoTipo=ds=>{leerForm();S.rgT=ds.t;reabrir()};
+CHG.rgoObra=()=>{leerForm();S.rgO=(document.getElementById('r-obra')||{}).value;draw()};
+CHG.rgoFoto=async(v,el)=>{leerForm();for(const f of [...(el.files||[])].slice(0,10-S.rgFotos.length)){const d=await reducir(f);if(d)S.rgFotos.push(d)}reabrir()};
+A.rgoQuitarFoto=ds=>{leerForm();S.rgFotos.splice(+ds.i,1);reabrir()};
+A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El registro de obra lo carga la jefatura de obra.');return}if(ds.t)S.rgT=ds.t;if(!ds.keep){S.rgD={};S.rgFotos=[]}S.rgO=o.id;load(o);
+  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Registro de obra</h2>${formHTML(o,[o],true)}`,'Registro de obra')};
+SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.getElementById('r-obra').value),D=S.rgD||{};if(!o)return;
+  if(!String(D.txt||'').trim()){toast('Escribí qué pasó');return}const cr=cred(o);if(!cr||!cr.codigo){toast('Para guardar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  S.rgSub=true;reabrir();
+  try{const fotos=[];for(const d of S.rgFotos){const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:d});if(!r||!r.url)throw new Error('foto');fotos.push(r.url)}
+    const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
+    const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,ct:c?c.id:'',ctN:c?c.nombre:''};
+    const r=await codApi({op:'rego_add',obra:o.id,cred:cr,reg});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
+    const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
+    try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
+    S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
+  catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
+A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const cr=cred(o);try{const r=await codApi({op:'rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
+A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;try{const r=await codApi({op:'rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
+A.rgoAdic=ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r)return;const n=String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:o,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fAR(r.t),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);try{const m=ADICS();m[r.id]=1;localStorage.setItem('nx_rgo_adic',JSON.stringify(m))}catch(e){}draw();sheetAdic(a.id)};
+/* ---------- página «Registro» de la barra de abajo (Jefatura) ---------- */
+S.rgF=S.rgF||'todos';
+A.rgoF=ds=>{S.rgF=ds.f;draw()};
+vRegistro=window.vRegistro=function(){const obras=misObras();obras.forEach(o=>load(o));const own=ROLE()==='jefe';
+  if(!S.rgO||!obras.some(o=>o.id===S.rgO))S.rgO=(obras[0]||{}).id;const o=obras.find(x=>x.id===S.rgO)||obras[0];
+  const all=[];obras.forEach(x=>items(x).forEach(r=>all.push({o:x,r})));all.sort((a,b)=>b.r.t-a.r.t);
+  const V=S.rgF==='todos'?all:all.filter(z=>z.r.tipo===S.rgF),cnt=k=>all.filter(z=>z.r.tipo===k).length;
+  return `<section class="sec"><h1>Registro de obra</h1><p class="muted small">Lo que pasa en la obra, en un solo lugar. Cada registro queda con fecha y hora, y le llega un aviso a Dirección. Las trabas aparecen solas en la Semana de obra.</p>
+  ${own&&o?formHTML(o,obras,false):'<div class="infobox">El registro de obra lo carga la jefatura de obra. Acá lo ves en solo lectura.</div>'}</section>
+  <section class="sec"><div class="sec-head"><h2>Últimos registros</h2></div>
+  <div class="chips" style="margin:6px 0">${[['todos','Todos ('+all.length+')'],...TIPOS.map(([k,l])=>[k,l+' ('+cnt(k)+')'])].map(([k,l])=>`<button class="chip${S.rgF===k?' on':''}" data-act="rgoF" data-f="${k}">${l}</button>`).join('')}</div>
+  <div class="list">${V.map(z=>fila(z.o,z.r,own)).join('')||'<p class="muted">Todavía no hay registros.</p>'}</div></section>`};
+/* ---------- Semana de obra: novedades y cambios de esa semana (+ los registros viejos) ---------- */
+window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filter(r=>r.tipo!=='traba'&&r.t>=W.desde&&r.t<fin);
+  const G=(esDir()&&GES[o.id]&&GES[o.id].items)?GES[o.id].items.filter(r=>{const f=r.tipo==='hecho'?r.fecha:(r.inicio||r.fin||r.creado||0);return f>=W.desde&&f<fin}):[];if(esDir()&&!GES[o.id])gesLoad(o);
+  if(!L.length&&!G.length)return '';
+  return `<span class="sx-lab" style="display:block;margin-top:10px">Otros registros de la semana</span>`+L.map(r=>`<div class="sx-az"><b>${tl(r.tipo)}</b> · <span class="sx-mut">${fAR(r.t)} ${hAR(r.t)} · ${esc(r.por||'Jefatura')}</span><div>${esc(r.txt)}</div>${r.quien||r.dias?`<span class="sx-mut">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' días':''].filter(Boolean).join(' · ')}</span>`:''}</div>`).join('')
+   +G.map(r=>`<div class="sx-az"><b>Registro anterior</b> · <span class="sx-mut">${esc(gesTitulo(r))}</span></div>`).join('')}catch(e){return ''}};
+/* ---------- Dirección: pestaña Registros de la obra = solo lectura ---------- */
+{const f=tabGestion;tabGestion=window.tabGestion=function(o){load(o);let h=f.apply(this,arguments);
+  if(!esDir())return h;
+  h=h.replace(/<div class="fbtns"><button class="btn gold" data-act="gesNuevo"[\s\S]*?<\/div>/,'').replace(/<button class="btn sm" data-act="gesEditar"[^>]*>[^<]*<\/button>/g,'').replace(/<button class="btn sm ghost" data-act="gesBorrar"[^>]*>[^<]*<\/button>/g,'').replace(/<p class="muted">Todavía no hay[^<]*<\/p>/,'').replace(/<b>Registros de obra · internos<\/b><br><span class="small">[\s\S]*?<\/span>/,'<b>Registro de obra</b><br><span class="small">Lo carga la jefatura de obra. Dirección recibe un aviso por cada registro y acá los ve en solo lectura. Abajo quedan los registros anteriores.</span>');
+  const L=items(o).slice().sort((a,b)=>b.t-a.t);
+  return `<section class="sec"><span class="eyebrow">Registro de obra · cargado por la jefatura</span><div class="list">${L.map(r=>fila(o,r,false)).join('')||'<p class="muted">La jefatura todavía no cargó registros en esta obra.</p>'}</div></section>`+h}}
+/* ---------- NEXO IA ---------- */
+try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object')r.registro_de_obra=items(o).slice(-15).map(x=>({fecha:iso(x.t),tipo:tl(x.tipo),texto:x.txt,provoco:x.quien||'',dias:x.dias||0,resuelto:x.tipo==='traba'?!!x.res:undefined}))}catch(e){}return r}}catch(e){}
+}catch(e){console.error('nx-01b',e)}})();
 </script>
 </body></html>
