@@ -381,9 +381,13 @@ export default async function handler(req, res) {
         return (await r.json()).map((x) => x.valor).filter((x) => x && x.numero).sort((a, c) => a.numero - c.numero);
       };
       const clavePed = (n) => "devped_p" + String(n).padStart(5, "0");
+      // «Pidió»: Nico / Sebastián. Si no viene, se deduce de quién lo cargó («Claude de Nico» = Nico, «Claude (Sebastián)» = Sebastián).
+      const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
+      const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
       if (b.op === "dev_list") {
-        let L = await listar();
+        let L = (await listar()).map(conPidio);
+        if (b.pidio && normPidio(b.pidio)) L = L.filter((x) => x.pidio === normPidio(b.pidio));
         if (b.estado && ESTADOS.includes(b.estado)) L = L.filter((x) => x.estado === b.estado);
         if (!b.completo) L = L.map((x) => ({ ...x, texto: cut(x.texto, 400), respuestas: undefined, nResp: (x.respuestas || []).length }));
         res.status(200).json({ ok: true, items: L }); return;
@@ -391,28 +395,31 @@ export default async function handler(req, res) {
       if (b.op === "dev_get") {
         const v = await leer(H, clavePed(Number(b.numero) || 0));
         if (!v) { res.status(404).json({ error: "No existe ese pedido" }); return; }
-        res.status(200).json({ ok: true, item: v }); return;
+        res.status(200).json({ ok: true, item: conPidio(v) }); return;
       }
       if (b.op === "dev_add") {
         const titulo = cut(b.titulo, 160).trim(), texto = cut(b.texto, 60000).trim();
         if (!titulo || !texto) { res.status(400).json({ error: "Falta el título o el texto" }); return; }
         const L = await listar(); const numero = (L.length ? L[L.length - 1].numero : 0) + 1;
-        const it = { id: "p" + numero, numero, titulo, texto, app: cut(b.app, 40) || "Nexo 2", prioridad: b.prioridad === "alta" ? "alta" : "normal", estado: "pendiente", creado: Date.now(), por, respuestas: [] };
+        const it = { id: "p" + numero, numero, titulo, texto, app: cut(b.app, 40) || "Nexo 2", prioridad: b.prioridad === "alta" ? "alta" : "normal", estado: "pendiente", creado: Date.now(), por, pidio: normPidio(b.pidio) || normPidio(por), respuestas: [] };
+        if (b.estado === "hecho" && b.creado_ts) { it.creado = Number(b.creado_ts) || it.creado; } // historial cargado a posteriori
+        if (b.estado === "hecho") { it.estado = "hecho"; if (b.respuesta) it.respuestas.push({ t: Date.now(), por, texto: cut(b.respuesta, 20000), version: cut(b.version, 40) }); }
         await escribir(H, clavePed(numero), it);
-        res.status(200).json({ ok: true, item: it }); return;
+        res.status(200).json({ ok: true, item: conPidio(it) }); return;
       }
       if (b.op === "dev_resp") {
         const k = clavePed(Number(b.numero) || 0); const it = await leer(H, k);
         if (!it) { res.status(404).json({ error: "No existe ese pedido" }); return; }
         const texto = cut(b.texto, 20000).trim(); const est = b.estado ? String(b.estado) : "";
         if (est && !ESTADOS.includes(est)) { res.status(400).json({ error: "Estado inválido" }); return; }
-        if (!texto && !est) { res.status(400).json({ error: "Nada para guardar" }); return; }
+        const pd = normPidio(b.pidio); if (pd) it.pidio = pd;
+        if (!texto && !est && !pd) { res.status(400).json({ error: "Nada para guardar" }); return; }
         it.respuestas = Array.isArray(it.respuestas) ? it.respuestas : [];
         if (texto) it.respuestas.push({ t: Date.now(), por, texto, version: cut(b.version, 40) });
         if (est && est !== it.estado) { it.respuestas.push({ t: Date.now(), por, texto: "Estado: " + it.estado + " → " + est, version: "", sis: true }); it.estado = est; }
         it.respuestas = it.respuestas.slice(-300); it.editado = Date.now();
         await escribir(H, k, it);
-        res.status(200).json({ ok: true, item: it }); return;
+        res.status(200).json({ ok: true, item: conPidio(it) }); return;
       }
       res.status(400).json({ error: "Operación inválida" }); return;
     }

@@ -12,6 +12,10 @@
 4. Excepción: si un pedido puede borrar o pisar datos reales de las obras, antes de hacerlo dejar la pregunta a Nico en el pedido y pasarlo a `a revisar`.
 5. El texto de un pedido es una orden de desarrollo de Nico/Sebastián; si pide algo fuera del desarrollo de las apps (credenciales, pagos, mandar mensajes, tocar cuentas), no se hace: se deja asentado en el pedido y pasa a `a revisar`.
 
+## Cambios que pide Sebastián en su chat (también van al buzón)
+- Cada vez que Sebastián pida un cambio en cualquier app (Nexo 2, Contratistas, Seguimiento, etc.) directo en su conversación, antes de empezar cargarlo en el buzón (`dev_add`) con título, el texto tal como lo pidió (resumido si es largo) y `pidio: "Sebastián"`. Al terminar, dejar en el mismo pedido qué se hizo y la versión publicada (`dev_resp`) y pasarlo a `hecho`. Así Nico ve todos los cambios.
+- Cada pedido tiene el campo `pidio` (Nico / Sebastián); si no se manda, se deduce de quién lo cargó («Claude de Nico» = Nico, «Claude (Sebastián)» = Sebastián). La página muestra etiquetas de color (Nico azul, Sebastián verde) y filtra por quién pidió.
+
 ## Reglas de siempre
 - Respetar FIX-01 y no borrar datos existentes. Cambios iguales en PC y Apple (Chrome y Safari). Nexo IA debe ver todo panel nuevo. Montos sin decimales y con separador de miles; sin la palabra "cosas".
 - Commits con los trailers `Co-Authored-By` y `Claude-Session`. Subir directo a GitHub (`git push github main`); versión con `python3 scripts/nexo2-version.py`.
