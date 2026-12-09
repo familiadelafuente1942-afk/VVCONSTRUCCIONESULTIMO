@@ -2163,7 +2163,7 @@ function vObras(){
 function vObra(){
   const o=OBRAS.find(x=>x.id===S.obra);if(!o||!puedeVer(o)){S.tab='obras';return vObras()}
   const r=ROLE(),est=r==='estudio',aud=r==='auditor',a=actual(o),n=proxima(o);
-  const tabs=est?[['crono','Cronograma'],['sol','Tarjetas'],['docs','Planos'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría']]:aud?[['asup','Supervisiones'],['arev','Revisión de doc.'],['acert','Certificación'],['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['avances','Avances'],['nconv','Constancias']]:[['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['informes','Informes'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría'],['equipo','Equipo'],['reclamos','Contratistas'+(ctNum(o)?' ('+ctNum(o)+')':'')],...(r==='direccion'?[['gestion','Registros']]:[])];
+  const tabs=est?[['crono','Cronograma'],['sol','Tarjetas'],['docs','Planos'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría']]:aud?[['asup','Supervisiones'],['arev','Revisión de doc.'],['acert','Certificación'],['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['avances','Avances'],['nconv','Constancias']]:[['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['informes','Informes'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría'],...(r==='direccion'?[['reclamos','Contratistas'+(ctNum(o)?' ('+ctNum(o)+')':'')],['gestion','Registros']]:[])];
   if(!tabs.find(t=>t[0]===S.otab))S.otab=tabs[0][0];
   const cs=est?o.cards.filter(c=>c.tipo==='doc'):o.cards;const falt=cs.filter(c=>!cDone(c)&&color(c)!=='futuro').length,res=cs.filter(cDone).length,nuevos=o.cards.filter(cNuevos).length;
   const dv=desvioSem(o);
@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261201-220120';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261209-145459';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5580,8 +5580,7 @@ function tabReclamos(o){const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000)
   return `<div class="infobox">Los contratistas (plomero, herrero, pintor, etc.) cargan acá lo que les falta: material, definiciones o planos, retrasos y adicionales. Le llega <b>directo a Dirección y a Jefatura</b>, con fecha y hora, y queda registrado cuánto tardó la obra en responder.</div>
   ${a.err?`<div class="infobox" style="border-color:#d9605a">${esc(a.err)} <button class="btn sm" data-act="ctRef">Reintentar</button></div>`:''}
   <div class="card"><span class="eyebrow">${dir?'Evaluación de la jefatura en esta obra':'Cómo venís respondiendo'}</span>${st.n?`<p><b style="color:var(--${st.sem||'verde'})">${ctSemTxt[st.sem]}</b></p>${ctStatsHtml(st)}`:'<p class="muted">Todavía no hay avisos de contratistas en esta obra.</p>'}</div>
-  ${dir?`<div class="card"><span class="eyebrow">Contratistas con acceso</span>${a.cts.map(c=>`<div class="docrow"><span class="dl"><span class="dn">${esc(c.nombre)}${c.rubro?' · '+esc(c.rubro):''}</span><span class="dm">Código <b>${esc(c.cod)}</b></span></span><span class="fbtns"><button class="btn sm" data-act="ctCompartir" data-c="${c.id}" data-o="${o.id}">Enviar por WhatsApp</button><button class="btn sm ghost" data-act="ctBaja" data-c="${c.id}" data-o="${o.id}">Quitar</button></span></div>`).join('')||'<p class="muted small">Todavía no cargaste contratistas. Agregá uno y mandale el enlace y su código.</p>'}
-  <form class="sec" data-submit="ctAlta" data-o="${o.id}" style="margin-top:8px"><label class="f">Nombre<input id="ct-nom" placeholder="Ej: Juan Pérez"></label><label class="f">Rubro<input id="ct-rub" placeholder="Ej: Plomería"></label><button class="btn gold" type="submit">Dar acceso y generar código</button></form><p class="muted small">Enlace para los contratistas: ${esc(link)}</p></div>`:''}
+
   ${ctPorContratista(o,a.items)}<div class="list">${L.filter(r=>!ctEsDoc(r)).map(r=>ctCard(o,r)).join('')||''}</div>`}
 /* --- Belfast IA: datos del panel de contratistas --- */
 function iaCt(o){const a=CTR[o.id];if(!a||!a.items)return{nota:'Todavía no se cargaron los avisos de contratistas de esta obra.'};const f=t=>fAR(t)+' '+hAR(t),ahora=Date.now();
@@ -7355,7 +7354,7 @@ window.__nombreDeUrl=u=>{const igual=x=>x&&String(x).split('?')[0]===u;
 (function(){try{
 const REGL=window.__REGL={};
 async function regCargar(o,dias){const x=REGL[o.id]=REGL[o.id]||{items:null,c:false,dias:dias||30};if(x.c)return;x.c=true;x.dias=dias||x.dias;
-  try{const r=await codApi({op:'reg_list',obra:o.id,dias:x.dias,cred:{rol:'dir',codigo:dirAuthGet()}});x.items=r&&r.ok?r.items:[];x.err=r&&r.ok?'':((r&&r.error)||'No se pudo leer')}catch(e){x.items=x.items||[];x.err='No se pudo leer el registro'}x.c=false;x.t=Date.now();if(S.otab==='gestion'&&!document.querySelector('input:focus,textarea:focus'))draw()}
+  try{const r=await codApi({op:'reg_list',obra:o.id,dias:x.dias,cred:{rol:'dir',codigo:dirAuthGet()}});x.items=r&&r.ok?r.items:[];x.err=r&&r.ok?'':((r&&r.error)||'No se pudo leer')}catch(e){x.items=x.items||[];x.err='No se pudo leer el registro'}x.c=false;x.t=Date.now();try{const hb=document.getElementById('nx01-hist');if(hb)hb.innerHTML=regHTML(o)}catch(e){}if(S.otab==='gestion'&&!document.querySelector('input:focus,textarea:focus'))draw()}
 const RES={ok:['Guardado','#3fa66b'],conflicto:['Dos aparatos · quedó el más reciente','#c9a24a'],rechazado:['No se aplicó · en la nube había algo más nuevo','#e0894f'],ignorado:['Ignorado · marca crítica sin su botón','#d9605a']};
 const aparato=ua=>{ua=String(ua||'');const so=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)?'iPad':/Android/.test(ua)?'Android':/Mac OS X/.test(ua)?'Mac':/Windows/.test(ua)?'Windows':'';const nav=/CriOS|Chrome/.test(ua)&&!/Edg/.test(ua)?'Chrome':/Edg/.test(ua)?'Edge':/Safari/.test(ua)?'Safari':/Firefox/.test(ua)?'Firefox':'';return [so,nav].filter(Boolean).join(' · ')||'—'};
 function regHTML(o){const x=REGL[o.id];if(!x||!x.items||(Date.now()-(x.t||0)>60000&&!x.c))regCargar(o);
@@ -7364,9 +7363,10 @@ function regHTML(o){const x=REGL[o.id];if(!x||!x.items||(Date.now()-(x.t||0)>600
   <p class="muted small">Cada guardado en la nube: quién, desde qué panel y aparato, con qué versión de la app, qué cambió y si se aplicó. Para el cronograma, la base y los borrados se ve el valor anterior y el nuevo.</p>
   <div class="chips" style="margin:6px 0">${[['','Todos'],['crit','Cronograma, base y borrados'],['conflicto','Conflictos'],['rechazado','No aplicados'],['ignorado','Ignorados']].map(([k,l])=>`<button class="chip${f===k?' on':''}" data-act="regCF" data-f="${k}">${l}</button>`).join('')}<button class="chip" data-act="regMas" data-o="${o.id}">${x&&x.dias>=90?'90 días':'Ver 90 días'}</button></div>
   ${x&&x.err?`<p class="muted small">${esc(x.err)}</p>`:''}${!x||x.items==null?'<p class="muted small">Cargando…</p>':V.length?`<div style="overflow-x:auto"><table class="tbl small"><tr><th>Fecha y hora</th><th>Quién</th><th>Panel</th><th>Qué cambió</th><th>Resultado</th><th>Antes → después</th><th>Versión · aparato</th></tr>${V.slice(0,400).map(r=>{const R=RES[r.res]||[r.res,'#999'];return `<tr><td>${fAR(r.t)} ${hAR(r.t)}</td><td>${esc(r.nom||'')}${r.rol?' · '+esc(r.rol):''}${r.cod?' · cód. '+esc(r.cod):''}</td><td>${esc(r.panel||'')}</td><td>${esc((r.campos||[]).join(', '))}${r.accion?' · <b>'+esc(r.accion)+'</b>':''}${r.tipo==='alta'?' · alta de la obra':''}</td><td style="color:${R[1]}">${esc(R[0])}${r.motivo?'<br><span class="muted">'+esc(r.motivo)+'</span>':''}</td><td>${r.antes!==undefined?esc(String(r.antes))+' → '+esc(String(r.despues)):''}</td><td>${esc(r.build||'')}<br><span class="muted">${esc(aparato(r.ua))}</span></td></tr>`}).join('')}</table></div>${V.length>400?`<p class="muted small">Se muestran los últimos 400 de ${V.length}.</p>`:''}`:'<p class="muted small">Sin cambios en este período.</p>'}</section>`}
-A.regCF=ds=>{S.regCF=ds.f||'';draw()};
+window.__regHTML=regHTML;
+A.regCF=ds=>{S.regCF=ds.f||'';draw();const o=S.obra&&findO(S.obra);const hb=document.getElementById('nx01-hist');if(hb&&o)hb.innerHTML=regHTML(o)};
 A.regMas=ds=>{const o=findO(ds.o);const x=REGL[o.id]=REGL[o.id]||{};x.t=0;x.c=false;regCargar(o,90)};
-{const f=tabGestion;tabGestion=window.tabGestion=function(o){const h=f.apply(this,arguments);try{if(ROLE()!=='direccion')return h;return h+regHTML(o)}catch(e){return h}}}
+{const f=tabGestion;tabGestion=window.tabGestion=function(o){const h=f.apply(this,arguments);return h}}
 /* NEXO IA: lo que se vio del registro */
 try{const g=window.iaDatosObra;if(typeof g==='function')window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{const x=REGL[o.id];if(x&&x.items&&x.items.length&&r&&typeof r==='object')r.registro_de_cambios=x.items.slice(0,60).map(z=>({cuando:fAR(z.t)+' '+hAR(z.t),quien:(z.nom||'')+' '+(z.rol||''),panel:z.panel,campos:(z.campos||[]).join(', '),resultado:z.res,antes:z.antes,despues:z.despues,version:z.build}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-registro',e)}})();
@@ -8368,5 +8368,34 @@ try{const g=window.iaDatosObra;if(typeof g==='function')window.iaDatosObra=iaDat
 /* al abrir una obra, se trae su revisión (si tiene) para que NEXO IA la vea */
 setTimeout(()=>{if(ROLE()==='direccion')cadLista().then(()=>{(CAD.L||[]).filter(x=>x.obra&&(x.an||x.rev)).forEach(x=>{if(!CAD.P[x.id])cadAbrir(x.id)})})},4000);
 })();
+</script>
+<script id="nx-01">
+/* NX-01 · una sola función en un solo lugar: Equipo, contratistas con acceso e historial de cambios pasan a Dirección → Editar obra */
+(function(){try{
+const AA=window.A||A;
+function inv(o,k){const i=INVITES.filter(x=>x.obra===o&&x.rol===k).at(-1);const st=(o.invitados||{})[k];return st==='aceptada'?'<span class="status t-verde">Acceso activo</span>':i?`<span class="status t-amarillo">Invitación enviada ${fmt(i.fecha)}</span>`:'<span class="status t-ok">Sin invitar</span>'}
+function equipoHtml(o){return `<div class="sec boxed" id="nx01-eq"><span class="eyebrow">Equipo de la obra</span>
+  <div class="irow"><span class="muted">Jefatura de Obra</span><b>${esc(o.jefe||'—')}</b></div>
+  <div class="irow"><span class="muted">Auditoría</span><b>${esc(o.audNombre||('Auditoría de '+ORG))}</b></div>
+  <div class="irow"><span><span class="muted">Estudio · dirección de obra</span><br><b>${esc(o.estudio||'—')}</b></span>${inv(o,'estudio')}</div>
+  <div class="irow"><span><span class="muted">Propietario</span><br><b>Propietario de ${esc(o.nombre)}</b></span>${inv(o,'propietario')}</div>
+  <span class="eyebrow" style="margin-top:10px">Códigos de acceso de esta obra</span>${['jefe','aud','prop'].map(r=>codRow(o,r,true)).join('')}
+  <div class="row2" style="margin-top:8px">${(o.invitados||{}).estudio!=='aceptada'?`<button class="btn" type="button" data-act="invitar" data-o="${o.id}" data-r="estudio">Invitar al estudio</button>`:''}${(o.invitados||{}).propietario!=='aceptada'?`<button class="btn" type="button" data-act="invitar" data-o="${o.id}" data-r="propietario">Invitar al propietario</button>`:''}</div></div>`}
+function ctAccesoHtml(o){const a=CTR[o.id];const link=location.origin+'/contratistas.html';
+  if(!a||!a.cts)return `<div class="sec boxed" id="nx01-ct"><span class="eyebrow">Contratistas con acceso</span><p class="muted small">Cargando…</p></div>`;
+  return `<div class="sec boxed" id="nx01-ct"><span class="eyebrow">Contratistas con acceso</span>${a.cts.map(c=>`<div class="docrow"><span class="dl"><span class="dn">${esc(c.nombre)}${c.rubro?' · '+esc(c.rubro):''}</span><span class="dm">Código <b>${esc(c.cod)}</b></span></span><span class="fbtns"><button class="btn sm" type="button" data-act="ctCompartir" data-c="${c.id}" data-o="${o.id}">Enviar por WhatsApp</button><button class="btn sm ghost" type="button" data-act="ctBaja" data-c="${c.id}" data-o="${o.id}">Quitar</button></span></div>`).join('')||'<p class="muted small">Todavía no cargaste contratistas. Agregá uno y mandale el enlace y su código.</p>'}
+  <form class="sec" data-submit="ctAlta" data-o="${o.id}" style="margin-top:8px"><label class="f">Nombre<input id="ct-nom" placeholder="Ej: Juan Pérez"></label><label class="f">Rubro<input id="ct-rub" placeholder="Ej: Plomería"></label><button class="btn gold" type="submit">Dar acceso y generar código</button></form><p class="muted small">Enlace para los contratistas: ${esc(link)}</p></div>`}
+const f=AA.editarObra;
+AA.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('nx01-eq'))return r;
+  const wrap=document.createElement('div');wrap.id='nx01-wrap';
+  wrap.innerHTML=equipoHtml(o)+ctAccesoHtml(o)+`<div class="sec boxed"><span class="eyebrow">Historial de cambios</span><p class="muted small">Quién guardó qué en esta obra (solo Dirección).</p><div id="nx01-hist">${window.__regHTML?window.__regHTML(o):''}</div></div>`;
+  const anchor=[...sh.querySelectorAll('.sec.boxed')].find(x=>/Modelo de obra/.test(x.textContent));if(anchor)anchor.before(wrap);else sh.appendChild(wrap);
+  /* trae los contratistas con acceso y repinta esa caja cuando llegan */
+  ctLoad(o,true).then(()=>{const b=document.getElementById('nx01-ct');if(b)b.outerHTML=ctAccesoHtml(o)}).catch(()=>{})}catch(e){console.error('nx-01',e)}return r};
+/* después de guardar/generar códigos, dar o quitar acceso: se vuelve a abrir la hoja para ver el cambio */
+const reabrir=(fn,getO)=>{if(typeof fn!=='function')return fn;return function(x){const abierta=!!document.getElementById('nx01-eq');const oid=getO(x);const r=fn.apply(this,arguments);const vuelve=()=>{if(abierta&&oid&&document.querySelector('.sheet'))setTimeout(()=>AA.editarObra({o:oid}),120)};if(r&&r.then)r.then(vuelve,vuelve);else vuelve();return r}};
+['guardarClave','genClave','ctBaja'].forEach(k=>{AA[k]=reabrir(AA[k],x=>x&&x.o)});
+SUBMIT.ctAlta=reabrir(SUBMIT.ctAlta,f=>f&&f.dataset&&f.dataset.o);
+}catch(e){console.error('nx-01',e)}})();
 </script>
 </body></html>
