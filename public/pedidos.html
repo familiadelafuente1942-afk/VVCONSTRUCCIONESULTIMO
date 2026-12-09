@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Pedidos internos</title>
+<style>
+body{font:15px/1.45 system-ui,-apple-system,Segoe UI,Arial,sans-serif;margin:0;background:#f4f4f4;color:#111}
+main{max-width:860px;margin:0 auto;padding:14px}
+h1{font-size:19px;margin:6px 0 10px}
+button,input,select,textarea{font:inherit;padding:8px 10px;border:1px solid #999;border-radius:6px;background:#fff}
+button{cursor:pointer;background:#222;color:#fff;border-color:#222}
+button.sec{background:#fff;color:#222}
+textarea{width:100%;box-sizing:border-box;min-height:120px}
+input[type=text],input[type=password]{width:100%;box-sizing:border-box}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.card{background:#fff;border:1px solid #ccc;border-radius:8px;padding:10px 12px;margin:8px 0}
+.it{cursor:pointer}.it:hover{border-color:#222}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#ddd}
+.pendiente{background:#ffe08a}.en-curso{background:#a8d4ff}.hecho{background:#a9e5b1}.a-revisar{background:#ffb3b3}.descartado{background:#ddd}
+.alta{font-weight:700;color:#b00020}
+pre{white-space:pre-wrap;word-wrap:break-word;background:#fafafa;border:1px solid #ddd;border-radius:6px;padding:8px;margin:6px 0}
+small{color:#555}.err{color:#b00020}
+</style></head><body><main>
+<h1>Pedidos internos</h1>
+<div id="ap"></div>
+</main>
+<script>
+(function(){
+var API='/api/nexo2',ES=['pendiente','en curso','hecho','a revisar','descartado'],AP=['Nexo 2','Contratistas','Seguimiento','Estudio','Propietario','Otra'];
+var S={cod:'',por:'',lista:[],f:'',ver:null,nuevo:false,err:''};
+try{S.cod=sessionStorage.getItem('dev_cod')||'';S.por=localStorage.getItem('dev_por')||''}catch(e){}
+var ap=document.getElementById('ap');
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cls(e){return String(e).replace(' ','-')}
+function fh(t){var d=new Date(t);return d.toLocaleDateString('es-AR')+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}
+function api(op,x){var b=Object.assign({op:op,codigo:S.cod,por:S.por||'dev'},x||{});
+ return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})}
+function entrar(){var c=document.getElementById('c').value.trim(),p=document.getElementById('p').value.trim();if(!c)return;S.cod=c;S.por=p||'dev';
+ api('dev_ping').then(function(){try{sessionStorage.setItem('dev_cod',c);localStorage.setItem('dev_por',S.por)}catch(e){}S.err='';cargar()}).catch(function(e){S.cod='';S.err=e.message;pinta()})}
+function salir(){S.cod='';try{sessionStorage.removeItem('dev_cod')}catch(e){}S.lista=[];S.ver=null;pinta()}
+function cargar(){return api('dev_list').then(function(j){S.lista=(j.items||[]).slice().reverse();S.err='';pinta()}).catch(function(e){S.err=e.message;if(/c.digo/i.test(e.message))S.cod='';pinta()})}
+function abrir(n){api('dev_get',{numero:n}).then(function(j){S.ver=j.item;S.nuevo=false;pinta()}).catch(function(e){S.err=e.message;pinta()})}
+function pinta(){
+ if(!S.cod){ap.innerHTML='<div class="card"><p>Entrada de desarrollo.</p><p><input type="password" id="c" placeholder="Código de desarrollo" autocomplete="off"></p><p><input type="text" id="p" placeholder="Tu nombre (ej. Nico, Claude de Nico, Claude de Sebastián)" value="'+esc(S.por)+'"></p><p><button id="ent">Entrar</button></p><p class="err">'+esc(S.err)+'</p></div>';
+  document.getElementById('ent').onclick=entrar;document.getElementById('c').onkeydown=function(e){if(e.key==='Enter')entrar()};return}
+ var h='<div class="row"><button id="nu">+ Pedido</button><button class="sec" id="rc">Actualizar</button><select id="fl"><option value="">Todos los estados</option>'+ES.map(function(e){return'<option'+(S.f===e?' selected':'')+'>'+e+'</option>'}).join('')+'</select><span style="flex:1"></span><small>'+esc(S.por)+'</small><button class="sec" id="so">Salir</button></div>';
+ if(S.err)h+='<p class="err">'+esc(S.err)+'</p>';
+ if(S.nuevo)h+=formNuevo();else if(S.ver)h+=detalle(S.ver);else h+=lista();
+ ap.innerHTML=h;
+ document.getElementById('nu').onclick=function(){S.nuevo=true;S.ver=null;pinta()};
+ document.getElementById('rc').onclick=function(){S.ver?abrir(S.ver.numero):cargar()};
+ document.getElementById('so').onclick=salir;
+ document.getElementById('fl').onchange=function(){S.f=this.value;S.ver=null;S.nuevo=false;pinta()};
+ Array.prototype.forEach.call(ap.querySelectorAll('.it'),function(e){e.onclick=function(){abrir(Number(e.getAttribute('data-n')))}});
+ var g=function(i){return document.getElementById(i)};
+ if(g('vol'))g('vol').onclick=function(){S.ver=null;S.nuevo=false;cargar()};
+ if(g('gn'))g('gn').onclick=guardaNuevo;
+ if(g('cp'))g('cp').onclick=function(){copiar(S.ver.texto,this)};
+ if(g('rs'))g('rs').onclick=responder;
+}
+function lista(){var L=S.lista.filter(function(x){return!S.f||x.estado===S.f});if(!L.length)return'<div class="card">No hay pedidos'+(S.f?' en «'+esc(S.f)+'»':'')+'.</div>';
+ return L.map(function(x){return'<div class="card it" data-n="'+x.numero+'"><b>#'+x.numero+' · '+esc(x.titulo)+'</b> <span class="tag '+cls(x.estado)+'">'+esc(x.estado)+'</span>'+(x.prioridad==='alta'?' <span class="alta">ALTA</span>':'')+'<br><small>'+esc(x.app)+' · '+esc(x.por)+' · '+fh(x.creado)+' · '+(x.nResp||0)+' respuestas</small></div>'}).join('')}
+function formNuevo(){return'<div class="card"><b>Nuevo pedido</b><p><input type="text" id="nt" placeholder="Título"></p><p><textarea id="nx" placeholder="Texto del pedido (el prompt completo)" style="min-height:220px"></textarea></p><div class="row"><select id="na">'+AP.map(function(a){return'<option>'+a+'</option>'}).join('')+'</select><select id="np"><option>normal</option><option>alta</option></select><button id="gn">Guardar pedido</button><button class="sec" id="vol">Cancelar</button></div></div>'}
+function guardaNuevo(){var t=document.getElementById('nt').value,x=document.getElementById('nx').value;api('dev_add',{titulo:t,texto:x,app:document.getElementById('na').value,prioridad:document.getElementById('np').value}).then(function(j){S.nuevo=false;S.ver=j.item;cargar().then(function(){S.ver=j.item;pinta()})}).catch(function(e){S.err=e.message;pinta()})}
+function detalle(p){var h='<div class="card"><button class="sec" id="vol">← Volver</button> <b>#'+p.numero+' · '+esc(p.titulo)+'</b> <span class="tag '+cls(p.estado)+'">'+esc(p.estado)+'</span>'+(p.prioridad==='alta'?' <span class="alta">ALTA</span>':'')+'<br><small>'+esc(p.app)+' · '+esc(p.por)+' · '+fh(p.creado)+'</small><pre id="tx">'+esc(p.texto)+'</pre><button id="cp">Copiar texto</button></div>';
+ h+='<div class="card"><b>Respuestas</b>'+((p.respuestas||[]).length?p.respuestas.map(function(r){return'<div style="margin:8px 0;'+(r.sis?'color:#555':'')+'"><small>'+esc(r.por)+' · '+fh(r.t)+(r.version?' · versión '+esc(r.version):'')+'</small><pre>'+esc(r.texto)+'</pre></div>'}).join(''):'<p><small>Sin respuestas todavía.</small></p>')+'</div>';
+ h+='<div class="card"><b>Responder / cambiar estado</b><p><textarea id="rt" placeholder="Respuesta o comentario"></textarea></p><div class="row"><input type="text" id="rv" placeholder="Versión publicada (opcional)" style="max-width:220px"><select id="re"><option value="">(no cambiar estado)</option>'+ES.map(function(e){return'<option>'+e+'</option>'}).join('')+'</select><button id="rs">Guardar</button></div></div>';return h}
+function responder(){var t=document.getElementById('rt').value,e=document.getElementById('re').value,v=document.getElementById('rv').value;if(!t.trim()&&!e)return;api('dev_resp',{numero:S.ver.numero,texto:t,estado:e,version:v}).then(function(j){S.ver=j.item;S.err='';pinta()}).catch(function(x){S.err=x.message;pinta()})}
+function copiar(t,b){var ok=function(){b.textContent='Copiado';setTimeout(function(){b.textContent='Copiar texto'},1500)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){fb()});else fb();
+ function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}document.body.removeChild(a)}}
+if(S.cod)cargar();else pinta();
+})();
+</script></body></html>

@@ -327,7 +327,7 @@ export default async function handler(req, res) {
       // copia completa diaria de la base (todas las filas de nexo2_estado), guardada 30 días. La llama el cron de Vercel.
       const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
       if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10).replace(/-/g, "");
@@ -362,6 +362,60 @@ export default async function handler(req, res) {
     }
     if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+
+    // ===== NX-PED · buzón interno de pedidos entre asistentes (solo desarrollo; NO es de las obras ni de los clientes) =====
+    // Código propio de desarrollo (distinto de Dirección/Jefatura). Se guarda solo su huella; se puede cambiar con DEV_PEDIDOS_SHA256 en Vercel.
+    // Filas aparte en nexo2_estado: devped_p<número>. Quedan fuera de la copia diaria y de la lectura externa (auditoria.js).
+    if (typeof b.op === "string" && b.op.startsWith("dev_")) {
+      const { createHash, timingSafeEqual } = await import("crypto");
+      const esp = String(process.env.DEV_PEDIDOS_SHA256 || "9a979e4eb8f9b1c5532e640cb210e700592431660e6c6e3cbdf0780a1c0d931e");
+      const got = createHash("sha256").update(String(b.codigo || "")).digest("hex");
+      let ok = got.length === esp.length; try { ok = ok && timingSafeEqual(Buffer.from(got), Buffer.from(esp)); } catch (e) { ok = false; }
+      if (!ok) { await new Promise((r) => setTimeout(r, 800)); res.status(403).json({ error: "Código de desarrollo incorrecto" }); return; }
+      const ESTADOS = ["pendiente", "en curso", "hecho", "a revisar", "descartado"];
+      const cut = (v, n) => String(v == null ? "" : v).slice(0, n);
+      const por = cut(b.por, 40) || "dev";
+      const listar = async () => {
+        const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=like.devped_p*&limit=2000`, { headers: H });
+        if (!r.ok) throw new Error("db " + r.status);
+        return (await r.json()).map((x) => x.valor).filter((x) => x && x.numero).sort((a, c) => a.numero - c.numero);
+      };
+      const clavePed = (n) => "devped_p" + String(n).padStart(5, "0");
+      if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
+      if (b.op === "dev_list") {
+        let L = await listar();
+        if (b.estado && ESTADOS.includes(b.estado)) L = L.filter((x) => x.estado === b.estado);
+        if (!b.completo) L = L.map((x) => ({ ...x, texto: cut(x.texto, 400), respuestas: undefined, nResp: (x.respuestas || []).length }));
+        res.status(200).json({ ok: true, items: L }); return;
+      }
+      if (b.op === "dev_get") {
+        const v = await leer(H, clavePed(Number(b.numero) || 0));
+        if (!v) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        res.status(200).json({ ok: true, item: v }); return;
+      }
+      if (b.op === "dev_add") {
+        const titulo = cut(b.titulo, 160).trim(), texto = cut(b.texto, 60000).trim();
+        if (!titulo || !texto) { res.status(400).json({ error: "Falta el título o el texto" }); return; }
+        const L = await listar(); const numero = (L.length ? L[L.length - 1].numero : 0) + 1;
+        const it = { id: "p" + numero, numero, titulo, texto, app: cut(b.app, 40) || "Nexo 2", prioridad: b.prioridad === "alta" ? "alta" : "normal", estado: "pendiente", creado: Date.now(), por, respuestas: [] };
+        await escribir(H, clavePed(numero), it);
+        res.status(200).json({ ok: true, item: it }); return;
+      }
+      if (b.op === "dev_resp") {
+        const k = clavePed(Number(b.numero) || 0); const it = await leer(H, k);
+        if (!it) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        const texto = cut(b.texto, 20000).trim(); const est = b.estado ? String(b.estado) : "";
+        if (est && !ESTADOS.includes(est)) { res.status(400).json({ error: "Estado inválido" }); return; }
+        if (!texto && !est) { res.status(400).json({ error: "Nada para guardar" }); return; }
+        it.respuestas = Array.isArray(it.respuestas) ? it.respuestas : [];
+        if (texto) it.respuestas.push({ t: Date.now(), por, texto, version: cut(b.version, 40) });
+        if (est && est !== it.estado) { it.respuestas.push({ t: Date.now(), por, texto: "Estado: " + it.estado + " → " + est, version: "", sis: true }); it.estado = est; }
+        it.respuestas = it.respuestas.slice(-300); it.editado = Date.now();
+        await escribir(H, k, it);
+        res.status(200).json({ ok: true, item: it }); return;
+      }
+      res.status(400).json({ error: "Operación inválida" }); return;
+    }
 
     // ===== Paseo Colón · presupuesto y cronograma sincronizados entre dispositivos (último cambio gana) =====
     const pcKey = b.app === "industria" ? "industria_db" : b.app === "barracas" ? "barracas_db" : b.app === "casa" ? "casa_db" : b.app === "canning" ? "canning_db" : b.app === "milanocasa" ? "milanocasa_db" : "paseocolon_db";
@@ -651,7 +705,7 @@ export default async function handler(req, res) {
       // respaldo con nombre (no lo borra la limpieza de 30 días): todas las filas, incluidos cfg, auditorías, registro y obras
       const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { res.status(403).json({ error: "Solo Dirección" }); return; }
       const nom = "bk_" + String(b.nombre || "manual").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40) + "_" + new Date(Date.now() - 108e5).toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       await escribir(H, nom, { t: Date.now(), n: filas.length, filas });

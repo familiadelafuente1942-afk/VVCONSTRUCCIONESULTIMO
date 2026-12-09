@@ -357,7 +357,7 @@ export default async function handler(req, res) {
     }
     if (q.todo !== undefined) {
       // acceso de lectura a todo el entorno (solo consulta): índice, una sección completa o búsqueda de texto
-      const PROHIBIDO = /^(codigos|cfg|asist_cfg|seg_cfg|seg_flags|fotodesc)$|^audfot_|^audtrash_|token|hash|sesion/i;
+      const PROHIBIDO = /^(codigos|cfg|asist_cfg|seg_cfg|seg_flags|fotodesc)$|^devped_|^audfot_|^audtrash_|token|hash|sesion/i;
       const limpiarB64 = (v) => JSON.parse(JSON.stringify(v, (k, x) => (typeof x === "string" && /^data:/.test(x) ? "[imagen embebida omitida]" : x)));
       const rs = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&limit=2000&order=clave`, { headers: H });
       if (!rs.ok) throw new Error("db " + rs.status);
@@ -375,7 +375,7 @@ export default async function handler(req, res) {
       if (q.q) {
         const buscado = nrm(q.q);
         if (buscado.length < 2) { res.status(400).send("Búsqueda muy corta"); return; }
-        const rr = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&limit=2000&clave=not.like.audfot_*`, { headers: H });
+        const rr = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&limit=2000&clave=not.like.audfot_*&clave=not.like.devped_*`, { headers: H });
         if (!rr.ok) throw new Error("db " + rr.status);
         const hits = [];
         for (const r of await rr.json()) {
