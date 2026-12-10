@@ -18,4 +18,5 @@
 
 ## Reglas de siempre
 - Respetar FIX-01 y no borrar datos existentes. Cambios iguales en PC y Apple (Chrome y Safari). Nexo IA debe ver todo panel nuevo. Montos sin decimales y con separador de miles; sin la palabra "cosas".
+- Actualización automática: si el commit toca una app con `<meta name="app-build">` (contratistas, seguimiento, casa, barracas, paseo colón, cotizador, oro verde…), correr `python3 scripts/app-version.py <archivo.html>` antes de commitear, o los aparatos abiertos no se actualizan solos. Para nexo2 vale `python3 scripts/nexo2-version.py`.
 - Commits con los trailers `Co-Authored-By` y `Claude-Session`. Subir directo a GitHub (`git push github main`); versión con `python3 scripts/nexo2-version.py`.
