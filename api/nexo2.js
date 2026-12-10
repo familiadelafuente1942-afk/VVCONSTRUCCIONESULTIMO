@@ -80,9 +80,10 @@ function ncLimpio(x) {
   x = x || {}; const s = (v, n) => String(v == null ? "" : v).slice(0, n).trim();
   return { tareaId: s(x.tareaId, 60).replace(/[^A-Za-z0-9_:#-]/g, ""), tareaNom: s(x.tareaNom, 200), otra: !!x.otra, ubic: s(x.ubic, 120),
     motivos: (Array.isArray(x.motivos) ? x.motivos : []).filter((k) => NC_MOT.includes(k)).filter((k, i, a) => a.indexOf(k) === i), otroTxt: s(x.otroTxt, 300), desc: s(x.desc, 3000),
-    hab: ncTiempo(x.hab), real: ncTiempo(x.real), estadoT: ["hacer", "ejec", "fin"].includes(x.estadoT) ? x.estadoT : "hacer", pideEcon: !!x.pideEcon };
+    hab: ncTiempo(x.hab), real: ncTiempo(x.real), estadoT: ["hacer", "ejec", "fin"].includes(x.estadoT) ? x.estadoT : "hacer", pideEcon: !!x.pideEcon, ...(x.simple ? { simple: true } : {}) };
 }
 function ncError(nc) {
+  if (nc.simple) return !nc.tareaNom ? "Escribí qué tarea es" : !nc.real.n ? "Poné cuántos días" : "";
   if (!nc.tareaNom) return "Elegí la tarea del cronograma afectada";
   if (!nc.motivos.length) return "Marcá por qué no es convencional";
   if (nc.motivos.includes("otro") && !nc.otroTxt) return "Escribí cuál es el otro motivo";
@@ -1204,6 +1205,9 @@ export default async function handler(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(q.fecha || ""))) rec.fecha = q.fecha;
+        if (q.simple && tipo === "adicional") rec.simple = true;
+        if (nc && nc.simple) rec.simple = true;
         if (q.via === "claude") rec.via = "claude";
         if (tipo === "adicional" || tipo === "noconv") { rec.apr = { fase: "jefe", t }; rec.hist[0].tx = (tipo === "noconv" ? "Constancia cargada" : "Adicional cargado") + " · enviado a la jefatura para su aprobación"; }
         if (tipo === "adicional" && q.cert) { const cc = certLimpio(q.cert); if (cc) rec.cert = cc; }
