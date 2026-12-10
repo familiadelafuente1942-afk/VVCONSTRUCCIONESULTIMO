@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261210-140721';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261210-140906';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6392,6 +6392,14 @@ window.cmDatos=o=>{const a=CM[o.id];return a&&a.ok?D(o):null};window.cmCargaTodo
 .b3-bt{display:flex;flex-direction:column}
 .b3-bt .r{font-size:11px;letter-spacing:.12em;font-weight:700;color:var(--gold)}
 .b3-bt .h{font-family:"Playfair Display",Georgia,serif;font-size:21px;font-weight:700;line-height:1.2}
+.b3-duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 14px;align-items:start}
+.b3-duo .b3-bar{margin:0;padding:12px;min-width:0}
+.b3-duo .b3-bh{gap:8px}.b3-duo .b3-ico{width:32px;height:32px;border-radius:10px}.b3-duo .b3-ico svg{width:16px;height:16px}
+.b3-duo .b3-bt{min-width:0}
+.b3-duo .b3-bt .t1{font-family:"Playfair Display",Georgia,serif;font-size:24px;font-weight:700;line-height:1.05}
+.b3-duo .b3-bt .r{font-size:10px;letter-spacing:.08em}
+.b3-duo .b3-bt .h{font-size:12px;font-weight:600;line-height:1.25;opacity:.85}
+.b3-duo .b3-it{padding:10px}.b3-duo .b3-t{overflow-wrap:anywhere}
 .b3-list{display:flex;flex-direction:column;gap:8px}
 .b3-it{all:unset;box-sizing:border-box;cursor:pointer;color:var(--fg);background:var(--gl);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;min-height:44px;width:100%;box-shadow:inset 0 1px 0 var(--gl-hi),inset 0 0 0 .5px var(--gl-line)}
 .b3-it:focus-visible{outline:2px solid #7A5718;outline-offset:2px}
@@ -6581,13 +6589,13 @@ function dirItems(){const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),A1=[]
   return [A1.sort(so),A2.sort(nu),A3.sort(nu)]}
 window.dirItems=dirItems;
 const DIRP=[['ADICIONALES','para aprobar','adicional','adicionales','No hay adicionales esperando aprobación.'],['RECLAMOS DE CONTRATISTAS','a la jefatura de obra','reclamo abierto','reclamos abiertos','Los contratistas no tienen reclamos abiertos.'],['RECLAMOS DE LA JEFATURA','para destrabar con el estudio','ítem','ítems','La jefatura no pidió ayuda y no hay tarjetas vencidas.']];
-function dirPanel(k,L){let[ti,sub,s1,s2,vac]=DIRP[k];if(ROLE()==='jefe'){if(k===0)sub='de tus obras';if(k===1)sub='a tu jefatura';}const n=L.length,ver=L.slice(0,3),sr=k===1?L.filter(x=>x.u<=1).length:k===2?L.filter(x=>x.u===0).length:0;
+function dirPanel(k,L,duo){let[ti,sub,s1,s2,vac]=DIRP[k];if(ROLE()==='jefe'){if(k===0)sub='de tus obras';if(k===1)sub='a tu jefatura';}const n=L.length,ver=L.slice(0,3),sr=k===1?L.filter(x=>x.u<=1).length:k===2?L.filter(x=>x.u===0).length:0;
   const cuenta=n?`${n} ${n===1?s1:s2}${k===1&&sr?' · '+sr+' sin respuesta':''}${k===2&&sr?' · '+sr+' '+(sr===1?'pedido':'pedidos')+' de la jefatura':''}`:'Nada pendiente';
-  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${B3SVG.bell}</svg>${L.some(x=>x.u<=1)?'<span class="b3-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt"><span class="r">${ti} · ${sub.toUpperCase()}</span><span class="h">${cuenta}</span></div></div>
+  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${B3SVG.bell}</svg>${L.some(x=>x.u<=1)?'<span class="b3-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt">${duo?`<span class="t1">Reclamos</span><span class="r">${k===2?'DE LA JEFATURA':'DE CONTRATISTAS'}</span>`:`<span class="r">${ti} · ${sub.toUpperCase()}</span>`}<span class="h">${cuenta}</span></div></div>
   <div class="b3-list">${n?ver.map(x=>`<button class="b3-it ${x.cls||''}" ${at(x.a)}>${b3ObH(x)}<span class="b3-tags">${x.tags.join('')}</span><span class="b3-t">${esc(x.t)}</span>${b3DH(x)?`<span class="b3-d">${esc(b3DH(x))}</span>`:''}</button>`).join(''):`<p class="muted small" style="margin:0">${vac}</p>`}${n>ver.length?`<button class="b3-mas" data-act="dirTodo" data-k="${k}">Ver los ${n}</button>`:''}</div></section>`}
 A.dirTodo=ds=>{const k=+ds.k,L=dirItems()[k],[ti,sub]=DIRP[k];openSheet(`<span class="eyebrow">${ti.charAt(0)+ti.slice(1).toLowerCase()} · ${sub}</span><h2>${L.length} ${L.length===1?DIRP[k][2]:DIRP[k][3]}</h2><div class="b3-list">${L.map(x=>`<button class="b3-it ${x.cls||''}" ${at(x.a)}>${b3ObH(x)}<span class="b3-tags">${x.tags.join('')}</span><span class="b3-t">${esc(x.t)}</span>${b3DH(x)?`<span class="b3-d">${esc(b3DH(x))}</span>`:''}</button>`).join('')}</div>`,ti)};
 const _viDir=vInicio;window.vInicio=vInicio=function(){if(ROLE()!=='direccion')return _viDir();const obras=misObras(),P=dirItems();let extra='';try{extra=econPanel(obras)}catch(e){}
-  return `${carrusel(obras)}${[2,1,0].map(k=>dirPanel(k,P[k])).join('')}${extra}`};
+  return `${carrusel(obras)}<div class="b3-duo">${dirPanel(2,P[2],1)}${dirPanel(1,P[1],1)}</div>${dirPanel(0,P[0])}${extra}`};
 /* jefatura: primero los reclamos de los contratistas, después sus tarjetas y pedidos para destrabar, al final los adicionales */
 const _b3BarJ=b3Bar;b3Bar=function(L,cuenta){if(ROLE()!=='jefe')return _b3BarJ(L,cuenta);let P=[[],[],[]];try{P=dirItems()}catch(e){}const LL=(L||[]).filter(x=>!(x.tags||[]).some(t=>/tg-ct/.test(t)));return dirPanel(1,P[1])+_b3BarJ(LL,cuenta)+dirPanel(0,P[0])};
 /* la jefatura avisa a la Dirección que el estudio no entrega (o falta material) para que lo destrabe */
