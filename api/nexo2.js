@@ -1846,6 +1846,13 @@ export default async function handler(req, res) {
       if (b.op === "sem_rego_list") {
         const v = await leer(H, "regobra_" + obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).slice(-400) }); return;
       }
+      if (b.op === "sem_rego_fwd") {
+        if (quien !== "dir") { res.status(403).json({ ok: false, error: "Solo la Dirección reenvía al estudio" }); return; }
+        const kf = "regobra_" + obra; const vf = await leer(H, kf); const itf = ((vf && vf.items) || []).find((x) => x.id === String(b.id || "").slice(0, 40));
+        if (!itf) { res.status(404).json({ ok: false, error: "No existe" }); return; }
+        itf.fwd = { t: Date.now(), txt: String(b.txt || "").slice(0, 600).trim(), por: "Dirección" };
+        await escribir(H, kf, { items: vf.items }); res.status(200).json({ ok: true, item: itf }); return;
+      }
       if (b.op === "sem_rego_add" || b.op === "sem_rego_res" || b.op === "sem_rego_del") {
         if (quien !== "jefe" && !(quien === "dir" && b.op === "sem_rego_res")) { res.status(403).json({ ok: false, error: "Dirección no carga registros: los carga la jefatura de obra." }); return; }
         const kk = "regobra_" + obra; const v = await leer(H, kk); let items = (v && v.items) || [];
