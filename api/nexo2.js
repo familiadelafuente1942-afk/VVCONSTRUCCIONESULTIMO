@@ -1822,7 +1822,7 @@ export default async function handler(req, res) {
         const v = await leer(H, "regobra_" + obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).slice(-400) }); return;
       }
       if (b.op === "sem_rego_add" || b.op === "sem_rego_res" || b.op === "sem_rego_del") {
-        if (quien !== "jefe") { res.status(403).json({ ok: false, error: "Dirección no carga registros: los carga la jefatura de obra." }); return; }
+        if (quien !== "jefe" && !(quien === "dir" && b.op === "sem_rego_res")) { res.status(403).json({ ok: false, error: "Dirección no carga registros: los carga la jefatura de obra." }); return; }
         const kk = "regobra_" + obra; const v = await leer(H, kk); let items = (v && v.items) || [];
         const sx = (x, n) => String(x == null ? "" : x).slice(0, n);
         if (b.op === "sem_rego_add") {
@@ -1835,7 +1835,7 @@ export default async function handler(req, res) {
           items.push(r); await escribir(H, kk, { items: items.slice(-600) }); res.status(200).json({ ok: true, item: r }); return;
         }
         const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { res.status(404).json({ ok: false, error: "No existe" }); return; }
-        if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; await escribir(H, kk, { items }); res.status(200).json({ ok: true, item: it }); return; }
+        if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; { const tx = sx(b.txt, 600).trim(); if (tx) it.resp = { t: Date.now(), txt: tx, por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; } await escribir(H, kk, { items }); res.status(200).json({ ok: true, item: it }); return; }
         items = items.filter((x) => x.id !== it.id); await escribir(H, kk, { items }); res.status(200).json({ ok: true }); return;
       }
       // ===== SEM-01 · Semana de obra: plan del lunes, seguimiento diario y cierre del viernes (un documento por obra y por semana) =====

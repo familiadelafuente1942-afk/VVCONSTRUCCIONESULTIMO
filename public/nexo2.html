@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261210-135629';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261210-140307';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6630,6 +6630,34 @@ const _ec=A.escCerrar;A.escCerrar=ds=>{const c=findC(ds.c);if(c&&c.esc&&ROLE()==
 /* Nexo IA: ve la respuesta de la Dirección */
 const _iaP=iaDatosObra;window.iaDatosObra=iaDatosObra=function(o){const d=_iaP.apply(this,arguments);try{d.estado_y_respuesta_de_la_Direccion_a_pedidos_de_la_jefatura=(o.cards||[]).filter(c=>c.esc&&(!c.esc.ok||c.esc.resp)).map(c=>({tarea:c.task.name,motivo:mot(c),detalle:c.esc.txt||'',fecha:iso(c.esc.t),por:c.esc.por||'',estado:c.esc.ok?'destrabado':c.esc.resp?'respondido':'sin respuesta de la Dirección',respuesta_direccion:(c.esc.resp&&c.esc.resp.txt)||''}))}catch(e){}return d};
 }catch(e){console.error('ped-esc',e)}})();
+/* ===== PED 2: las trabas que la jefatura carga en el Registro de la obra aparecen en el inicio de la Dirección hasta que las destraba ===== */
+(function(){try{
+const RG=()=>window.__RGO||{};
+const libre=()=>!document.querySelector('input:focus,textarea:focus,select:focus,.sheet');
+const credDir=()=>({rol:'dir',codigo:dirAuthGet()});
+const trabasAbiertas=o=>((RG()[o.id]||{}).items||[]).filter(r=>r.tipo==='traba'&&!r.res);
+let SIG='';
+const _d2=dirItems;dirItems=window.dirItems=function(){const P=_d2.apply(this,arguments);
+  try{if(ROLE()==='direccion'){const obras=misObras();obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o).then(()=>{const sg=obras.map(z=>trabasAbiertas(z).map(r=>r.id).join(',')).join('|');if(sg!==SIG){const antes=SIG;SIG=sg;if(antes!==''||sg.replace(/\|/g,'')!==''){if(S.u&&S.tab==='inicio'&&libre())try{draw()}catch(e){}}}})}catch(e){}});
+    obras.forEach(o=>trabasAbiertas(o).forEach(r=>P[2].push({u:0,f:r.t||TODAY,tags:[tag('TRABA DE LA JEFATURA','tg-venc'),tag('SIN RESOLVER','tg-vence')],t:String(r.txt||'').slice(0,90),d:`${o.nombre} · ${r.por||jefeDe(o)} lo cargó el ${dm(r.t)}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+r.ctN:''}`,a:{act:'rgoVer',o:o.id,id:r.id}})));
+    P[2].sort((a,b)=>(b.f||0)-(a.f||0))}}catch(e){}
+  return P};
+/* la jefatura ve en su panel lo que cargó en el Registro y si la Dirección ya lo destrabó */
+const _jp=window.jefePed;window.jefePed=function(){const L=_jp.apply(this,arguments);
+  try{misObras().forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){};((RG()[o.id]||{}).items||[]).filter(r=>r.tipo==='traba'&&(!r.res||Date.now()-(r.res.t||0)<7*864e5)).forEach(r=>L.push({u:r.res?3:0,f:r.t||TODAY,tags:[tag(r.res?'DESTRABADO':'ENVIADO · ESPERANDO A LA DIRECCIÓN',r.res?'tg-nueva':'tg-vence')],t:String(r.txt||'').slice(0,90),d:`${o.nombre} · Registro del ${dm(r.t)}${r.resp?' · Dirección: '+String(r.resp.txt).slice(0,80):r.res?' · resuelto':' · todavía sin resolver'}`,a:{act:'rgoVer',o:o.id,id:r.id}}))})}catch(e){}
+  return L.sort((a,b)=>(b.f||0)-(a.f||0))};
+/* hoja con el detalle del registro: la Dirección destraba (con respuesta), la jefatura la ve */
+A.rgoVer=ds=>{const o=findO(ds.o);if(!o)return;const r=((RG()[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(!r)return;const dir=ROLE()==='direccion';
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Registro de obra</span><h2>${r.res?'Traba resuelta':'Traba sin resolver'}</h2><p>${esc(r.txt)}</p><p class="muted small">${esc(r.por||'Jefatura')} · ${fmt(r.t)}${r.quien?' · lo provocó: '+esc(r.quien):''}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+esc(r.ctN):''}</p>${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}${r.resp?`<div class="infobox"><b>Respuesta de ${esc(r.resp.por||'Dirección')}</b><br><span class="small">${esc(r.resp.txt)}</span></div>`:''}${r.res?`<p class="muted small">Resuelto por ${esc(r.res.por||'')} el ${fmt(r.res.t)}.</p>`:''}
+  ${dir&&!r.res?`<form class="sec" data-submit="rgoDestrabar" data-o="${o.id}" data-id="${esc(r.id)}"><label class="f">Respuesta para la jefatura (opcional)<textarea id="rgd-t" rows="3" placeholder="Ej: el estudio entrega el plano el jueves"></textarea></label><button class="btn gold" type="submit">Marcar destrabado</button></form>`:''}
+  ${!dir&&!r.res?`<button class="btn gold full" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">Marcar resuelto</button>`:''}
+  <button class="btn ghost full" data-act="rgoIr" data-o="${o.id}">Ver el registro de la obra</button>`,'Registro de obra')};
+A.rgoIr=ds=>{try{closeSheet()}catch(e){}if(ROLE()==='jefe'){S.tab='registro'}else{S.obra=ds.o;S.tab='obra';S.otab='gestion'}draw();scrollTo(0,0)};
+SUBMIT.rgoDestrabar=async f=>{const o=findO(f.dataset.o);if(!o||ROLE()!=='direccion')return;const tx=val('rgd-t');
+  try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:credDir(),id:f.dataset.id,txt:tx});if(!r||!r.ok)throw 0;const x=RG()[o.id];if(x&&x.items)x.items=x.items.map(z=>z.id===r.item.id?r.item:z);
+    try{avisoNube('jefe',o,`${o.nombre}: la Dirección destrabó tu registro${tx?' — '+tx.slice(0,80):''}`)}catch(e){}
+    closeSheet();toast('Destrabado. Sale del inicio y queda en el registro de la obra.');draw()}catch(e){toast('No se pudo destrabar. Probá de nuevo.')}};
+}catch(e){console.error('ped-rgo',e)}})();
 /* la IA de NEXO también ve los pedidos para destrabar */
 try{const _iaD=iaDatosObra;window.iaDatosObra=iaDatosObra=function(o){const d=_iaD(o);try{d.pedidos_de_la_jefatura_para_destrabar=(o.cards||[]).filter(escAbierto).map(c=>({tarea:c.task.name,motivo:(ESC_MOT.find(z=>z[0]===c.esc.m)||ESC_MOT[3])[1],detalle:c.esc.txt||'',fecha:iso(c.esc.t),por:c.esc.por||''}));d.tarjetas_vencidas_sin_aviso=(o.cards||[]).filter(c=>!cDone(c)&&color(c)==='rojo'&&!escAbierto(c)).map(c=>c.task.name+' · '+CARD[c.tipo].n)}catch(e){}return d}}catch(e){}
 
@@ -8456,7 +8484,7 @@ function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'
   <span>${esc(r.txt)}</span>${r.quien||r.dias||r.ctN?`<span class="muted small" style="display:block">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' '+(r.dias===1?'día':'días'):'',r.ctN?'Contratista: '+esc(r.ctN):''].filter(Boolean).join(' · ')}</span>`:''}
   <span class="muted small" style="display:block">Cargó: ${esc(r.por||'Jefatura')}</span>
   ${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}
-  ${own&&r.tipo==='traba'?`<span class="fbtns"><button class="btn sm ghost" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">${r.res?'Volver a sin resolver':'Marcar resuelto'}</button></span>`:''}
+  ${r.resp?`<span class="muted small" style="display:block"><b>Respuesta de ${esc(r.resp.por||'Dirección')}:</b> ${esc(r.resp.txt)}</span>`:''}${(own||ROLE()==='direccion')&&r.tipo==='traba'?`<span class="fbtns"><button class="btn sm ghost" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">${r.res?'Volver a sin resolver':(ROLE()==='direccion'?'Marcar destrabado':'Marcar resuelto')}</button></span>`:''}
   ${own&&r.tipo==='cambio'&&!ADICS()[r.id]?`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`:''}</div>`}
 /* ---------- formulario (página de la barra de abajo y hoja dentro de la obra) ---------- */
 S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};
@@ -8491,7 +8519,7 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.get
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
   catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
-A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const cr=cred(o);try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
+A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||(ROLE()!=='jefe'&&ROLE()!=='direccion'))return;const cr=cred(o);try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
 A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;try{const r=await codApi({op:'sem_rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
 A.rgoAdic=ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r)return;const n=String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:o,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fAR(r.t),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);try{const m=ADICS();m[r.id]=1;localStorage.setItem('nx_rgo_adic',JSON.stringify(m))}catch(e){}draw();sheetAdic(a.id)};
 /* ---------- página «Registro» de la barra de abajo (Jefatura) ---------- */
