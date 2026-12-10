@@ -1366,6 +1366,20 @@ export default async function handler(req, res) {
         }
         await escribir(H, clave, { ...(v || {}), items }); res.status(200).json({ ok: true, rec: it }); return;
       }
+      if (b.op === "ct_fotos_add") {
+        // el contratista suma fotos a un adicional o a una constancia de tarea no convencional ya enviada (hasta 10 en total)
+        if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = ((v && v.items) || []); const it = items.find((x) => x.id === id);
+        if (!it || it.ctId !== ct.id) { res.status(404).json({ error: "No existe ese aviso" }); return; }
+        const nuevas = fts(b.fotos).filter((u) => !(it.fotos || []).includes(u)); const lugar = Math.max(0, 10 - (it.fotos || []).length);
+        if (!nuevas.length) { res.status(400).json({ error: lugar ? "No llegó ninguna foto" : "Ya tiene las 10 fotos" }); return; }
+        const t = Date.now(); it.fotos = (it.fotos || []).concat(nuevas.slice(0, lugar)); it.editado = t;
+        it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Sumó " + Math.min(nuevas.length, lugar) + (Math.min(nuevas.length, lugar) === 1 ? " foto" : " fotos") }]).slice(-100);
+        await escribir(H, clave, { items });
+        if (it.tipo === "adicional") await ctAdicSync(H, it);
+        { const pl = { title: ct.nombre + " sumó fotos", body: String(it.titulo || "").slice(0, 100), tag: "ctf-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
       if (b.op === "ct_escalar") {
         // la jefatura pasa el reclamo del contratista a la Dirección (el estudio no responde); la Dirección o la jefatura lo cierran
         if (quien === "ct") { res.status(403).json({ error: "Solo la jefatura o la Dirección" }); return; }
