@@ -267,6 +267,15 @@ async function pushEnviar(H, subs, payload) {
   return vivos;
 }
 
+// avisos al celular de Dirección y de cada jefatura (llegan con la app cerrada y ponen el globito en el ícono)
+async function avisarRol(H, rol, obra, payload) {
+  try {
+    const k = rol === "dir" ? "push_dir" : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    const v = await leer(H, k); const subs = (v && v.subs) || []; if (!subs.length) return;
+    const vivos = await pushEnviar(H, subs, { url: "/nexo2.html", ...payload });
+    if (vivos.length !== subs.length) await escribir(H, k, { subs: vivos });
+  } catch (e) { /* un aviso que falla no frena nada */ }
+}
 // el adicional que manda el contratista entra también en la planilla de Adicionales de NEXO 2 (misma obra, su propio N° correlativo)
 async function ctAdicSync(H, rec) {
   try {
@@ -1070,11 +1079,22 @@ export default async function handler(req, res) {
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       const obra = quien === "ct" ? ct.obra : obraAll;
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all") { res.status(400).json({ error: "Obra inválida" }); return; }
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !(b.op === "ct_push_rol" && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
       const pubOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
       const arch = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && pubOk(a.u)).map((a) => ({ u: a.u, n: str(a.n, 120) })).slice(0, 10);
+      if (b.op === "ct_push_rol") {
+        if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Solo Dirección o jefatura" }); return; }
+        const sb = b.sub || {};
+        if (typeof sb.endpoint !== "string" || !/^https:\/\//.test(sb.endpoint) || sb.endpoint.length > 1000 || !sb.keys || typeof sb.keys.p256dh !== "string" || typeof sb.keys.auth !== "string") { res.status(400).json({ error: "Suscripción inválida" }); return; }
+        const lim = { endpoint: sb.endpoint, keys: { p256dh: sb.keys.p256dh.slice(0, 200), auth: sb.keys.auth.slice(0, 100) } };
+        const kp = quien === "dir" ? "push_dir" : "push_jefe_" + obra;
+        const vp = await leer(H, kp); let subs = ((vp && vp.subs) || []).filter((x) => x.endpoint !== lim.endpoint);
+        if (!b.quitar) subs.push(lim);
+        await escribir(H, kp, { subs: subs.slice(-12) });
+        res.status(200).json({ ok: true }); return;
+      }
 
       if (b.op === "ct_up_url") {
         const nm = str(b.name, 120), sz = Number(b.size) || 0;
@@ -1188,6 +1208,8 @@ export default async function handler(req, res) {
         if (rec.tipo === "adicional" && q.ncId) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
         items.push(rec);
         await escribir(H, clave, { items: items.slice(-500) });
+        { const que = rec.tipo === "adicional" ? "adicional" : rec.doc ? "documento" : "reclamo"; const pl = { title: "Nuevo " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id };
+          await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
         res.status(200).json({ ok: true, rec }); return;
       }
       if (b.op === "ct_cert_set") {
@@ -1305,6 +1327,7 @@ export default async function handler(req, res) {
         it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por, nom, tx, estado: est || undefined, fotos: fts(b.fotos) }]).slice(-100);
         it.editado = t;
         await escribir(H, clave, { items });
+        if (quien === "ct") { const pl = { title: ct.nombre + " respondió su reclamo", body: String(tx || it.titulo || "").slice(0, 100), tag: "ctc-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_nc_resp" || b.op === "ct_nc_set" || b.op === "ct_nc_share") {
@@ -1357,7 +1380,9 @@ export default async function handler(req, res) {
           if (it.estado === "abierto") it.estado = "gestion";
           it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: quien, nom: por, tx: "Pasado a la Dirección para destrabar con el estudio" + (tx ? ": " + tx : ""), estado: it.estado }]).slice(-100);
         }
-        it.editado = t; await escribir(H, clave, { items }); res.status(200).json({ ok: true, rec: it }); return;
+        it.editado = t; await escribir(H, clave, { items });
+        { const tt = String(it.titulo || "").slice(0, 100); if (b.cerrar) { if (quien === "dir") await avisarRol(H, "jefe", obra, { title: "La Dirección destrabó un reclamo", body: tt, tag: "esc-" + it.id }); } else await avisarRol(H, "dir", obra, { title: "La jefatura pide ayuda para destrabar", body: tt, tag: "esc-" + it.id }); }
+        res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_enc_set") {
         // personas encargadas (nombre + WhatsApp) a las que la Dirección les asigna reclamos
@@ -1832,10 +1857,14 @@ export default async function handler(req, res) {
           if (items.some((x) => x.id === id)) { res.status(200).json({ ok: true, item: items.find((x) => x.id === id) }); return; }
           const fotos = (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => typeof f === "string" && (f.startsWith(NEW_PUB) || f.startsWith(OLD_PUB))).slice(0, 10);
           const r = { id, t: Date.now(), tipo, txt, quien: sx(q.quien, 120), dias: Math.min(2000, Math.max(0, Number(q.dias) || 0)), fotos, ct: sx(q.ct, 60), ctN: sx(q.ctN, 120), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") };
-          items.push(r); await escribir(H, kk, { items: items.slice(-600) }); res.status(200).json({ ok: true, item: r }); return;
+          items.push(r); await escribir(H, kk, { items: items.slice(-600) });
+          if (tipo === "traba") await avisarRol(H, "dir", obra, { title: "Nueva traba de la jefatura", body: txt.slice(0, 100), tag: "rg-" + id });
+          res.status(200).json({ ok: true, item: r }); return;
         }
         const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { res.status(404).json({ ok: false, error: "No existe" }); return; }
-        if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; { const tx = sx(b.txt, 600).trim(); if (tx) it.resp = { t: Date.now(), txt: tx, por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; } await escribir(H, kk, { items }); res.status(200).json({ ok: true, item: it }); return; }
+        if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; { const tx = sx(b.txt, 600).trim(); if (tx) it.resp = { t: Date.now(), txt: tx, por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; } await escribir(H, kk, { items });
+          if (quien === "dir" && it.res) await avisarRol(H, "jefe", obra, { title: "La Dirección destrabó tu registro", body: String((it.resp && it.resp.txt) || it.txt || "").slice(0, 100), tag: "rg-" + it.id });
+          res.status(200).json({ ok: true, item: it }); return; }
         items = items.filter((x) => x.id !== it.id); await escribir(H, kk, { items }); res.status(200).json({ ok: true }); return;
       }
       // ===== SEM-01 · Semana de obra: plan del lunes, seguimiento diario y cierre del viernes (un documento por obra y por semana) =====
