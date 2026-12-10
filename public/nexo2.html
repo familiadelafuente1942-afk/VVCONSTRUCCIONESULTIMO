@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261210-172124';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261210-172819';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -8612,7 +8612,7 @@ const sinBotonesNc=h=>h.replace(/<div style="display:flex;gap:6px;flex-wrap:wrap
 function cardLectura(o,r){const nc=esNCr(r);
   return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b>${nc?'Tarea no convencional':'Adicional del contratista'} · ${esc(r.ctNombre||'')}${r.rubro?' ('+esc(r.rubro)+')':''}</b><span class="tag">${nc?esc(NC.estado(r)):esc(CT_EST[r.estado]||r.estado)}</span></div>
   <h3 style="margin:6px 0">${r.num?`<span style="color:var(--gold,#b8915a)">N° ${esc(r.num)} · </span>`:''}${esc(r.titulo||'')}</h3>${r.desc?`<p class="small">${esc(r.desc)}</p>`:''}
-  ${nc?ncBloque(o,r,true):''}<p class="muted small">Cargado ${fAR(r.creado)} ${hAR(r.creado)}${r.monto?' · adicional estimado $ '+Number(r.monto).toLocaleString('es-AR'):''}${r.diasRetraso?' · '+r.diasRetraso+' día(s)':''} · La Dirección lo resuelve.</p>
+  ${nc?ncBloque(o,r,true):''}${window.aprBloque?window.aprBloque(o,r):''}<p class="muted small">Cargado ${fAR(r.creado)} ${hAR(r.creado)}${r.monto?' · adicional estimado $ '+Number(r.monto).toLocaleString('es-AR'):''}${r.diasRetraso?' · '+r.diasRetraso+' día(s)':''} · La Dirección lo resuelve.</p>
   ${(r.fotos||[]).length?`<div class="fbtns">${r.fotos.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px"></a>`).join('')}</div>`:''}</div>`}
 {const f=tabAdic;tabAdic=window.tabAdic=function(o){const h=f.apply(this,arguments);try{
   const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000){try{ctLoad(o)}catch(e){}}
@@ -8649,5 +8649,42 @@ function uno(h){if(typeof h!=='string')return h;
   /* solo lectura (Jefatura, Auditoría, propietario): queda «Ver PDF», sin WhatsApp */
   if(soloLeer)h=h.replace(/<button[^>]*data-act="ncPdfWa"[^>]*>[^<]*<\/button>/g,'');return uno(h)}}}
 }catch(e){console.error('nx-01d',e)}})();
+</script>
+<script id="nx-p8">
+/* p8 · adicionales y tareas no convencionales del contratista: primero la jefatura (SIN monto) → Dirección (CON monto) → conformidad.
+   Los que ya estaban cargados siguen en el circuito viejo (sin r.apr). La jefatura nunca recibe el monto de los nuevos (lo saca el servidor). */
+(function(){try{
+const pes=n=>'$ '+Number(n||0).toLocaleString('es-AR');
+const put=(o,rec)=>{const a=CTR[o.id];if(a&&a.items){const k=a.items.findIndex(x=>x.id===rec.id);if(k>=0)a.items[k]=rec;else a.items.push(rec)}try{CTALL.t=0}catch(e){}};
+async function mandar(o,body,ok){try{const r=await codApi(body);if(!r||!r.ok)throw new Error((r&&r.error)||'error');ok(r)}catch(e){toast(/Escrib|Poné|Explic|Elegí|Todav|Ya |Solo|Está|Falta/.test(e.message||'')?e.message:'No se pudo guardar. Probá de nuevo.')}}
+const nomYo=o=>(S.u&&S.u.name)||(o&&o.jefe)||'';
+window.aprBloque=function(o,r){if(!r||!r.apr||!r.apr.fase)return '';const a=r.apr,esJ=ROLE()==='jefe',esD=ROLE()==='direccion',res=r.res,qn=r.tipo==='noconv'?'constancia':'adicional';
+  let h=`<div class="infobox" style="margin:6px 0;display:flex;flex-direction:column;gap:4px;border-color:${a.fase==='obs'?'#d9605a':a.fase==='jefe'?'#e0894f':'#3fa66b'}">`;
+  if(a.fase==='jefe'){h+=`<b>⏳ Esperando la aprobación de la jefatura</b><span class="small muted">${esJ?'El monto no se muestra: lo ve la Dirección cuando lo aprobás.':'Todavía no le llegó a la Dirección.'}</span>`;
+    if(esJ)h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm gold" data-act="apOk" data-o="${o.id}" data-id="${r.id}">✔ Aprobar</button><button class="btn sm" data-act="apObs" data-o="${o.id}" data-id="${r.id}">✎ Observar</button></div>`}
+  else if(a.fase==='obs')h+=`<b style="color:#d9605a">Observado por la jefatura${a.nom?' ('+esc(a.nom)+')':''} · ${fAR(a.t)} ${hAR(a.t)}</b><span class="small">${esc(a.cmt||'')}</span><span class="small muted">Vuelve al contratista; cuando lo corrija te llega de nuevo.</span>`;
+  else{h+=`<b style="color:#3fa66b">✔ Aprobado por la jefatura${a.nom?' ('+esc(a.nom)+')':''} · ${fAR(a.t)} ${hAR(a.t)}</b>${a.cmt?`<span class="small">${esc(a.cmt)}</span>`:''}`;
+    if(esD&&r.tipo==='adicional'){h+=`<span class="small"><b>Monto pedido por el contratista:</b> ${pes(res&&res.acc==='otro'?res.montoPedido:r.monto)}</span>`;
+      if(res)h+=res.acc==='obs'?`<span class="small" style="color:#d9605a">Observado por ${esc(res.nom||'Dirección')} · ${fAR(res.t)}: ${esc(res.cmt||'')}</span>`:`<span class="small" style="color:#3fa66b">${res.acc==='otro'?'Conforme con otro valor: <b>'+pes(res.monto)+'</b>':'Conforme'} · ${esc(res.nom||'')} · ${fAR(res.t)}${res.cmt?' — '+esc(res.cmt):''}</span>`;
+      h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm gold" data-act="adResp" data-acc="conf" data-o="${o.id}" data-id="${r.id}">Conforme</button><button class="btn sm" data-act="adResp" data-acc="otro" data-o="${o.id}" data-id="${r.id}">Conforme con otro valor</button><button class="btn sm" data-act="adResp" data-acc="obs" data-o="${o.id}" data-id="${r.id}">Observado</button></div>`}
+    else if(r.tipo==='adicional'&&res&&!esD)h+=`<span class="small" style="color:${res.acc==='obs'?'#d9605a':'#3fa66b'}">${res.acc==='obs'?'Observado por la Dirección':res.acc==='otro'?'Conforme con otro valor (Dirección)':'Conforme (Dirección)'}${res.cmt?': '+esc(res.cmt):''}</span>`}
+  if(!esD&&r.pdf&&r.tipo==='adicional')h+=`<a class="btn sm ghost" style="align-self:flex-start" href="${esc(r.pdf)}" target="_blank" rel="noopener">📄 Ver PDF</a>`;
+  return h+'</div>'};
+/* Dirección: la tarjeta de aviso suma el paso de la jefatura y la conformidad del adicional */
+{const f=ctCard;ctCard=window.ctCard=function(o,r){let h=f.apply(this,arguments);try{if(r&&r.apr&&r.apr.fase&&ROLE()==='direccion'&&h.trimEnd().endsWith('</div>')){const t=h.trimEnd();h=t.slice(0,-6)+window.aprBloque(o,r)+'</div>'}}catch(e){}return h}}
+A.apOk=ds=>{const o=findO(ds.o);openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Aprobar</h2><p class="muted small">Al aprobar le llega a la Dirección con el monto y la marca «Aprobado por la jefatura».</p><form class="sec" data-submit="apAcc" data-o="${o.id}" data-id="${ds.id}" data-acc="ok"><label class="f">Tu nombre<input id="ap-nom" value="${esc(nomYo(o))}" required></label><label class="f">Comentario (opcional)<textarea id="ap-txt" rows="3"></textarea></label><button class="btn gold full" type="submit">Aprobar y pasar a la Dirección</button></form>`)};
+A.apObs=ds=>{const o=findO(ds.o);openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Observar</h2><p class="muted small">Vuelve al contratista con tu comentario para que lo corrija y lo reenvíe.</p><form class="sec" data-submit="apAcc" data-o="${o.id}" data-id="${ds.id}" data-acc="obs"><label class="f">Tu nombre<input id="ap-nom" value="${esc(nomYo(o))}"></label><label class="f">Qué observás (obligatorio)<textarea id="ap-txt" rows="3"></textarea></label><button class="btn gold full" type="submit">Observar y devolver al contratista</button></form>`)};
+SUBMIT.apAcc=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,txt=(val('ap-txt')||'').trim(),nom=(val('ap-nom')||'').trim();
+  if(acc==='ok'&&!nom){toast('Poné tu nombre');return}if(acc==='obs'&&!txt){toast('Escribí qué observás');return}
+  closeSheet();mandar(o,{op:'ct_apr',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,txt,nom},r=>{put(o,r.rec);toast(acc==='ok'?'Aprobado ✓ Le llegó a la Dirección':'Observación enviada al contratista');draw()})};
+A.adResp=ds=>{const o=findO(ds.o),r=((CTR[o.id]||{}).items||[]).find(x=>x.id===ds.id);if(!r)return;const acc=ds.acc,yo=(S.u&&S.u.name)||'';
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Adicional N° ${esc(r.num||'')}</span><h2>${acc==='conf'?'Conforme':acc==='otro'?'Conforme con otro valor':'Observado'}</h2><p class="muted small">${esc(r.titulo||'')} · pedido: ${pes(r.monto)}</p>
+  <form class="sec" data-submit="adResp" data-o="${o.id}" data-id="${r.id}" data-acc="${acc}">${acc!=='obs'?`<label class="f">Nombre de quien da la conformidad<input id="ad-nom" value="${esc(yo)}" required></label>`:''}
+  ${acc==='otro'?`<label class="f">Valor que aceptás ($)<input id="ad-mon" inputmode="numeric" placeholder="Ej: 4.500.000" required></label>`:''}
+  <label class="f">${acc==='obs'?'Qué se observa (obligatorio)':'Comentario (opcional)'}<textarea id="ad-cmt" rows="3"></textarea></label><button class="btn gold full" type="submit">Guardar</button></form>`)};
+SUBMIT.adResp=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,body={op:'ct_ad_resp',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,nombre:val('ad-nom')||'',cmt:val('ad-cmt')||'',monto:String(val('ad-mon')||'').replace(/\D/g,'')};
+  if(acc!=='obs'&&!body.nombre.trim()){toast('Escribí el nombre de quien da la conformidad');return}if(acc==='obs'&&!body.cmt.trim()){toast('Explicá qué se observa');return}if(acc==='otro'&&!body.monto){toast('Poné el valor que aceptás');return}
+  closeSheet();mandar(o,body,r=>{put(o,r.rec);toast(acc==='obs'?'Observación enviada al contratista':'Conformidad registrada ✓');draw()})};
+}catch(e){console.error('nx-p8',e)}})();
 </script>
 </body></html>

@@ -277,21 +277,38 @@ async function avisarRol(H, rol, obra, payload) {
   } catch (e) { /* un aviso que falla no frena nada */ }
 }
 // el adicional que manda el contratista entra también en la planilla de Adicionales de NEXO 2 (misma obra, su propio N° correlativo)
+// Circuito de aprobación (pedido p8): el adicional / tarea no convencional NUEVO del contratista pasa primero por la jefatura SIN monto (rec.apr.fase = "jefe" | "obs" | "dir").
+// Los anteriores no tienen rec.apr y siguen como estaban. La jefatura nunca ve el monto de los del circuito nuevo (ni antes ni después de aprobar).
+const enCirc = (x) => !!(x && x.apr && x.apr.fase);
+const visibleDir = (x) => !enCirc(x) || x.apr.fase === "dir"; // Dirección recibe recién lo aprobado por la jefatura
+const paraDir = (x) => (x && x.pdfDir ? { ...x, pdf: x.pdfDir } : x); // el PDF con monto es solo para Dirección
+function paraJefe(x) {
+  if (!enCirc(x)) return x;
+  const { monto, montoOrig, pdfDir, ...r } = x;
+  if (r.tipo === "adicional" && !r.pdfSM) delete r.pdf; // un PDF que no se armó «sin monto» no se le muestra a la jefatura
+  if (r.cert) { const { cot, ...c } = r.cert; r.cert = { ...c, sinMonto: true }; }
+  if (r.res) { const { monto: m2, montoPedido: m3, ...rs } = r.res; r.res = rs; }
+  r.hist = (Array.isArray(r.hist) ? r.hist : []).map((h) => { if (!h || !h.conMonto) return h; const { conMonto, txJefe, ...hh } = h; return { ...hh, tx: txJefe || "" }; });
+  return r;
+}
 async function ctAdicSync(H, rec) {
   try {
     if (!rec || rec.tipo !== "adicional" || !/^[A-Za-z0-9_-]{1,40}$/.test(String(rec.obra || ""))) return;
+    if (enCirc(rec) && rec.apr.fase !== "dir") return; // todavía no lo aprobó la jefatura: no entra a la planilla
     const c = rec.cert || {}; const clave = "adic_" + rec.obra; const id = "ct" + String(rec.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 36);
     const v = await leer(H, clave); const items = ((v && v.items) || []); const prev = items.find((x) => x.id === id);
     const nro = prev && prev.adicionalNro ? prev.adicionalNro : String(items.reduce((m, x) => Math.max(m, parseInt(x.adicionalNro, 10) || 0), 0) + 1).padStart(3, "0");
     const cot = {}; ["materiales", "manoObra", "equipos", "subcontratos", "otros"].forEach((k) => { const x = (c.cot || {})[k] || {}; cot[k] = { unidad: String(x.u || ""), cant: String(x.c || ""), punit: String(x.p || "") }; });
     if (!rec.cert && rec.monto) cot.otros = { unidad: "gl", cant: "1", punit: String(rec.monto) };
+    if (rec.res && rec.res.acc === "otro" && Number(rec.res.monto) > 0) { ["materiales", "manoObra", "equipos", "subcontratos"].forEach((k) => { cot[k] = { unidad: "", cant: "", punit: "" }; }); cot.otros = { unidad: "gl", cant: "1", punit: String(Math.round(Number(rec.res.monto))) }; }
+    const resDir = rec.res ? ({ conf: "Aprobado", otro: "Aprobado", obs: "Observado" })[rec.res.acc] : "";
     const fe = new Date(rec.creado || Date.now()); const iso = new Date(fe.getTime() - 3 * 36e5).toISOString().slice(0, 10);
     const r = {
       id, obra: rec.obra, adicionalNro: nro, ubicacion: String(c.ubic || rec.tarea || ""), fecha: iso, contratista: "Belfast Construction Management", comitente: String(c.comit || ""),
       solicitadoPor: String(c.solic || ""), fechaPedido: String(c.fped || ""), medioPedido: String(c.medio || "Verbal"), requerimiento: String(c.req || ""), tipoAdicional: String(c.tipoAd || "Tarea nueva"),
       descripcionTecnica: rec.desc && String(rec.desc).trim().toLowerCase().startsWith(String(rec.titulo || "").trim().toLowerCase()) ? String(rec.desc) : [rec.titulo, rec.desc].filter(Boolean).join("\n"), modificaCert: !!c.modCert, detalleModificacion: String(c.detMod || ""), docsAdjuntos: Array.isArray(c.docs) ? c.docs : [], identificacionPlanos: "",
       cotiz: cot, incidenciaPlazo: c.plazo === "dias" ? "dias" : "sin", diasIncidencia: c.plazo === "dias" ? String(c.dias || "") : "", validezCotizacion: String(c.validez || "15"), requisitos: Array.isArray(c.reqs) ? c.reqs : [],
-      resolucion: String(c.res || "En revisión"), autorizadoPor: String(c.aut || ""), ctRec: rec.id, ctNum: rec.num || "", fotos: rec.fotos || [], editado: Date.now(), por: "ct",
+      resolucion: String(c.res && c.res !== "En revisión" ? c.res : resDir || c.res || "En revisión"), autorizadoPor: String(c.aut || ""), ctRec: rec.id, ctNum: rec.num || "", fotos: rec.fotos || [], editado: Date.now(), por: "ct",
     };
     const out = items.filter((x) => x.id !== id); out.push(prev ? { ...prev, ...r } : r);
     await escribir(H, clave, { items: out.slice(-300) });
@@ -944,7 +961,13 @@ export default async function handler(req, res) {
       const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe" : "";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o guardar adicionales." }); return; }
       const clave = "adic_" + obra;
-      if (b.op === "adic_list") { const v = await leer(H, clave); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
+      // adicionales del circuito nuevo (pedido p8): la jefatura no ve la cotización
+      const idsCirc = async () => { const w = await leer(H, "ctrec_" + obra); return new Set(((w && w.items) || []).filter(enCirc).map((x) => String(x.id))); };
+      if (b.op === "adic_list") {
+        const v = await leer(H, clave); let L = (v && v.items) || [];
+        if (quien === "jefe") { const C = await idsCirc(); L = L.map((x) => (x.ctRec && C.has(String(x.ctRec)) ? { ...x, cotiz: {}, sinMonto: true } : x)); }
+        res.status(200).json({ ok: true, items: L }); return;
+      }
       const id = String((b.rec && b.rec.id) || b.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
       if (!id) { res.status(400).json({ error: "Adicional inválido" }); return; }
       if (b.op === "adic_del") { const v = await leer(H, clave); await escribir(H, clave, { items: ((v && v.items) || []).filter((x) => x.id !== id) }); res.status(200).json({ ok: true }); return; }
@@ -955,6 +978,8 @@ export default async function handler(req, res) {
         const v = await leer(H, clave);
         const prevA = ((v && v.items) || []).find((x) => x.id === id);
         if (prevA) ["ctRec", "ctNum", "fotos"].forEach((k) => { if (prevA[k] != null && rec[k] == null) rec[k] = prevA[k]; });
+        const circ = quien === "jefe" && prevA && prevA.ctRec ? (await idsCirc()).has(String(prevA.ctRec)) : false;
+        if (circ) { rec.cotiz = prevA.cotiz; delete rec.sinMonto; } // la jefatura no puede tocar la cotización
         const items = ((v && v.items) || []).filter((x) => x.id !== id); items.push(rec);
         await escribir(H, clave, { items: items.slice(-300) });
         if (rec.ctRec) {
@@ -964,7 +989,7 @@ export default async function handler(req, res) {
             if (it) {
               const res0 = (it.cert && it.cert.res) || "En revisión"; const res1 = String(rec.resolucion || "En revisión").slice(0, 60);
               it.cert = { ...(it.cert || {}), res: res1, aut: String(rec.autorizadoPor || "").slice(0, 120) };
-              if (rec.cotiz) { it.cert.cot = {}; Object.entries(rec.cotiz).slice(0, 8).forEach(([kk, x]) => { it.cert.cot[kk] = { u: String((x || {}).unidad || ""), c: String((x || {}).cant || ""), p: String((x || {}).punit || "") }; }); }
+              if (rec.cotiz && !circ) { it.cert.cot = {}; Object.entries(rec.cotiz).slice(0, 8).forEach(([kk, x]) => { it.cert.cot[kk] = { u: String((x || {}).unidad || ""), c: String((x || {}).cant || ""), p: String((x || {}).punit || "") }; }); }
               const t = Date.now(); it.editado = t;
               if (res1 !== res0) { it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "dir", nom: "Dirección", tx: "Adicional: " + res1 + (rec.autorizadoPor ? " · " + rec.autorizadoPor : "") }]).slice(-100); if (!it.primeraResp) it.primeraResp = t; }
               await escribir(H, k2, { ...v2, items: v2.items });
@@ -1078,6 +1103,8 @@ export default async function handler(req, res) {
       else if (cr.rol === "aud" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+      // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
+      if (quien === "jefe") { const j0 = res.json.bind(res); res.json = (o) => j0(o && o.rec ? { ...o, rec: paraJefe(o.rec) } : o); }
       const obra = quien === "ct" ? ct.obra : obraAll;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !(b.op === "ct_push_rol" && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
@@ -1178,6 +1205,7 @@ export default async function handler(req, res) {
         };
         if (nc) rec.nc = nc;
         if (q.via === "claude") rec.via = "claude";
+        if (tipo === "adicional" || tipo === "noconv") { rec.apr = { fase: "jefe", t }; rec.hist[0].tx = (tipo === "noconv" ? "Constancia cargada" : "Adicional cargado") + " · enviado a la jefatura para su aprobación"; }
         if (tipo === "adicional" && q.cert) { const cc = certLimpio(q.cert); if (cc) rec.cert = cc; }
         if (tipo === "auditoria") {
           // auditoría del estado de la obra: qué se puede avanzar y qué no (y por qué), con la gente que hay
@@ -1208,9 +1236,74 @@ export default async function handler(req, res) {
         if (rec.tipo === "adicional" && q.ncId) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
         items.push(rec);
         await escribir(H, clave, { items: items.slice(-500) });
-        { const que = rec.tipo === "adicional" ? "adicional" : rec.doc ? "documento" : "reclamo"; const pl = { title: "Nuevo " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id };
-          await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
+        { const que = rec.tipo === "adicional" ? "adicional" : rec.tipo === "noconv" ? "tarea no convencional" : rec.doc ? "documento" : "reclamo";
+          if (rec.apr) { await avisarRol(H, "jefe", obra, { title: "Para aprobar: " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id }); } // sin monto, y todavía no le llega a Dirección
+          else { const pl = { title: "Nuevo " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id };
+            await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); } }
         res.status(200).json({ ok: true, rec }); return;
+      }
+      if (b.op === "ct_apr") {
+        // la jefatura aprueba u observa un adicional / tarea no convencional del circuito nuevo (sin ver el monto)
+        if (quien !== "jefe") { res.status(403).json({ error: "Solo la jefatura de la obra" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
+        if (!it || !enCirc(it)) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        if (it.apr.fase !== "jefe") { res.status(400).json({ error: it.apr.fase === "dir" ? "Ya lo aprobaste" : "Está esperando la corrección del contratista" }); return; }
+        const acc = b.acc === "ok" ? "ok" : b.acc === "obs" ? "obs" : ""; if (!acc) { res.status(400).json({ error: "Elegí aprobar u observar" }); return; }
+        const txt = str(b.txt, 1500).trim(); const nom = str(b.nom, 80).trim() || "Jefatura de obra";
+        if (acc === "obs" && !txt) { res.status(400).json({ error: "Escribí qué observás" }); return; }
+        const t = Date.now(); const que = it.tipo === "noconv" ? "tarea no convencional" : "adicional";
+        if (!it.primeraResp) { it.primeraResp = t; it.primeraPor = "jefe"; }
+        if (acc === "ok") {
+          it.apr = { fase: "dir", t, nom, cmt: txt };
+          it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "jefe", nom, tx: "Aprobado por la jefatura (" + nom + ")" + (txt ? ": " + txt : "") + " · pasa a la Dirección" }]).slice(-100);
+          it.editado = t; if (it.tipo === "adicional") it.adicId = (await ctAdicSync(H, it)) || it.adicId;
+        } else {
+          it.apr = { fase: "obs", t, nom, cmt: txt };
+          it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "jefe", nom, tx: "Observado por la jefatura: " + txt }]).slice(-100);
+          it.editado = t;
+        }
+        await escribir(H, clave, { ...(v || {}), items });
+        if (acc === "ok") await avisarRol(H, "dir", obra, { title: "Aprobado por la jefatura: " + que + " de " + (it.ctNombre || ""), body: String(it.titulo || "").slice(0, 100) + (it.tipo === "adicional" && it.monto ? " · $ " + Number(it.monto).toLocaleString("es-AR") : ""), tag: "apr-" + it.id });
+        res.status(200).json({ ok: true, rec: paraJefe(it) }); return;
+      }
+      if (b.op === "ct_reenviar") {
+        // el contratista corrige lo que observó la jefatura (o la Dirección) y lo reenvía; puede ajustar descripción y monto
+        if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
+        if (!it || it.ctId !== ct.id || !enCirc(it)) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        const porJefe = it.apr.fase === "obs", porDir = it.apr.fase === "dir" && it.res && it.res.acc === "obs";
+        if (!porJefe && !porDir) { res.status(400).json({ error: "No tiene ninguna observación para corregir" }); return; }
+        const t = Date.now(); const txt = str(b.txt, 1500).trim();
+        if (b.desc != null && it.tipo === "adicional") it.desc = str(b.desc, 3000);
+        if (b.monto != null && it.tipo === "adicional" && !(it.cert && it.cert.cot)) it.monto = num(b.monto, 0, 1e12); // con certificado, el monto sale de la cotización
+        if (Array.isArray(b.fotos)) it.fotos = fts(b.fotos);
+        if (porJefe) it.apr = { ...it.apr, fase: "jefe", t, reenviado: t }; else { it.resPrev = it.res; it.res = null; }
+        it.estado = "abierto"; it.resuelto = 0; it.reabierto = (it.reabierto || 0) + 1; it.editado = t;
+        it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "ct", nom: ct.nombre, estado: "abierto", tx: "Corregido y reenviado" + (porJefe ? " a la jefatura" : " a la Dirección") + (txt ? ": " + txt : "") }]).slice(-100);
+        if (it.tipo === "adicional" && !porJefe) it.adicId = (await ctAdicSync(H, it)) || it.adicId;
+        await escribir(H, clave, { ...(v || {}), items });
+        await avisarRol(H, porJefe ? "jefe" : "dir", obra, { title: ct.nombre + " corrigió y reenvió", body: String(it.titulo || "").slice(0, 100), tag: "rev-" + it.id });
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
+      if (b.op === "ct_ad_resp") {
+        // Dirección responde un adicional del circuito nuevo: Conforme · Conforme con otro valor · Observado
+        if (quien !== "dir") { res.status(403).json({ error: "Solo la Dirección da la conformidad" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
+        if (!it || it.tipo !== "adicional") { res.status(404).json({ error: "No existe ese adicional" }); return; }
+        if (enCirc(it) && it.apr.fase !== "dir") { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
+        const acc = ["conf", "otro", "obs"].includes(b.acc) ? b.acc : ""; if (!acc) { res.status(400).json({ error: "Elegí una respuesta" }); return; }
+        const nom = str(b.nombre, 80).trim(), cmt = str(b.cmt, 1500).trim(); const mo = num(String(b.monto == null ? "" : b.monto).replace(/\D/g, ""), 0, 1e12);
+        if (acc !== "obs" && !nom) { res.status(400).json({ error: "Escribí el nombre de quien da la conformidad" }); return; }
+        if (acc === "obs" && !cmt) { res.status(400).json({ error: "Explicá qué se observa" }); return; }
+        if (acc === "otro" && !mo) { res.status(400).json({ error: "Poné el valor que aceptás" }); return; }
+        const t = Date.now();
+        it.res = { acc, nom: nom || "Dirección", cmt, t, por: "dir", ...(acc === "otro" ? { monto: mo, montoPedido: Number(it.monto) || 0 } : {}) };
+        if (acc === "otro") { it.montoOrig = it.montoOrig || it.monto; it.monto = mo; }
+        if (!it.primeraResp) { it.primeraResp = t; it.primeraPor = "dir"; }
+        if (acc === "obs") it.estado = "gestion"; else { it.estado = "resuelto"; it.resuelto = t; it.resueltoPor = "dir"; }
+        it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "dir", nom: nom || "Dirección", estado: it.estado, conMonto: acc === "otro", txJefe: (acc === "conf" ? "Conforme" : acc === "otro" ? "Conforme con otro valor" : "Observado") + (cmt ? ": " + cmt : ""), tx: (acc === "conf" ? "Conforme" : acc === "otro" ? "Conforme con otro valor: $ " + mo.toLocaleString("es-AR") + " (pediste $ " + (Number(it.res.montoPedido) || 0).toLocaleString("es-AR") + ")" : "Observado") + (cmt ? ": " + cmt : "") }]).slice(-100);
+        it.editado = t; it.adicId = (await ctAdicSync(H, it)) || it.adicId;
+        await escribir(H, clave, { ...(v || {}), items }); res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_cert_set") {
         // el contratista completa o corrige el certificado de un adicional ya enviado (cotización, autorización…)
@@ -1219,6 +1312,8 @@ export default async function handler(req, res) {
         const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
         if (!it || it.tipo !== "adicional") { res.status(404).json({ error: "No existe ese adicional" }); return; }
         if (quien === "ct" && it.ctId !== ct.id) { res.status(403).json({ error: "No es tuyo" }); return; }
+        if (quien === "jefe" && enCirc(it)) { res.status(403).json({ error: "La cotización la ve solo la Dirección" }); return; }
+        if (quien === "dir" && !visibleDir(it)) { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
         const t = Date.now(); it.cert = cc; const tot = ["materiales", "manoObra", "equipos", "subcontratos", "otros"].reduce((a, k) => { const x = (cc.cot || {})[k] || {}; const n = (z) => Number(String(z == null ? "" : z).replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, "")) || 0; return a + n(x.c) * n(x.p); }, 0);
         if (tot) it.monto = Math.round(tot);
         it.adicId = (await ctAdicSync(H, it)) || it.adicId;
@@ -1313,6 +1408,7 @@ export default async function handler(req, res) {
         const it = items.find((x) => x.id === id);
         if (!it) { res.status(404).json({ error: "No existe ese reclamo" }); return; }
         if (quien === "ct" && it.ctId !== ct.id) { res.status(403).json({ error: "No es tu reclamo" }); return; }
+        if (quien === "dir" && !visibleDir(it)) { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
         const tx = str(b.txt, 2000).trim();
         let est = ESTADOS.includes(b.estado) ? b.estado : "";
         if (quien === "ct") { if (est && est !== "cerrado" && est !== "abierto") est = ""; }
@@ -1327,7 +1423,7 @@ export default async function handler(req, res) {
         it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por, nom, tx, estado: est || undefined, fotos: fts(b.fotos) }]).slice(-100);
         it.editado = t;
         await escribir(H, clave, { items });
-        if (quien === "ct") { const pl = { title: ct.nombre + " respondió su reclamo", body: String(tx || it.titulo || "").slice(0, 100), tag: "ctc-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
+        if (quien === "ct") { const pl = { title: ct.nombre + " respondió su reclamo", body: String(tx || it.titulo || "").slice(0, 100), tag: "ctc-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), visibleDir(it) ? avisarRol(H, "dir", obra, pl) : null]); }
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_nc_resp" || b.op === "ct_nc_set" || b.op === "ct_nc_share") {
@@ -1337,6 +1433,7 @@ export default async function handler(req, res) {
         if (b.op === "ct_nc_resp") {
           // NX-01 · 6: Conforme · Conforme con otro tiempo · Observado: SOLO Dirección (la jefatura recibe el aviso y lo ve, sin botones)
           if (quien !== "dir") { res.status(403).json({ error: "Solo la Dirección da la conformidad" }); return; }
+          if (!visibleDir(it)) { res.status(403).json({ error: "Todavía no la aprobó la jefatura" }); return; }
           const acc = ["conf", "otro", "obs"].includes(b.acc) ? b.acc : ""; if (!acc) { res.status(400).json({ error: "Elegí una respuesta" }); return; }
           const nom = str(b.nombre, 80).trim(), cmt = str(b.cmt, 1500).trim();
           if (acc !== "obs" && !nom) { res.status(400).json({ error: "Escribí el nombre de quien da la conformidad" }); return; }
@@ -1358,13 +1455,16 @@ export default async function handler(req, res) {
           it.nc = nc; it.titulo = "Tarea no convencional · " + nc.tareaNom; it.desc = nc.desc; it.tarea = nc.tareaNom + (nc.ubic ? " · " + nc.ubic : "");
           if (Array.isArray(b.fotos)) it.fotos = fts(b.fotos); if (Array.isArray(b.archivos)) it.archivos = arch(b.archivos);
           it.estado = "abierto"; it.resuelto = 0; it.reabierto = (it.reabierto || 0) + 1;
-          H2({ t, por: "ct", nom: ct.nombre, estado: "abierto", tx: "Constancia corregida y reenviada" + (str(b.txt, 1500).trim() ? ": " + str(b.txt, 1500).trim() : "") });
+          const aJefe = enCirc(it) && it.apr.fase === "obs"; if (aJefe) it.apr = { ...it.apr, fase: "jefe", t, reenviado: t };
+          H2({ t, por: "ct", nom: ct.nombre, estado: "abierto", tx: "Constancia corregida y reenviada" + (aJefe ? " a la jefatura" : "") + (str(b.txt, 1500).trim() ? ": " + str(b.txt, 1500).trim() : "") });
         } else {
           if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
           it.nc = { ...(it.nc || {}), prop: !!b.v };
           H2({ t, por: "dir", nom: "Dirección", tx: b.v ? "Compartida con el propietario" : "Dejó de compartirse con el propietario" });
         }
-        await escribir(H, clave, { ...(v || {}), items }); res.status(200).json({ ok: true, rec: it }); return;
+        await escribir(H, clave, { ...(v || {}), items });
+        if (b.op === "ct_nc_set") { const pl = { title: ct.nombre + " corrigió su constancia", body: String(it.titulo || "").slice(0, 100), tag: "ctn-" + it.id }; await (enCirc(it) && it.apr.fase !== "dir" ? avisarRol(H, "jefe", obra, pl) : Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)])); }
+        res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_fotos_add") {
         // el contratista suma fotos a un adicional o a una constancia de tarea no convencional ya enviada (hasta 10 en total)
@@ -1377,7 +1477,7 @@ export default async function handler(req, res) {
         it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Sumó " + Math.min(nuevas.length, lugar) + (Math.min(nuevas.length, lugar) === 1 ? " foto" : " fotos") }]).slice(-100);
         await escribir(H, clave, { items });
         if (it.tipo === "adicional") await ctAdicSync(H, it);
-        { const pl = { title: ct.nombre + " sumó fotos", body: String(it.titulo || "").slice(0, 100), tag: "ctf-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
+        { const pl = { title: ct.nombre + " sumó fotos", body: String(it.titulo || "").slice(0, 100), tag: "ctf-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), visibleDir(it) ? avisarRol(H, "dir", obra, pl) : null]); }
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_escalar") {
@@ -1474,7 +1574,8 @@ export default async function handler(req, res) {
         const v = await leer(H, clave); const items = ((v && v.items) || []); const it = items.find((x) => x.id === idOk(b.id));
         if (!it) { res.status(404).json({ error: "No existe" }); return; }
         if (it.ctId !== ct.id) { res.status(403).json({ error: "No es tuyo" }); return; }
-        it.pdf = u; await escribir(H, clave, { items });
+        if (b.dir && enCirc(it)) it.pdfDir = u; else { it.pdf = u; it.pdfSM = !!b.sm; } // el PDF con monto (pdfDir) lo ve solo Dirección
+        await escribir(H, clave, { items });
         res.status(200).json({ ok: true }); return;
       }
       if (b.op === "ct_mover") {
@@ -1508,10 +1609,10 @@ export default async function handler(req, res) {
         if (quien === "ct") { res.status(403).json({ error: "No autorizado" }); return; }
         const v = await leer(H, clave);
         if (quien === "aud" || quien === "prop") {
-          const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && (quien === "aud" || (x.nc && x.nc.prop)));
+          const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && visibleDir(x) && (quien === "aud" || (x.nc && x.nc.prop)));
           res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, ...r } = x; return r; }), cts: [] }); return;
         }
-        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" || x.tipo !== "presupuesto"), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
+        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : x.tipo !== "presupuesto").map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
       }
       if (b.op === "ct_list_all") {
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
@@ -1521,7 +1622,7 @@ export default async function handler(req, res) {
           // adicionales con certificado que todavía no pasaron a la planilla de Adicionales
           let cambio = false; for (const x of v.items) { if (x.tipo === "adicional" && x.cert && !x.adicId) { x.adicId = await ctAdicSync(H, x); if (x.adicId) cambio = true; } }
           if (cambio) await escribir(H, "ctrec_" + id, { ...v, items: v.items });
-          out[id] = v.items; } }));
+          out[id] = v.items.filter(visibleDir).map(paraDir); } }));
         const tk0 = (await leer(H, "mcptok")) || {}; const mcp = {};
         (tk0.items || []).filter((z) => z.rol === "ct").forEach((z) => { const base = lista.find((c) => c.id === z.ctId); if (base) lista.filter((c) => norm(c.cod) === norm(base.cod)).forEach((c) => (mcp[c.id] = { id: z.id, creado: z.creado, ult: z.ult || 0 })); });
         res.status(200).json({ ok: true, obras: out, cts: lista, jw: reg.jw || {}, enc: reg.enc || [], mcp }); return;

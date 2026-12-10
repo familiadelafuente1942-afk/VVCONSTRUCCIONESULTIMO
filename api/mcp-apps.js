@@ -255,7 +255,7 @@ async function cargarReclamo(a, ct) {
   const res = `${ct.obraN} · ${TIPO_R[tipo]} · "${titulo}"${tarea ? " · Tarea: " + tarea : ""}${det ? " · Detalle: " + det : ""}${dias ? " · " + dias + " días de retraso" : ""}${monto ? " · Monto $ " + monto.toLocaleString("es-AR") : ""} · Lo manda: ${ct.nombre}`;
   if (!a.confirmado) return "TODAVÍA NO SE CARGÓ. Leele esto al usuario y preguntale si lo enviás (solo con un sí explícito volvé a llamar con confirmado=true y los mismos datos):\n" + res;
   const d = await nx2({ op: "ct_new", cred: { rol: "ct", codigo: ct.cod }, obra: ct.obra, rec: { tipo, titulo, desc: det, tarea, diasRetraso: dias, monto, fotos: [], archivos: [], via: "claude" } });
-  return `ENVIADO ✓ Reclamo N° ${d.rec.num} · ${ct.obraN} · ${TIPO_R[tipo]}: ${titulo}. Ya le llegó a la Jefatura y a la Dirección en NEXO 2.`;
+  return `ENVIADO ✓ Reclamo N° ${d.rec.num} · ${ct.obraN} · ${TIPO_R[tipo]}: ${titulo}. ${d.rec.apr ? "Le llegó primero a la Jefatura de la obra (sin el monto) para que lo apruebe; después le llega a la Dirección con el monto." : "Ya le llegó a la Jefatura y a la Dirección en NEXO 2."}`;
 }
 const CONTRATISTAS = {
   tools: [
