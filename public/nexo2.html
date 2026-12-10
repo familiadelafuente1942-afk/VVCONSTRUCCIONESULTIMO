@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261210-194941';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261210-195612';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6768,6 +6768,8 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
     <span class="eyebrow">Datos de la obra</span>
     <label class="f">Nombre<input id="eo-nom" value="${esc(o.nombre)}"></label>
     <label class="f">Ubicación<input id="eo-ubi" value="${esc(o.ubic||'')}"></label>
+    <label class="f">Fecha de inicio de la obra<input id="eo-ini" type="date" value="${(()=>{try{return iso(d((o.mod2&&o.mod2.inicio)||o.inicio))}catch(e){return ''}})()}"></label>
+    <span class="muted small" style="display:block;margin:-4px 0 8px">Si la cambiás, el cronograma se corre solo: las tareas con avance o hechas a mano se conservan y se guarda un respaldo antes.</span>
     <span class="eyebrow">Equipo</span>
     <div class="row2"><label class="f">Jefatura de obra<select id="eo-jefe">${js.map(j=>`<option ${o.jefe===j?'selected':''}>${esc(j)}</option>`).join('')}</select></label><label class="f">Pasante<input id="eo-pas" value="${esc(o.pasante||'')}"></label></div>
     <div class="row2"><label class="f">Estudio<input id="eo-est" value="${esc(o.estudio||'')}"></label><label class="f">WhatsApp del Estudio<input id="eo-etel" inputmode="tel" value="${esc(o.estTel||'')}"></label></div>
@@ -6786,6 +6788,12 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
     o.nombre=n;o.ubic=v('eo-ubi');o.jefe=v('eo-jefe');o.pasante=v('eo-pas');o.estudio=v('eo-est')||o.estudio;o.estTel=v('eo-etel').replace(/[^\d]/g,'');o.audNombre=v('eo-aud');
     const jor=leer('eo-jor'),dot=leer('eo-dot'),mar=leer('eo-mar');if(jor)o.jornal=jor;if(dot){o.dot=dot;if(o.dotacion)o.dotacion.hoy=dot}o.margen=Math.min(100,mar);
     closeSheet();toast('Obra actualizada');draw()};
+  {const _eot=SUBMIT.editarObraTodo;SUBMIT.editarObraTodo=(f,ev)=>{const o=findO(f.dataset.o),nv=v('eo-ini');const ant=o&&(()=>{try{return iso(d((o.mod2&&o.mod2.inicio)||o.inicio))}catch(e){return ''}})();_eot(f,ev);
+    if(!o||!esDir()||!nv||nv===ant)return;
+    if(!o.tpl){o.inicio=nv;toast('Se guardó la fecha de inicio. Esta obra tiene el cronograma anterior: para correrlo abrí el Modelo de la obra.');try{ovRebase(o);cfgGuardar();ovFlush()}catch(e){}return}
+    try{tm2Init(o,false,false);const M=TM.M,dd=Math.round((d(nv)-d(M.inicio||ant))/DAY);M.inicio=nv;if(M.toma)M.toma=iso(d(M.toma)+dd*DAY);
+      const cf=window.confirm;window.confirm=()=>true;try{SUBMIT.modelo2({dataset:{o:o.id}},{submitter:{dataset:{modo:'mantener'}}})}finally{window.confirm=cf}}
+    catch(e){console.error(e);TM=null;toast('No se pudo correr el cronograma. La fecha no se cambió en el cronograma: probá desde Modelo de la obra.')}}}
   A.eoModelo=ds=>{closeSheet();S.obra=ds.o;A.modeloObra({o:ds.o})};
   A.eoCrono=ds=>{closeSheet();S.obra=ds.o;S.tab='obra';S.otab='crono';draw();A.editar({})};
   A.eoCronoFull=ds=>{closeSheet();S.obra=ds.o;S.tab='obra';S.otab='crono';S.gfull=false;A.gfull()};
