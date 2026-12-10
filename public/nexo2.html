@@ -2865,7 +2865,7 @@ async function audPDF(a){
   if(S.adj.length){
     const vis=[],otros=[];
     for(const x of S.adj){const f=FILES[x.id],img=/^image\//.test(f.type||'')||/\.(jpe?g|png|heic|webp)$/i.test(f.name);
-      if(img){const im=await jpegHi(f.local||f.url);if(im)vis.push({im,cap:x.desc||f.name,name:f.name});else otros.push({f,x})}
+      if(img){const im=await jpegHi(f.local||f.url);if(im)vis.push({im,cap:x.desc||'',name:f.name});else otros.push({f,x})}
       else if(/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name)){const d=await pdfPrimeraPagina(f);const im=d?await jpegHi(d):null;if(im)vis.push({im,cap:(x.desc?x.desc+' · ':'')+f.name+' (PDF · primera página)',name:f.name});else otros.push({f,x})}
       else otros.push({f,x})}
     const per=vis.length>1?2:1,g=12,tw2=(CW-g*(per-1))/per;
@@ -2911,7 +2911,7 @@ function audHTML(a){
   const S=audSpec(a),esc2=x=>esc(x).replace(/\n/g,'<br>'),par=t=>audParas(t).map(x=>`<p>${esc(x)}</p>`).join('')||'<p>—</p>';
   const tabla=s=>`<table><tr>${s.tabla.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${s.tabla.rows.map(r=>`<tr>${r.map(v=>`<td>${esc2(v)}</td>`).join('')}</tr>`).join('')}</table>`;
   const obsH=S.obs.length?S.obs.map((o,k)=>`<div class="pobs"><div class="pob-h"><b>OBSERVACIÓN ${k+1}</b><span>Sector / ítem: ${esc(o.sector||'—')}</span>${o.crit?`<em style="color:${AUD_CR[o.crit]||'#1d1d1f'}">Criticidad: ${esc(o.crit)}</em>`:''}</div><div class="pob-t">${par(o.desc)}</div>${o.sol?`<div class="pob-s"><b>POSIBLE SOLUCIÓN</b>${par(o.sol)}</div>`:''}</div>`).join(''):'<p class="pm">Sin observaciones.</p>';
-  const adjH=S.adj.map(x=>{const f=FILES[x.id],img=/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);return img?`<figure class="padj"><img src="${f.url}" alt="${esc(f.name)}"><figcaption>${esc(x.desc||f.name)}</figcaption></figure>`:`<div class="irow"><span>${esc(f.name)} · ${esc((f.name.split('.').pop()||'').toUpperCase())}${x.desc?' · '+esc(x.desc):''}</span>${fileBtns(f)}</div>`}).join('');
+  const adjH=S.adj.map(x=>{const f=FILES[x.id],img=/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|hei[cf])$/i.test(f.name);return img?`<figure class="padj"><img src="${f.url}" alt="Foto">${x.desc?`<figcaption>${esc(x.desc)}</figcaption>`:''}</figure>`:`<div class="irow"><span>${esc(f.name)} · ${esc((f.name.split('.').pop()||'').toUpperCase())}${x.desc?' · '+esc(x.desc):''}</span>${fileBtns(f)}</div>`}).join('');
   const F=S.firma;
   return `<div class="paper"><div class="ph"><b>${esc(S.titulo)}</b><span>${esc(S.sub)}</span></div><div class="pmeta"><span>Obra: <b>${esc(S.obra)}</b></span><span>N°: <b>${esc(S.num)}</b></span><span>Fecha: <b>${esc(S.fecha)}</b></span></div>
   <div class="pcampos">${S.campos.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>${S.intro?`<div class="pintro">${esc(S.intro)}</div>`:''}
@@ -5239,7 +5239,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261210-142009';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261210-172124';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};

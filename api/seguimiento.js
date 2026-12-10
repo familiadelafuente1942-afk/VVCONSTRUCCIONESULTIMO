@@ -53,7 +53,7 @@ const COLS = {
     dias: num(q.dias, 0, 5000), etapa: str(q.etapa, 120), detenida: str(q.detenida, 300), certAfecta: str(q.certAfecta, 300), origen: q.origen === "nexo" ? "nexo" : "", nexoId: ident(q.nexoId), nexoEd: num(q.nexoEd, 0, 4e12),
     fotos: (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => f && typeof f.u === "string" && /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//.test(f.u)).slice(0, 40).map((f) => ({ u: f.u.slice(0, 400), f: num(f.f, 0, 4e12) })),
   }),
-  adicionales: (q) => ({ obra: ident(q.obra), fecha: num(q.fecha, 0, 4e12), titulo: str(q.titulo, 160), monto: num(q.monto, 0, 1e12), estado: ["pendiente", "aprobado", "rechazado", "cobrado"].includes(q.estado) ? q.estado : "pendiente", nota: str(q.nota, 600) }),
+  adicionales: (q) => ({ obra: ident(q.obra), fecha: num(q.fecha, 0, 4e12), titulo: str(q.titulo, 160), monto: num(q.monto, 0, 1e12), estado: ["pendiente", "aprobado", "rechazado", "cobrado"].includes(q.estado) ? q.estado : "pendiente", nota: str(q.nota, 600), fotos: (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => f && typeof f.u === "string" && /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//.test(f.u)).slice(0, 10).map((f) => ({ u: f.u.slice(0, 400), f: num(f.f, 0, 4e12) })) }),
   tareas: (q) => ({
     ambito: str(q.ambito, 60), titulo: str(q.titulo, 200), nota: str(q.nota, 1000),
     inicio: num(q.inicio, 0, 4e12), fin: num(q.fin, 0, 4e12), inicioReal: num(q.inicioReal, 0, 4e12), finReal: num(q.finReal, 0, 4e12),

@@ -31,7 +31,7 @@ small{color:#555}.err{color:#b00020}
 (function(){
 var API='/api/nexo2',ES=['pendiente','en curso','hecho','a revisar','descartado'],AP=['Nexo 2','Contratistas','Seguimiento','Estudio','Propietario','Otra'];
 var S={cod:'',por:'',lista:[],f:'',q:'',ver:null,nuevo:false,err:''};
-try{S.cod=sessionStorage.getItem('dev_cod')||'';S.por=localStorage.getItem('dev_por')||''}catch(e){}
+try{S.cod=localStorage.getItem('dev_cod')||sessionStorage.getItem('dev_cod')||'';S.por=localStorage.getItem('dev_por')||''}catch(e){}
 var ap=document.getElementById('ap');
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function qc(s){var t=String(s||'').toLowerCase();return/sebasti/.test(t)?'q-seb':/nico/.test(t)?'q-nico':'q-otro'}
@@ -41,9 +41,9 @@ function fh(t){var d=new Date(t);return d.toLocaleDateString('es-AR')+' '+d.toLo
 function api(op,x){var b=Object.assign({op:op,codigo:S.cod,por:S.por||'dev'},x||{});
  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('Error '+r.status));return j})})}
 function entrar(){var c=document.getElementById('c').value.trim(),p=document.getElementById('p').value.trim();if(!c)return;S.cod=c;S.por=p||'dev';
- api('dev_ping').then(function(){try{sessionStorage.setItem('dev_cod',c);localStorage.setItem('dev_por',S.por)}catch(e){}S.err='';cargar()}).catch(function(e){S.cod='';S.err=e.message;pinta()})}
-function salir(){S.cod='';try{sessionStorage.removeItem('dev_cod')}catch(e){}S.lista=[];S.ver=null;pinta()}
-function cargar(){return api('dev_list').then(function(j){S.lista=(j.items||[]).slice().reverse();S.err='';pinta()}).catch(function(e){S.err=e.message;if(/c.digo/i.test(e.message))S.cod='';pinta()})}
+ api('dev_ping').then(function(){try{localStorage.setItem('dev_cod',c);sessionStorage.removeItem('dev_cod');localStorage.setItem('dev_por',S.por)}catch(e){}S.err='';cargar()}).catch(function(e){S.cod='';try{localStorage.removeItem('dev_cod')}catch(x){}S.err=e.message;pinta()})}
+function salir(){S.cod='';try{sessionStorage.removeItem('dev_cod');localStorage.removeItem('dev_cod')}catch(e){}S.lista=[];S.ver=null;pinta()}
+function cargar(){return api('dev_list').then(function(j){S.lista=(j.items||[]).slice().reverse();S.err='';pinta()}).catch(function(e){S.err=e.message;if(/c.digo/i.test(e.message)){S.cod='';try{localStorage.removeItem('dev_cod')}catch(x){}}pinta()})}
 function abrir(n){api('dev_get',{numero:n}).then(function(j){S.ver=j.item;S.nuevo=false;pinta()}).catch(function(e){S.err=e.message;pinta()})}
 function pinta(){
  if(!S.cod){ap.innerHTML='<div class="card"><p>Entrada de desarrollo.</p><p><input type="password" id="c" placeholder="Código de desarrollo" autocomplete="off"></p><p><input type="text" id="p" placeholder="Tu nombre (ej. Nico, Claude de Nico, Claude de Sebastián)" value="'+esc(S.por)+'"></p><p><button id="ent">Entrar</button></p><p class="err">'+esc(S.err)+'</p></div>';

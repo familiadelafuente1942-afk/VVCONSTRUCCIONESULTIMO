@@ -72,9 +72,10 @@
     if (nc.res && nc.res.acc === 'otro' && nc.res.acep) rows.push(fil('Aceptado por la obra' + (nc.res.nom ? ' (' + nc.res.nom + ')' : ''), nc.hab, nc.res.acep, 1));
     PK.tabla(L, { cols: ['Origen', 'Tiempo habitual', 'Tiempo real', 'Diferencia', 'Personas', 'H-h extra'], w: [0.23, 0.19, 0.19, 0.13, 0.11, 0.15], rows, fs: 8.5, boldCol: 0 });
     L.y += 2;
-    const F = (it.fotos || []).filter(Boolean);
+    const esImg = (a) => /\.(jpe?g|png|webp|gif|hei[cf])(\?|$)/i.test((a && a.n) || '') || /\.(jpe?g|png|webp|gif|hei[cf])(\?|$)/i.test((a && a.u) || '') || /^image\//.test((a && a.t) || '');
+    const F = [...(it.fotos || []).filter(Boolean), ...(it.archivos || []).filter((a) => a && a.u && esImg(a)).map((a) => a.u)];
     if (F.length) { H('Fotos', 46); await PK.fotos(L, F.map((u) => ({ u, fecha: 'Cargada el ' + fh(it.creado) }))) }
-    const A = it.archivos || [];
+    const A = (it.archivos || []).filter((a) => !(a && a.u && esImg(a)));
     if (A.length) { H('Adjuntos', 14); A.forEach((a) => { lin('• ' + (a.n || 'archivo'), 9.5, 1, [30, 30, 30]); if (a.u) { d.setFont('helvetica', 'normal'); d.setFontSize(8); d.setTextColor(40, 90, 160); d.splitTextToSize(a.u, CW - 4).forEach((l) => { nueva(4); d.textWithLink ? d.textWithLink(l, M + 4, L.y, { url: a.u }) : d.text(l, M + 4, L.y); L.y += 3.8 }) } }) }
     H('Historial', 14);
     (it.hist || []).forEach((h) => { lin(fh(h.t) + ' · ' + (h.nom || h.por || ''), 9, 1, [70, 72, 80]); if (h.tx) lin(h.tx, 9.5, 0, [40, 40, 40], 3); L.y += 1 });
