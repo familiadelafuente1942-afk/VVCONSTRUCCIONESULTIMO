@@ -1719,6 +1719,48 @@ export default async function handler(req, res) {
         await escribir(H, "ctcods", { ...reg, items: lista });
         res.status(200).json({ ok: true, ct: x }); return;
       }
+      if (b.op === "ct_unificar") {
+        // PED-10 · un solo código por contratista: el principal es el más usado (o el más reciente); los otros siguen entrando como alias (vinc) hasta que la Dirección cambie el código
+        if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
+        const por = {}; lista.forEach((c) => { const k = nomN(c.nombre); if (k) (por[k] = por[k] || []).push(c); });
+        const plan = [];
+        Object.values(por).forEach((g) => {
+          const cods = [...new Set(g.map((c) => norm(c.cod)).filter(Boolean))];
+          if (cods.length < 2) return;
+          const cuenta = {}; g.forEach((c) => { const k = norm(c.cod); cuenta[k] = cuenta[k] || { n: 0, t: 0 }; cuenta[k].n++; cuenta[k].t = Math.max(cuenta[k].t, c.creado || 0); });
+          const princ = cods.slice().sort((a, z) => cuenta[z].n - cuenta[a].n || cuenta[z].t - cuenta[a].t)[0];
+          const real = g.find((c) => norm(c.cod) === princ).cod;
+          plan.push({ nombre: g[0].nombre, principal: real, alias: g.map((c) => c.cod).filter((c) => norm(c) !== princ), obras: g.length, cods, princ, g });
+        });
+        const resumen = plan.map((p) => ({ nombre: p.nombre, principal: p.principal, alias: [...new Set(p.alias)], obras: p.obras }));
+        if (b.solo || !plan.length) { res.status(200).json({ ok: true, aplicado: false, plan: resumen }); return; }
+        let vinc = grupos.slice();
+        plan.forEach((p) => {
+          const set = new Set(p.cods);
+          p.g.forEach((c) => { c.cod = p.principal; });
+          vinc = vinc.filter((gr) => !gr.some((c) => set.has(c)));
+          vinc.push([...set]);
+        });
+        await escribir(H, "ctcods", { ...reg, items: lista, vinc });
+        res.status(200).json({ ok: true, aplicado: true, cts: lista, plan: resumen }); return;
+      }
+      if (b.op === "ct_cod_cambiar") {
+        // PED-10 · «⋯ Cambiar código»: código nuevo para el contratista en todas sus obras; el anterior (y sus alias) deja de servir
+        if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
+        const x = lista.find((c) => c.id === idOk(b.id));
+        if (!x) { res.status(404).json({ error: "No existe" }); return; }
+        const k = nomN(x.nombre), viejo = norm(x.cod);
+        const grupo = lista.filter((c) => norm(c.cod) === viejo || (k && nomN(c.nombre) === k));
+        const viejos = new Set(grupo.map((c) => norm(c.cod)));
+        const usados = new Set([norm(dirVigente(cods)), ...lista.map((c) => norm(c.cod))]);
+        Object.values(cods.obras || {}).forEach((o) => ["clave", "j", "a", "e"].forEach((f) => { if (norm(o[f])) usados.add(norm(o[f])); }));
+        const AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let cod = "";
+        for (let i = 0; i < 50; i++) { cod = "CT-" + Array.from({ length: 5 }, () => AL[Math.floor(Math.random() * AL.length)]).join(""); if (!usados.has(norm(cod))) break; }
+        grupo.forEach((c) => { c.cod = cod; });
+        const vinc = grupos.filter((gr) => !gr.some((c) => viejos.has(c)));
+        await escribir(H, "ctcods", { ...reg, items: lista, vinc });
+        res.status(200).json({ ok: true, cod, cts: lista }); return;
+      }
       if (b.op === "ct_cod_del") {
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
         await escribir(H, "ctcods", { ...reg, items: lista.filter((c) => c.id !== idOk(b.id)) });
