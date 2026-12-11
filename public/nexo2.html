@@ -5265,7 +5265,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261211-211920';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261211-222210';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6692,6 +6692,7 @@ function nxResolver(){const r=ROLE();if(r==='cliente')return nxCliente().R;let P
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;N.push({f:r.t,og:'Jefatura',ty:r.tipo==='traba'?'Traba':r.tipo==='cambio'?'Cambio':'Novedad',obra:o.nombre,t:String(r.txt||'').slice(0,100),est:r.tipo==='traba'?(r.res?'Resuelta':'Sin resolver'):'',a:{act:'rgoVer',o:o.id,id:r.id}})})})}catch(e){}
+  try{const KK=window.semK;if(KK)obras.forEach(o=>{try{KK.semLoad(o)}catch(e){}(((KK.SEM||{})[o.id]||{}).items||[]).forEach(w=>(w.hist||[]).forEach(h=>{if((h.t||0)<hace)return;const f=new Date(h.t-108e5),dd=String(f.getUTCDate()).padStart(2,'0')+'/'+String(f.getUTCMonth()+1).padStart(2,'0');N.push({f:h.t,og:'Jefatura',ty:'Cambio',obra:o.nombre,t:`Plan de la Semana N° ${w.n||''}: tarea «${h.txt}» ${h.acc} el ${dd}`,est:'',a:{act:'obra',id:o.id}})}))})}catch(e){}
   try{(ROLE()==='direccion'?OBRAS:obras).forEach(o=>{if(!IDS.has(o.id)&&ROLE()!=='direccion')return;((CTR[o.id]||{}).items||[]).filter(x=>!x.enAud&&(x.creado||0)>=hace).forEach(x=>N.push({f:x.creado,og:'Contratista',ty:nxCap(CT_TIPO[x.tipo]||'Aviso'),obra:o.nombre,t:`${x.ctNombre||'Contratista'}: ${x.titulo||'aviso'}`,est:CT_EST[x.estado]||'',a:{act:'ctVer',o:o.id,id:x.id}}))})}catch(e){}
   try{b3Novs().forEach(n=>{const t=n.txt||'';N.push({f:n.t,og:/Estudio|Plano nuevo/.test(t)?'Estudio':/Auditor/.test(t)?'Auditoría':/Material/.test(t)?'Jefatura':'Dirección',ty:/Plano/.test(t)?'Plano':/respondió/.test(t)?'Respuesta':/Material/.test(t)?'Material':/atrasada/.test(t)?'Atraso':'Novedad',obra:n.o?n.o.nombre:'',t,est:'',a:n.a})})}catch(e){}
   if(ROLE()==='jefe'){try{(window.jefePed()||[]).forEach(x=>{const o=String(x.d||'').split(' · ')[0];N.push({f:x.f,og:'Dirección',ty:'Pedido',obra:o,t:x.t,est:(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,''))[0]||'',a:x.a})})}catch(e){}}
@@ -7905,7 +7906,8 @@ SUBMIT.semCtOtro=async f=>{const o=findO(SW.o),t=SW.W&&SW.W.tareas[+f.dataset.i]
   const cr=K.credSem(o);let ct=null;try{const r=await codApi({op:'sem_ct_add',obra:o.id,cred:cr,nombre,rubro});if(r&&r.ok){ct=r.ct;const A=K.SEM[o.id]=K.SEM[o.id]||{items:[]};A.cts=r.cts||A.cts}else{toast((r&&r.error)||'No se pudo guardar el contratista');return}}catch(e){toast('No se pudo guardar: revisá la conexión.');return}
   t.ct=ct.id;t.ctN=ct.nombre;tocar();closeSheet();pinta();toast(ct.app?'Vinculado a '+ct.nombre+', que tiene acceso a la app':'Contratista guardado para todas las obras')};
 /* SEM-02 · 3: plan, seguimiento y cierre SOLO desde Jefatura (jefe o sobrestante, mismo código). Dirección los ve en modo lectura. */
-const puedePlan=(o,W)=>W.est!=='cerrada'&&puedeEditar(o)&&(W.est==='plan'||viejaSem(W)||TODAY<=W.desde+2*DAY);
+const puedePlan=(o,W)=>W.est!=='cerrada'&&puedeEditar(o);/* pedido #26: la jefatura suma, quita y vincula tareas del plan hasta el cierre; lo que cambia después del miércoles queda marcado */
+const tardeSem=W=>W.est==='pub'&&TODAY>W.desde+2*DAY;
 const puedeDia=(o,W)=>W.est!=='cerrada'&&puedeEditar(o);
 const puedeCierre=(o,W)=>W.est!=='cerrada'&&puedeEditar(o);
 const respondida=W=>(W.tareas||[]).some(t=>t.rta||t.final);
@@ -7919,12 +7921,16 @@ function avisosDe(o,W){const L=(W.avisos||[]).map(a=>({...a,src:'jef'}));const R
 const fhora=t=>{const x=new Date(t-108e5);return DIASC[(x.getUTCDay()+6)%7]+' '+String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
 const DIASC=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
 /* contradicción: la causa que pone el jefe contra un aviso sin resolver de ese contratista */
+const palsT=x=>new Set(String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/^(para|con|del|las|los|una|uno|obra|tarea|falta|sobre|desde|hasta|esta|este)$/.test(w)).map(w=>w.replace(/(es|s)$/,'')));
 function contradice(o,W,t){if(!(t.res==='par'||t.res==='no')||t.causa!=='Contratista'||!t.ct)return null;const nm=String(t.ctN||'').toLowerCase();
-  return avisosDe(o,W).find(a=>!a.res&&(a.ct===t.ct||(a.ctN&&String(a.ctN).toLowerCase()===nm))&&a.tipo!=='Clima')||null}
+  const mios=avisosDe(o,W).filter(a=>!a.res&&(a.ct===t.ct||(a.ctN&&String(a.ctN).toLowerCase()===nm))&&a.tipo!=='Clima');if(!mios.length)return null;
+  /* pedido #25 · 4: el aviso va en la tarea de la que habla (palabras en común con la tarea o su sector); si no habla de ninguna, solo cuando el contratista tiene una única tarea */
+  const pt=palsT(t.txt+' '+(t.sec||'')),otras=W.tareas.filter(x=>x!==t&&x.ct===t.ct);
+  return mios.find(a=>{const pa=palsT(a.txt);for(const w of pa)if(pt.has(w))return true;return false})||(otras.length?null:mios[0])}
 const avCierre=t=>t.res==='ok'?(t.pct!=null&&t.pct!==''?+t.pct:t.obj==='ter'?100:t.obj==='av'?(+t.objPct||0):10):t.res==='par'?(+t.pct||0):(t.pct!=null&&t.pct!==''?+t.pct:null);
 function resumenCierre(o,W){const T=W.tareas,term=T.filter(t=>t.tid&&t.res&&avCierre(t)>=100),curso=T.filter(t=>t.tid&&t.res&&avCierre(t)!=null&&avCierre(t)<100&&avCierre(t)>0),sin=T.filter(t=>!t.tid),hit=(W.hitos||[]).filter(h=>h.txt);
   return{term,curso,sin,hit}}
-function faltaPara(o,W){const f=[];if(!W.tareas.length)f.push('al menos una tarea');if(W.tareas.some(t=>!t.res))f.push('el estado de cada tarea');if(W.tareas.some(t=>(t.res==='par'||t.res==='no')&&!t.causa))f.push('la causa de las parciales o no cumplidas');if(W.tareas.some(t=>t.res==='par'&&(t.pct==null||t.pct==='')))f.push('el % de las parciales');if(!W.fotos.length)f.push('al menos una foto');if(!W.pasos.filter(p=>p.txt).length)f.push('al menos un próximo paso');return f}
+function faltaPara(o,W){const f=[];if(!W.tareas.length)f.push('al menos una tarea');if(W.tareas.some(t=>!t.res))f.push('el estado de cada tarea');if(W.tareas.some(t=>(t.res==='par'||t.res==='no')&&!t.causa))f.push('la causa de las parciales o no cumplidas');if(W.tareas.some(t=>t.res==='par'&&(t.pct==null||t.pct===''||t.pct<1||t.pct>99)))f.push('el % de las parciales (entre 1 y 99)');if(!W.fotos.length)f.push('al menos una foto');if(!W.pasos.filter(p=>p.txt).length)f.push('al menos un próximo paso');return f}
 const textoSimple=(o,W)=>{const R=resumenCierre(o,W),llu=K.lluviaDe(W);return `Esta semana ${R.term.length?'terminamos '+R.term.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):'seguimos avanzando'}${R.curso.length?' y avanzamos con '+R.curso.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):''}.${llu?' La lluvia nos frenó '+(llu===1?'un día':llu+' días')+'.':''}${(W.prox||[]).length?' La semana próxima seguimos con '+W.prox.map(x=>x.txt.toLowerCase()).slice(0,3).join(', ')+'.':''}`};
 
 /* ---------- guardar ---------- */
@@ -7949,13 +7955,15 @@ const sel=(path,opts,val,extra)=>`<select data-sw="${path}" ${extra||''}>${opts.
 const OBJ=[['emp','Empezar'],['av','Avanzar hasta…'],['ter','Terminar']];
 function tareaPlan(o,W,t,i,ed){const cts=ctsDe(o);if(t.ct&&!cts.some(c=>c.id===t.ct))cts.unshift({id:t.ct,nombre:t.ctN||t.ct});
   if(!ed)return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between"><b>${i+1}. ${esc(t.txt)}</b>${ctPill(t.ctN)}</div><span class="sx-mut">${esc(t.sec||'')}${t.sec?' · ':''}Objetivo: ${t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar hasta '+(t.objPct||0)+' %'}${t.tid?'':' · sin tarea del cronograma'}</span></div>`;
-  return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><span class="sx-lab">Tarea ${i+1}${t.tid?'':' · sin vincular'}</span><button class="sx-x" data-act="semDelT" data-i="${i}" aria-label="Quitar la tarea">✕</button></div>
+  return `<div class="sx-card"><div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><span class="sx-lab">Tarea ${i+1}${t.tid?'':' · sin vincular'}${t.tarde?' · agregada el '+fhora(t.tarde):''}</span><button class="sx-x" data-act="semDelT" data-i="${i}" aria-label="Quitar la tarea">✕</button></div>
   <input data-sw="tareas.${i}.txt" value="${esc(t.txt)}" placeholder="Qué se acordó hacer" aria-label="Texto de la tarea">
   <div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre]),['__otro','Otro… (escribir el nombre)']],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>
   <div class="sx-row"><label class="sx-f">Objetivo de la semana${sel('tareas.'+i+'.obj',OBJ,t.obj,'data-re="1"')}</label>${t.obj==='av'?`<label class="sx-f" style="max-width:120px">Hasta %<input type="number" min="0" max="100" inputmode="numeric" data-sw="tareas.${i}.objPct" data-num="1" value="${t.objPct||''}"></label>`:''}</div>
   <button class="sx-btn sec sm" data-act="semPick" data-i="${i}">${t.tid?'Cambiar la tarea del cronograma':'Vincular con una tarea del cronograma'}</button></div>`}
 function vPlan(o,W){const ed=puedePlan(o,W),pub=W.est!=='plan';
-  return `${pub&&!ed?`<div class="sx-amb">El plan se puede cambiar hasta el miércoles. Después solo lo cambia Dirección.</div>`:''}
+  const hs=(W.hist||[]).slice().sort((a,b)=>b.t-a.t);
+  return `${pub&&!ed&&W.est==='cerrada'?`<div class="sx-amb">La semana está cerrada: solo la Dirección puede reabrirla o editarla.</div>`:''}
+  ${hs.length?`<details><summary class="sx-mut" style="cursor:pointer">Cambios al plan después del miércoles (${hs.length})</summary>${hs.map(h=>`<div class="sx-mut">• ${h.acc==='quitada'?'Quitada':'Agregada'} el ${fhora(h.t)} · ${esc(h.txt)}${h.ctN?' · '+esc(h.ctN):''}</div>`).join('')}</details>`:''}
   <span class="sx-lab">Tareas acordadas en la reunión del lunes (${W.tareas.filter(t=>!t.extra).length})</span>
   ${W.tareas.map((t,i)=>t.extra?'':tareaPlan(o,W,t,i,ed)).join('')||'<span class="sx-mut">Todavía no hay tareas en el plan.</span>'}
   ${ed?`<button class="sx-btn add full" data-act="semPick" data-i="-1">+ Agregar tarea del cronograma</button><button class="sx-btn add full" data-act="semAddLibre">+ Agregar tarea sin vincular</button>
@@ -7979,7 +7987,7 @@ function tareaCierre(o,W,t,i,ed){const c=contradice(o,W,t),mal=t.res==='par'||t.
   ${t.extra?(()=>{const cts=ctsDe(o);if(t.ct&&!cts.some(c=>c.id===t.ct))cts.unshift({id:t.ct,nombre:t.ctN||t.ct});return `<div class="sx-row"><label class="sx-f">Contratista${sel('tareas.'+i+'.ct',[['','Elegí…'],...cts.map(c=>[c.id,c.nombre]),['__otro','Otro… (escribir el nombre)']],t.ct,'data-re="1"')}</label><label class="sx-f">Planta o sector<input data-sw="tareas.${i}.sec" value="${esc(t.sec||'')}" placeholder="PB, PA, azotea…"></label></div>`})():''}
   <div class="sx-row">${ctPill(t.ctN)}${grilla(W,t)}<span class="sx-mut">${t.extra?'No estaba en el plan':'Objetivo: '+(t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar hasta '+(t.objPct||0)+' %')}</span></div>
   <div class="sx-row sx-res" role="group" aria-label="Resultado">${RES.map(([v,l,cl])=>`<button class="${cl}" data-act="semRes" data-i="${i}" data-v="${v}" aria-pressed="${t.res===v}">${l}</button>`).join('')}</div>
-  ${t.res?`<div class="sx-row"><label class="sx-f" style="max-width:170px">Avance acumulado %<input type="number" min="0" max="100" inputmode="numeric" data-sw="tareas.${i}.pct" data-num="1" data-re="1" value="${t.pct??(av??'')}" ${t.tid?'':'disabled placeholder="sin tarea"'}></label>${mal?`<label class="sx-f">Causa${sel('tareas.'+i+'.causa',[['','Elegí la causa…'],...CAUSAS.map(c=>[c,CAUSA_TXT[c]])],t.causa,'data-re="1"')}</label>`:''}</div>${mal?`<input data-sw="tareas.${i}.causaTxt" value="${esc(t.causaTxt||'')}" placeholder="Detalle (opcional)">`:''}`:''}
+  ${t.res?`${t.tid?'':'<span class="sx-mut">Sin vincular: el % queda en el informe semanal. Si la vinculás con una tarea del cronograma, pasa también a su avance.</span>'}<div class="sx-row"><label class="sx-f" style="max-width:170px">Avance acumulado %<input type="number" min="${t.res==='par'?1:0}" max="${t.res==='par'?99:100}" inputmode="numeric" data-sw="tareas.${i}.pct" data-num="1" data-nul="1" data-re="1" value="${t.pct??(t.res==='par'?'':(av??''))}" placeholder="${t.res==='par'?'1 a 99':''}"></label>${t.tid?'':`<button class="sx-btn sec sm" style="align-self:flex-end" data-act="semPick" data-i="${i}">Vincular a una tarea del cronograma</button>`}${mal?`<label class="sx-f">Causa${sel('tareas.'+i+'.causa',[['','Elegí la causa…'],...CAUSAS.map(c=>[c,CAUSA_TXT[c]])],t.causa,'data-re="1"')}</label>`:''}</div>${mal?`<input data-sw="tareas.${i}.causaTxt" value="${esc(t.causaTxt||'')}" placeholder="Detalle (opcional)">`:''}`:''}
   ${c?`<div class="sx-amb"><b>Atención:</b> ${esc(c.ctN||t.ctN)} avisó el ${fhora(c.t)} «${esc(c.tipo)}${c.txt?': '+esc(c.txt):''}» y nadie lo resolvió. ¿Revisás la causa?<div class="sx-mut">No bloquea el cierre; queda registrado.</div></div>`:''}
   <details ${t.est2?'open':''}><summary class="sx-mut" style="cursor:pointer">Frenada, reanudada o adelantada (opcional)</summary><div class="sx-row" style="margin-top:6px"><label class="sx-f">Estado${sel('tareas.'+i+'.est2',[['','Normal'],['frenada','Frenada'],['reanudada','Reanudada'],['adelantada','Adelantada para dar continuidad']],t.est2,'data-re="1"')}</label>${t.est2==='frenada'?`<label class="sx-f">Causa del freno${sel('tareas.'+i+'.fCausa',[['','Elegí…'],...INF_CAUSAS.map(c=>c[0])],t.fCausa,'data-re="1"')}</label><label class="sx-f">Responsable${sel('tareas.'+i+'.fResp',INF_RESP,t.fResp||respDe(t.fCausa))}</label>`:''}</div></details></div>`}
 function vCierre(o,W){const ed=puedeCierre(o,W),cal=K.calendarioEn(o,W.desde,W),R=resumenCierre(o,W),F=faltaPara(o,W),cerr=W.est==='cerrada';
@@ -7988,7 +7996,7 @@ function vCierre(o,W){const ed=puedeCierre(o,W),cal=K.calendarioEn(o,W.desde,W),
   return `${cerr?`<div class="sx-az"><b>Semana cerrada</b> por ${esc((W.cierre||{}).por||'')} el ${W.cierre?fhora(W.cierre.t):''}. El informe, el conforme a obra y Avances ya la tomaron.${puedeDeshacer(o,W)?`<div class="sx-row" style="margin-top:8px"><button class="sx-btn sec sm" style="flex:1" data-act="semReabrir">Reabrir para corregir</button><button class="sx-btn sec sm" style="flex:1" data-act="semEliminar">Eliminar el informe</button></div>`:(puedeEditar(o)?' Los contratistas ya respondieron: solo Dirección la puede reabrir o eliminar.':'')}</div>`:''}
   <span class="sx-lab">Resultado de cada tarea</span>
   ${W.tareas.map((t,i)=>tareaCierre(o,W,t,i,ed)).join('')||'<span class="sx-mut">No hay tareas en el plan.</span>'}
-  ${ed?`<button class="sx-btn add full" data-act="semPick" data-i="-2">+ Se hizo y no estaba en el plan</button>`:''}
+  ${ed?`<button class="sx-btn add full" data-act="semPick" data-i="-2">+ Tarea que no estaba en el plan</button><button class="sx-btn add full" data-act="semAddLibre" data-x="1">+ Tarea que no estaba en el plan (sin vincular)</button>`:''}
   <div class="sx-card"><span class="sx-lab">Hitos con fecha (opcional)</span>${(W.hitos||[]).map(hit).join('')||(ed?'':'<span class="sx-mut">Sin hitos.</span>')}${ed?`<button class="sx-btn add sm" data-act="semHitoAdd">+ Hito</button>`:''}</div>
   <div class="sx-card"><span class="sx-lab">Fotos de la semana (${W.fotos.length}) · al menos 1</span><div class="sx-fotos">${W.fotos.map((f,i)=>`<figure><img src="${esc(f.u)}" alt="Foto ${i+1}">${ed?`<button data-act="semFotoDel" data-i="${i}" aria-label="Quitar foto">✕</button><input data-sw="fotos.${i}.sec" value="${esc(f.sec||'')}" placeholder="Planta o sector" style="min-height:36px;font-size:12px">`:(f.sec?`<figcaption class="sx-mut">${esc(f.sec)}</figcaption>`:'')}</figure>`).join('')}</div>${ed?`<label class="sx-btn add full" style="display:flex;align-items:center;justify-content:center;cursor:pointer">${SW.fot||'+ Subir fotos'}<input type="file" accept="image/*" multiple hidden data-chg="semFoto"></label>`:''}</div>
   <div class="sx-card"><span class="sx-lab">Próximos pasos · al menos 1</span>${(W.pasos||[]).map(paso).join('')}${ed?`<button class="sx-btn add sm" data-act="semPasoAdd">+ Renglón</button>`:''}</div>
@@ -8035,8 +8043,8 @@ async function cambiarSemana(o,desde){if(SW.dirty&&SW.W&&!SW.W._nueva&&SW.W.est!
 A.semIr=ds=>{const o=findO(SW.o);if(o)cambiarSemana(o,SW.desde+(+ds.k)*7*DAY)};
 A.semAbrir=ds=>{const o=findO(SW.o);if(o)cambiarSemana(o,+ds.d)};
 CHG.semFecha=v=>{const o=findO(SW.o);if(!o||!v)return;const f=lunesDe(d(v));if(f>lunesDe(TODAY)+7*DAY){toast('Esa semana todavía no llegó');return}cambiarSemana(o,f)};
-A.semDelT=ds=>{SW.W.tareas.splice(+ds.i,1);tocar();pinta()};
-A.semAddLibre=()=>{SW.W.tareas.push({id:'t'+uid2(),tid:'',txt:'',sec:'',ct:'',ctN:'',obj:'av',objPct:0,dias:{},extra:false});tocar();pinta()};
+A.semDelT=async ds=>{const W=SW.W,t=W.tareas[+ds.i];if(!t)return;if(!await nxConfirm('¿Quitás «'+(t.txt||'esta tarea')+'» del plan?'+(tardeSem(W)&&!t.extra?' Pasó el miércoles: queda marcada como «quitada» en el historial del plan y le llega a la Dirección.':''),{ok:'Quitar'}))return;W.tareas.splice(+ds.i,1);tocar();pinta();if(tardeSem(W)&&!t.extra&&!W._nueva)guardar().then(ok=>{if(ok)toast('Tarea quitada: queda en el historial del plan')})};
+A.semAddLibre=ds=>{const W=SW.W,cierre=ds&&ds.x==='1';W.tareas.push({id:'t'+uid2(),tid:'',txt:'',sec:'',ct:'',ctN:'',obj:'av',objPct:0,dias:{},extra:cierre,...(cierre?{res:''}:{})});tocar();pinta()};
 /* buscador de tareas del cronograma */
 let PK={i:-1,q:''};
 function listaPick(){const o=findO(SW.o),W=SW.W,q=(PK.q||'').toLowerCase(),ya=new Set(W.tareas.map(t=>t.tid).filter(Boolean)),enC=new Set(K.enCursoEn(o,W.desde,W.desde+4*DAY).map(t=>t.id));
@@ -8048,10 +8056,10 @@ A.semPick=ds=>{PK={i:+ds.i,q:''};sheetPick()};
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='sp-q'){PK.q=e.target.value;const l=document.getElementById('sp-l');if(l)l.innerHTML=listaPick()}},true);
 A.semPickT=ds=>{const o=findO(SW.o),t=o.tasks.find(x=>x.id===ds.id);if(!t)return;const W=SW.W;
   if(PK.i>=0&&W.tareas[PK.i]){const x=W.tareas[PK.i];x.tid=t.id;if(!x.txt)x.txt=t.name;if(!x.sec)x.sec=t.nivel||''}
-  else W.tareas.push({id:'t'+uid2(),tid:t.id,txt:t.name,sec:t.nivel||'',ct:'',ctN:'',obj:'av',objPct:0,dias:{},extra:PK.i===-2,res:''});
+  else W.tareas.push({id:'t'+uid2(),tid:t.id,txt:t.name,sec:t.nivel||'',ct:'',ctN:'',obj:'av',objPct:0,dias:{},extra:PK.i===-2,res:'',...(tardeSem(W)&&PK.i!==-2?{tarde:Date.now()}:{})});
   tocar();closeSheet();pinta()};
 A.semPub=async()=>{const W=SW.W;if(W.tareas.some(t=>!t.txt.trim())){toast('Hay una tarea sin texto');return}if(W.tareas.some(t=>!t.ct)){toast('Elegí el contratista de cada tarea');return}const era=W.est;if(await guardar('pub')){toast(era==='plan'?'Plan publicado':'Cambios del plan guardados');SW.tab=era==='plan'?'dia':SW.tab;pinta()}};
-A.semRes=ds=>{const t=SW.W.tareas[+ds.i];if(!t)return;t.res=t.res===ds.v?'':ds.v;if(t.res==='ok'){t.causa='';t.pct=t.tid?(t.obj==='ter'||t.extra?100:t.obj==='av'?(t.objPct||0):10):null}else if(t.res==='no'&&(t.pct==null||t.pct===100))t.pct=null;else if(t.res==='par'&&(t.pct==null||t.pct===100))t.pct=null;tocar();pinta()};
+A.semRes=ds=>{const t=SW.W.tareas[+ds.i];if(!t)return;t.res=t.res===ds.v?'':ds.v;if(t.res==='ok'){t.causa='';t.pct=(t.obj==='ter'||t.extra?100:t.obj==='av'?(t.objPct||0):10)}else if(t.res==='no'&&(t.pct==null||t.pct===100))t.pct=null;else if(t.res==='par'&&(t.pct==null||t.pct===100||t.pct===0))t.pct=null;tocar();pinta()};
 A.semHitoAdd=()=>{SW.W.hitos.push({txt:'',fecha:0,conf:false,tid:''});tocar();pinta()};
 A.semHitoDel=ds=>{SW.W.hitos.splice(+ds.i,1);tocar();pinta()};
 A.semPasoAdd=()=>{SW.W.pasos.push({txt:'',prio:false,ped:''});tocar();pinta()};
@@ -8179,7 +8187,7 @@ window.semDir={DD,cargar,respDe,discusiones,desempeno};
 function desempeno(per){const C={},J={};
   misObras().forEach(o=>{let W=(DD.obras[o.id]||[]).slice();if(per)W=W.slice(-per);if(!W.length)return;const jn=o.jefe||('Jefatura de '+o.nombre);
     const j=J[jn]=J[jn]||{nombre:jn,obras:new Set(),sem:0,tar:0,ok:0,par:0,no:0,cargo:0,disc:0};j.obras.add(o.nombre);j.sem+=W.length;
-    W.forEach(w=>w.tareas.forEach(t=>{if(!t.res)return;const r=respDe(w,t),okk=t.res==='ok'||t.res==='emp';
+    W.forEach(w=>w.tareas.forEach(t=>{if(!t.res)return;if(t.tarde){j.tard=(j.tard||0)+1;return}const r=respDe(w,t),okk=t.res==='ok'||t.res==='emp';
       j.tar++;if(okk)j.ok++;else if(t.res==='par')j.par++;else j.no++;if(r.c==='Jefatura')j.cargo++;if(r.k==='disc'||r.k==='esp')j.disc++;
       const cn=t.ctN||'Sin contratista',c=C[cn]=C[cn]||{nombre:cn,obras:new Set(),tar:0,ok:0,par:0,no:0,cargo:0,ajeno:0,disc:0};c.obras.add(o.nombre);c.tar++;
       if(okk)c.ok++;else{if(t.res==='par')c.par++;else c.no++;if(r.c==='Contratista')c.cargo++;else if(r.k==='disc'||r.k==='esp')c.disc++;else c.ajeno++}}))});

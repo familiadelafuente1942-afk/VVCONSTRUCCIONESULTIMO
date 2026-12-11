@@ -2098,7 +2098,7 @@ export default async function handler(req, res) {
           res: ["ok", "par", "no", "emp"].includes(t.res) ? t.res : "", pct: t.pct === null || t.pct === undefined || t.pct === "" ? null : sNum(t.pct, 0, 100),
           est2: ["frenada", "reanudada", "adelantada"].includes(t.est2) ? t.est2 : "", fCausa: sStr(t.fCausa, 120), fResp: sStr(t.fResp, 40), fDesde: sNum(t.fDesde, 0, 4e12),
           causa: CAUSAS_SEM.includes(t.causa) ? t.causa : "", causaTxt: sStr(t.causaTxt, 300), contra: t.contra && typeof t.contra === "object" ? { id: sStr(t.contra.id, 60), txt: sStr(t.contra.txt, 200), t: sNum(t.contra.t, 0, 4e12), visto: sNum(t.contra.visto, 0, 4e12) } : undefined,
-          fin: sNum(t.fin, 0, 4e12), ini: sNum(t.ini, 0, 4e12),
+          fin: sNum(t.fin, 0, 4e12), ini: sNum(t.ini, 0, 4e12), tarde: sNum(t.tarde, 0, 4e12) || undefined,
           // respuesta del contratista y causa final de Dirección: no las pisa la jefatura
           // (si la jefatura cambia el resultado o la causa después de reabrir, la respuesta vieja ya no vale)
           ...((pv) => (pv.rta || pv.final) && (pv.res || "") === (["ok", "par", "no", "emp"].includes(t.res) ? t.res : "") && (pv.causa || "") === (CAUSAS_SEM.includes(t.causa) ? t.causa : "") ? { rta: pv.rta, final: pv.final } : {})((prev && (prev.tareas || []).find((x) => x.id === t.id)) || {}),
@@ -2116,7 +2116,7 @@ export default async function handler(req, res) {
           pasos: (Array.isArray(q.pasos) ? q.pasos : []).slice(0, 30).map((x) => ({ txt: sStr(x.txt, 300), prio: !!x.prio, ped: sStr(x.ped, 60) })).filter((x) => x.txt),
           avisos: (Array.isArray(q.avisos) ? q.avisos : []).slice(0, 60).map((x) => ({ id: sStr(x.id, 30).replace(/[^A-Za-z0-9_-]/g, ""), t: sNum(x.t, 0, 4e12), por: sStr(x.por, 60), tipo: sStr(x.tipo, 40), txt: sStr(x.txt, 300), ct: sStr(x.ct, 60), ctN: sStr(x.ctN, 80), foto: fotoOk(x.foto) ? x.foto : "", res: x.res && typeof x.res === "object" ? { t: sNum(x.res.t, 0, 4e12), por: sStr(x.res.por, 60) } : undefined })).filter((x) => x.id && x.txt),
           finObra: sStr(q.finObra, 40), reprog: sStr(q.reprog, 40), resumen: sStr(q.resumen, 4000), sinIA: !!q.sinIA, n: sNum(q.n, 0, 9999), prox: (Array.isArray(q.prox) ? q.prox : []).slice(0, 80).map((x) => ({ sec: sStr(x.sec, 60), txt: sStr(x.txt, 200) })),
-          pub: prev && prev.pub ? prev.pub : undefined, cierre: prev && prev.cierre ? prev.cierre : undefined, reab: prev && prev.reab ? prev.reab : undefined, cambios: prev && prev.cambios ? prev.cambios : undefined, editado: Date.now(),
+          pub: prev && prev.pub ? prev.pub : undefined, cierre: prev && prev.cierre ? prev.cierre : undefined, reab: prev && prev.reab ? prev.reab : undefined, cambios: prev && prev.cambios ? prev.cambios : undefined, hist: prev && prev.hist ? prev.hist : undefined, editado: Date.now(),
         };
       };
       const quienTxt = quien === "dir" ? "Dirección" : "Jefatura de obra";
@@ -2184,7 +2184,7 @@ export default async function handler(req, res) {
           const falta = []; const plan = w.tareas.filter((t) => !t.extra);
           if (plan.some((t) => !t.res) || w.tareas.some((t) => !t.res)) falta.push("el estado de cada tarea");
           if (w.tareas.some((t) => (t.res === "par" || t.res === "no") && !t.causa)) falta.push("la causa de las parciales o no cumplidas");
-          if (w.tareas.some((t) => t.res === "par" && t.pct == null)) falta.push("el % de las parciales");
+          if (w.tareas.some((t) => t.res === "par" && (t.pct == null || t.pct < 1 || t.pct > 99))) falta.push("el % de las parciales (entre 1 y 99)");
           if (!w.fotos.length) falta.push("al menos una foto"); if (!w.pasos.length) falta.push("al menos un próximo paso");
           if (!w.tareas.length) falta.push("al menos una tarea");
           if (falta.length) { res.status(400).json({ ok: false, error: "Falta " + falta.join(", ") + "." }); return; }
@@ -2199,6 +2199,13 @@ export default async function handler(req, res) {
             const antes = new Map((prev.tareas || []).map((t) => [t.id, t])), cts = new Set();
             w.tareas.forEach((t) => { const a = antes.get(t.id); if (!a || a.txt !== t.txt || a.ct !== t.ct || a.obj !== t.obj || a.objPct !== t.objPct) cts.add(t.ct); }); (prev.tareas || []).forEach((t) => { if (!w.tareas.some((x) => x.id === t.id)) cts.add(t.ct); });
             if (cts.size) w.cambios = (prev.cambios || []).concat([{ t: Date.now(), por: quienTxt, cts: [...cts].filter(Boolean) }]).slice(-30);
+            // pedido #26: lo que se agrega o se quita del plan después del miércoles queda en el historial (y cuenta aparte en el cumplimiento)
+            if (Date.now() - 108e5 >= w.desde + 3 * 864e5) {
+              const hs = [], ahora = Date.now();
+              w.tareas.forEach((t) => { if (!antes.has(t.id) && !t.extra) { if (!t.tarde) t.tarde = ahora; hs.push({ t: ahora, por: quienTxt, acc: "agregada", txt: t.txt, ctN: t.ctN || "" }); } });
+              (prev.tareas || []).forEach((t) => { if (!t.extra && !w.tareas.some((x) => x.id === t.id)) hs.push({ t: ahora, por: quienTxt, acc: "quitada", txt: t.txt, ctN: t.ctN || "" }); });
+              if (hs.length) w.hist = (prev.hist || []).concat(hs).slice(-60);
+            }
           }
           if (prev && prev.est === "cerrada") { const { quedan } = await quitarAv("sw" + w.id); await escribir(H, claveAv, { items: quedan }); await escribir(H, clave, { items: infs.filter((x) => x.id !== "sw" + w.id) }); }
         }
