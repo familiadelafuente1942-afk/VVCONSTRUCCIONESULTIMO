@@ -5265,7 +5265,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261211-192015';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261211-202203';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6646,14 +6646,42 @@ function dirPanel(k,L,duo){let[ti,sub,s1,s2,vac]=DIRP[k];if(ROLE()==='jefe'){if(
   <div class="b3-list">${n?ver.map(x=>`<button class="b3-it ${x.cls||''}" ${at(x.a)}>${b3ObH(x)}<span class="b3-tags">${x.tags.join('')}</span><span class="b3-t">${esc(x.t)}</span>${b3DH(x)?`<span class="b3-d">${esc(b3DH(x))}</span>`:''}</button>`).join(''):`<p class="muted small" style="margin:0">${vac}</p>`}${n>ver.length?`<button class="b3-mas" data-act="dirTodo" data-k="${k}">Ver los ${n}</button>`:''}</div></section>`}
 A.dirTodo=ds=>{const k=+ds.k,L=dirItems()[k],[ti,sub]=DIRP[k];openSheet(`<span class="eyebrow">${ti.charAt(0)+ti.slice(1).toLowerCase()} · ${sub}</span><h2>${L.length} ${L.length===1?DIRP[k][2]:DIRP[k][3]}</h2><div class="b3-list">${L.map(x=>`<button class="b3-it ${x.cls||''}" ${at(x.a)}>${b3ObH(x)}<span class="b3-tags">${x.tags.join('')}</span><span class="b3-t">${esc(x.t)}</span>${b3DH(x)?`<span class="b3-d">${esc(b3DH(x))}</span>`:''}</button>`).join('')}</div>`,ti)};
 /* ===== Pedido #11 · inicio igual para todos: «Para resolver» (con número) y «Novedades» (con punto de no leídas) ===== */
-const NX_OG={Jefatura:'#1F4E79',Contratista:'#6B3FA0',Estudio:'#2E6B3E',Dirección:'#7A5718',Auditoría:'#8A4B00'};
-(function(){try{const st=document.createElement('style');st.textContent=`.nx-og{font:700 11px var(--body);border-radius:6px;padding:2px 7px;color:#fff;letter-spacing:.02em}.nx-ty{font:700 11px var(--body);border-radius:6px;padding:2px 7px;color:var(--fg);background:var(--line)}.nx-duo .b3-bt .t1{font-family:"Playfair Display",Georgia,serif;font-size:24px;font-weight:700;line-height:1.05}.nx-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#B3261E;border:2px solid var(--bg)}@media(max-width:700px){.b3-duo.nx-duo{grid-template-columns:1fr}}`;document.head.appendChild(st)}catch(e){}})();
-const nxHace=t=>{try{return t?'hace '+ctDur(Date.now()-t):''}catch(e){return ''}};
+const NX_OG={Dirección:'#2B2B2B',Jefatura:'#1F6FEB',Contratista:'#E8711A',Estudio:'#1E8E5A',Auditoría:'#7A3DB8',Propietario:'#0E9AA7'};
+(function(){try{const st=document.createElement('style');st.textContent=`.nx-og{font:700 11px var(--body);border-radius:6px;padding:2px 7px;color:#fff;letter-spacing:.02em;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}.nx-ty{font:700 11px var(--body);border-radius:6px;padding:2px 7px;color:var(--fg);background:var(--line);white-space:nowrap}.nx-ty.nx-traba{color:#9B1C14;background:#F8DAD7}
+.nx-duo{align-items:stretch}.nx-duo .b3-bar{background:var(--surface);border:1px solid var(--line);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:12px;gap:8px}
+.nx-duo .b3-bh{height:44px;gap:10px;min-width:0}.nx-duo .b3-ico{width:34px;height:34px;flex:none}.nx-duo .b3-bt{min-width:0;flex:1}
+.nx-duo .b3-bt .t1{font-family:"Playfair Display",Georgia,serif;font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap}
+.nx-duo .b3-bt .h{font:600 12px/1.25 var(--body);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.nx-duo .b3-list{display:flex;flex-direction:column;gap:8px;min-height:352px}
+.nx-duo .nx-vacio{margin:0;min-height:112px;display:flex;align-items:center}
+.nx-duo .b3-it.nx-it{all:unset;box-sizing:border-box;cursor:pointer;color:var(--fg);position:relative;overflow:hidden;width:100%;height:112px;flex:none;padding:9px 10px 9px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);box-shadow:none;display:grid;grid-template-rows:18px 22px 36px 16px;gap:3px;align-content:start}
+.nx-duo .nx-it:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.nx-it::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rc,var(--line))}
+.nx-l1{font:700 13px/18px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
+.nx-l2{display:flex;gap:5px;align-items:center;overflow:hidden;white-space:nowrap}
+.nx-l3{font:600 14px/18px var(--body);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--fg)}
+.nx-l4{font:400 12px/16px var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-new{background:linear-gradient(0deg,rgba(212,170,70,.14),rgba(212,170,70,.14)),var(--bg)!important}
+.nx-pill{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:800 10px var(--body);letter-spacing:.06em;color:#8A5A00;background:rgba(212,170,70,.28);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.nx-pill i{width:6px;height:6px;border-radius:50%;background:#C62828;display:inline-block;animation:nxPulse 1.1s ease-in-out 3}
+.nx-mas{all:unset;box-sizing:border-box;cursor:pointer;height:40px;margin-top:auto;display:flex;align-items:center;justify-content:center;font:600 13px var(--body);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:100%}
+.nx-mas.off{visibility:hidden}
+.nx-dot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#C62828;border:2px solid var(--bg);animation:nxPulse 1.1s ease-in-out 3}
+.nx-anim .nx-new{animation:nxIn .45s ease-out both}
+@keyframes nxPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.55}}
+@keyframes nxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.nx-pill i,.nx-dot,.nx-anim .nx-new{animation:none}}
+@media(max-width:700px){.b3-duo.nx-duo{grid-template-columns:1fr}.nx-duo .b3-list{min-height:0}}`;document.head.appendChild(st)}catch(e){}})();
+const nxHace=t=>{try{return t&&t<=Date.now()?'hace '+ctDur(Date.now()-t):''}catch(e){return ''}};
 const nxCap=t=>{t=String(t||'').toLowerCase();return t.charAt(0).toUpperCase()+t.slice(1)};
 const nxSeenK=()=>'nx_nov_seen_'+ROLE()+'_'+((S.u&&S.u.name)||'');
 const nxSeen=()=>{try{return +localStorage.getItem(nxSeenK())||0}catch(e){return 0}};
 /* lo que espera una acción de esta persona: vencido primero, después lo más viejo */
-function nxResolver(){const r=ROLE();let P=[[],[],[]];try{P=dirItems()}catch(e){}const L=[];
+function nxCliente(){const R=[],N=[];try{misObras().forEach(o=>{(o.cert||[]).filter(c=>certEstado(c)==='pendiente'&&certFecha(c)-TODAY<=30*DAY).forEach(c=>R.push({u:certFecha(c)<TODAY?0:1,f:certFecha(c),og:'Dirección',ty:'Certificado',obra:o.nombre,t:'Certificado de etapa: '+c.etapa,tags:['Para conformar'],a:{act:'tab',t:'cliente'}}));
+  (o.informes||[]).filter(i=>i.hasta&&i.hasta>=TODAY-14*DAY&&(i.fotos||[]).length).forEach(i=>N.push({f:i.hasta,og:'Dirección',ty:'Fotos',obra:o.nombre,t:'Fotos de la semana del '+dm(i.desde),est:'',a:{act:'tab',t:'cliente'}}))});
+  AUD.filter(a=>a.tipo==='cert'&&misObras().includes(a.obra)&&a.fecha>=TODAY-14*DAY&&!a.auto).forEach(a=>N.push({f:a.fecha,og:'Auditoría',ty:'Certificado',obra:a.obra.nombre,t:'Etapa certificada: '+((a.data&&a.data.etapa)||''),est:'',a:{act:'verAud',id:a.id}}))}catch(e){}
+  return{R:R.sort((a,b)=>((a.u===0?0:1)-(b.u===0?0:1))||a.f-b.f),N:N.sort((a,b)=>b.f-a.f)}}
+function nxResolver(){const r=ROLE();if(r==='cliente')return nxCliente().R;let P=[[],[],[]];try{P=dirItems()}catch(e){}const L=[];
   const txt=x=>(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,'')).join(' ');
   (P[0]||[]).forEach(x=>L.push({...x,og:/DEL CONTRATISTA/.test(txt(x))?'Contratista':'Jefatura',ty:'Adicional'}));
   (P[1]||[]).forEach(x=>{const m=(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,''))[1]||'Aviso';L.push({...x,og:'Contratista',ty:nxCap(m)})});
@@ -6662,27 +6690,37 @@ function nxResolver(){const r=ROLE();let P=[[],[],[]];try{P=dirItems()}catch(e){
   if(r==='jefe'){let B=[];try{B=b3Items()}catch(e){}B.filter(x=>!(x.tags||[]).some(h=>/tg-ct/.test(h))).forEach(x=>{const t=txt(x);L.push({...x,og:/RESPUESTA NUEVA/.test(t)?'Estudio':'Dirección',ty:/RESPUESTA/.test(t)?'Respuesta':/MATERIAL/.test(t)?'Material':'Tarjeta vencida'})})}
   const seen=new Set();return L.filter(x=>{const k=JSON.stringify(x.a||{})+x.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>((a.u===0?0:1)-(b.u===0?0:1))||(a.f||0)-(b.f||0))}
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
-function nxNovedades(){const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
+function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;N.push({f:r.t,og:'Jefatura',ty:r.tipo==='traba'?'Traba':r.tipo==='cambio'?'Cambio':'Novedad',obra:o.nombre,t:String(r.txt||'').slice(0,100),est:r.tipo==='traba'?(r.res?'Resuelta':'Sin resolver'):'',a:{act:'rgoVer',o:o.id,id:r.id}})})})}catch(e){}
   try{(ROLE()==='direccion'?OBRAS:obras).forEach(o=>{if(!IDS.has(o.id)&&ROLE()!=='direccion')return;((CTR[o.id]||{}).items||[]).filter(x=>!x.enAud&&(x.creado||0)>=hace).forEach(x=>N.push({f:x.creado,og:'Contratista',ty:nxCap(CT_TIPO[x.tipo]||'Aviso'),obra:o.nombre,t:`${x.ctNombre||'Contratista'}: ${x.titulo||'aviso'}`,est:CT_EST[x.estado]||'',a:{act:'ctVer',o:o.id,id:x.id}}))})}catch(e){}
   try{b3Novs().forEach(n=>{const t=n.txt||'';N.push({f:n.t,og:/Estudio|Plano nuevo/.test(t)?'Estudio':/Auditor/.test(t)?'Auditoría':/Material/.test(t)?'Jefatura':'Dirección',ty:/Plano/.test(t)?'Plano':/respondió/.test(t)?'Respuesta':/Material/.test(t)?'Material':/atrasada/.test(t)?'Atraso':'Novedad',obra:n.o?n.o.nombre:'',t,est:'',a:n.a})})}catch(e){}
   if(ROLE()==='jefe'){try{(window.jefePed()||[]).forEach(x=>{const o=String(x.d||'').split(' · ')[0];N.push({f:x.f,og:'Dirección',ty:'Pedido',obra:o,t:x.t,est:(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,''))[0]||'',a:x.a})})}catch(e){}}
   const seen=new Set();return N.filter(x=>{const k=(x.obra||'')+'|'+String(x.t||'').toLowerCase().replace(/\s+/g,' ').trim();if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(b.f||0)-(a.f||0))}
-const nxChips=x=>`<span class="nx-og" style="background:${NX_OG[x.og]||'#555'}">${esc(x.og)}</span><span class="nx-ty">${esc(x.ty)}</span>`;
-function nxItem(x,res){const ob=x.obra||(()=>{try{return b3ObN(x)}catch(e){return ''}})(),d=res?(()=>{try{return b3DH(x)}catch(e){return ''}})():'';
-  const sub=res?[nxHace(x.f),...(x.tags||[]).slice(0,1).map(h=>String(h).replace(/<[^>]+>/g,'')),d].filter(Boolean).join(' · '):[nxHace(x.f),x.est].filter(Boolean).join(' · ');
-  return `<button class="b3-it" ${at(x.a)}>${ob?`<span class="b3-ob">${esc(ob)}</span>`:''}<span class="b3-tags">${nxChips(x)}</span><span class="b3-t">${esc(x.t)}</span>${sub?`<span class="b3-d">${esc(sub)}</span>`:''}</button>`}
-function nxPanel(k,L){const res=k==='res',n=L.length,ver=L.slice(0,3),nuevas=!res&&L.some(x=>(x.f||0)>nxSeen());
-  const ti=res?'Para resolver':'Novedades',h=res?(n?`${n} ${n===1?'espera':'esperan'} una acción tuya`:'Nada pendiente'):(n?`${n} en tus obras${nuevas?' · hay sin leer':''}`:'Sin novedades');
-  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico" style="position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${B3SVG.bell}</svg>${nuevas?'<span class="nx-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt"><span class="t1">${ti}</span><span class="h">${h}</span></div></div>
-  <div class="b3-list">${n?ver.map(x=>nxItem(x,res)).join(''):`<p class="muted small" style="margin:0">${res?'Cuando algo espere una acción tuya, aparece acá y sale solo al resolverlo.':'Todavía no pasó nada en tus obras.'}</p>`}${n>ver.length?`<button class="b3-mas" data-act="nxTodo" data-k="${k}">Ver todo (${n})</button>`:''}</div></section>`}
-A.nxTodo=ds=>{const res=ds.k==='res',L=res?nxResolver():nxNovedades();if(!res)try{localStorage.setItem(nxSeenK(),String(Date.now()))}catch(e){}openSheet(`<span class="eyebrow">${res?'Para resolver':'Novedades'}</span><h2>${L.length} ${res?(L.length===1?'espera una acción tuya':'esperan una acción tuya'):(L.length===1?'novedad':'novedades')}</h2><div class="b3-list">${L.map(x=>nxItem(x,res)).join('')}</div>`,res?'Para resolver':'Novedades')};
-const nxDuo=()=>`<div class="b3-duo nx-duo">${nxPanel('res',nxResolver())}${nxPanel('nov',nxNovedades())}</div>`;
+const nxPlain=h=>String(h).replace(/<[^>]+>/g,'');
+const nxSeenG=k=>{try{const v=+localStorage.getItem(nxSeenK()+(k==='res'?'_r':''))||0;return v||Date.now()-864e5}catch(e){return Date.now()-864e5}};
+const nxCut=k=>{const W=window.__nxW=window.__nxW||{t:0,res:0,nov:0,anim:false},now=Date.now();
+  if(!W.t||now-W.t>20000){W.res=nxSeenG('res');W.nov=nxSeenG('nov');W.anim=true;setTimeout(()=>{W.anim=false},1800);clearTimeout(W.mk);W.mk=setTimeout(()=>{try{const n=String(Date.now());localStorage.setItem(nxSeenK(),n);localStorage.setItem(nxSeenK()+'_r',n)}catch(e){}},6000)}
+  W.t=now;return W[k]};
+const nxEs=(x,k)=>(x.f||0)>nxCut(k);
+const nxChips=x=>`<span class="nx-og" style="background:${NX_OG[x.og]||'#555'}">${esc(x.og)}</span><span class="nx-ty${/^traba/i.test(x.ty||'')?' nx-traba':''}">${esc(x.ty)}</span>`;
+function nxItem(x,res){const ob=x.obra||(()=>{try{return b3ObN(x)}catch(e){return ''}})(),nw=nxEs(x,res?'res':'nov');
+  const est=res?((x.tags||[]).slice(0,1).map(nxPlain)[0]||''):(x.est||'');
+  const sub=[nxHace(x.f),est].filter(Boolean).join(' · ');
+  return `<button class="b3-it nx-it${nw?' nx-new':''}" style="--rc:${NX_OG[x.og]||'var(--line)'}" ${at(x.a)}><span class="nx-l1">${esc(ob||' ')}</span><span class="nx-l2">${nxChips(x)}${nw?'<span class="nx-pill"><i></i>NUEVO</span>':''}</span><span class="nx-l3">${esc(x.t)}</span><span class="nx-l4">${esc(sub)}</span></button>`}
+function nxPanel(k,L){const res=k==='res',n=L.length,ver=L.slice(0,3),nu=L.filter(x=>nxEs(x,k)).length;
+  const ti=res?'Para resolver':'Novedades',h=res?(n?`${n} ${n===1?'espera':'esperan'} una acción tuya${nu?` · ${nu} ${nu===1?'nueva':'nuevas'}`:''}`:'Nada pendiente'):(n?`${n} en tus obras${nu?` · ${nu} sin leer`:''}`:'Sin novedades');
+  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${B3SVG.bell}</svg>${nu?'<span class="nx-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt"><span class="t1">${ti}</span><span class="h">${h}</span></div></div>
+  <div class="b3-list">${n?ver.map(x=>nxItem(x,res)).join(''):`<p class="muted small nx-vacio">${res?'Cuando algo espere una acción tuya, aparece acá y sale solo al resolverlo.':'Todavía no pasó nada en tus obras.'}</p>`}</div><button class="nx-mas${n?'':' off'}" data-act="nxTodo" data-k="${k}">Ver todo (${n})</button></section>`}
+A.nxTodo=ds=>{const res=ds.k==='res',L=res?nxResolver():nxNovedades();openSheet(`<span class="eyebrow">${res?'Para resolver':'Novedades'}</span><h2>${L.length} ${res?(L.length===1?'espera una acción tuya':'esperan una acción tuya'):(L.length===1?'novedad':'novedades')}</h2><div class="b3-list nx-duo" style="min-height:0">${L.map(x=>nxItem(x,res)).join('')}</div>`,res?'Para resolver':'Novedades')};
+/* achica la letra del título si no entra en 2 líneas (mínimo legible 12 px) y después corta con «…» */
+window.nxFit=function(){try{document.querySelectorAll('.nx-l3:not([data-fit])').forEach(e=>{if(!e.offsetParent)return;e.dataset.fit='1';let f=14;while(f>12&&e.scrollHeight>e.clientHeight+1){f-=.5;e.style.fontSize=f+'px';e.style.lineHeight=(f+4)+'px'}})}catch(e){}};
+setInterval(window.nxFit,500);
+const nxDuo=()=>{const a=nxPanel('res',nxResolver()),b=nxPanel('nov',nxNovedades());return `<div class="b3-duo nx-duo${(window.__nxW&&window.__nxW.anim)?' nx-anim':''}">${a}${b}</div>`};
 window.nxDuo=nxDuo;
 const _viDir=vInicio;window.vInicio=vInicio=function(){if(ROLE()!=='direccion')return _viDir();const obras=misObras();let extra='';try{extra=econPanel(obras)}catch(e){}
   return `${carrusel(obras)}${nxDuo()}${extra}`};
 /* jefatura: mismos dos paneles, en lugar de reclamos / mis pedidos / adicionales */
-const _b3Base=b3Bar;b3Bar=function(L,cuenta){if(ROLE()==='jefe'||ROLE()==='estudio'||ROLE()==='auditor')return nxDuo();return _b3Base.apply(this,arguments)};
+const _b3Base=b3Bar;b3Bar=function(L,cuenta){if(ROLE()==='jefe'||ROLE()==='estudio'||ROLE()==='auditor'||ROLE()==='cliente')return nxDuo();return _b3Base.apply(this,arguments)};
 /* jefatura: primero los reclamos de los contratistas, después sus tarjetas y pedidos para destrabar, al final los adicionales */
 /* la jefatura avisa a la Dirección que el estudio no entrega (o falta material) para que lo destrabe */
 window.escBox=function(c){if(!c)return'';const o=c.obra,own=puedePedir(o),dir=ROLE()==='direccion';
