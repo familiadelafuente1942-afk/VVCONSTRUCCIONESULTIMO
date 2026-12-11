@@ -1796,7 +1796,7 @@ const olvidarCod=(r,id)=>{try{localStorage.setItem(LS_OBRAS[r],JSON.stringify(gu
 const propGuardadas=()=>guardadas('prop');
 const normClave=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const obrasOrg=()=>OBRAS.filter(o=>o.constructora===ORG);
-function misObras(){const u=S.u;if(!u)return[];if(u.rol==='direccion')return obrasOrg();if(u.rol==='auditor')return obrasOrg().filter(o=>S.audObras.includes(o.id));if(u.rol==='jefe')return obrasOrg().filter(o=>S.mias.includes(o.id));if(u.rol==='estudio'){const g=guardadas('est');return OBRAS.filter(o=>o.constructora===S.cons&&(g.includes(o.id)||(esAdmin()&&(!g.length||(o.estudio===u.name&&o.invitados.estudio==='aceptada')))))}return[COBRA()]}
+function misObras(){const u=S.u;if(!u)return[];if(u.rol==='direccion')return obrasOrg();if(u.rol==='auditor')return obrasOrg().filter(o=>S.audObras.includes(o.id));if(u.rol==='jefe')return obrasOrg().filter(o=>S.mias.includes(o.id));if(u.rol==='estudio'){const g=guardadas('est');return OBRAS.filter(o=>o.constructora===S.cons&&(g.includes(o.id)||(esAdmin()&&!g.length))/* pedido #17 · 5: cada código da acceso solo a su obra (las demás con el mismo nombre de estudio ya no se suman solas) */)}return[COBRA()]}
 const puedeVer=o=>misObras().includes(o);
 const verCostos=()=>ROLE()==='direccion';
 const puedePedir=o=>ROLE()==='jefe'&&puedeVer(o);
@@ -2107,7 +2107,7 @@ const KPI={
     det:()=>`<p>Tarjetas de planos y definiciones con ítems a cargo del estudio, ordenadas por fecha límite.</p><div class="list">${estPend().sort((a,b)=>ORDEN[color(a)]-ORDEN[color(b)]).map(c=>cardHTML(c)).join('')}</div>`}
 };
 const KPIS_ROL={direccion:['costo','desvio','atiempo'],jefe:['vencidos','pedir','proximo'],auditor:['sup','rev','cert'],estudio:['est_atiempo','est_margen','est_venc']};
-function kpis(){return `<div class="kpis">${(KPIS_ROL[ROLE()]||[]).map(id=>{const k=KPI[id].calc();return `<button class="kpi k-${k.c||''}" data-act="kpi" data-k="${id}" aria-label="${esc(KPI[id].t)}: ver detalle"><span class="kgo">ver ›</span><b>${k.v}</b><span class="kl">${k.l}</span>${k.s?`<span class="ks">${k.s}</span>`:''}</button>`}).join('')}</div>`}
+function kpis(){return `<div class="kpis">${(KPIS_ROL[ROLE()]||[]).map(id=>{const k=KPI[id].calc();if(String(k.v)==='—'||/^\+?0 d$/.test(String(k.v)))return'';/* pedido #17 · 4: sin datos, no se muestra */return `<button class="kpi k-${k.c||''}" data-act="kpi" data-k="${id}" aria-label="${esc(KPI[id].t)}: ver detalle"><span class="kgo">ver ›</span><b>${k.v}</b><span class="kl">${k.l}</span>${k.s?`<span class="ks">${k.s}</span>`:''}</button>`}).join('')}</div>`}
 function econPanel(obras){const E2=econ(obras),A=E2.reduce((s,x)=>s+x.ahorro,0),Pd=E2.reduce((s,x)=>s+x.perdida,0),R=E2.reduce((s,x)=>s+x.riesgo,0),mx=Math.max(1,...E2.map(x=>Math.max(x.ahorro,x.perdida)));
   return `<section class="sec"><div class="sec-head"><h2>Impacto económico</h2><button class="btn sm ghost" data-act="econ">Cómo se calcula</button></div><div class="econ"><div class="eg"><span>Ahorro por llegar a tiempo</span><b>+${moneyK(A)}</b><small>${E2.reduce((s,x)=>s+(x.eco?x.eco.ahTareas:x.ok),0)} tareas con sus tarjetas a tiempo</small></div><div class="er"><span>Pérdida por esperas</span><b>−${moneyK(Pd)}</b><small>por obra y por día · tocá para ver</small></div><div class="eo"><span>En riesgo · próximos 15 días</span><b>${moneyK(R)}</b><small>si las urgentes llegan tarde</small></div></div>
   <div class="card">${E2.map(x=>`<div class="dvb"><span>${esc(x.o.nombre)}</span><span class="dv-l"><i style="width:${x.perdida/mx*100}%"></i></span><span class="dv-r"><i style="width:${x.ahorro/mx*100}%"></i></span></div>`).join('')}<div class="dvb leg"><span></span><span class="t-rojo">pérdida</span><span class="t-verde">ahorro</span></div></div></section>`}
@@ -3486,7 +3486,7 @@ function situacion(){const a=avisoData();if(!a.h)return'';
 
 /* --- inicio --- */
 function margenProm(){let m=0,n=0;estCards().filter(c=>cDone(c)).forEach(c=>{const k=timing(c).limit,f=doneFecha(c);if(!f)return;if(f<=k){n++;m+=workBetween(f,k)}});return{d:n?Math.round(m/n*10)/10:0,n}}
-function newsEstudio(){const m=margenProm(),r2=pctATiempo(estCards());return `<div class="news"><span class="news-ico">★</span><p>${r2.n?`El <b>${r2.pct}%</b> de sus entregas llegó a tiempo, `:'Sus entregas a tiempo llegaron '}en promedio <b>${m.d.toLocaleString('es-AR')} días hábiles antes</b> de que la obra las necesitara.</p></div>`}
+function newsEstudio(){const m=margenProm(),r2=pctATiempo(estCards());if(!r2.n||!m.n)return'';/* pedido #17 · 4: sin datos no se muestra */return `<div class="news"><span class="news-ico">★</span><p>${r2.n?`El <b>${r2.pct}%</b> de sus entregas llegó a tiempo, `:'Sus entregas a tiempo llegaron '}en promedio <b>${m.d.toLocaleString('es-AR')} días hábiles antes</b> de que la obra las necesitara.</p></div>`}
 KPI.est_margen.calc=()=>{const m=margenProm();return{v:`${m.d>0?'+':''}${m.d.toLocaleString('es-AR')} d`,l:'de anticipación promedio en las entregas a tiempo',s:`${plural(m.n,'tarjeta','tarjetas')} antes de su fecha límite`,c:m.d>0?'verde':'naranja'}};
 function adicPend(){adicSort();return ADIC.filter(a=>puedeVer(a.obra)&&adicEstado(a)[0]!=='Autorizado')}
 function vInicio(){
@@ -4314,7 +4314,8 @@ function dotsDef(o){const cs=o.cards.filter(c=>c.tipo==='doc'&&(ROLE()!=='estudi
 function carFacts(o){const r=ROLE(),dv=desvioSem(o),ro=o.cards.filter(c=>color(c)==='rojo').length,na=o.cards.filter(c=>['naranja','amarillo'].includes(color(c))).length,n=proxima(o);
   if(r==='direccion'){const ec=econ([o])[0];return[['Etapa',esc(etapaDe(o))],['Entrega prevista',`<span class="${dv>0?'t-naranja':''}">${fmt(finObra(o))}${dv>0?' · +'+dv+' sem':''}</span>`],['Tarjetas',`<span class="${ro?'t-rojo':'t-verde'}">${ro?plural(ro,'vencida','vencidas'):'al día'}</span>${na?` · ${na} por vencer`:''}`],['Ahorro / pérdida',`<span class="t-verde">+${moneyK(ec.ahorro)}</span> <span class="t-rojo">−${moneyK(ec.perdida)}</span>`]]}
   if(r==='estudio'){const pend=o.cards.filter(c=>c.tipo==='doc'&&itemsEstudio(c).some(i=>!iDone(i)&&!nuevoResp(i))&&color(c)!=='futuro');const rr=pend.filter(c=>color(c)==='rojo').length;const fl=o.planos.filter(s=>slotEstado(s)==='falta').length;
-    return[['Etapa',esc(etapaDe(o))],['Para entregar',`<span class="${rr?'t-rojo':pend.length?'t-naranja':'t-verde'}">${pend.length?plural(pend.length,'tarjeta','tarjetas'):'al día'}</span>`],['Planos por subir',String(fl)],['Entrega contractual',fmt(finContractual(o))]]}
+    const nIt=pend.reduce((a,c)=>a+itemsEstudio(c).filter(i=>!iDone(i)&&!nuevoResp(i)).length,0);/* pedido #17 · 3: un solo criterio, el de las tarjetas pendientes; el total de planos del proyecto sin subir queda en la pestaña Planos */
+    return[['Etapa',esc(etapaDe(o))],['Para entregar',`<span class="${rr?'t-rojo':pend.length?'t-naranja':'t-verde'}">${pend.length?plural(pend.length,'tarjeta','tarjetas'):'al día'}</span>`],...(nIt?[['Planos por subir',String(nIt)]]:[]),['Entrega contractual',fmt(finContractual(o))]]}
   const s=o.sup.find(x=>x.estado==='programada');
   return[['Ahora',esc(actual(o).name)],['Próxima tarea',n?`${esc(n.name)} · ${fmt(n.start)}`:'Entrega'],['Tarjetas',`<span class="${ro?'t-rojo':'t-verde'}">${ro?plural(ro,'vencida','vencidas'):'al día'}</span>${na?` · ${na} por vencer`:''}`],['Próxima supervisión',s?fmt(s.fecha):'—']]}
 /* primera diapositiva: todas las obras juntas, con los totales */
@@ -5270,7 +5271,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261211-222840';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261211-223027';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
