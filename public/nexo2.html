@@ -185,6 +185,8 @@ input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(
 .fact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0}
 .fact span{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .fact b{font-weight:600}
+/* pedido #22 · 2: los 4 datos de la obra, compactos */
+.fcompact{gap:6px}.fcompact .fact{padding:5px 9px;border-radius:9px}.fcompact .fact span{font-size:9.5px;letter-spacing:.08em}.fcompact .fact b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25}.fcompact .fact small{font-size:10.5px;line-height:1.2}
 .tabs{display:flex;border-bottom:1px solid var(--line);gap:2px;overflow-x:auto}
 .tabs button{border:0;background:none;padding:10px 11px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button[aria-selected=true]{color:var(--fg);border-color:var(--gold);font-weight:600}
@@ -200,7 +202,7 @@ input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(
 .origen{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
 
 /* gantt */
-.gwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.gwrap{overflow-x:auto;touch-action:pan-x pan-y;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .gantt{position:relative;font-size:12px}
 .grow{display:flex;height:32px;align-items:center;border-bottom:1px solid var(--line)}
 .grow:last-child{border-bottom:0}
@@ -2166,7 +2168,7 @@ function vObra(){
   const cs=est?o.cards.filter(c=>c.tipo==='doc'):o.cards;const falt=cs.filter(c=>!cDone(c)&&color(c)!=='futuro').length,res=cs.filter(cDone).length,nuevos=o.cards.filter(cNuevos).length;
   const dv=desvioSem(o);
   const body={crono:tabCrono,sol:tabSol,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,audit:tabAudit,equipo:tabEquipo,gestion:o=>tabGestion(o),check:tabCheck,reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>window.tabSemana?tabSemana(o):''}[S.otab](o);
-  const facts=aud?'':`<div class="facts"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div><div class="fact"><span>${est?'Entrega contractual':'Entrega prevista'}</span><b class="${!est&&dv>0?'t-naranja':''}">${fmt(est?finContractual(o):finObra(o))}</b><small>${est?'según el cronograma presentado':dv>0?`${plural(dv,'semana','semanas')} después de la base`:'igual que la base'}</small></div><div class="fact"><span>${esDir()?'Pérdida por esperas':est?'Para entregar':'Tarjetas vencidas'}</span><b class="${esDir()?'t-rojo':''}">${esDir()?money(econ([o])[0].perdida):est?falt:o.cards.filter(c=>color(c)==='rojo').length}</b></div></div>`;
+  const facts=aud?'':`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div><div class="fact"><span>${est?'Entrega contractual':'Entrega prevista'}</span><b class="${!est&&dv>0?'t-naranja':''}">${fmt(est?finContractual(o):finObra(o))}</b><small>${est?'según el cronograma presentado':dv>0?`${plural(dv,'semana','semanas')} después de la base`:'igual que la base'}</small></div><div class="fact"><span>${esDir()?'Pérdida por esperas':est?'Para entregar':'Tarjetas vencidas'}</span><b class="${esDir()?'t-rojo':''}">${esDir()?money(econ([o])[0].perdida):est?falt:o.cards.filter(c=>color(c)==='rojo').length}</b></div></div>`;
   return `<div class="ohead"><button class="back" data-act="tab" data-t="obras">← Obras</button>${heroDos(o)}
   <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-end"><div><span class="eyebrow">${esc(o.ubic)}</span><h1>${esc(o.nombre)}</h1>${esDir()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-act="editarObra" data-o="${o.id}">Editar obra</button><button class="btn sm ghost" data-act="modeloObra" data-o="${o.id}">Cambiar modelo</button></div>`:''}</div><span class="bigpct">${avance(o)}%</span></div>
   <div class="bar"><i style="width:${avance(o)}%"></i><s style="left:${avancePlan(o)}%"></s></div><span class="muted small">Avance real ${avance(o)}% · según la base debería ir ${avancePlan(o)}% · etapa: ${esc(etapaDe(o))}</span>
@@ -2497,7 +2499,7 @@ function gantt(o,tasks,C){
   return `<div class="gwrap" id="gwrap" data-scroll="${Math.max(0,x(TODAY)-200)}"><div class="gantt" style="width:${width+LBL}px"><div class="gmonths"><div class="glabel">Tarea</div><div class="gtrack" style="width:${width}px">${months}</div></div>${hit}${rows}${aud}${vlines}<span class="gtoday" style="left:${LBL+x(TODAY)}px"><b>hoy</b></span></div></div>`;
 }
 /* desvío de cada tarea: base contra conforme a obra. 4 cuadros por rango (conteo); al tocar uno se despliega la lista de esas tareas, de mayor a menor desvío */
-const DVSEL={};
+const DVSEL={},DVALL={};
 const DV_RANGOS=[['verde','hasta 2 d'],['amarillo','3 a 5 d'],['naranja','6 a 10 d'],['rojo','más de 10 d']];
 function desvios(o){
   const ts=o.tasks.filter(t=>t.real);if(!ts.length)return'';
@@ -2508,11 +2510,13 @@ function desvios(o){
   const causas={};tarde.forEach(t=>{if(t.real.causa)causas[t.real.causa]=(causas[t.real.causa]||0)+1});const top=Object.entries(causas).sort((a,b)=>b[1]-a[1])[0];
   /* por defecto, el cuadro de mayor desvío que tenga tareas */
   const def=['rojo','naranja','amarillo','verde'].find(c=>por[c].length)||'verde';
-  const sel=DVSEL[o.id]&&DV_RANGOS.some(r=>r[0]===DVSEL[o.id])?DVSEL[o.id]:def;
-  const filas=por[sel].map(({t,dv})=>{const c=semDesvio(dv);return `<button class="prow" data-act="tarea" data-o="${o.id}" data-id="${t.id}"><span><b>${esc(t.name)}</b><span class="muted small">${esc(t.equipo)} · base ${durPlanB(o,t)} d · ${t.real.fin?'real '+durReal(t)+' d':'en curso '+t.real.av+'%'}${t.real.causa&&(dv||0)>2?' · '+esc(t.real.causa):''}</span></span><b class="dvp c-${c}">${dv>0?'+'+dv+' d':dv<0?dv+' d':'0 d'}</b></button>`}).join('');
+  /* pedido #22 · 3: resumen con los 4 cuadros y debajo solo las 5 tareas más desviadas; el resto en «Ver todas» o al tocar un cuadro */
+  const expl=DVSEL[o.id]&&DV_RANGOS.some(r=>r[0]===DVSEL[o.id])?DVSEL[o.id]:'',sel=expl,todas=!!DVALL[o.id];
+  const base5=expl?por[expl]:dvs.filter(x=>x.dv!=null).sort((a,b)=>b.dv-a.dv),vis=todas?base5:base5.slice(0,5);
+  const filas=vis.map(({t,dv})=>{const c=semDesvio(dv);return `<button class="prow" data-act="tarea" data-o="${o.id}" data-id="${t.id}"><span><b>${esc(t.name)}</b><span class="muted small">${esc(t.equipo)} · base ${durPlanB(o,t)} d · ${t.real.fin?'real '+durReal(t)+' d':'en curso '+t.real.av+'%'}${t.real.causa&&(dv||0)>2?' · '+esc(t.real.causa):''}</span></span><b class="dvp c-${c}">${dv>0?'+'+dv+' d':dv<0?dv+' d':'0 d'}</b></button>`}).join('');
   return `<div class="card"><div class="top"><h3>¿Cuánto se desvió cada tarea?</h3></div><p class="small soft">Días hábiles de diferencia entre lo que fijaba la base y lo que pasó en obra. ${tarde.length?`${plural(tarde.length,'tarea viene','tareas vienen')} con más de 2 días.${top?` Causa más repetida: ${top[0].toLowerCase()}.`:''}`:'Todas dentro de los 2 días.'} Tocá un cuadro para ver sus tareas.</p>
   <div class="dvq-row">${DV_RANGOS.map(([c,l])=>`<button type="button" class="dvq c-${c}${c===sel?' on':''}" data-act="dvSel" data-o="${o.id}" data-c="${c}" aria-pressed="${c===sel}"><b>${por[c].length}</b><span>${l}</span></button>`).join('')}</div>
-  <div class="dvq-lista">${filas||'<p class="muted small">Ninguna tarea en este rango.</p>'}</div></div>`;
+  <div class="dvq-lista">${filas||'<p class="muted small">Ninguna tarea en este rango.</p>'}${base5.length>5?`<button type="button" class="btn sm ghost" data-act="dvTodas" data-o="${o.id}">${todas?'Ver solo las 5 más desviadas':'Ver todas ('+base5.length+')'}</button>`:''}</div></div>`;
 }
 function modelBox(o){const f=factores(o),dir=esDir();return `<div class="modelbox"><div class="top"><span class="eyebrow" style="color:var(--gold)">Modelo de la obra</span>${dir?`<button class="btn sm" data-act="modeloObra" data-o="${o.id}">Editar modelo de obra</button>${esDir()?'<button class="btn sm" data-act="plantillas">Plantillas</button>':''}`:`<span class="lockmsg">${LOCKSVG} Definido por la Dirección</span>`}</div><div class="params"><div><span>Tipología</span><b>${modeloTxt(o)}</b></div><div><span>Superficie</span><b>${o.m2} m²</b></div><div><span>Terminación</span><b>${NIVEL[o.nivel].n}</b></div><div><span>Inicio</span><b>${fmt(d(o.inicio))}</b></div></div>${o.tpl?`<p class="small soft">Cronograma por fases generado desde la plantilla «Vivienda unifamiliar» (${o.mod2?NIV_TXT[Math.min(4,o.mod2.niveles)-1]:''}${o.mod2&&o.mod2.subsuelo?' + subsuelo':''}${o.mod2&&o.mod2.piscina?' · piscina':''} · ${o.mod2?o.mod2.term:''}). Las fechas se editan a mano y de forma independiente.</p>`:''}<details style="${o.tpl?'display:none':''}"><summary class="small muted">Cómo sale la base</summary><p class="small soft">Cada rubro tiene una duración estándar (Más › Modelos de obra) que se ajusta por los m² de cada planta en estructura y mampostería, por la superficie total en instalaciones y terminaciones, y por el nivel de terminación. Las tareas se solapan como en obra.</p><p class="formula">factor por planta ×${f.pl.toFixed(2)} · por superficie ×${f.tot.toFixed(2)} · terminación ×${f.nv.toFixed(2)} · margen contractual ${o.margen||0}%</p></details></div>`}
 
@@ -3102,7 +3106,7 @@ const A={
   salir:()=>{if(['jefe','auditor','cliente','estudio'].includes(ROLE())){pedirCodSalida('salirYa');return}A.salirYa()},
   salirYa:()=>{S.bloq=false;sesBorrar();accesosCero();S.mias=[];S.audObras=[];S.u=null;if(LOCK==='constructora'){S.step='roles'}else S.step='panels';closeSheet();draw();scrollTo(0,0)},
   tab:ds=>{S.tab=ds.t;if(S.tab!=='docs')S.obraF='todas';S.filtro='activos';draw();scrollTo(0,0)},
-  obra:ds=>{S.obra=ds.id;S.tab='obra';S.otab=ROLE()==='auditor'?'asup':'crono';draw();scrollTo(0,0)},
+  obra:ds=>{S.obra=ds.id;S.tab='obra';S.otab=ROLE()==='auditor'?'asup':'crono';window.__nxTocoObra=false;draw();const arriba=()=>{scrollTo(0,0);try{document.body.scrollTop=0;document.documentElement.scrollTop=0}catch(e){}};arriba();requestAnimationFrame(arriba);[120,400,900].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===ds.id&&!window.__nxTocoObra)arriba()},ms))},
   locked:ds=>{const o=findO(ds.id);if(!o)return;const au=ROLE()==='auditor';
     openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>${au?'Esta obra la audita otro auditor':'Esta obra está a cargo de otro jefe de obra'}</h2><p class="muted">Si te la asignaron a vos, poné el código de esta obra para tomarla.</p><form class="frm" data-submit="tomarObra" data-o="${o.id}"><label class="f">Código de ${esc(o.nombre)}<input id="to-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${au?'Ej.: A-LP132-0000':'Ej.: J-LP132-0000'}" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Tomar la obra</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Obra bloqueada')},
   otab:ds=>{S.otab=ds.t;draw()},
@@ -3720,7 +3724,7 @@ function ganttTpl(o,C){
   if(rango[0]===rango[1])rango[1]+=7*DAY;
   return gantt(o,{...C2,rows,rango});
 }
-const selVista=o=>{const v=vistaDe(o),auto=!S.vsel[o.id];return `<label class="f vsel">Vista del cronograma<select id="vista-sel" data-chg="vistaCrono">${VISTAS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('')}</select></label>${auto?`<p class="small muted" style="margin:2px 0 6px">Se muestra la fase de hoy. Elegí otra en el desplegable.</p>`:''}`};
+const selVista=o=>{const v=vistaDe(o),auto=!S.vsel[o.id];return `<label class="f vsel">Vista del cronograma<select id="vista-sel" data-chg="vistaCrono">${VISTAS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('')}</select></label>`};
 CHG.vistaCrono=v=>{(S.vsel=S.vsel||{})[S.obra]=v;draw()};
 A.etapaTg=ds=>{S.colap=S.colap||{};S.colap[ds.k]=!S.colap[ds.k];draw()};
 A.vistaEtapa=ds=>{const o=findO(ds.o),k=ds.e;const t=o.tasks.find(x=>x.etapaCod===k)||o.tasks.find(x=>('M:'+x.etapa)===k);if(!t)return;(S.vsel=S.vsel||{})[o.id]='f'+(t.fase||1);S.colap=S.colap||{};
@@ -3872,7 +3876,8 @@ function ovRebase(o){if(!o.tpl)return;const sc={...o,tasks:[],cards:[],planos:[]
 /* ===== DIR-08 · respaldo antes de migrar o regenerar ===== */
 function respaldoObra(o,motivo){const r={t:Date.now(),m:motivo,tpl:!!o.tpl,mod2:o.mod2?JSON.parse(JSON.stringify(o.mod2)):null,f:{inicio:o.inicio,m2:o.m2,plantas:o.plantas,subsuelo:!!o.subsuelo,pileta:!!o.pileta,nivel:o.nivel},ed:JSON.parse(JSON.stringify(o.edits||[])),base:JSON.parse(JSON.stringify(o.base)),ov:ovDiff(o),nT:o.tasks.length,nC:o.cards.length};
   o.resp=[r,...(o.resp||[])].slice(0,10);return r}
-A.dvSel=ds=>{DVSEL[ds.o]=ds.c;draw()};
+A.dvSel=ds=>{DVSEL[ds.o]=DVSEL[ds.o]===ds.c?'':ds.c;DVALL[ds.o]=false;draw()};
+A.dvTodas=ds=>{DVALL[ds.o]=!DVALL[ds.o];draw()};
 A.respaldoNube=async()=>{if(!esDir())return;toast('Respaldando…');try{const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'respaldo_manual',nombre:'antes_migracion',cred:{rol:'dir',codigo:dirAuthGet()}})});const j=await r.json();toast(j.ok?`Respaldo hecho: ${j.filas} registros · ${j.copia}`:(j.error||'No se pudo respaldar'))}catch(e){toast('No se pudo respaldar. Revisá la conexión.')}};
 A.respRest=ds=>{const o=findO(ds.o),r=(o.resp||[])[+ds.i];if(!o||!r||!esDir())return;if(!confirm('¿Restaurar el respaldo del '+fmtLargo(r.t)+'? Vuelve el cronograma, el modelo y el avance de ese momento.'))return;
   nxCrit(o,'restaurar');Object.assign(o,r.f);o.edits=r.ed;if(r.tpl){o.tpl=true;o.mod2=r.mod2}else{delete o.tpl;delete o.mod2}o.cg=Date.now();o.base=JSON.parse(JSON.stringify(r.base));if(r.ov)o.ov=r.ov;else delete o.ov;o.resp=o.resp.filter((x,i)=>i!==+ds.i);
@@ -4117,7 +4122,7 @@ const cgSello=o=>{if(!o.tpl)return'';let h='';if(o.cgu){const t=+o.cgu,hoy=fAR(t
   if(esDir()&&(o.resp||[]).length)h+=`<details style="margin:0 0 8px"><summary class="small muted">Historial de versiones del cronograma (${o.resp.length})</summary>${o.resp.map((r,i)=>`<div class="irow"><span class="small">${fAR(r.t)} ${hAR(r.t)} · ${esc(r.m)} · ${r.nT} tareas</span><button type="button" class="btn sm" data-act="respRest" data-o="${o.id}" data-i="${i}">Restaurar</button></div>`).join('')}</details>`;
   return h};
 function tabCrono(o){
-  const _h=tabCrono0(o);return cgSello(o)+_h}
+  const _h=tabCrono0(o);return _h}/* pedido #22 · 4: «Actualizado…» y el historial de versiones pasan al menú ⋯ Opciones del cronograma */
 function tabCrono0(o){
   if(!o.tpl&&window.__sync&&window.__sync.est!=='ok'){
     /* todavía no se consultó la nube (o no se pudo): nunca se muestra la pantalla de armado */
@@ -4130,11 +4135,11 @@ function tabCrono0(o){
   if(C.hitos)leg.push('<span><i class="sw sw-hito"></i>hito</span>');
   if(C.pedidos&&C.obra)leg.push('<span><i class="sw c-verde"></i>ventana abierta</span><span><i class="sw c-amarillo"></i>urgente</span><span><i class="sw c-rojo"></i>vencida</span><span><i class="sw sw-ok"></i>tarjetas completas</span>');
   if(C.audit)leg.push('<span><i class="sw sw-sup"></i>supervisión</span><span><i class="sw sw-cert"></i>certificado de etapa</span>');
-  const edit=dir?`<button class="btn sm gold" data-act="editar" data-m="base">Editar la base</button>`:'';
-  const lock=est||jefe?`<span class="lockmsg">${LOCKSVG} Solo lectura · el cronograma lo define la Dirección y se actualiza solo</span>`:dir?`<span class="lockmsg">${LOCKSVG} El conforme a obra lo actualiza la jefatura</span>`:'';
+  /* pedido #22 · 4: menos texto; editar la base, mover fechas y borrar van a «⋯ Opciones del cronograma» */
+  const edit='';
+  const lock='';
   return `<div class="crono-top">${edit}${lock}</div>
-  <div class="capas"><span class="eyebrow">Capas · se pueden prender juntas</span>${CAPAS6.map(([k,l])=>`<button data-act="capa" data-k="${k}" aria-pressed="${!!C[k]}">${(k==='base'&&!dir)||(k==='obra'&&dir)?LOCKSVG+' ':''}${l}</button>`).join('')}</div>
-  <p class="small ${dv>0?'t-naranja':'muted'}">${dv>0?`Hoy la entrega se prevé ${plural(dv,'semana','semanas')} después de la base (${fmt(finBase(o))} → ${fmt(finObra(o))}).`:'Hoy la entrega se prevé igual que la base.'} ${C.obra&&C.base?'La base se ve punteada debajo de cada tarea.':''} Tocá una barra para ver la tarea.</p>
+  <div class="capas">${CAPAS6.map(([k,l])=>`<button data-act="capa" data-k="${k}" aria-pressed="${!!C[k]}">${(k==='base'&&!dir)||(k==='obra'&&dir)?LOCKSVG+' ':''}${l}</button>`).join('')}</div>
   <div class="legend">${leg.join('')}</div>
   ${o.tpl?selVista(o):''}
   ${cronoEscala(o)}
@@ -5265,7 +5270,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261211-222210';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261211-222730';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6813,7 +6818,7 @@ try{draw()}catch(e){}
 /* cronograma por día / semana / mes, certificados a un toque y edición de la base que también corrige el conforme a obra */
 try{S.gesc=localStorage.getItem('nexo2_gesc')||'sem'}catch(e){S.gesc='sem'}
 function cronoEscala(o){const E=[['dia','Día'],['sem','Semana'],['mes','Mes']],n=(o.cert||[]).length;
-  return `<div class="gesc-row">${esDir()?`<button type="button" class="btn sm gold" data-act="gdrag" aria-pressed="${!!S.gdrag}">${S.gdrag?'✓ Moviendo: arrastrá las barras':'↔ Mover fechas de las tareas'}</button>`:''}<div class="seg" role="group" aria-label="Escala del cronograma">${E.map(([k,l])=>`<button type="button" data-act="gesc" data-k="${k}" aria-pressed="${(S.gesc||'sem')===k}">${l}</button>`).join('')}</div>${n?`<button type="button" class="btn sm" data-act="certVer" data-o="${o.id}">Ver certificados · ${n}</button>`:''}${S.gdrag?`<label class="chk2" style="margin:0"><input type="checkbox" data-chg="gcasc" ${S.gcasc===true?'checked':''}> Correr también las tareas que empiezan después</label>`:''}<button type="button" class="btn sm gold" data-act="gfull">${S.gfull?'✕ Salir de pantalla completa':'⛶ Pantalla completa'}</button>${esDir()&&!S.gfull?`<button type="button" class="btn sm ghost" data-act="cronoBorrar" data-o="${o.id}" style="color:#c0392b">🗑 Borrar cronograma</button>`:''}</div>`}
+  return `<div class="gesc-row">${esDir()&&S.gdrag?`<button type="button" class="btn sm gold" data-act="gdrag" aria-pressed="true">✓ Moviendo: arrastrá las barras</button>`:''}<div class="seg" role="group" aria-label="Escala del cronograma">${E.map(([k,l])=>`<button type="button" data-act="gesc" data-k="${k}" aria-pressed="${(S.gesc||'sem')===k}">${l}</button>`).join('')}</div>${n?`<button type="button" class="btn sm" data-act="certVer" data-o="${o.id}">Ver certificados · ${n}</button>`:''}${S.gdrag?`<label class="chk2" style="margin:0"><input type="checkbox" data-chg="gcasc" ${S.gcasc===true?'checked':''}> Correr también las tareas que empiezan después</label>`:''}<button type="button" class="btn sm gold" data-act="gfull">${S.gfull?'✕ Salir de pantalla completa':'⛶ Pantalla completa'}</button>${!S.gfull&&(esDir()||o.cgu)?`<button type="button" class="btn sm ghost" data-act="cronoOpc" data-o="${o.id}" aria-label="Opciones del cronograma">⋯ Opciones</button>`:''}</div>`}
 /* pantalla completa: el cronograma ocupa toda la pantalla, con los encabezados y los nombres fijos al desplazarse */
 (function(){const tc=tabCrono;tabCrono=function(o){const h=tc(o);if(!S.gfull)return h;
   let cuerpo=h;try{const tp=document.createElement('template');tp.innerHTML=h;const g=tp.content.querySelector('#gwrap'),e=tp.content.querySelector('.gesc-row'),v=tp.content.querySelector('.vsel');if(g)cuerpo=`<div class="cf-ctrl">${v?v.outerHTML:''}${e?e.outerHTML:''}</div>${g.outerHTML}`}catch(_){}
@@ -6907,6 +6912,9 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
 
 /* línea de tiempo editable: con "Mover y estirar barras" se arrastra cada barra para adelantarla o atrasarla, y su borde derecho para acortarla o alargarla */
 (function(){
+  A.cronoOpc=ds=>{const o=findO(ds.o);if(!o)return;const dir=esDir(),sello=cgSello(o);
+    openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Opciones del cronograma</h2>${sello}${dir?`<div style="display:flex;flex-direction:column;gap:8px;margin:8px 0"><button class="btn full" data-act="cronoOp" data-k="editar" data-o="${o.id}">Editar la base</button><button class="btn full" data-act="cronoOp" data-k="mover" data-o="${o.id}">↔ Mover fechas de las tareas</button><button class="btn full" data-act="cronoOp" data-k="borrar" data-o="${o.id}" style="color:#c0392b">Borrar cronograma</button></div>`:''}`,'Opciones del cronograma')};
+  A.cronoOp=ds=>{closeSheet();if(ds.k==='editar')A.editar({m:'base'});else if(ds.k==='mover')A.gdrag();else if(ds.k==='borrar')A.cronoBorrar({o:ds.o})};
   A.gdrag=()=>{if(!esDir()){S.gdrag=false;return}S.gdrag=!S.gdrag;if(S.gdrag)toast('Arrastrá una barra para moverla, o su borde derecho para acortarla o alargarla');draw()};
   CHG.gcasc=(v,el)=>{S.gcasc=!!(el&&el.checked)};
   let D=null,bloqClick=0;
@@ -6959,8 +6967,10 @@ A.gpCard=ds=>{try{window.sheetCard(ds.id)}catch(e){}};
   const topLibre=()=>{let t=0;const mb=document.getElementById('mp-banda');if(mb)t=Math.max(t,mb.getBoundingClientRect().bottom);const hd=document.querySelector('header.top');if(hd){const c=getComputedStyle(hd);if(c.position==='sticky'||c.position==='fixed')t=Math.max(t,hd.getBoundingClientRect().bottom)}return t};
   const navAlto=()=>{const n=document.querySelector('nav.bottom,#nav');return n?Math.max(0,innerHeight-n.getBoundingClientRect().top):0};
   const sc=()=>(getComputedStyle(document.body).overflowY!=='visible'&&document.body.scrollHeight>document.body.clientHeight+2)?document.body:document.scrollingElement;
-  function fit(){const w=document.getElementById('gwrap');if(!w||document.getElementById('crono-full')||!w.querySelector('.g6'))return;const h=Math.max(260,Math.round(innerHeight-topLibre()-navAlto()-28));w.style.maxHeight=h+'px'}
-  function alinear(){const w=document.getElementById('gwrap');if(!w||document.getElementById('crono-full'))return;const r=w.getBoundingClientRect(),t=topLibre()+8;if(Math.abs(r.top-t)>2){const e=sc();e.scrollTop+=r.top-t}}
+  function movil(){return innerWidth<=820}
+  ['touchstart','wheel'].forEach(ev=>document.addEventListener(ev,()=>{window.__nxTocoObra=true},{passive:true,capture:true}));
+  function fit(){const w=document.getElementById('gwrap');if(!w||document.getElementById('crono-full')||!w.querySelector('.g6'))return;if(movil()){w.style.maxHeight='none';return}const h=Math.max(260,Math.round(innerHeight-topLibre()-navAlto()-28));w.style.maxHeight=h+'px'}
+  function alinear(){const w=document.getElementById('gwrap');if(!w||document.getElementById('crono-full')||movil())return;const r=w.getBoundingClientRect(),t=topLibre()+8;if(Math.abs(r.top-t)>2){const e=sc();e.scrollTop+=r.top-t}}
   const dr=draw;draw=function(){const r=dr.apply(this,arguments);try{fit()}catch(e){}return r};
   addEventListener('resize',()=>{try{fit()}catch(e){}});setTimeout(fit,300);
   /* rueda del mouse o dedo dentro del cronograma (hacia arriba o abajo): primero se acomoda la página, después se desplaza el cronograma */
@@ -8820,4 +8830,24 @@ SUBMIT.adResp=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,body={op:'ct_ad_r
   closeSheet();mandar(o,body,r=>{put(o,r.rec);toast(acc==='obs'?'Observación enviada al contratista':'Conformidad registrada ✓');draw()})};
 }catch(e){console.error('nx-p8',e)}})();
 </script>
+<style id="plano-liso">
+/* pedido #22 · 5 · estética lisa: sin brillos, destellos, vidrio ni degradés de fondo (claro y oscuro). Contenido primero. */
+:root,:root[data-tema="claro"]{--g-a:var(--surface);--g-b:var(--surface);--g-c:var(--surface);--g-edge:var(--line);--g-rim:transparent;--g-low:transparent;--g-fx:none;--gl:var(--surface);--gl-hi:transparent;--gl-line:var(--line);--gl-sh:transparent;--gl-bar:var(--bg);--amb1:transparent;--amb2:transparent;--glint:none}
+:root[data-tema="claro"]{--bg:#f7f6f2}
+body{background:var(--bg)!important;background-image:none!important;background-attachment:scroll!important}
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+header.top{background:var(--bg)!important;box-shadow:none!important;border-bottom:1px solid var(--line)!important}
+nav.bottom .in{background:var(--surface)!important;box-shadow:0 0 0 1px var(--line)!important}
+.sheet{background:var(--surface)!important;box-shadow:none!important}
+.btn.gold,.btn.primary{background:var(--gold)!important;background-image:none!important;color:#fff!important;border:0!important;box-shadow:none!important;text-shadow:none!important}
+:root:not([data-tema="claro"]) .btn.gold,:root:not([data-tema="claro"]) .btn.primary{color:#17140d!important}
+.btn.gold::before,.btn.gold::after,.av-ico::before,.av-ico::after{display:none!important}
+.kpi.k-gold,.invite,.respbox,.cd,.modelbox,.rcard.top1,.selobra[aria-pressed=true],.ia,.gana,.aviso2,.news,.econ .eg,.econ .er{background:var(--surface)!important;background-image:none!important;box-shadow:inset 0 0 0 1px var(--gold)!important}
+.aviso.nuevo,.tcard.nuevo,.rubro.nuevo,.slot.nuevo,.irow2.nuevo,.docrow.nuevo,.nov{background:var(--gold-soft)!important;background-image:none!important}
+.av-ico,.ia-ico,.iafab{background:var(--gold)!important;background-image:none!important;box-shadow:none!important}
+.filters button[aria-pressed=true],.seg button[aria-pressed=true],.tema-seg button[aria-pressed=true]{background:var(--gold-soft)!important;background-image:none!important;box-shadow:inset 0 0 0 1px var(--gold)!important}
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{background:var(--surface)!important;background-image:none!important;box-shadow:none!important;border:1px solid var(--line)!important}
+.pcard{box-shadow:none!important}
+.lg-word{background:none!important;-webkit-text-fill-color:var(--fg)!important;color:var(--fg)!important}
+</style>
 </body></html>
