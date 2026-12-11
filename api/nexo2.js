@@ -412,6 +412,48 @@ export default async function handler(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
+      // Adjuntos (imágenes y PDF) en pedidos y respuestas. Se guardan en el mismo bucket de fotos de Nexo (nexo2-fotos/devped/...).
+      // Formato de «adjuntos» en dev_add / dev_resp (hasta 10): lista de
+      //   { "nombre": "captura.png", "tipo": "image/png", "base64": "<contenido en base64, sin el prefijo data:>" }   (se sube en el servidor; máx. ~3 MB por archivo)
+      //   { "url": "https://…/nexo2-fotos/devped/…", "nombre": "x.png", "tipo": "image/png" }                        (ya subido con dev_subir)
+      //   o directamente un texto con la URL.
+      const EXT_ADJ = /^(jpg|jpeg|png|webp|gif|pdf)$/;
+      const extAdj = (nm, tp) => { const e = ((/\.([A-Za-z0-9]{1,5})$/.exec(String(nm || "")) || [])[1] || "").toLowerCase(); if (EXT_ADJ.test(e)) return e === "jpeg" ? "jpg" : e; const t = String(tp || "").toLowerCase(); return t === "application/pdf" ? "pdf" : t === "image/png" ? "png" : t === "image/webp" ? "webp" : t === "image/gif" ? "gif" : /^image\//.test(t) ? "jpg" : ""; };
+      const firmarAdj = async (ext) => {
+        const path = `devped/adj-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const f1 = () => fetch(`${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}`, { method: "POST", headers: H, body: "{}" });
+        let r = await f1();
+        if (!r.ok) { await fetch(`${URL_BASE}/storage/v1/bucket`, { method: "POST", headers: H, body: JSON.stringify({ id: "nexo2-fotos", name: "nexo2-fotos", public: true }) }); r = await f1(); }
+        if (!r.ok) throw new Error("No se pudo preparar la subida");
+        const j = await r.json(); const rel = String(j.url || "");
+        const up = rel.startsWith("http") ? rel : rel ? `${URL_BASE}/storage/v1${rel.startsWith("/") ? "" : "/"}${rel}` : j.token ? `${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}?token=${j.token}` : "";
+        if (!up) throw new Error("No se pudo preparar la subida");
+        return { up, pub: NEW_PUB + path };
+      };
+      const MIME_ADJ = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf" };
+      const procAdj = async (arr) => {
+        const L = (Array.isArray(arr) ? arr : []).slice(0, 10), out = [];
+        for (let a of L) {
+          if (typeof a === "string") a = { url: a };
+          if (!a || typeof a !== "object") continue;
+          a = { ...a, url: a.url || a.u, nombre: a.nombre || a.n, tipo: a.tipo || a.t };
+          if (a.url) { const u = String(a.url); if (!/^https:\/\//.test(u)) throw new Error("URL de adjunto inválida"); out.push({ u: cut(u, 500), n: cut(a.nombre || u.split("/").pop(), 120), t: cut(a.tipo || "", 60) }); continue; }
+          if (a.base64) {
+            const ext = extAdj(a.nombre, a.tipo); if (!ext) throw new Error("Adjunto no permitido (solo PNG, JPG, WEBP, GIF o PDF): " + cut(a.nombre, 60));
+            const buf = Buffer.from(String(a.base64).replace(/^data:[^,]*,/, ""), "base64"); if (!buf.length || buf.length > 3.2e6) throw new Error("Adjunto vacío o mayor a 3 MB: usá dev_subir para archivos grandes");
+            const { up, pub } = await firmarAdj(ext);
+            const r = await fetch(up, { method: "PUT", headers: { "Content-Type": MIME_ADJ[ext] }, body: buf }); if (!r.ok) throw new Error("No se pudo subir el adjunto (HTTP " + r.status + ")");
+            out.push({ u: pub, n: cut(a.nombre || "adjunto." + ext, 120), t: MIME_ADJ[ext] });
+          }
+        }
+        return out;
+      };
+      if (b.op === "dev_subir") {
+        const ext = extAdj(b.nombre, b.tipo); if (!ext) { res.status(400).json({ error: "Solo PNG, JPG, WEBP, GIF o PDF" }); return; }
+        if (!(Number(b.size) > 0 && Number(b.size) <= 25e6)) { res.status(400).json({ error: "El archivo debe pesar hasta 25 MB" }); return; }
+        try { const { up, pub } = await firmarAdj(ext); res.status(200).json({ ok: true, up, pub, tipo: MIME_ADJ[ext] }); } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
+        return;
+      }
       if (b.op === "dev_list") {
         let L = (await listar()).map(conPidio);
         if (b.pidio && normPidio(b.pidio)) L = L.filter((x) => x.pidio === normPidio(b.pidio));
@@ -427,8 +469,10 @@ export default async function handler(req, res) {
       if (b.op === "dev_add") {
         const titulo = cut(b.titulo, 160).trim(), texto = cut(b.texto, 60000).trim();
         if (!titulo || !texto) { res.status(400).json({ error: "Falta el título o el texto" }); return; }
+        let adj = []; try { adj = await procAdj(b.adjuntos); } catch (e) { res.status(400).json({ error: String(e.message || e) }); return; }
         const L = await listar(); const numero = (L.length ? L[L.length - 1].numero : 0) + 1;
         const it = { id: "p" + numero, numero, titulo, texto, app: cut(b.app, 40) || "Nexo 2", prioridad: b.prioridad === "alta" ? "alta" : "normal", estado: "pendiente", creado: Date.now(), por, pidio: normPidio(b.pidio) || normPidio(por), respuestas: [] };
+        if (adj.length) it.adjuntos = adj;
         if (b.estado === "hecho" && b.creado_ts) { it.creado = Number(b.creado_ts) || it.creado; } // historial cargado a posteriori
         if (b.estado === "hecho") { it.estado = "hecho"; if (b.respuesta) it.respuestas.push({ t: Date.now(), por, texto: cut(b.respuesta, 20000), version: cut(b.version, 40) }); }
         await escribir(H, clavePed(numero), it);
@@ -440,9 +484,10 @@ export default async function handler(req, res) {
         const texto = cut(b.texto, 20000).trim(); const est = b.estado ? String(b.estado) : "";
         if (est && !ESTADOS.includes(est)) { res.status(400).json({ error: "Estado inválido" }); return; }
         const pd = normPidio(b.pidio); if (pd) it.pidio = pd;
-        if (!texto && !est && !pd) { res.status(400).json({ error: "Nada para guardar" }); return; }
+        let adj = []; try { adj = await procAdj(b.adjuntos); } catch (e) { res.status(400).json({ error: String(e.message || e) }); return; }
+        if (!texto && !est && !pd && !adj.length) { res.status(400).json({ error: "Nada para guardar" }); return; }
         it.respuestas = Array.isArray(it.respuestas) ? it.respuestas : [];
-        if (texto) it.respuestas.push({ t: Date.now(), por, texto, version: cut(b.version, 40) });
+        if (texto || adj.length) it.respuestas.push({ t: Date.now(), por, texto: texto || "(adjuntos)", version: cut(b.version, 40), ...(adj.length ? { adjuntos: adj } : {}) });
         if (est && est !== it.estado) { it.respuestas.push({ t: Date.now(), por, texto: "Estado: " + it.estado + " → " + est, version: "", sis: true }); it.estado = est; }
         it.respuestas = it.respuestas.slice(-300); it.editado = Date.now();
         await escribir(H, k, it);

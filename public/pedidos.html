@@ -23,14 +23,16 @@ input[type=text],input[type=password]{width:100%;box-sizing:border-box}
 .qb{border-left:4px solid #999;padding-left:6px}.qb.q-nico{border-color:#2f7fd6;background:none}.qb.q-seb{border-color:#2e9e45;background:none}
 pre{white-space:pre-wrap;word-wrap:break-word;background:#fafafa;border:1px solid #ddd;border-radius:6px;padding:8px;margin:6px 0}
 small{color:#555}.err{color:#b00020}
+.th{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.th a,.th .pdf{display:block;width:84px;height:84px;border:1px solid #bbb;border-radius:6px;overflow:hidden;background:#eee;text-align:center;font-size:12px;color:#222;text-decoration:none;position:relative}.th img{width:100%;height:100%;object-fit:cover;display:block}.th .pdf{padding-top:30px;box-sizing:border-box}.th .x{position:absolute;top:2px;right:2px;background:#222;color:#fff;border:0;border-radius:50%;width:22px;height:22px;padding:0;line-height:22px;font-size:12px}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9}#lb img{max-width:96vw;max-height:92vh}
 </style></head><body><main>
 <h1>Pedidos internos</h1>
-<div id="ap"></div>
+<div id="ap"></div><div id="lb"></div>
 </main>
 <script>
 (function(){
 var API='/api/nexo2',ES=['pendiente','en curso','hecho','a revisar','descartado'],AP=['Nexo 2','Contratistas','Seguimiento','Estudio','Propietario','Otra'];
-var S={cod:'',por:'',lista:[],f:'',q:'',ver:null,nuevo:false,err:''};
+var S={cod:'',por:'',lista:[],f:'',q:'',ver:null,nuevo:false,err:'',adj:{nuevo:[],resp:[]},sub:false,dr:{}};
 try{S.cod=localStorage.getItem('dev_cod')||sessionStorage.getItem('dev_cod')||'';S.por=localStorage.getItem('dev_por')||''}catch(e){}
 var ap=document.getElementById('ap');
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -43,8 +45,18 @@ function api(op,x){var b=Object.assign({op:op,codigo:S.cod,por:S.por||'dev'},x||
 function entrar(){var c=document.getElementById('c').value.trim(),p=document.getElementById('p').value.trim();if(!c)return;S.cod=c;S.por=p||'dev';
  api('dev_ping').then(function(){try{localStorage.setItem('dev_cod',c);sessionStorage.removeItem('dev_cod');localStorage.setItem('dev_por',S.por)}catch(e){}S.err='';cargar()}).catch(function(e){S.cod='';try{localStorage.removeItem('dev_cod')}catch(x){}S.err=e.message;pinta()})}
 function salir(){S.cod='';try{sessionStorage.removeItem('dev_cod');localStorage.removeItem('dev_cod')}catch(e){}S.lista=[];S.ver=null;pinta()}
+/* adjuntos: hasta 10 imágenes o PDF; las imágenes se reducen y pasan a JPG (sirve para HEIC del iPhone) */
+function imgJpg(f){return new Promise(function(ok){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){var m=2000,k=Math.min(1,m/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){ok(b)},'image/jpeg',.85)};i.onerror=function(){URL.revokeObjectURL(u);ok(null)};i.src=u})}
+function subirAdj(f){var pdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name);return(pdf?Promise.resolve(f):imgJpg(f)).then(function(b){if(!b)throw new Error('No se pudo leer «'+f.name+'» (probá con PNG, JPG o PDF)');var nm=pdf?f.name:f.name.replace(/\.[^.]*$/,'')+'.jpg',tp=pdf?'application/pdf':'image/jpeg';
+ return api('dev_subir',{nombre:nm,tipo:tp,size:b.size}).then(function(j){return fetch(j.up,{method:'PUT',headers:{'Content-Type':tp},body:b}).then(function(r){if(!r.ok)throw new Error('No se pudo subir «'+nm+'» (HTTP '+r.status+')');return{u:j.pub,n:nm,t:tp}})})})}
+function bor(){['nt','nx','na','np','nq','rt','rv','rq','re'].forEach(function(i){var e=document.getElementById(i);if(e)S.dr[i]=e.value})}
+function elegir(k,files){bor();var L=S.adj[k],cupo=10-L.length,fs=Array.prototype.slice.call(files).slice(0,cupo);if(!fs.length)return;S.sub=true;S.err='';pinta();
+ fs.reduce(function(p,f){return p.then(function(){return subirAdj(f).then(function(a){L.push(a)})})},Promise.resolve()).catch(function(e){S.err=e.message}).then(function(){S.sub=false;pinta()})}
+function thumbs(L,k){return L&&L.length?'<div class="th">'+L.map(function(a,i){var pdf=/pdf/i.test(a.t||'')||/\.pdf$/i.test(a.u);return(pdf?'<a class="pdf" href="'+esc(a.u)+'" target="_blank" rel="noopener">PDF<br>'+esc(String(a.n||'').slice(0,18))+'</a>':'<a href="'+esc(a.u)+'" data-big="'+esc(a.u)+'"><img src="'+esc(a.u)+'" alt="'+esc(a.n||'imagen')+'"></a>')}).join('')+'</div>':''}
+function thumbsEd(k){var L=S.adj[k];return L.length?'<div class="th">'+L.map(function(a,i){var pdf=/pdf/i.test(a.t||'');return'<span style="position:relative;display:block">'+(pdf?'<span class="pdf" style="display:block;width:84px;height:84px;border:1px solid #bbb;border-radius:6px;text-align:center;padding-top:30px;box-sizing:border-box;font-size:12px">PDF</span>':'<a href="'+esc(a.u)+'"><img src="'+esc(a.u)+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px"></a>')+'<button class="x" data-q="'+k+':'+i+'">✕</button></span>'}).join('')+'</div>':''}
+function selAdj(k){return'<div class="row"><label class="sec" style="border:1px solid #999;border-radius:6px;padding:8px 10px;cursor:pointer;background:#fff">📎 Adjuntar imágenes o PDF ('+S.adj[k].length+'/10)<input type="file" data-k="'+k+'" accept="image/*,application/pdf" multiple hidden></label>'+(S.sub?'<small>Subiendo…</small>':'')+'</div>'+thumbsEd(k)}
 function cargar(){return api('dev_list').then(function(j){S.lista=(j.items||[]).slice().reverse();S.err='';pinta()}).catch(function(e){S.err=e.message;if(/c.digo/i.test(e.message)){S.cod='';try{localStorage.removeItem('dev_cod')}catch(x){}}pinta()})}
-function abrir(n){api('dev_get',{numero:n}).then(function(j){S.ver=j.item;S.nuevo=false;pinta()}).catch(function(e){S.err=e.message;pinta()})}
+function abrir(n){api('dev_get',{numero:n}).then(function(j){if(!S.ver||S.ver.numero!==n){S.dr={};S.adj.resp=[]}S.ver=j.item;S.nuevo=false;pinta()}).catch(function(e){S.err=e.message;pinta()})}
 function pinta(){
  if(!S.cod){ap.innerHTML='<div class="card"><p>Entrada de desarrollo.</p><p><input type="password" id="c" placeholder="Código de desarrollo" autocomplete="off"></p><p><input type="text" id="p" placeholder="Tu nombre (ej. Nico, Claude de Nico, Claude de Sebastián)" value="'+esc(S.por)+'"></p><p><button id="ent">Entrar</button></p><p class="err">'+esc(S.err)+'</p></div>';
   document.getElementById('ent').onclick=entrar;document.getElementById('c').onkeydown=function(e){if(e.key==='Enter')entrar()};return}
@@ -52,29 +64,34 @@ function pinta(){
  if(S.err)h+='<p class="err">'+esc(S.err)+'</p>';
  if(S.nuevo)h+=formNuevo();else if(S.ver)h+=detalle(S.ver);else h+=lista();
  ap.innerHTML=h;
- document.getElementById('nu').onclick=function(){S.nuevo=true;S.ver=null;pinta()};
+ Object.keys(S.dr).forEach(function(i){var e=document.getElementById(i);if(e)e.value=S.dr[i]});
+ document.getElementById('nu').onclick=function(){S.nuevo=true;S.ver=null;S.dr={};pinta()};
  document.getElementById('rc').onclick=function(){S.ver?abrir(S.ver.numero):cargar()};
  document.getElementById('so').onclick=salir;
  document.getElementById('fq').onchange=function(){S.q=this.value;S.ver=null;S.nuevo=false;pinta()};
  document.getElementById('fl').onchange=function(){S.f=this.value;S.ver=null;S.nuevo=false;pinta()};
  Array.prototype.forEach.call(ap.querySelectorAll('.it'),function(e){e.onclick=function(){abrir(Number(e.getAttribute('data-n')))}});
  var g=function(i){return document.getElementById(i)};
- if(g('vol'))g('vol').onclick=function(){S.ver=null;S.nuevo=false;cargar()};
+ if(g('vol'))g('vol').onclick=function(){S.ver=null;S.nuevo=false;S.dr={};S.adj.resp=[];S.adj.nuevo=[];cargar()};
  if(g('gn'))g('gn').onclick=guardaNuevo;
  if(g('cp'))g('cp').onclick=function(){copiar(S.ver.texto,this)};
  if(g('rs'))g('rs').onclick=responder;
+ Array.prototype.forEach.call(ap.querySelectorAll('input[data-k]'),function(e){e.onchange=function(){var f=this.files;elegir(this.getAttribute('data-k'),f)}});
+ Array.prototype.forEach.call(ap.querySelectorAll('button[data-q]'),function(e){e.onclick=function(){var p=this.getAttribute('data-q').split(':');bor();S.adj[p[0]].splice(+p[1],1);pinta()}});
+ Array.prototype.forEach.call(ap.querySelectorAll('a[data-big]'),function(e){e.onclick=function(ev){ev.preventDefault();var l=document.getElementById('lb');l.innerHTML='<img src="'+this.getAttribute('data-big')+'" alt="">';l.style.display='flex'}});
 }
 function lista(){var L=S.lista.filter(function(x){return(!S.f||x.estado===S.f)&&(!S.q||x.pidio===S.q)});if(!L.length)return'<div class="card">No hay pedidos'+(S.f?' en «'+esc(S.f)+'»':'')+'.</div>';
  return L.map(function(x){return'<div class="card it" data-n="'+x.numero+'"><b>#'+x.numero+' · '+esc(x.titulo)+'</b> <span class="tag '+cls(x.estado)+'">'+esc(x.estado)+'</span> '+(x.pidio?qt(x.pidio,'Pidió: '):'')+(x.prioridad==='alta'?' <span class="alta">ALTA</span>':'')+'<br><small>'+esc(x.app)+' · '+esc(x.por)+' · '+fh(x.creado)+' · '+(x.nResp||0)+' respuestas</small></div>'}).join('')}
-function formNuevo(){return'<div class="card"><b>Nuevo pedido</b><p><input type="text" id="nt" placeholder="Título"></p><p><textarea id="nx" placeholder="Texto del pedido (el prompt completo)" style="min-height:220px"></textarea></p><div class="row"><select id="na">'+AP.map(function(a){return'<option>'+a+'</option>'}).join('')+'</select><select id="np"><option>normal</option><option>alta</option></select><select id="nq"><option value="">Pidió: (según quién carga)</option><option>Nico</option><option>Sebastián</option></select><button id="gn">Guardar pedido</button><button class="sec" id="vol">Cancelar</button></div></div>'}
-function guardaNuevo(){var t=document.getElementById('nt').value,x=document.getElementById('nx').value;api('dev_add',{titulo:t,texto:x,app:document.getElementById('na').value,prioridad:document.getElementById('np').value,pidio:document.getElementById('nq').value}).then(function(j){S.nuevo=false;S.ver=j.item;cargar().then(function(){S.ver=j.item;pinta()})}).catch(function(e){S.err=e.message;pinta()})}
-function detalle(p){var h='<div class="card"><button class="sec" id="vol">← Volver</button> <b>#'+p.numero+' · '+esc(p.titulo)+'</b> <span class="tag '+cls(p.estado)+'">'+esc(p.estado)+'</span> '+(p.pidio?qt(p.pidio,'Pidió: '):'')+(p.prioridad==='alta'?' <span class="alta">ALTA</span>':'')+'<br><small>'+esc(p.app)+' · '+esc(p.por)+' · '+fh(p.creado)+'</small><pre id="tx">'+esc(p.texto)+'</pre><button id="cp">Copiar texto</button></div>';
- h+='<div class="card"><b>Respuestas</b>'+((p.respuestas||[]).length?p.respuestas.map(function(r){return'<div class="qb '+qc(r.por)+'" style="margin:8px 0;'+(r.sis?'color:#555':'')+'"><small>'+qt(r.por)+' · '+fh(r.t)+(r.version?' · versión '+esc(r.version):'')+'</small><pre>'+esc(r.texto)+'</pre></div>'}).join(''):'<p><small>Sin respuestas todavía.</small></p>')+'</div>';
- h+='<div class="card"><b>Responder / cambiar estado</b><p><textarea id="rt" placeholder="Respuesta o comentario"></textarea></p><div class="row"><input type="text" id="rv" placeholder="Versión publicada (opcional)" style="max-width:220px"><select id="rq"><option value="">(Pidió: no cambiar)</option><option>Nico</option><option>Sebastián</option></select><select id="re"><option value="">(no cambiar estado)</option>'+ES.map(function(e){return'<option>'+e+'</option>'}).join('')+'</select><button id="rs">Guardar</button></div></div>';return h}
-function responder(){var t=document.getElementById('rt').value,e=document.getElementById('re').value,v=document.getElementById('rv').value,q=document.getElementById('rq').value;if(!t.trim()&&!e&&!q)return;api('dev_resp',{numero:S.ver.numero,texto:t,estado:e,version:v,pidio:q}).then(function(j){S.ver=j.item;S.err='';pinta()}).catch(function(x){S.err=x.message;pinta()})}
+function formNuevo(){return'<div class="card"><b>Nuevo pedido</b><p><input type="text" id="nt" placeholder="Título"></p><p><textarea id="nx" placeholder="Texto del pedido (el prompt completo)" style="min-height:220px"></textarea></p>'+selAdj('nuevo')+'<div class="row"><select id="na">'+AP.map(function(a){return'<option>'+a+'</option>'}).join('')+'</select><select id="np"><option>normal</option><option>alta</option></select><select id="nq"><option value="">Pidió: (según quién carga)</option><option>Nico</option><option>Sebastián</option></select><button id="gn">Guardar pedido</button><button class="sec" id="vol">Cancelar</button></div></div>'}
+function guardaNuevo(){if(S.sub)return;var t=document.getElementById('nt').value,x=document.getElementById('nx').value;api('dev_add',{adjuntos:S.adj.nuevo,titulo:t,texto:x,app:document.getElementById('na').value,prioridad:document.getElementById('np').value,pidio:document.getElementById('nq').value}).then(function(j){S.adj.nuevo=[];S.dr={};S.nuevo=false;S.ver=j.item;cargar().then(function(){S.ver=j.item;pinta()})}).catch(function(e){S.err=e.message;pinta()})}
+function detalle(p){var h='<div class="card"><button class="sec" id="vol">← Volver</button> <b>#'+p.numero+' · '+esc(p.titulo)+'</b> <span class="tag '+cls(p.estado)+'">'+esc(p.estado)+'</span> '+(p.pidio?qt(p.pidio,'Pidió: '):'')+(p.prioridad==='alta'?' <span class="alta">ALTA</span>':'')+'<br><small>'+esc(p.app)+' · '+esc(p.por)+' · '+fh(p.creado)+'</small><pre id="tx">'+esc(p.texto)+'</pre>'+thumbs(p.adjuntos)+'<button id="cp">Copiar texto</button></div>';
+ h+='<div class="card"><b>Respuestas</b>'+((p.respuestas||[]).length?p.respuestas.map(function(r){return'<div class="qb '+qc(r.por)+'" style="margin:8px 0;'+(r.sis?'color:#555':'')+'"><small>'+qt(r.por)+' · '+fh(r.t)+(r.version?' · versión '+esc(r.version):'')+'</small><pre>'+esc(r.texto)+'</pre>'+thumbs(r.adjuntos)+'</div>'}).join(''):'<p><small>Sin respuestas todavía.</small></p>')+'</div>';
+ h+='<div class="card"><b>Responder / cambiar estado</b><p><textarea id="rt" placeholder="Respuesta o comentario"></textarea></p>'+selAdj('resp')+'<div class="row"><input type="text" id="rv" placeholder="Versión publicada (opcional)" style="max-width:220px"><select id="rq"><option value="">(Pidió: no cambiar)</option><option>Nico</option><option>Sebastián</option></select><select id="re"><option value="">(no cambiar estado)</option>'+ES.map(function(e){return'<option>'+e+'</option>'}).join('')+'</select><button id="rs">Guardar</button></div></div>';return h}
+function responder(){if(S.sub)return;var t=document.getElementById('rt').value,e=document.getElementById('re').value,v=document.getElementById('rv').value,q=document.getElementById('rq').value;if(!t.trim()&&!e&&!q&&!S.adj.resp.length)return;api('dev_resp',{adjuntos:S.adj.resp,numero:S.ver.numero,texto:t,estado:e,version:v,pidio:q}).then(function(j){S.adj.resp=[];S.dr={};S.ver=j.item;S.err='';pinta()}).catch(function(x){S.err=x.message;pinta()})}
 function copiar(t,b){var ok=function(){b.textContent='Copiado';setTimeout(function(){b.textContent='Copiar texto'},1500)};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,function(){fb()});else fb();
  function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}document.body.removeChild(a)}}
+document.getElementById('lb').onclick=function(){this.style.display='none'};
 if(S.cod)cargar();else pinta();
 })();
 </script></body></html>

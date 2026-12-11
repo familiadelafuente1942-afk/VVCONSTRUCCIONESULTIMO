@@ -4,6 +4,7 @@
 - Página: `/pedidos.html` (no está enlazada desde ninguna app, `noindex`). API: `POST /api/nexo2` con ops `dev_list`, `dev_get`, `dev_add`, `dev_resp` y `codigo` = código de desarrollo (lo tienen solo Sebastián y Nico; en el repo solo está su huella SHA-256, o la variable `DEV_PEDIDOS_SHA256` en Vercel).
 - Datos: filas `devped_p<número>` de `nexo2_estado`. Quedan fuera de la copia diaria y de la lectura externa (`api/auditoria.js`). No mostrar nada de esto en Nexo ni en apps de clientes.
 - Estados: pendiente / en curso / hecho / a revisar / descartado.
+- Adjuntos (imágenes y PDF, hasta 10 por pedido o respuesta): `dev_add` y `dev_resp` aceptan `adjuntos`: lista de `{nombre, tipo, base64}` (≈3 MB c/u), `{url, nombre, tipo}` (ya subido con `dev_subir {nombre, tipo, size}` → devuelve `up` (PUT) y `pub`) o un texto con la URL. `dev_get`/`dev_list completo` devuelven `adjuntos:[{u,n,t}]` en el pedido y en cada respuesta. ANTES de trabajar un pedido, abrir las imágenes adjuntas (bajar la URL `u` y mirarla con Read) porque suelen ser capturas de lo que hay que cambiar.
 
 ## Cómo trabajar los pedidos (sin pedirle aprobación a Sebastián)
 1. Cada vez que corra el ciclo (cada 5 min con la sesión abierta, o la tarea de la nube cada hora): `dev_list` con estado `pendiente`, del más viejo al más nuevo.
