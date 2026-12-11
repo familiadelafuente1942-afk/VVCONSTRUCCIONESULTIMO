@@ -282,6 +282,9 @@ async function avisarRol(H, rol, obra, payload) {
 // Los anteriores no tienen rec.apr y siguen como estaban. La jefatura nunca ve el monto de los del circuito nuevo (ni antes ni después de aprobar).
 const enCirc = (x) => !!(x && x.apr && x.apr.fase);
 const visibleDir = (x) => !enCirc(x) || x.apr.fase === "dir"; // Dirección recibe recién lo aprobado por la jefatura
+// Migración (pedido #11): las constancias / adicionales de contratista cargados ANTES del circuito, que Dirección todavía no resolvió (sin res, no cerrados),
+// quedan esperando a la jefatura (apr.fase "jefe", sin monto para ella). Los ya resueltos o cerrados siguen en Dirección tal cual. No borra ni cambia ningún otro dato.
+function migraCirc(items) { let n = 0; const t = Date.now(); for (const x of items || []) { if (x && (x.tipo === "adicional" || x.tipo === "noconv") && !x.apr && !x.res && !["cerrado", "rechazado"].includes(x.estado)) { x.apr = { fase: "jefe", t, migrado: true }; n++; } } return n; }
 const paraDir = (x) => (x && x.pdfDir ? { ...x, pdf: x.pdfDir } : x); // el PDF con monto es solo para Dirección
 function paraJefe(x) {
   if (!enCirc(x)) return x;
@@ -1657,6 +1660,7 @@ export default async function handler(req, res) {
       if (b.op === "ct_list_obra") {
         if (quien === "ct") { res.status(403).json({ error: "No autorizado" }); return; }
         const v = await leer(H, clave);
+        if (v && v.items && migraCirc(v.items)) await escribir(H, clave, v);
         if (quien === "aud" || quien === "prop") {
           const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && visibleDir(x) && (quien === "aud" || (x.nc && x.nc.prop)));
           res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, ...r } = x; return r; }), cts: [] }); return;
@@ -1669,7 +1673,7 @@ export default async function handler(req, res) {
         const out = {};
         await Promise.all(ids.map(async (id) => { const v = await leer(H, "ctrec_" + id); if (v && v.items && v.items.length) {
           // adicionales con certificado que todavía no pasaron a la planilla de Adicionales
-          let cambio = false; for (const x of v.items) { if (x.tipo === "adicional" && x.cert && !x.adicId) { x.adicId = await ctAdicSync(H, x); if (x.adicId) cambio = true; } }
+          let cambio = migraCirc(v.items) > 0; for (const x of v.items) { if (x.tipo === "adicional" && x.cert && !x.adicId) { x.adicId = await ctAdicSync(H, x); if (x.adicId) cambio = true; } }
           if (cambio) await escribir(H, "ctrec_" + id, { ...v, items: v.items });
           out[id] = v.items.filter(visibleDir).map(paraDir); } }));
         const tk0 = (await leer(H, "mcptok")) || {}; const mcp = {};
