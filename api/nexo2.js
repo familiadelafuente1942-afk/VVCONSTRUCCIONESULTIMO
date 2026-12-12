@@ -992,6 +992,20 @@ export default async function handler(req, res) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "planos_" + obra;
+      // Archivos de planos subidos: se anotan acá (Supabase) apenas suben, para que no dependan de ningún aparato
+      if (b.op === "pla_doc_list") { const v = await leer(H, "pldocs_" + obra); res.status(200).json({ ok: true, m: (v && v.m) || {} }); return; }
+      if (b.op === "pla_doc_put") {
+        const cr = b.cred || {};
+        const okc = cr.rol === "dir" ? dirOk(cr.codigo) : (FIELD[cr.rol] && cr.rol !== "prop" && norm(cr.codigo) && norm((cods.obras[obra] || {})[FIELD[cr.rol]]) === norm(cr.codigo));
+        if (!okc) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+        const d = b.d || {}; const cut = (v, n) => String(v == null ? "" : v).slice(0, n);
+        if (!String(d.u || "").startsWith(NEW_PUB) || !cut(d.k, 300)) { res.status(400).json({ error: "Archivo inválido" }); return; }
+        const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) };
+        m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: Date.now() };
+        const ks = Object.keys(m); if (ks.length > 1500) { ks.sort((x, y) => (m[x].t || 0) - (m[y].t || 0)).slice(0, ks.length - 1500).forEach((k) => delete m[k]); }
+        await escribir(H, "pldocs_" + obra, { m, t: Date.now() });
+        res.status(200).json({ ok: true }); return;
+      }
       if (b.op === "pla_list") { const v = await leer(H, clave); res.status(200).json({ ok: true, doc: v || null }); return; }
       if (b.op === "pla_save") {
         const cr = b.cred || {};
@@ -1160,6 +1174,7 @@ export default async function handler(req, res) {
       else if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).j) === norm(cr.codigo)) quien = "jefe";
       // auditoría y propietario: solo leen las constancias de tarea no convencional (la auditoría todas; el propietario las que Dirección compartió)
+      else if (cr.rol === "est" && b.op === "ct_up_url" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
       else if (cr.rol === "aud" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }

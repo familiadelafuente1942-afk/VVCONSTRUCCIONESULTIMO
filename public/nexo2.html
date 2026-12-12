@@ -1917,7 +1917,7 @@ function planoSVG(x){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 594" width="840" height="594"><rect width="840" height="594" fill="#fbfaf7"/><rect x="12" y="12" width="816" height="570" fill="none" stroke="#1d1d1f" stroke-width="2"/>${lines}${dims}<line x1="40" y1="320" x2="560" y2="320" stroke="#5b8fd6" stroke-dasharray="8 6" stroke-width="2"/><g transform="translate(600,420)"><rect width="216" height="150" fill="#fff" stroke="#1d1d1f" stroke-width="2"/><text x="12" y="26" font-family="Arial" font-size="13" font-weight="700">${esc(x.obra.nombre)}</text><text x="12" y="50" font-family="Arial" font-size="11">${esc(x.nombre.slice(0,34))}</text><text x="12" y="68" font-family="Arial" font-size="11">${esc(x.nombre.slice(34,68))}</text><text x="12" y="96" font-family="Arial" font-size="11">${esc(catName(x))} · Rev ${esc(x.ver)}</text><text x="12" y="116" font-family="Arial" font-size="11">${esc(x.por)}</text><text x="12" y="136" font-family="Arial" font-size="11">${fmtN(x.fecha)} · Esc. 1:50</text></g><text x="40" y="560" font-family="Arial" font-size="11" fill="#7a756d">Lámina de ejemplo generada por la demo</text></svg>`;
 }
 /* los planos que se suben quedan en la nube: se ven igual en PC, iPad e iPhone */
-async function nubeDoc(x,intento){const f=x.file&&FILES[x.file];if(!f||!f.blob||x.u)return;const o=x.obra;try{const bl=f.blob,tp=bl.type||f.type||'application/pdf';const cr=credAv(o)||credAud(o);if(!cr||!cr.codigo)return;const u=await codApi({op:'ct_up_url',cred:cr,obra:o.id,name:f.name||'plano.pdf',type:tp,size:bl.size});if(!u.ok)throw new Error(u.error||'sin URL');const r=await fetch(u.up,{method:'PUT',headers:{'Content-Type':tp},body:bl});if(!r.ok)throw new Error('HTTP '+r.status);x.u=u.pub;f.pub=u.pub;ovFlush()}catch(e){if((intento||0)<3)setTimeout(()=>nubeDoc(x,(intento||0)+1),4000*((intento||0)+1));else toast('No se pudo subir “'+x.nombre+'” a la nube: '+((e&&e.message)||'sin conexión')+'. Volvé a cargarlo.')}}
+async function nubeDoc(x,intento){const f=x.file&&FILES[x.file];if(!f||!f.blob||x.u)return;const o=x.obra;try{const bl=f.blob,tp=bl.type||f.type||'application/pdf';const cr=credAv(o)||credAud(o)||(window.credEstDoc&&window.credEstDoc(o));if(!cr||!cr.codigo)return;const u=await codApi({op:'ct_up_url',cred:cr,obra:o.id,name:f.name||'plano.pdf',type:tp,size:bl.size});if(!u.ok)throw new Error(u.error||'sin URL');const r=await fetch(u.up,{method:'PUT',headers:{'Content-Type':tp},body:bl});if(!r.ok)throw new Error('HTTP '+r.status);x.u=u.pub;f.pub=u.pub;ovFlush()}catch(e){if((intento||0)<3)setTimeout(()=>nubeDoc(x,(intento||0)+1),4000*((intento||0)+1));else toast('No se pudo subir “'+x.nombre+'” a la nube: '+((e&&e.message)||'sin conexión')+'. Volvé a cargarlo.')}}
 const tipoUrl=u=>/\.pdf(\?|$)/i.test(u)?'application/pdf':/\.png(\?|$)/i.test(u)?'image/png':/\.(jpe?g)(\?|$)/i.test(u)?'image/jpeg':/\.webp(\?|$)/i.test(u)?'image/webp':/\.svg(\?|$)/i.test(u)?'image/svg+xml':'';
 function docFile(x){if(x.file&&FILES[x.file])return FILES[x.file];if(x.u){const ext=(/\.([a-z0-9]{2,5})(\?|$)/i.exec(x.u)||[])[1]||'pdf';return{id:null,name:slug(x.nombre)+'_rev'+x.ver+'.'+ext,type:tipoUrl(x.u)||'application/pdf',url:x.u,blob:null,nube:true}}
  {const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><rect width="800" height="400" fill="#f4f0e8"/><text x="400" y="180" text-anchor="middle" font-family="Arial" font-size="22" fill="#5a5048">${x.file?'El archivo de este plano quedó solo en el aparato donde se cargó':'Este plano todavía no tiene el archivo cargado'}</text><text x="400" y="220" text-anchor="middle" font-family="Arial" font-size="16" fill="#7a756d">Volvé a subirlo y se va a ver en todos los aparatos</text></svg>`;return{id:null,name:slug(x.nombre)+'_rev'+x.ver+'.svg',type:'image/svg+xml',url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),blob:new Blob([svg],{type:'image/svg+xml'}),falta:true}}}
@@ -5273,7 +5273,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-190235';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-193005';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -8942,10 +8942,28 @@ const all=()=>open().then(d=>new Promise(ok=>{const q=d.transaction(ST).objectSt
 const PEND=new Map();
 window.nubePend=()=>{const n=Date.now();for(const[x,t]of PEND){if(x.u||n-t>240000)PEND.delete(x)}return PEND.size>0};
 const kOf=x=>{try{return x.obra.id+'|'+dkey(x.obra,x)}catch(e){return ''}};
+window.credEstDoc=o=>{try{if(ROLE()==='estudio'){const c=((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').est)||{})[o.id];return c?{rol:'est',codigo:c}:null}}catch(e){}return null};
+const credDoc=o=>{try{return credAv(o)||credAud(o)||window.credEstDoc(o)}catch(e){return null}};
+/* cada archivo subido se anota en Supabase (lista de planos de la obra): así lo ve cualquier aparato y no depende de la configuración local */
+const PUT=new WeakMap();
+async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;
+  const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k:dkey(o,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u}});if(r&&r.ok)PUT.set(x,x.u)}catch(e){}}
+const LD={};
+async function cargarDocs(o,fuerza){if(!o||!S||!S.u)return;if(!fuerza&&LD[o.id]&&Date.now()-LD[o.id]<15000)return;LD[o.id]=Date.now();
+  try{const r=await codApi({op:'pla_doc_list',obra:o.id});const L=Object.values((r&&r.m)||{});let ch=false;
+    L.forEach(e=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===e.k);
+      if(!x){const s=e.sk?(o.planos||[]).find(p=>skey(p)===e.sk):null;if(e.sk&&!s)return;
+        const nueva=L.some(z=>z!==e&&z.sk===e.sk&&z.n===e.n&&String(z.v)>String(e.v));
+        x=addDoc(o,e.cat,e.n,e.v,nueva?'reemplazado':e.e,e.p,e.f,{slot:s?s.id:undefined,nuevo:false,obs:'',u:e.u});ch=true}
+      else if(!x.u&&e.u){x.u=e.u;ch=true}
+      if(x.u)PUT.set(x,x.u)});
+    if(ch){try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}}catch(e){}}
+window.cargarDocsNube=cargarDocs;
+setInterval(()=>{try{if(!S||!S.u||document.hidden)return;const mi=misObras();let n=0;DOCS.forEach(x=>{if(n<6&&x.u&&PUT.get(x)!==x.u&&credDoc(x.obra)){n++;ponerNube(x)}});mi.forEach(o=>cargarDocs(o))}catch(e){}},5000);
 const _nd=nubeDoc;
 nubeDoc=window.nubeDoc=async function(x,i){
   if(!i&&x&&!x.u){const f=x.file&&FILES[x.file];if(f&&f.blob){PEND.set(x,Date.now());const k=kOf(x);if(k)put({k,t:Date.now(),oid:x.obra.id,name:f.name||'plano.pdf',type:f.blob.type||f.type||'',blob:f.blob})}
-    const o=x.obra,cr=(function(){try{return credAv(o)||credAud(o)}catch(e){return null}})();
+    const o=x.obra,cr=credDoc(o);
     if(f&&f.blob&&(!cr||!cr.codigo))toast('No se pudo subir “'+x.nombre+'” a la nube: falta el código de esta obra en este aparato. Salí y volvé a entrar con el código; el archivo queda guardado y se sube solo.')}
   return _nd.apply(this,arguments)};
 /* mientras sube, la app no se recarga sola */
