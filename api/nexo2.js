@@ -1204,6 +1204,7 @@ export default async function handler(req, res) {
         const ext = ((/\.([A-Za-z0-9]{1,5})$/.exec(nm) || [])[1] || "jpg").toLowerCase();
         const path = `${obra}/ct-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const firmar = () => fetch(`${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}`, { method: "POST", headers: H, body: "{}" });
+        if (!global.__bucketOk) { global.__bucketOk = 1; try { await fetch(`${URL_BASE}/storage/v1/bucket/nexo2-fotos`, { method: "PUT", headers: H, body: JSON.stringify({ public: true, file_size_limit: 52428800, allowed_mime_types: null }) }); } catch (e) {} } // sin tope bajo de tamaño ni de tipo: planos de hasta 50 MB
         let r = await firmar();
         if (!r.ok) { await fetch(`${URL_BASE}/storage/v1/bucket`, { method: "POST", headers: H, body: JSON.stringify({ id: "nexo2-fotos", name: "nexo2-fotos", public: true }) }); r = await firmar(); }
         if (!r.ok) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
