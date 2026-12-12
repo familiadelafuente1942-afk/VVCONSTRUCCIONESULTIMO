@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261212-031824"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261212-042015"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -647,7 +647,7 @@ function ctPushBanner(){let b=document.getElementById('ctpush');if(b)b.remove();
  document.body.appendChild(b);document.getElementById('ctpa').onclick=()=>{b.remove();ctPushActivar()};document.getElementById('ctpn').onclick=()=>{try{localStorage.setItem('ct_push_off_v1','1')}catch(e){}b.remove()}}
 setTimeout(()=>{ctPushSync();ctPushBanner()},5000);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
 if(CT)setTimeout(semCargar,600);setInterval(()=>{if(CT&&!document.hidden)semCargar()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)semCargar()});
-window.__ctx={semAbrir(){const w=SEMS.filter(x=>!FOBRA||x.obra===FOBRA)[0];if(!w)return false;SSEL=w.obra+'|'+w.id;RESP=null;ENV='';return true},pushOn:ctPushOn,pushAct:ctPushActivar};
+window.__ctx={semAbrirId(k){const w=SEMS.find(x=>x.obra+'|'+x.id===k);if(!w)return false;SSEL=k;RESP=null;ENV='';return true},semAbrir(){const w=SEMS.filter(x=>!FOBRA||x.obra===FOBRA)[0];if(!w)return false;SSEL=w.obra+'|'+w.id;RESP=null;ENV='';return true},pushOn:ctPushOn,pushAct:ctPushActivar};
 }catch(e){console.error('sem-contratista',e)}})();
 </script>
 <script id="pdf-nombres">
@@ -719,5 +719,71 @@ function cabecera(){const a=document.getElementById('app');let h=document.getEle
  if(!h){h=document.createElement('div');h.id='ctbrand';h.className='ctbrand'}h.innerHTML=html;a.insertBefore(h,a.firstChild);
  const b=h.querySelector('#ctsal2');if(b)b.onclick=()=>{if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()}}
 if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
+</script>
+<style id="ct-inicio-css">
+/* pedido #23 · etapa 3: Inicio con «Para resolver» / «Novedades» simétricos y resaltado de lo nuevo (mismo formato que nexo2) */
+.ctini{display:grid;grid-template-columns:1fr;gap:12px;margin:4px 0 16px}
+@media (min-width:760px){.ctini{grid-template-columns:1fr 1fr}}
+.ctp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ctp .h{display:flex;align-items:center;gap:10px;height:44px}
+.ctp .bell{position:relative;width:34px;height:34px;border-radius:10px;background:var(--gold);color:#fff;display:grid;place-items:center;font-size:16px;flex:none}
+.ctp .bell i{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#e2493e;border:2px solid var(--card);animation:ctlate 1.2s ease-in-out 3}
+.ctp .h b{display:block;font:700 15px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctp .h span{display:block;font:12px/1.2 system-ui,sans-serif;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctp .h div{min-width:0}
+.ctit{height:104px;box-sizing:border-box;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;cursor:pointer;background:var(--bg);font-family:system-ui,sans-serif}
+.ctit.vacio{visibility:hidden;cursor:default}
+.ctit.nuevo{background:rgba(232,170,40,.13);border-left-color:var(--gold);animation:ctent .45s ease-out both}
+.ctit .o{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px}
+.ctit .c{display:flex;gap:6px;align-items:center;height:20px;overflow:hidden}
+.ctit .chip{font:600 11px/1 system-ui,sans-serif;padding:3px 8px;border-radius:999px;background:rgba(128,128,128,.18);color:var(--ink);white-space:nowrap}
+.ctit .chip.rojo{background:rgba(226,73,62,.18);color:#e2493e}
+.ctit .chip.nu{background:var(--gold);color:#fff;display:inline-flex;align-items:center;gap:4px}
+.ctit .chip.nu::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:ctlate 1.2s ease-in-out 3}
+.ctit .t{font:600 13.5px/1.25 system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;height:34px}
+.ctit .w{font:12px/1.2 system-ui,sans-serif;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px}
+.ctp .ver{height:36px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:600 13px system-ui,sans-serif}
+.ctp .vacia{font:13px system-ui,sans-serif;color:var(--mut);padding:2px 2px 6px}
+@keyframes ctlate{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.55}}
+@keyframes ctent{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ctit.nuevo,.ctp .bell i,.ctit .chip.nu::before{animation:none}}
+</style>
+<script id="ct-inicio-js">
+(function(){try{
+const LK=()=>'ct_ini_vis_'+((CT&&CT.codigo)||'');let BASE=null,VERTODO=false,TM=null;
+const rd=()=>{try{return +localStorage.getItem(LK())||0}catch(e){return 0}},wr=t=>{try{localStorage.setItem(LK(),String(t))}catch(e){}};
+const hace=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<60?'hace '+(m<2?'un momento':m+' min'):m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+(Math.round(m/1440)===1?' día':' días')};
+const nomIt=it=>it.titulo||(typeof docNom==='function'?docNom(it):'')||tipoNom(it)||'Pedido';
+function datos(){const ob=x=>x.obraNombre||obNom(x.obra),f=x=>!FOBRA||x===FOBRA,P=[],N=[],usados=new Set();
+ (BORR||[]).filter(x=>f(x.obra||CT.obra)||!x.obra).forEach(x=>{const o=OBS().find(z=>z.id===x.obra);P.push({t:x.t||0,o:o?o.nombre:(OBS().length>1?'':CT.obraNombre||''),chip:'Borrador',tit:(x.inf?'Cumplimiento semanal':'Auditoría')+' sin enviar',est:'Completalo y enviá',borr:x.id})});
+ (ITEMS||[]).filter(x=>f(x.obra)).forEach(x=>{const a=x.apr,r=x.res,ad=x.tipo==='adicional'||x.tipo==='noconv';
+  const obs=ad&&a&&(a.fase==='obs'||(a.fase==='dir'&&r&&r.acc==='obs'));
+  if(obs&&!['cerrado','rechazado'].includes(x.estado)){usados.add(x.id);P.push({t:(a.fase==='obs'?a.t:r&&r.t)||x.editado||0,o:ob(x),chip:'Observado',rojo:1,tit:nomIt(x),est:(a.fase==='obs'?'Lo observó la jefatura':'Lo observó la Dirección')+' · corregilo',id:x.id});return}
+  let ev=0,que='';(x.hist||[]).forEach(h=>{if(h&&h.por&&h.por!=='ct'&&(+h.t||0)>ev){ev=+h.t;que=h.por==='dir'?'Respondió la Dirección':'Respondió la jefatura'}});
+  if(ad&&a&&a.fase==='dir'&&(+a.t||0)>ev){ev=+a.t;que='Aprobado por la jefatura'}
+  if(ad&&r&&r.acc&&r.acc!=='obs'&&(+r.t||0)>ev){ev=+r.t;que='Conforme de la Dirección'}
+  if(ev&&Date.now()-ev<14*864e5)N.push({t:ev,o:ob(x),chip:ad?(x.tipo==='noconv'?'Tarea no convencional':'Adicional'):'Reclamo',tit:nomIt(x),est:que,id:x.id})});
+ (window.__semCt?__semCt().SEMS:[]).filter(w=>f(w.obra)).forEach(w=>{if(w.est==='cerrada'&&Date.now()>w.vence)return;const n=(w.tareas||[]).filter(t=>t.mia!==false&&(t.res==='par'||t.res==='no')&&!t.rta&&!t.final).length;
+  if(n&&Date.now()<=w.vence)P.push({t:w.pub||w.desde||0,o:w.obraNombre||obNom(w.obra),chip:'Informe semanal',rojo:1,tit:'Contestá el informe de la semana N° '+(w.n||'')+' ('+n+' '+(n===1?'tarea':'tareas')+')',est:'Tenés hasta el '+new Date(w.vence).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}),sem:w.obra+'|'+w.id})});
+ P.sort((a,b)=>b.t-a.t);N.sort((a,b)=>b.t-a.t);return {P,N}}
+function fila(x,nv){const att=x.borr?` data-ibor="${esc(x.borr)}"`:x.sem?` data-isem="${esc(x.sem)}"`:` data-iid="${esc(x.id)}"`;
+ return `<div class="ctit${nv?' nuevo':''}"${att}><div class="o">${esc(x.o||'')}</div><div class="c"><span class="chip${x.rojo?' rojo':''}">${esc(x.chip)}</span>${nv?'<span class="chip nu">NUEVO</span>':''}</div><div class="t">${esc(x.tit)}</div><div class="w">${x.t?hace(x.t)+' · ':''}${esc(x.est||'')}</div></div>`}
+function html(){const {P,N}=datos(),nvP=P.filter(x=>x.t>BASE).length,nvN=N.filter(x=>x.t>BASE).length,mx=Math.max(P.length,N.length),slots=VERTODO?mx:Math.min(4,mx);
+ const pn=(ico,t,sub,L,nv,vacio)=>`<div class="ctp"><div class="h"><div class="bell">${ico}${nv?'<i></i>':''}</div><div><b>${t}</b><span>${sub}</span></div></div>${L.length?'':`<div class="vacia">${vacio}</div>`}${Array.from({length:slots},(_,i)=>L[i]?fila(L[i],L[i].t>BASE):'<div class="ctit vacio"></div>').join('')}<button class="ver" data-iver="1">${VERTODO?'Ver menos':'Ver todo ('+L.length+')'}</button></div>`;
+ return `<div class="ctini" id="ctini">${pn('🔔','Para resolver',P.length?P.length+(P.length===1?' espera':' esperan')+' una acción tuya'+(nvP?' · '+nvP+(nvP===1?' nueva':' nuevas'):''):'Nada pendiente',P,nvP,'Nada para resolver por ahora.')}${pn('📰','Novedades',N.length?N.length+' en tus obras'+(nvN?' · '+nvN+(nvN===1?' nueva':' nuevas'):''):'Sin novedades',N,nvN,'Todavía no hay novedades.')}</div>`}
+function ligar(a){a.querySelectorAll('[data-iid]').forEach(c=>c.onclick=()=>{SEL=c.dataset.iid;ERR='';VISTA='det';draw();scrollTo(0,0)});
+ a.querySelectorAll('[data-ibor]').forEach(c=>c.onclick=()=>borrAbrir(c.dataset.ibor));
+ a.querySelectorAll('[data-isem]').forEach(c=>c.onclick=()=>{if(window.__ctx&&__ctx.semAbrirId(c.dataset.isem)){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}});
+ const v=a.querySelector('[data-iver]');a.querySelectorAll('[data-iver]').forEach(b=>b.onclick=()=>{VERTODO=!VERTODO;draw()})}
+const _d3=draw;draw=function(){const r=_d3.apply(this,arguments);
+ try{const a=document.getElementById('app');
+  if(CT&&VISTA==='lista'&&window.CTAB==='inicio'&&a&&!document.getElementById('ctini')){
+   if(BASE==null){const l=rd();BASE=l||Date.now();if(!l)wr(Date.now())}
+   const w=document.createElement('div');w.innerHTML=html();const el=w.firstChild;const top=a.querySelector('.top');
+   if(top&&top.nextSibling)top.parentNode.insertBefore(el,top.nextSibling);else a.appendChild(el);ligar(el);
+   clearTimeout(TM);TM=setTimeout(()=>{wr(Date.now())},6000)}
+  else if(!(CT&&VISTA==='lista'&&window.CTAB==='inicio')){BASE=null;VERTODO=false}}catch(e){console.error('ct-inicio',e)}
+ return r};
+if(CT)draw()}catch(e){console.error('ct-inicio',e)}})();
 </script>
 </body></html>
