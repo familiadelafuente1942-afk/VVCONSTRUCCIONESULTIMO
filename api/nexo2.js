@@ -989,6 +989,11 @@ export default async function handler(req, res) {
         await escribir(H, "planos_plantillas", { items: items.slice(-30) });
         res.status(200).json({ ok: true, items }); return;
       }
+      if (b.op === "nube_log") { // diagnóstico de subida de planos (sin datos sensibles): últimas 40 entradas
+        const v = (await leer(H, "nubelog")) || {}; const L = Array.isArray(v.l) ? v.l : [];
+        L.push({ t: new Date().toISOString(), m: String(b.m || "").slice(0, 400) }); await escribir(H, "nubelog", { l: L.slice(-40) });
+        res.status(200).json({ ok: true }); return;
+      }
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "planos_" + obra;
