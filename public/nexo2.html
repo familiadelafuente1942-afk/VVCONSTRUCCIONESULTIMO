@@ -5277,7 +5277,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-225224';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-225453';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5827,7 +5827,7 @@ async function plPush(o,silencio){const P=PLD[o.id]=PLD[o.id]||{rev:0,t:0};const
     throw new Error(r.j.error||r.st)}
   catch(e){P.dirty=true;if(!silencio)toast('No se pudo guardar en la nube. Queda pendiente y se reintenta solo.');return false}}
 function plTouch(o,txt){if(!o)return;plEnsure(o);if(txt)o.plLog.push({t:Date.now(),por:plQuien(),txt});const P=PLD[o.id]=PLD[o.id]||{rev:0,t:0};P.dirty=true;return plPush(o)}
-async function plLoad(o,fuerza){if(!o||!S.u)return;const P=PLD[o.id]=PLD[o.id]||{rev:0,t:0};if(P.busy||(!fuerza&&Date.now()-P.t<15000))return;P.busy=true;let cambio=false;
+async function plLoad(o,fuerza){if(!o||(!S.u&&!(typeof window.SELPANT==='function'&&window.SELPANT())))return;const P=PLD[o.id]=PLD[o.id]||{rev:0,t:0};if(P.busy||(!fuerza&&Date.now()-P.t<15000))return;P.busy=true;let cambio=false;
   try{if(P.dirty)await plPush(o,true);
     const r=await plPost({op:'pla_list',obra:o.id});P.t=Date.now();const d=r.j&&r.j.doc;
     if(d&&d.rev!==P.rev&&!P.dirty){plApply(o,d);P.rev=d.rev;cambio=true}P.loaded=true}catch(e){}
@@ -8959,7 +8959,7 @@ const PUT=new WeakMap();
 async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;
   const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k:dkey(o,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u}});if(r&&r.ok)PUT.set(x,x.u)}catch(e){}}
 const LD={};
-const SELPANT=()=>S&&!S.u&&(S.step==='obras'||S.step==='obrasAud'||S.step==='roles');
+const SELPANT=window.SELPANT=()=>S&&!S.u&&(S.step==='obras'||S.step==='obrasAud'||S.step==='roles');
 async function cargarDocs(o,fuerza){if(!o||!S||(!S.u&&!SELPANT()))return;const sinU=!S.u;if(!fuerza&&LD[o.id]&&Date.now()-LD[o.id]<15000)return;LD[o.id]=Date.now();
   try{const r=await codApi({op:'pla_doc_list',obra:o.id});const L=Object.values((r&&r.m)||{});let ch=false;
     L.forEach(e=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===e.k);
@@ -8971,7 +8971,7 @@ async function cargarDocs(o,fuerza){if(!o||!S||(!S.u&&!SELPANT()))return;const s
     if(ch){if(sinU){try{if(SELPANT()&&!document.querySelector('input:focus'))draw()}catch(e){}}else{try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}}}catch(e){}}
 window.cargarDocsNube=cargarDocs;
 /* pantalla de elegir obra (antes de entrar): trae los renders cargados en Planos para mostrarlos en cada obra */
-setInterval(()=>{try{if(!SELPANT()||document.hidden)return;obrasOrg().forEach(o=>cargarDocs(o))}catch(e){}},4000);setTimeout(()=>{try{if(SELPANT())obrasOrg().forEach(o=>cargarDocs(o))}catch(e){}},1500);
+setInterval(()=>{try{if(!SELPANT()||document.hidden)return;obrasOrg().forEach(o=>{plLoad(o);cargarDocs(o)})}catch(e){}},4000);setTimeout(()=>{try{if(SELPANT())obrasOrg().forEach(o=>{plLoad(o);cargarDocs(o)})}catch(e){}},1500);
 setInterval(()=>{try{if(!S||!S.u||document.hidden)return;const mi=misObras();let n=0;DOCS.forEach(x=>{if(n<6&&x.u&&PUT.get(x)!==x.u&&credDoc(x.obra)){n++;ponerNube(x)}});mi.forEach(o=>cargarDocs(o))}catch(e){}},5000);
 const _nd=nubeDoc;
 nubeDoc=window.nubeDoc=async function(x,i){
