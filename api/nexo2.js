@@ -394,6 +394,16 @@ export default async function handler(req, res) {
     if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
 
+    // Código de MÁS (Compras y CAD Check): lo damos nosotros al cambiar el valor de la suscripción. Solo se guarda la huella; se cambia con MAS_SHA256 en Vercel.
+    if (b.op === "mas_cod") {
+      const { createHash, timingSafeEqual } = await import("crypto");
+      const esp = String(process.env.MAS_SHA256 || "12ea281235477226bbb748262e2d2f964802b883bbe42d53ea036c9f1e55bb8d");
+      const got = createHash("sha256").update(String(b.codigo || "").trim().toUpperCase()).digest("hex");
+      let ok = got.length === esp.length; try { ok = ok && timingSafeEqual(Buffer.from(got), Buffer.from(esp)); } catch (e) { ok = false; }
+      if (!ok) { await new Promise((r) => setTimeout(r, 800)); res.status(403).json({ error: "Código incorrecto" }); return; }
+      res.status(200).json({ ok: true }); return;
+    }
+
     // ===== NX-PED · buzón interno de pedidos entre asistentes (solo desarrollo; NO es de las obras ni de los clientes) =====
     // Código propio de desarrollo (distinto de Dirección/Jefatura). Se guarda solo su huella; se puede cambiar con DEV_PEDIDOS_SHA256 en Vercel.
     // Filas aparte en nexo2_estado: devped_p<número>. Quedan fuera de la copia diaria y de la lectura externa (auditoria.js).
