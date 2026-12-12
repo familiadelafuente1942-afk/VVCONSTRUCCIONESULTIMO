@@ -2002,7 +2002,10 @@ function rendersItems(o){const r=[],oc=o.rndOcultos||[],m=imgBase(o);
   if(m)r.push({k:o.imgUrl?'u':'f',u:m});
   (RENDERS[o.id]||[]).map(x=>Array.isArray(x)?x[0]:x).forEach((x,i)=>{if(typeof x==='string'&&i!==HERO_DUP[o.id]&&x!==m)r.push({k:'r'+i,u:x})});
   const base=r.filter(x=>!oc.includes(x.k));
-  return [...base,...(o.renders||[]).map(u=>({k:u,u,nuevo:true}))]}
+  const ya=new Set([...base.map(x=>x.u),...(o.renders||[])]);
+  /* renders cargados en la carpeta Renders de Planos (jefatura / estudio): también van de diapositiva */
+  const dr=[];try{DOCS.filter(x=>x.obra===o&&x.cat==='ren'&&x.estado!=='reemplazado').forEach(x=>{const f=docFile(x);const u=f&&f.url;if(u&&!ya.has(u)&&!/^data:image\/svg/.test(u)&&!/pdf/i.test(f.type||'')){ya.add(u);dr.push({k:'d'+x.id,u,nuevo:true})}})}catch(e){}
+  return [...base,...(o.renders||[]).map(u=>({k:u,u,nuevo:true})),...dr]}
 const rendersDe=o=>rendersItems(o).map(x=>x.u);
 const img=o=>rendersDe(o)[0]||imgVacia(o);
 let HEROT=0;
@@ -5274,7 +5277,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-212910';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-215746';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
