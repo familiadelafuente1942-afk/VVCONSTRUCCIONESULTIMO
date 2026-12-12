@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261212-001906"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261212-021904"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -647,6 +647,7 @@ function ctPushBanner(){let b=document.getElementById('ctpush');if(b)b.remove();
  document.body.appendChild(b);document.getElementById('ctpa').onclick=()=>{b.remove();ctPushActivar()};document.getElementById('ctpn').onclick=()=>{try{localStorage.setItem('ct_push_off_v1','1')}catch(e){}b.remove()}}
 setTimeout(()=>{ctPushSync();ctPushBanner()},5000);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
 if(CT)setTimeout(semCargar,600);setInterval(()=>{if(CT&&!document.hidden)semCargar()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)semCargar()});
+window.__ctx={semAbrir(){const w=SEMS.filter(x=>!FOBRA||x.obra===FOBRA)[0];if(!w)return false;SSEL=w.obra+'|'+w.id;RESP=null;ENV='';return true},pushOn:ctPushOn,pushAct:ctPushActivar};
 }catch(e){console.error('sem-contratista',e)}})();
 </script>
 <script id="pdf-nombres">
@@ -665,4 +666,46 @@ html,body{background:var(--bg)!important;background-image:none!important;backgro
 .tipos button.on{background:var(--on)!important;background-image:none!important;box-shadow:inset 0 0 0 1px var(--gold)!important}
 input,select,textarea{background:var(--in)!important;background-image:none!important;box-shadow:none!important;border:1px solid var(--line)!important}
 </style>
+<style id="ct-nav">
+/* pedido #23 · etapa 1: color del rol Contratista (naranja, plano) y barra de navegación como nexo2 */
+:root{--gold:#E8711A;--goldfg:#fff;--on:rgba(232,113,26,.16);--onfg:#ffb27a}
+:root[data-tema="claro"]{--gold:#C85A0A;--goldfg:#fff;--on:#fdeede;--onfg:#8a3d05}
+.eyebrow{color:var(--gold)}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+#ctnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#ctnav button{flex:1;max-width:140px;background:none;border:0;color:var(--mut);font:600 11px/1.2 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px}
+#ctnav button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#ctnav button.on{color:var(--gold)}
+#ctnav+#estado,#estado{bottom:calc(62px + env(safe-area-inset-bottom))}
+.ctmas .btn{display:flex;width:100%;margin:8px 0}
+</style>
+<script id="ct-nav-js">
+(function(){try{
+const IC={inicio:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',semana:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',adic:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',obras:'<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"/>',mas:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
+const TABS=[['inicio','Inicio'],['semana','Semana'],['adic','Adicionales'],['obras','Obras'],['mas','Más']];
+window.CTAB=window.CTAB||'inicio';
+const esAd=x=>x&&(x.tipo==='adicional'||x.tipo==='noconv');
+function vistaAdic(){const its=(ITEMS||[]).filter(x=>esAd(x)&&(!FOBRA||x.obra===FOBRA)).sort((a,b)=>(b.editado||0)-(a.editado||0));
+ return `<div class="top"><div><div class="eyebrow">${esc(CT.obraNombre||'Obra')}</div><h1>Adicionales</h1></div></div><p class="mut sm">Lo que cargaste y en qué paso está.</p><button class="btn gold full" id="ctnuevo">Cargar adicional o tarea no convencional</button>${its.length?its.map(card).join(''):'<p class="mut">Todavía no cargaste adicionales.</p>'}`}
+function vistaObras(){const O=OBS();return `<div class="top"><div><div class="eyebrow">V+V Construcciones</div><h1>Obras</h1></div></div><div class="ctmas"><button class="btn ${!FOBRA?'gold':''}" data-fob="">Todas las obras</button>${O.map(o=>`<button class="btn ${FOBRA===o.id?'gold':''}" data-fob="${esc(o.id)}">${esc(o.nombre||'Obra')}</button>`).join('')}</div>`}
+function vistaMas(){return `<div class="top"><div><div class="eyebrow">Contratista · V+V Construcciones</div><h1>Más</h1></div></div><div class="ctmas"><button class="btn" id="ctavisos">🔔 Avisos del celular</button><button class="btn" id="ctmodo">Modo claro / oscuro</button><button class="btn" id="ctsal">Salir</button></div>`}
+function nav(){let n=document.getElementById('ctnav');const ver=CT&&(VISTA==='lista'||VISTA==='sem');if(!ver){if(n)n.remove();return}
+ if(!n){n=document.createElement('nav');n.id='ctnav';document.body.appendChild(n)}
+ const act=VISTA==='sem'?'semana':CTAB;n.innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${act===t[0]?'on':''}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
+ n.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
+  if(t==='semana'){if(window.__ctx&&__ctx.semAbrir()){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}else{CTAB='inicio';VISTA='lista';draw();alert('Todavía no hay una semana de obra para tus tareas.')}return}
+  CTAB=t;VISTA='lista';draw();scrollTo(0,0)})}
+const _d=draw;draw=function(){
+ if(CT&&VISTA==='lista'&&['adic','obras','mas'].includes(CTAB)){const a=document.getElementById('app');a.innerHTML=CTAB==='adic'?vistaAdic():CTAB==='obras'?vistaObras():vistaMas();
+  const q=s=>a.querySelector(s);
+  a.querySelectorAll('[data-id]').forEach(c=>c.onclick=()=>{SEL=c.dataset.id;ERR='';VISTA='det';draw();scrollTo(0,0)});
+  a.querySelectorAll('[data-fob]').forEach(b=>b.onclick=()=>{FOBRA=b.dataset.fob;CTAB='inicio';draw()});
+  if(q('#ctnuevo'))q('#ctnuevo').onclick=()=>{NEW={obra:FOBRA||(OBS().length>1?'':CT.obra),tipo:'',titulo:'',desc:'',tarea:'',dias:'',monto:'',fotos:[],archivos:[]};ERR='';VISTA='nuevo';draw();scrollTo(0,0)};
+  if(q('#ctavisos'))q('#ctavisos').onclick=()=>{if(__ctx.pushOn()){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}};
+  if(q('#ctmodo'))q('#ctmodo').onclick=()=>document.getElementById('tema').click();
+  if(q('#ctsal'))q('#ctsal').onclick=()=>{if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()};
+  nav();return}
+ const r=_d.apply(this,arguments);nav();return r};
+if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
+</script>
 </body></html>
