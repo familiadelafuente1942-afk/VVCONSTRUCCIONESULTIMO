@@ -5274,7 +5274,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-210220';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-210418';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9014,7 +9014,7 @@ new MutationObserver(()=>{try{poner()}catch(e){}}).observe(document.body,{childL
 }catch(e){console.error('clave-voz',e)}})();
 </script>
 <script id="rueda-suave">
-/* Propietario: la rueda del mouse desplaza la pantalla de forma continua y más lenta (sin saltos de a módulos) */
+/* Todos los roles: la rueda del mouse desplaza la pantalla de forma continua y más lenta (sin saltos de a módulos) */
 (function(){try{
 let obj=null,tgt=0,raf=0;
 const scroller=()=>document.body;
@@ -9023,7 +9023,6 @@ function paso(){const b=scroller();if(!b){raf=0;return}const d=tgt-b.scrollTop;i
 const parar=()=>{if(raf){cancelAnimationFrame(raf);raf=0}};
 ['touchstart','pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,parar,{passive:true,capture:true}));
 document.addEventListener('wheel',e=>{
-  try{if(ROLE()!=='cliente')return}catch(x){return}
   if(e.ctrlKey||e.defaultPrevented||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
   const k=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;const dy=e.deltaY*k;
   if(Math.abs(dy)<40)return; /* trackpad: ya es continuo */
