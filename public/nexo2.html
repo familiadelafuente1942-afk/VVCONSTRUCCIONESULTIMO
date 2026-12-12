@@ -5273,7 +5273,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-001906';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-011819';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6346,14 +6346,23 @@ async function pushActivar(){if(!pushOk()){const ios=/iPhone|iPad|iPod/.test(nav
 setTimeout(pushSync,4000);
 /* --- avisos de reclamos y trabas al celular de Dirección / jefatura, con el globito en el ícono (funcionan con la app cerrada) --- */
 const rolPushOn=()=>{try{return pushOk()&&Notification.permission==='granted'&&localStorage.getItem('nx_push_rol_v1')==='1'}catch(e){return false}};
-async function pushRolSync(){try{if(!pushOk()||Notification.permission!=='granted'||!S.u)return;const r=ROLE();if(r!=='direccion'&&r!=='jefe')return;const sub=await pushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('nx_push_rol_v2')||'{}')}catch(e){}
+async function pushRolSync(){try{if(!pushOk()||Notification.permission!=='granted'||!S.u||!rolPushOn())return;const r=ROLE();if(r!=='direccion'&&r!=='jefe')return;const sub=await pushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('nx_push_rol_v2')||'{}')}catch(e){}
  const lista=r==='direccion'?[{k:'dir',obra:'',cred:{rol:'dir',codigo:dirAuthGet()}}]:misObras().map(o=>({k:o.id,obra:o.id,cred:credAv(o)}));
  for(const x of lista){if(!x.cred||!x.cred.codigo)continue;const key=r+'|'+x.k+'|'+sub.endpoint;if(L[key])continue;const j=await codApi({op:'ct_push_rol',obra:x.obra,cred:x.cred,sub});if(j&&j.ok)L[key]=1}
  localStorage.setItem('nx_push_rol_v2',JSON.stringify(L))}catch(e){}}
 async function pushRolActivar(){if(!pushOk()){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);msg('Este aparato todavía no puede recibir avisos',ios?'En iPhone y iPad los avisos funcionan solo con la app agregada a la pantalla de inicio: abrila en Safari, tocá Compartir → “Agregar a inicio”, abrila desde ese ícono y volvé a tocar este botón.':'Probá desde Chrome o Edge, o instalá la app en el aparato.');return}
  try{const pm=await Notification.requestPermission();if(pm!=='granted'){msg('Los avisos quedaron bloqueados','Para recibirlos tenés que permitir las notificaciones de esta app en los ajustes del navegador o del teléfono.');return}
-  const sub=await pushSub(true);if(!sub)throw new Error('No se pudo activar');localStorage.removeItem('nx_push_rol_v2');await pushRolSync();localStorage.setItem('nx_push_rol_v1','1');draw();badgeSync();msg('Avisos activados en este aparato','Cuando llegue un reclamo, una traba o una respuesta te va a aparecer una notificación y un globito con el número en el ícono de la app, aunque esté cerrada.')}catch(e){msg('No se pudieron activar los avisos',(e&&e.message)||'Error')}}
-A.pushRol=pushRolActivar;
+  const sub=await pushSub(true);if(!sub)throw new Error('No se pudo activar');localStorage.removeItem('nx_push_rol_v2');await pushRolSync();localStorage.setItem('nx_push_rol_v1','1');localStorage.removeItem('nx_push_rol_off_v1');rolPushBanner();draw();badgeSync();msg('Avisos activados en este aparato','Cuando llegue un reclamo, una traba o una respuesta te va a aparecer una notificación y un globito con el número en el ícono de la app, aunque esté cerrada.')}catch(e){msg('No se pudieron activar los avisos',(e&&e.message)||'Error')}}
+const rolPushOff=()=>{try{return localStorage.getItem('nx_push_rol_off_v1')==='1'}catch(e){return false}};
+function rolPushApagar(){try{localStorage.removeItem('nx_push_rol_v1');localStorage.setItem('nx_push_rol_off_v1','1')}catch(e){}rolPushBanner();draw();msg('Avisos apagados en este aparato','Ya no te llegan notificaciones acá. Cuando quieras, los volvés a prender desde Más.')}
+A.pushRol=()=>{if(rolPushOn())rolPushApagar();else pushRolActivar()};
+/* cartel de activación la primera vez que entra Dirección o jefatura (iPhone: explica «Compartir › Agregar a inicio») */
+function rolPushBanner(){let b=document.getElementById('nxpush');if(b)b.remove();if(!S.u)return;const r=ROLE();if(r!=='direccion'&&r!=='jefe')return;if(rolPushOn()||rolPushOff())return;
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(!pushOk()&&!ios)return;if(typeof Notification!=='undefined'&&Notification.permission==='denied')return;
+ b=document.createElement('div');b.id='nxpush';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:60;max-width:520px;margin:0 auto;background:#17191d;border:1px solid #3a3d44;border-radius:14px;padding:12px 14px;color:#fff;font:14px/1.35 system-ui;box-shadow:0 8px 30px #0008';
+ b.innerHTML='<b>🔔 ¿Querés enterarte apenas llegue algo para resolver?</b><div style="opacity:.8;margin:4px 0 10px">Activá los avisos y te llega una notificación al celular o a la compu aunque la app esté cerrada.'+(ios&&!pushOk()?' En iPhone primero: Compartir → «Agregar a inicio» y abrí la app desde ese ícono.':'')+'</div><button id="nxpa" style="background:#e8b84a;color:#111;border:0;border-radius:9px;padding:9px 14px;font-weight:700;margin-right:8px">Activar avisos</button><button id="nxpn" style="background:none;color:#aaa;border:1px solid #444;border-radius:9px;padding:9px 12px">Ahora no</button>';
+ document.body.appendChild(b);document.getElementById('nxpa').onclick=()=>{b.remove();pushRolActivar()};document.getElementById('nxpn').onclick=()=>{try{localStorage.setItem('nx_push_rol_off_v1','1')}catch(e){}b.remove()}}
+setTimeout(rolPushBanner,3000);setInterval(()=>{if(!document.hidden&&S.u&&!document.getElementById('nxpush')&&!document.querySelector('.sheet'))rolPushBanner()},20000);
 /* el globito siempre muestra lo que sigue pendiente: al abrir la app se pone en el número real */
 function badgeSync(){try{if(!S.u)return;const r=ROLE();if(r!=='direccion'&&r!=='jefe'){return}const P=dirItems();const n=r==='direccion'?(P[0].length+P[1].length+P[2].length):P[1].length;
  if(n>0){if(navigator.setAppBadge)navigator.setAppBadge(n).catch(()=>{})}else if(navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});
@@ -6367,7 +6376,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout
    if(firma()!==f0&&S.u&&!document.querySelector('.sheet form,input:focus,textarea:focus,select:focus')){try{draw()}catch(e){}try{badgeSync()}catch(e){}}}catch(e){}busy=0};
  setTimeout(poll,5000);setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(poll,600)});window.addEventListener('focus',()=>setTimeout(poll,600))}
 const _vMasP=vMas;vMas=function(){let h=_vMasP.apply(this,arguments);const r=ROLE();if(r!=='direccion'&&r!=='jefe')return h;
- const b=`<button class="entry" style="text-align:left" data-act="pushRol"><b>${rolPushOn()?'🔔 Avisos activados en este aparato':'🔔 Activar avisos en el celular'}</b><span class="muted small">${rolPushOn()?'Te llegan los reclamos, las trabas y las respuestas aunque la app esté cerrada, con el globito en el ícono. Tocá para volver a registrar este aparato.':'Para enterarte de un reclamo sin abrir la app: notificación y globito con el número en el ícono.'}</span></button>`;
+ const on=rolPushOn();const b=`<button class="entry" style="text-align:left" data-act="pushRol"><b>${on?'🔔 Avisos: encendidos · tocá para apagar':'🔔 Avisos: apagados · tocá para encender'}</b><span class="muted small">${on?'Te llegan notificaciones de lo que entra en «Para resolver», aunque la app esté cerrada.':'Encendelos para enterarte sin abrir la app.'}</span></button>`;
  const i=h.lastIndexOf('</div></section>');return i<0?h:h.slice(0,i)+b+h.slice(i)};
 
 /* --- acciones --- */
