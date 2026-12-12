@@ -4718,7 +4718,7 @@ function iaObra(txt){
   return os.find(o=>norm(o.nombre)===n)||os.find(o=>{const num=(o.nombre.match(/\d+/)||[''])[0];return num&&n.includes(num)&&n.split(/\s+/).some(w=>norm(o.nombre).includes(w)&&w.length>2&&!/^\d+$/.test(w))})||os.find(o=>n&&(norm(o.nombre).includes(n)||n.includes(norm(o.nombre))))||(os.length===1?os[0]:null);
 }
 const iaFotosObra=o=>o.informes.flatMap(i=>(i.fotos||[]).filter(id=>FILES[id]).map(id=>({id,src:FILES[id].url,cap:`Obra · semana del ${fmt(i.desde)}`})));
-const iaRendersObra=o=>{const l=DOCS.filter(x=>x.obra===o&&x.cat==='ren'&&x.file&&FILES[x.file]).map(x=>({id:x.file,src:FILES[x.file].url,cap:x.nombre||'Render'}));if(!l.length&&o===OBRAS[0])return GAL.map((g,k)=>({id:null,src:g,cap:['Fachada principal','Acceso','Contrafachada','Vista desde la laguna','Living'][k]||'Render'}));return l};
+const iaRendersObra=o=>{const l=rendersItems(o).map((x,k)=>({id:null,src:x.u,cap:'Render '+(k+1)+' · '+o.nombre}));if(!l.length&&o===OBRAS[0])return GAL.map((g,k)=>({id:null,src:g,cap:['Fachada principal','Acceso','Contrafachada','Vista desde la laguna','Living'][k]||'Render'}));return l};
 function iaDatosObra(o){
   const r=ROLE();
   if(r==='cliente'){const b=_snapshot9();return{...b,fotos_de_obra_disponibles:iaFotosObra(o).length,renders_disponibles:iaRendersObra(o).length}}
@@ -5277,7 +5277,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-224801';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-224911';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9077,5 +9077,30 @@ notify=window.notify=function(to,o,txt,act,extra){
   }catch(e){}finally{busy=false}
   return r};
 }catch(e){console.error('ruteo-avisos',e)}})();
+</script>
+<script id="ia-completa">
+/* La IA de cada panel ve TODO lo cargado: archivos por carpeta (incluidos los de "cargar por fuera"), renders reales,
+   informes completos y avisos recientes del rol. Así no dice "no lo tengo" cuando sí está cargado. */
+(function(){try{
+const _d=iaDatosObra;
+iaDatosObra=window.iaDatosObra=function(o){
+  const d=_d.apply(this,arguments)||{};
+  try{
+    const r=ROLE();
+    if(r!=='cliente'){
+      const por={};
+      DOCS.filter(x=>x.obra===o&&x.estado!=='reemplazado').forEach(x=>{const c=(FN(o,x.cat)||x.cat||'Sin carpeta');(por[c]=por[c]||[]).push(x.nombre+(x.ver?' rev '+x.ver:'')+(x.estado?' ('+x.estado+')':'')+(x.fecha?' · '+iso(x.fecha):'')+(x.por?' · '+x.por:''))});
+      d.archivos_cargados_por_carpeta=por;
+      d.cantidad_de_archivos_cargados=Object.values(por).reduce((a,b)=>a+b.length,0);
+      d.informes_semanales=(o.informes||[]).slice(-8).map(i=>({n:i.n,semana:i.desde?iso(i.desde):'',hasta:i.hasta?iso(i.hasta):'',etapa:i.etapa,resumen:iaTxtCorto(i.resumen,500),ejecutados:iaTxtCorto(i.ejecutados,400),fotos:(i.fotos||[]).length,cargado_por_la_jefatura:!!i.nube}));
+      const mn=NOTIF.filter(n=>n.to===r&&(!n.obra||n.obra===o)).slice(0,15).map(n=>(n.leido?'':'[sin leer] ')+n.txt);
+      d.avisos_recientes_de_mi_panel=mn;
+    }
+    d.renders_disponibles=rendersItems(o).length;
+    d.fotos_de_obra_disponibles=iaFotosObra(o).length;
+    d.aclaracion='Si te preguntan por algo y no lo ves acá, buscalo con consultar_obra de nuevo o en otra obra antes de decir que no está cargado; recién ahí decí que no figura.';
+  }catch(e){}
+  return d};
+}catch(e){console.error('ia-completa',e)}})();
 </script>
 </body></html>
