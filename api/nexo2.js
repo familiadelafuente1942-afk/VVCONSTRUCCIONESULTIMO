@@ -269,11 +269,12 @@ async function pushEnviar(H, subs, payload) {
 }
 
 // avisos al celular de Dirección y de cada jefatura (llegan con la app cerrada y ponen el globito en el ícono)
-async function avisarRol(H, rol, obra, payload) {
+const EST_TXT = { gestion: "Está en gestión", resuelto: "Quedó resuelto: confirmalo", rechazado: "No corresponde", cerrado: "Cerrado" };
+async function avisarRol(H, rol, obra, payload, ctId) {
   try {
-    const k = rol === "dir" ? "push_dir" : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    const k = rol === "ct" ? "push_ct_" + String(ctId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : rol === "dir" ? "push_dir" : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
     const v = await leer(H, k); const subs = (v && v.subs) || []; if (!subs.length) return;
-    const vivos = await pushEnviar(H, subs, { url: "/nexo2.html", ...payload });
+    const vivos = await pushEnviar(H, subs, { url: rol === "ct" ? "/contratistas.html" : "/nexo2.html", ...payload });
     if (vivos.length !== subs.length) await escribir(H, k, { subs: vivos });
   } catch (e) { /* un aviso que falla no frena nada */ }
 }
@@ -1161,11 +1162,11 @@ export default async function handler(req, res) {
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
       const arch = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && pubOk(a.u)).map((a) => ({ u: a.u, n: str(a.n, 120) })).slice(0, 10);
       if (b.op === "ct_push_rol") {
-        if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Solo Dirección o jefatura" }); return; }
+        if (quien !== "dir" && quien !== "jefe" && quien !== "ct") { res.status(403).json({ error: "Solo Dirección, jefatura o contratista" }); return; }
         const sb = b.sub || {};
         if (typeof sb.endpoint !== "string" || !/^https:\/\//.test(sb.endpoint) || sb.endpoint.length > 1000 || !sb.keys || typeof sb.keys.p256dh !== "string" || typeof sb.keys.auth !== "string") { res.status(400).json({ error: "Suscripción inválida" }); return; }
         const lim = { endpoint: sb.endpoint, keys: { p256dh: sb.keys.p256dh.slice(0, 200), auth: sb.keys.auth.slice(0, 100) } };
-        const kp = quien === "dir" ? "push_dir" : "push_jefe_" + obra;
+        const kp = quien === "dir" ? "push_dir" : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
         const vp = await leer(H, kp); let subs = ((vp && vp.subs) || []).filter((x) => x.endpoint !== lim.endpoint);
         if (!b.quitar) subs.push(lim);
         await escribir(H, kp, { subs: subs.slice(-12) });
@@ -1315,6 +1316,7 @@ export default async function handler(req, res) {
           it.editado = t;
         }
         await escribir(H, clave, { ...(v || {}), items });
+        if (acc === "obs") await avisarRol(H, "ct", obra, { title: "La jefatura te observó " + (it.tipo === "noconv" ? "la tarea no convencional" : "el adicional"), body: String(txt || it.titulo || "").slice(0, 100), url: "/contratistas.html", tag: "ctobs-" + it.id }, it.ctId);
         if (acc === "ok") await avisarRol(H, "dir", obra, { title: "Aprobado por la jefatura: " + que + " de " + (it.ctNombre || ""), body: String(it.titulo || "").slice(0, 100) + (it.tipo === "adicional" && it.monto ? " · $ " + Number(it.monto).toLocaleString("es-AR") : ""), tag: "apr-" + it.id });
         res.status(200).json({ ok: true, rec: paraJefe(it) }); return;
       }
@@ -1476,6 +1478,7 @@ export default async function handler(req, res) {
         it.editado = t;
         await escribir(H, clave, { items });
         if (quien === "ct") { const pl = { title: ct.nombre + " respondió su reclamo", body: String(tx || it.titulo || "").slice(0, 100), tag: "ctc-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), visibleDir(it) ? avisarRol(H, "dir", obra, pl) : null]); }
+        else await avisarRol(H, "ct", obra, { title: (quien === "dir" ? "Dirección" : "La jefatura") + " respondió tu reclamo", body: String(tx || EST_TXT[est] || it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_nc_resp" || b.op === "ct_nc_set" || b.op === "ct_nc_share") {

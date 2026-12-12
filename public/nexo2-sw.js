@@ -11,4 +11,4 @@ self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x)
   e.waitUntil((async()=>{const n=(await nGet())+1;await globito(n);
     await self.registration.showNotification(d.title||'Nexo',{body:d.body||'',tag:d.tag||'nexo',icon:'/barracas-icon-192.png',badge:'/barracas-icon-192.png',data:{url:d.url||'/nexo2.html'}})})())});
 self.addEventListener('notificationclick',e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||'/nexo2.html';
-  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url.indexOf('/nexo2.html')>-1&&'focus' in c)return c.focus()}return self.clients.openWindow(url)}))});
+  const base=url.split('?')[0].split('#')[0];e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url.indexOf(base)>-1&&'focus' in c)return c.focus()}return self.clients.openWindow(url)}))});

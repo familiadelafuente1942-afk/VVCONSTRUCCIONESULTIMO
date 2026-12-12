@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261211-223027"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261212-001906"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -627,6 +627,25 @@ function ligaSem(){const a=document.getElementById('app'),w=SEMS.find(x=>x.obra+
   h=h.replace(/<label class="btn full"[^>]*>(?:(?!<\/label>)[\s\S])*id="ninf" hidden><\/label>/,'')}catch(e){}return h}}
 {const _d=draw;draw=function(){if(CT&&VISTA==='sem'){const a=document.getElementById('app');a.innerHTML=dibujaSem();if(VISTA==='sem'){ligaSem();return}}const r=_d.apply(this,arguments);try{document.querySelectorAll('#app [data-sx]').forEach(b=>b.onclick=()=>{SSEL=b.dataset.sx;RESP=null;ENV='';VISTA='sem';draw();scrollTo(0,0)})}catch(e){}return r}}
 {const _c=cargar;cargar=async function(){const r=await _c.apply(this,arguments);semCargar();return r}}
+/* --- avisos al celular del contratista (pedido #12): llegan con la app cerrada --- */
+const PSW='/nexo2-sw.js';const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const ctPushOn=()=>{try{return pushOk()&&Notification.permission==='granted'&&localStorage.getItem('ct_push_on_v1')==='1'}catch(e){return false}};
+const ctPushOff=()=>{try{return localStorage.getItem('ct_push_off_v1')==='1'}catch(e){return false}};
+async function ctPushSub(crear){if(!pushOk())return null;const reg=await navigator.serviceWorker.register(PSW,{scope:'/contratistas.html'});await navigator.serviceWorker.ready.catch(()=>{});let sub=await reg.pushManager.getSubscription();
+ if(!sub&&crear){const j=await api({op:'push_key'});if(!j.pub)throw new Error(j.error||'No se pudo preparar el aviso');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.pub)})}return sub?sub.toJSON():null}
+async function ctPushSync(){try{if(!CT||!ctPushOn())return;const sub=await ctPushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('ct_push_v1')||'{}')}catch(e){}
+ for(const o of OBS()){if(!o.id)continue;const key=o.id+'|'+sub.endpoint;if(L[key])continue;const j=await api({op:'ct_push_rol',obra:o.id,cred:cred(),sub});if(j&&j.ok)L[key]=1}localStorage.setItem('ct_push_v1',JSON.stringify(L))}catch(e){}}
+async function ctPushActivar(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(!pushOk()){alert(ios?'En iPhone y iPad los avisos funcionan solo con la app agregada a la pantalla de inicio: abrila en Safari, tocá Compartir → «Agregar a inicio», abrila desde ese ícono y volvé a tocar «Activar avisos».':'Este navegador no permite avisos. Probá con Chrome o Edge.');return}
+ try{const pm=await Notification.requestPermission();if(pm!=='granted'){alert('Los avisos quedaron bloqueados. Para recibirlos tenés que permitir las notificaciones de esta app en los ajustes del navegador o del teléfono.');return}
+  const sub=await ctPushSub(true);if(!sub)throw new Error('No se pudo activar');localStorage.removeItem('ct_push_v1');localStorage.setItem('ct_push_on_v1','1');localStorage.removeItem('ct_push_off_v1');await ctPushSync();ctPushBanner();alert('Avisos activados: cuando la jefatura o la Dirección te responda, te va a llegar una notificación aunque la app esté cerrada.')}catch(e){alert('No se pudieron activar los avisos: '+((e&&e.message)||'error'))}}
+function ctPushBanner(){let b=document.getElementById('ctpush');if(b)b.remove();if(!CT||!CT.codigo||ctPushOn()||ctPushOff()||!pushOk()&&!/iPhone|iPad|iPod/.test(navigator.userAgent))return;
+ if(typeof Notification!=='undefined'&&Notification.permission==='denied')return;
+ b=document.createElement('div');b.id='ctpush';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:60;background:#17191d;border:1px solid #3a3d44;border-radius:14px;padding:12px 14px;color:#fff;font:14px/1.35 system-ui;box-shadow:0 8px 30px #0008';
+ b.innerHTML='<b>🔔 ¿Querés enterarte apenas te respondan?</b><div style="opacity:.8;margin:4px 0 10px">Activá los avisos y te llega una notificación al celular cuando la jefatura o la Dirección responde. En iPhone primero: Compartir → «Agregar a inicio» y abrí la app desde ese ícono.</div><button id="ctpa" style="background:#e8b84a;color:#111;border:0;border-radius:9px;padding:9px 14px;font-weight:700;margin-right:8px">Activar avisos</button><button id="ctpn" style="background:none;color:#aaa;border:1px solid #444;border-radius:9px;padding:9px 12px">Ahora no</button>';
+ document.body.appendChild(b);document.getElementById('ctpa').onclick=()=>{b.remove();ctPushActivar()};document.getElementById('ctpn').onclick=()=>{try{localStorage.setItem('ct_push_off_v1','1')}catch(e){}b.remove()}}
+setTimeout(()=>{ctPushSync();ctPushBanner()},5000);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
 if(CT)setTimeout(semCargar,600);setInterval(()=>{if(CT&&!document.hidden)semCargar()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)semCargar()});
 }catch(e){console.error('sem-contratista',e)}})();
 </script>
