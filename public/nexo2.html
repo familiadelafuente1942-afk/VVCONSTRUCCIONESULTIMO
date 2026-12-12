@@ -1558,9 +1558,9 @@ try{const g=JSON.parse(cfgLeer()||'null');if(g){window.__PLANT=g.plant||null;win
 const AVISOS=[],AV_VISTOS_LS='nexo2_avisos_vistos';
 const avVistos=()=>{try{return new Set(JSON.parse(localStorage.getItem(AV_VISTOS_LS)||'[]'))}catch(e){return new Set()}};
 const avVisto=id=>{try{localStorage.setItem(AV_VISTOS_LS,JSON.stringify([...avVistos(),id].slice(-200)))}catch(e){}};
-function avisoANotif(a){const o=OBRAS.find(x=>x.id===a.o);if((a.o&&!o)||NOTIF.some(n=>n.id===a.id))return;const hoy=new Date(a.t).toDateString()===new Date().toDateString();NOTIF.unshift({id:a.id,to:a.to,obra:o||null,txt:a.txt,act:null,fecha:hoy?TODAY:a.t,leido:avVistos().has(a.id),nube:true})}
-function avisoNube(to,o,txt){const a={id:'av'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),to,o:o?o.id:'',txt,t:Date.now()};AVISOS.push(a);while(AVISOS.length>40)AVISOS.shift();avisoANotif(a);return a}
-try{(window.__AVISOS||[]).filter(a=>a&&a.id&&a.txt&&Date.now()-a.t<14*864e5).sort((x,y)=>(x.t-y.t)||String(x.id).localeCompare(String(y.id))).slice(-40).forEach(a=>{AVISOS.push(a);avisoANotif(a)})}catch(e){}
+function avisoANotif(a){const o=OBRAS.find(x=>x.id===a.o);if((a.o&&!o)||NOTIF.some(n=>n.id===a.id))return;const hoy=new Date(a.t).toDateString()===new Date().toDateString();NOTIF.unshift({id:a.id,to:a.to,obra:o||null,txt:a.txt,act:a.act||null,fecha:hoy?TODAY:a.t,leido:avVistos().has(a.id),nube:true})}
+function avisoNube(to,o,txt){const a={id:'av'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),to,o:o?o.id:'',txt,t:Date.now()};AVISOS.push(a);while(AVISOS.length>150)AVISOS.shift();avisoANotif(a);return a}
+try{(window.__AVISOS||[]).filter(a=>a&&a.id&&a.txt&&Date.now()-a.t<14*864e5).sort((x,y)=>(x.t-y.t)||String(x.id).localeCompare(String(y.id))).slice(-150).forEach(a=>{AVISOS.push(a);avisoANotif(a)})}catch(e){}
 let CFG_LAST='';
 const CFG_BSIG={};
 function cfgGuardar(){try{const mod={},nuevas=[];try{OBRAS.forEach(o=>{if(!o.tpl||!o.base)return;const q=JSON.stringify(o.base.map(t=>[t.id,t.start,t.end]));let h=5381;for(let i=0;i<q.length;i++)h=((h<<5)+h+q.charCodeAt(i))|0;if(CFG_BSIG[o.id]!==undefined&&CFG_BSIG[o.id]!==h)o.cgu=Date.now();CFG_BSIG[o.id]=h})}catch(e){}OBRAS.forEach(o=>{const cur=cfgPick(o);if(CFG_ORIG.has(o.id)){const d=CFG_DEF[o.id],ch={};CFG_KEYS.forEach(k=>{if(JSON.stringify(cur[k])!==JSON.stringify(d[k]))ch[k]=cur[k]});{const bo=baseOvDe(o);if(bo)ch.baseOv=bo}if(Object.keys(ch).length)mod[o.id]=ch}else{const bo=baseOvDe(o);nuevas.push({id:o.id,constructora:o.constructora,nuevo:o.nuevo,...cur,...(bo?{baseOv:bo}:{})})}});try{const prev=JSON.parse(cfgLeer()||'null');(prev&&prev.nuevas||[]).forEach(x=>{if(x&&x.id&&!DELN.includes(x.id)&&!nuevas.some(y=>y.id===x.id)&&!CFG_ORIG.has(x.id))nuevas.push(x)});(prev&&prev.delN||[]).forEach(id=>{if(!DELN.includes(id))DELN.push(id)})}catch(e){}const del=[...CFG_ORIG].filter(id=>!OBRAS.some(o=>o.id===id));const O={mod,nuevas};if(del.length)O.del=del;if(DELN.length)O.delN=DELN.slice(-200);const px=plantCfg();if(px)O.plant=px;if(AVISOS.length){/* siempre en el mismo orden: si no, cada aparato los reordena y se vuelve a subir sin parar */const m=new Map();AVISOS.forEach(x=>{if(x&&x.id)m.set(x.id,x)});const u=[...m.values()].sort((x,y)=>(x.t-y.t)||String(x.id).localeCompare(String(y.id))).slice(-40);AVISOS.length=0;u.forEach(x=>AVISOS.push(x));O.avisos=AVISOS}try{let fs=JSON.parse(localStorage.getItem('nexo2_fuentes')||'{}')||{},ft=+localStorage.getItem('nexo2_fuentes_t')||0;if(!ft&&Object.keys(fs).length){ft=Date.now();localStorage.setItem('nexo2_fuentes_t',String(ft))}if(ft)O.fu={t:ft,sel:fs}}catch(e){}const t=JSON.stringify(O);if(t!==CFG_LAST){CFG_LAST=t;localStorage.setItem(CFG_LS,t)}}catch(e){}}
@@ -5277,7 +5277,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-221047';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-224423';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6721,6 +6721,7 @@ const nxSeenK=()=>'nx_nov_seen_'+ROLE()+'_'+((S.u&&S.u.name)||'');
 const nxSeen=()=>{try{return +localStorage.getItem(nxSeenK())||0}catch(e){return 0}};
 /* lo que espera una acción de esta persona: vencido primero, después lo más viejo */
 function nxCliente(){const R=[],N=[];try{misObras().forEach(o=>{(o.cert||[]).filter(c=>certEstado(c)==='pendiente'&&certFecha(c)-TODAY<=30*DAY).forEach(c=>R.push({u:certFecha(c)<TODAY?0:1,f:certFecha(c),og:'Dirección',ty:'Certificado',obra:o.nombre,t:'Certificado de etapa: '+c.etapa,tags:['Para conformar'],a:{act:'tab',t:'cliente'}}));
+  (o.informes||[]).filter(i=>i.nube&&i.hasta&&i.hasta>=TODAY-14*DAY).forEach(i=>N.push({f:i.hasta,og:'Dirección',ty:'Informe',obra:o.nombre,t:'Informe semanal N° '+(i.n||'')+' de tu obra',est:'',a:{act:'verInforme',id:i.id}}));
   (o.informes||[]).filter(i=>i.hasta&&i.hasta>=TODAY-14*DAY&&(i.fotos||[]).length).forEach(i=>N.push({f:i.hasta,og:'Dirección',ty:'Fotos',obra:o.nombre,t:'Fotos de la semana del '+dm(i.desde),est:'',a:{act:'tab',t:'cliente'}}))});
   AUD.filter(a=>a.tipo==='cert'&&misObras().includes(a.obra)&&a.fecha>=TODAY-14*DAY&&!a.auto).forEach(a=>N.push({f:a.fecha,og:'Auditoría',ty:'Certificado',obra:a.obra.nombre,t:'Etapa certificada: '+((a.data&&a.data.etapa)||''),est:'',a:{act:'verAud',id:a.id}}))}catch(e){}
   return{R:R.sort((a,b)=>((a.u===0?0:1)-(b.u===0?0:1))||a.f-b.f),N:N.sort((a,b)=>b.f-a.f)}}
@@ -9056,4 +9057,22 @@ document.addEventListener('wheel',e=>{
 .nx-duo.nx-solo{grid-template-columns:1fr}
 .b3-duo{margin:4px 0 10px}
 </style>
+<script id="ruteo-avisos">
+/* Cada aviso llega a todos los que lo necesitan:
+   · avance de obra / informe semanal / semana cerrada → Dirección, Estudio y Propietario
+   · pedido, ítem o reclamo de plano que carga la jefatura → Estudio y también Dirección */
+(function(){try{
+const _n=notify;let busy=false;
+notify=window.notify=function(to,o,txt,act,extra){
+  const r=_n.apply(this,arguments);
+  if(busy)return r;
+  try{busy=true;const t=String(txt||'');
+    if(to==='direccion'){
+      if(/^Informe semanal N°/.test(t)){_n('estudio',o,t,act,extra)}
+      else if(/^Semana de obra N° \d+ cerrada/.test(t)){_n('estudio',o,t,act,extra);_n('cliente',o,'Nuevo resumen semanal de tu obra',act,extra)}}
+    if(to==='estudio'&&ROLE()==='jefe'&&/^(Nuevo ítem en|Nuevo pedido en|La obra reclama el plano)/.test(t)){_n('direccion',o,'Pedido de la jefatura al estudio · '+t,act)}
+  }catch(e){}finally{busy=false}
+  return r};
+}catch(e){console.error('ruteo-avisos',e)}})();
+</script>
 </body></html>
