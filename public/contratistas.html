@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261212-021904"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261212-031824"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -678,6 +678,11 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 #ctnav button.on{color:var(--gold)}
 #ctnav+#estado,#estado{bottom:calc(62px + env(safe-area-inset-bottom))}
 .ctmas .btn{display:flex;width:100%;margin:8px 0}
+.ctbrand{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 52px 10px 0;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.ctbrand .b{display:flex;align-items:center;gap:8px;min-width:0}.ctbrand img{width:26px;height:26px;border-radius:6px}
+.ctbrand b{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.ctbrand .r{text-align:right;font-size:11px;line-height:1.25;color:var(--mut)}.ctbrand .r i{font-style:normal;display:block}
+.ctbrand button{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:3px 9px;font-size:11px;margin-left:8px}
 </style>
 <script id="ct-nav-js">
 (function(){try{
@@ -706,6 +711,13 @@ const _d=draw;draw=function(){
   if(q('#ctsal'))q('#ctsal').onclick=()=>{if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()};
   nav();return}
  const r=_d.apply(this,arguments);nav();return r};
+const _d2=draw;draw=function(){const r=_d2.apply(this,arguments);try{cabecera()}catch(e){}return r};
+function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
+ const d=new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'America/Argentina/Buenos_Aires'}),v=(document.querySelector('meta[name=app-build]')||{}).content||'';
+ const ob=OBS(),rol='Contratista · '+(ob.length>1?'V+V Construcciones':esc(CT.obraNombre||'V+V Construcciones'));
+ const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>Belfast</b></div><div class="r"><i>${esc(d)}</i><i>${rol}${v?' · v'+esc(v):''}<button type="button" id="ctsal2">Salir</button></i></div>`;
+ if(!h){h=document.createElement('div');h.id='ctbrand';h.className='ctbrand'}h.innerHTML=html;a.insertBefore(h,a.firstChild);
+ const b=h.querySelector('#ctsal2');if(b)b.onclick=()=>{if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()}}
 if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 </script>
 </body></html>
