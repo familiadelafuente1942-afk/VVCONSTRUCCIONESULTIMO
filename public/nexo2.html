@@ -5183,7 +5183,7 @@ function nxMeta(){let cod='';try{cod=(typeof dirAuthGet==='function'&&dirAuthGet
   return{rol:(typeof ROLE==='function'&&ROLE())||'',nom:(typeof S!=='undefined'&&S&&S.u&&S.u.name)||'',cod:cod?'…'+String(cod).slice(-2):'',panel:(typeof S!=='undefined'&&S)?[S.tab,S.otab].filter(Boolean).join('/'):''}}
 /* versión nueva publicada: este aparato no puede guardar con la vieja. Se recarga apenas no hay nada a medio escribir (lo guardado queda anotado y se sube con la versión nueva) */
 function nxVersionVieja(aviso){if(window.__nxVieja)return;window.__nxVieja=true;try{toast('Hay una versión nueva, se actualiza la app')}catch(e){}
-  const ya=()=>{const esc=document.querySelector('.sheet input:focus,.sheet textarea:focus,.sheet select:focus,input:focus,textarea:focus');if(esc&&!aviso)return false;try{sessionStorage.setItem('nexo2_ver_int','')}catch(e){}location.reload();return true};
+  const ya=()=>{if(window.nubePend&&window.nubePend())return false;const esc=document.querySelector('.sheet input:focus,.sheet textarea:focus,.sheet select:focus,input:focus,textarea:focus');if(esc&&!aviso)return false;try{sessionStorage.setItem('nexo2_ver_int','')}catch(e){}location.reload();return true};
   setTimeout(()=>{if(!ya()){const iv=setInterval(()=>{if(ya())clearInterval(iv)},3000)}},aviso?1500:2500)}
 const BUILD_ACT=()=>window.NEXO_BUILD_V||'';
 async function subir(k){
@@ -5273,7 +5273,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-183123';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-190235';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -8930,5 +8930,34 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   const _dr=draw;draw=window.draw=function(){const r=_dr.apply(this,arguments);try{aplica()}catch(e){}return r};
   addEventListener('resize',()=>{try{aplica()}catch(e){}});addEventListener('orientationchange',()=>setTimeout(()=>{try{aplica()}catch(e){}},300));
   setTimeout(()=>{try{aplica()}catch(e){}},400);setTimeout(()=>{try{aplica()}catch(e){}},1500)})();
+</script>
+<script id="nube-doc">
+/* Planos cargados desde un archivo: nunca se pierden. El archivo se guarda en el aparato hasta que sube a la nube (se reintenta solo, también si la app se recarga), la app no se recarga sola mientras sube, y si falta el código de la obra se avisa en vez de callar. */
+(function(){try{
+const DB='nx_pend',ST='q';let dbp=null;
+const open=()=>dbp||(dbp=new Promise((ok,no)=>{try{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST,{keyPath:'k'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}}));
+const put=async v=>{try{const d=await open();d.transaction(ST,'readwrite').objectStore(ST).put(v)}catch(e){}};
+const del=async k=>{try{const d=await open();d.transaction(ST,'readwrite').objectStore(ST).delete(k)}catch(e){}};
+const all=()=>open().then(d=>new Promise(ok=>{const q=d.transaction(ST).objectStore(ST).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})).catch(()=>[]);
+const PEND=new Map();
+window.nubePend=()=>{const n=Date.now();for(const[x,t]of PEND){if(x.u||n-t>240000)PEND.delete(x)}return PEND.size>0};
+const kOf=x=>{try{return x.obra.id+'|'+dkey(x.obra,x)}catch(e){return ''}};
+const _nd=nubeDoc;
+nubeDoc=window.nubeDoc=async function(x,i){
+  if(!i&&x&&!x.u){const f=x.file&&FILES[x.file];if(f&&f.blob){PEND.set(x,Date.now());const k=kOf(x);if(k)put({k,t:Date.now(),oid:x.obra.id,name:f.name||'plano.pdf',type:f.blob.type||f.type||'',blob:f.blob})}
+    const o=x.obra,cr=(function(){try{return credAv(o)||credAud(o)}catch(e){return null}})();
+    if(f&&f.blob&&(!cr||!cr.codigo))toast('No se pudo subir “'+x.nombre+'” a la nube: falta el código de esta obra en este aparato. Salí y volvé a entrar con el código; el archivo queda guardado y se sube solo.')}
+  return _nd.apply(this,arguments)};
+/* mientras sube, la app no se recarga sola */
+const _rY=nxRecargarYa;nxRecargarYa=window.nxRecargarYa=function(){if(window.nubePend())return;return _rY.apply(this,arguments)};
+/* reintenta y retoma lo que quedó a medias (también después de una recarga) */
+async function repasar(){try{if(!S||!S.u)return;const L=await all();for(const r of L){const o=OBRAS.find(z=>z.id===r.oid);if(!o)continue;
+    const x=DOCS.find(d=>d.obra===o&&kOf(d)===r.k);
+    if(!x){if(Date.now()-r.t>7*864e5)del(r.k);continue}
+    if(x.u){del(r.k);PEND.delete(x);continue}
+    if(!x.file||!FILES[x.file]){const f=addFile(r.name,r.type,URL.createObjectURL(r.blob),r.blob);x.file=f.id;try{draw()}catch(e){}}
+    if(!PEND.has(x)||Date.now()-PEND.get(x)>60000){PEND.set(x,Date.now());_nd(x,1)}}}catch(e){}}
+setTimeout(repasar,6000);setInterval(repasar,30000);
+}catch(e){console.error('nube-doc',e)}})();
 </script>
 </body></html>
