@@ -5277,7 +5277,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261212-220334';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261212-220802';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6649,7 +6649,10 @@ const _vC=vCliente;window.vCliente=vCliente=function(){const h=_vC();try{const o
   obras.forEach(o=>{(o.informes||[]).filter(i=>i.hasta&&i.hasta>=TODAY-7*DAY&&(i.fotos||[]).length).slice(-1).forEach(i=>L.push({u:2,f:i.hasta,tags:[tag('FOTOS NUEVAS','tg-nueva')],t:`Fotos de la semana del ${dm(i.desde)}`,d:o.nombre,a:{act:'tab',t:'cliente'}}));
     (o.cert||[]).filter(c=>certEstado(c)==='pendiente'&&certFecha(c)-TODAY<=30*DAY).forEach(c=>L.push({u:3,f:certFecha(c),tags:[tag('CERTIFICADO · '+dmd(Math.max(TODAY,certFecha(c))),'tg-aud')],t:'Certificado de etapa: '+c.etapa,d:o.nombre,a:{act:'tab',t:'cliente'}}))});
   AUD.filter(a=>a.tipo==='cert'&&obras.includes(a.obra)&&a.fecha>=TODAY-14*DAY&&!a.auto).forEach(a=>L.push({u:2,f:a.fecha,tags:[tag('CERTIFICADO NUEVO','tg-aud')],t:'Etapa certificada: '+((a.data&&a.data.etapa)||''),d:a.obra.nombre,a:{act:'verAud',id:a.id}}));
-  L.sort((a,b)=>a.u-b.u||a.f-b.f);return b3Bar(L,L.length===1?'1 novedad de tu obra':L.length+' novedades de tu obra')+h}catch(e){return h}};
+  L.sort((a,b)=>a.u-b.u||a.f-b.f);const duo=b3Bar(L,L.length===1?'1 novedad de tu obra':L.length+' novedades de tu obra');
+  /* igual que las otras apps: primero los renders (galería que pasa sola), debajo «Para resolver» y «Novedades», y al final el selector de obras */
+  try{const i1=h.indexOf('</section>')+10,i2=h.indexOf('</section>',i1)+10;const gal=h.slice(i1,i2);if(i1>9&&i2>i1+10&&gal.indexOf('class="gallery"')>0)return gal+duo+h.slice(0,i1)+h.slice(i2)}catch(e){}
+  return duo+h}catch(e){return h}};
 /* los avisos para otro rol viajan por la nube (así la jefatura ve "El Estudio respondió…" en su aparato) */
 const _ntf=notify;window.notify=notify=function(to,o,txt,act,extra){if(SISTEMA.test(txt||''))return;try{if(to!==ROLE()&&!(extra&&extra.reclamo)){const a=avisoNube(to,o,txt);if(act){a.act=act;const n=NOTIF.find(z=>z.id===a.id);if(n)n.act=act}try{cfgGuardar()}catch(e){}return}}catch(e){}return _ntf(to,o,txt,act,extra||{})};
 /* elegí tu panel (maqueta 01): 4 tarjetas iguales con foto de 120 px */
@@ -9035,5 +9038,13 @@ document.addEventListener('wheel',e=>{
   tgt=Math.max(0,Math.min(b.scrollHeight-b.clientHeight,tgt+dy*0.45));
   if(!raf)raf=requestAnimationFrame(paso)},{passive:false});
 }catch(e){console.error('rueda-suave',e)}})();
+</script>
+<script id="galeria-auto">
+/* Propietario: los renders de arriba pasan solos (como en las otras apps) */
+(function(){try{setInterval(()=>{try{if(ROLE()!=='cliente'||S.tab!=='inicio'||document.hidden)return;if(document.querySelector('.scrim,.sheet')||Date.now()-(window.__nxAct||0)<8000)return;
+  const g=document.querySelector('.gallery'),ths=document.querySelectorAll('.thumbs button[data-act="gal"]');if(!g||ths.length<2)return;
+  const n=ths.length,i=((+S.gal||0)+1)%n;S.gal=i;const im=ths[i].querySelector('img'),main=g.querySelector('img');if(im&&main){main.src=im.src;main.alt=ths[i].getAttribute('aria-label')||'Render'}
+  const cap=g.querySelectorAll('.gcap span');if(cap[0])cap[0].textContent=ths[i].getAttribute('aria-label')||'Render';if(cap[1])cap[1].textContent=(i+1)+' / '+n;
+  ths.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))}catch(e){}},5000)}catch(e){console.error('galeria-auto',e)}})();
 </script>
 </body></html>
