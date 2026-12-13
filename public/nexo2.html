@@ -1792,8 +1792,9 @@ function codRow(o,r,edit){
 const COBRA=()=>OBRAS.find(o=>o.id===S.cobra)||OBRAS[0];
 const LS_OBRAS={prop:'nexo2_obras_prop',jefe:'nexo2_obras_jefe',aud:'nexo2_obras_aud',est:'nexo2_obras_est'};
 const guardadas=r=>{try{return(JSON.parse(localStorage.getItem(LS_OBRAS[r]))||[]).filter(id=>OBRAS.some(o=>o.id===id))}catch(e){return[]}};
-const guardarCod=(r,id)=>{try{const l=guardadas(r);if(!l.includes(id))l.push(id);localStorage.setItem(LS_OBRAS[r],JSON.stringify(l))}catch(e){}};
-const olvidarCod=(r,id)=>{try{localStorage.setItem(LS_OBRAS[r],JSON.stringify(guardadas(r).filter(x=>x!==id)))}catch(e){}};
+const guardadasCrudo=r=>{try{const l=JSON.parse(localStorage.getItem(LS_OBRAS[r]));return Array.isArray(l)?l:[]}catch(e){return[]}};
+const guardarCod=(r,id)=>{try{const l=guardadasCrudo(r);if(!l.includes(id))l.push(id);localStorage.setItem(LS_OBRAS[r],JSON.stringify(l))}catch(e){}};
+const olvidarCod=(r,id)=>{try{localStorage.setItem(LS_OBRAS[r],JSON.stringify(guardadasCrudo(r).filter(x=>x!==id)))}catch(e){}};
 const propGuardadas=()=>guardadas('prop');
 const normClave=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const obrasOrg=()=>OBRAS.filter(o=>o.constructora===ORG);
@@ -3320,6 +3321,7 @@ const CHG={
   libW:(v,el)=>{LIB[el.dataset.r].w=clamp(+v||1,1,20);toast('Duración base actualizada')},
   libA:(v,el)=>{LIB[el.dataset.r].a=clamp(+v||0,0,16);toast('Anticipación actualizada')}
 };
+window.masOk=window.masOk||function(){try{return sessionStorage.getItem('nx_mas_ok')==='1'}catch(e){return false}};
 function login(id){S.u=USERS.find(u=>u.id===id);if(id==='est'){try{const g=guardadas('est'),oe=OBRAS.find(x=>g.includes(x.id)&&x.constructora===S.cons&&x.estudio);if(oe)S.u={...S.u,name:oe.estudio}}catch(e){}}if(id==='cli'){S.u={...S.u,titulo:'Propietario · '+COBRA().nombre};S.casa=null;S.gal=0;S.misFotos=[]}S.step='panels';S.tab=S.u.rol==='cliente'?'cliente':'inicio';S.obraF='todas';S.filtro='activos';S.tipoF='Todas';S.chat=[];closeSheet();draw();scrollTo(0,0)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&!el.disabled){const f=A[el.dataset.act];if(f)f(el.dataset,el,e)}const di=e.target.closest('input[type=date]');if(di&&di.showPicker){try{di.showPicker()}catch(err){}}});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-chg]');if(el&&CHG[el.dataset.chg])CHG[el.dataset.chg](el.value,el)});
@@ -5280,7 +5282,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261213-213412';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261213-214223';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9123,5 +9125,18 @@ function pinta(){try{const h=document.querySelector('header.top');if(!h)return;l
 const w=document.getElementById('who');if(w)new MutationObserver(pinta).observe(w,{childList:true,subtree:true});
 pinta();setInterval(pinta,3000);
 }catch(e){console.error('nx-panel-nombre',e)}})();
+</script>
+<script id="nx-sesion-firme">
+/* Al actualizarse la app (sola o tocando "Cambios nuevos") nadie vuelve al inicio ni tiene que poner el código otra vez:
+   si la sesión no se pudo recuperar al abrir porque las obras todavía no habían bajado de la nube, se reintenta sola. */
+(function(){try{
+let n=0,toco=false;
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{toco=true},{capture:true,once:true}));
+const t=setInterval(()=>{try{n++;
+  if(S.u||toco||n>90){clearInterval(t);return}
+  if(!sesLeer())return;
+  if(sesRestaurar()){clearInterval(t);try{draw()}catch(e){}}
+}catch(e){}},500);
+}catch(e){console.error('nx-sesion-firme',e)}})();
 </script>
 </body></html>
