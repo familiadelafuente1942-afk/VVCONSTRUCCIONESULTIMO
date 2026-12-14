@@ -47,7 +47,8 @@ const COLS = {
   obras: (q) => ({ nombre: str(q.nombre, 80), orden: num(q.orden, 0, 999), nota: str(q.nota, 400), etapa: str(q.etapa, 120), nexo: ident(q.nexo), capataz: str(q.capataz, 60), cronoNexo: !!q.cronoNexo, cronoCopiado: num(q.cronoCopiado, 0, 4e12) }),
   hitos: (q) => ({ obra: ident(q.obra), titulo: str(q.titulo, 120), fecha: num(q.fecha, 0, 4e12), tipo: ["hormigonado", "etapa", "entrega", "otro"].includes(q.tipo) ? q.tipo : "otro", etapa: [1, 2, 3].includes(Number(q.etapa)) ? Number(q.etapa) : 0, hecho: !!q.hecho, nota: str(q.nota, 300), prevista: num(q.prevista, 0, 4e12), motivo: str(q.motivo, 300) }),
   registros: (q) => ({
-    obra: ident(q.obra), tipo: q.tipo === "retraso" ? "retraso" : "hecho", titulo: str(q.titulo, 200), fecha: num(q.fecha, 0, 4e12),
+    obra: ident(q.obra), tipo: q.tipo === "retraso" ? "retraso" : q.tipo === "avance" ? "avance" : "hecho", titulo: str(q.titulo, 200), fecha: num(q.fecha, 0, 4e12),
+    pct: q.pct === "" || q.pct == null ? "" : num(q.pct, 0, 100), etapaAv: str(q.etapaAv, 120),
     resp: str(q.resp, 120), personal: str(q.personal, 400), imputable: str(q.imputable, 120), costo: num(q.costo, 0, 1e12), desc: str(q.desc, 3000),
     tarea: str(q.tarea, 200), desde: num(q.desde, 0, 4e12), hasta: num(q.hasta, 0, 4e12), causa: str(q.causa, 200), evitable: !!q.evitable,
     dias: num(q.dias, 0, 5000), etapa: str(q.etapa, 120), detenida: str(q.detenida, 300), certAfecta: str(q.certAfecta, 300), origen: q.origen === "nexo" ? "nexo" : "", nexoId: ident(q.nexoId), nexoEd: num(q.nexoEd, 0, 4e12),
