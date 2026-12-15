@@ -3,7 +3,8 @@
 .acrow{display:grid;gap:4px;margin:2px 0 8px}.acrow>div{display:flex;gap:6px}.acrow input{flex:1;min-width:0}.acrow input:nth-child(2){max-width:80px}.acrow input:nth-child(3){max-width:130px}
 /* listas desplegables: siempre letra oscura sobre fondo claro (se leen en modo claro y oscuro, PC y Apple) */
 select option,select optgroup{background-color:#fff!important;color:#16171a!important}
-</style><title>Belfast</title><link rel="apple-touch-icon" sizes="180x180" href="/belfast-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/nexo2/logo-192.png?v=3"><link rel="manifest" href="/nexo2.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nexo"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d0e10"><style id="anclaje">
+</style><title>Belfast</title><link rel="apple-touch-icon" sizes="180x180" href="/belfast-icon-180.png"><link rel="icon" type="image/png" sizes="192x192" href="/nexo2/logo-192.png?v=3"><link rel="manifest" href="/nexo2.webmanifest"><script>/* Un ícono por panel: cada dirección ?panel=… recuerda su propio acceso y se instala como app aparte */
+(function(){try{var q=(new URLSearchParams(location.search).get('panel')||'').toLowerCase(),M={direccion:['dir','Dirección de Obra'],jefatura:['jefe','Jefatura de Obra'],estudio:['est','Estudio de Arquitectura'],propietario:['cli','Propietario']}[q];if(!M)return;window.__PANEL=M[0];window.__PANELQ=q;document.title='Belfast · '+M[1];var l=document.querySelector('link[rel="manifest"]');if(l)l.href='/nexo2-'+q+'.webmanifest'}catch(e){}})();</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Nexo"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#0d0e10"><style id="anclaje">
 /* Pantalla anclada en el iPhone: sin zoom automático al escribir, sin desborde lateral */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;max-width:100%}
 body{overflow-x:hidden;max-width:100vw;overscroll-behavior-x:none;touch-action:manipulation}
@@ -3332,7 +3333,7 @@ const CHG={
   libW:(v,el)=>{LIB[el.dataset.r].w=clamp(+v||1,1,20);toast('Duración base actualizada')},
   libA:(v,el)=>{LIB[el.dataset.r].a=clamp(+v||0,0,16);toast('Anticipación actualizada')}
 };
-window.masOk=window.masOk||function(){try{return sessionStorage.getItem('nx_mas_ok')==='1'}catch(e){return false}};
+window.masOk=window.masOk||function(){try{return sessionStorage.getItem('nx_mas_ok')==='1'}catch(e){return false}};window.vMasBloq=window.vMasBloq||function(){return ''};
 function login(id){S.u=USERS.find(u=>u.id===id);if(id==='est'){try{const g=guardadas('est'),oe=OBRAS.find(x=>g.includes(x.id)&&x.constructora===S.cons&&x.estudio);if(oe)S.u={...S.u,name:oe.estudio}}catch(e){}}if(id==='cli'){S.u={...S.u,titulo:'Propietario · '+COBRA().nombre};S.casa=null;S.gal=0;S.misFotos=[]}S.step='panels';S.tab=S.u.rol==='cliente'?'cliente':'inicio';S.obraF='todas';S.filtro='activos';S.tipoF='Todas';S.chat=[];closeSheet();draw();scrollTo(0,0)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&!el.disabled){const f=A[el.dataset.act];if(f)f(el.dataset,el,e)}const di=e.target.closest('input[type=date]');if(di&&di.showPicker){try{di.showPicker()}catch(err){}}});
 document.addEventListener('change',e=>{const el=e.target.closest('[data-chg]');if(el&&CHG[el.dataset.chg])CHG[el.dataset.chg](el.value,el)});
@@ -4877,13 +4878,21 @@ Object.assign(A,{
 });
 const _drawCfg=draw;draw=function(...a){const r=_drawCfg.apply(this,a);cfgGuardar();return r};
 /* ================= sesión recordada: una vez que entraste, la app queda abierta en este aparato hasta que toques Salir ================= */
-const SES_LS='nexo2_sesion';
+const PANELF=window.__PANEL||'';const SES_LS='nexo2_sesion'+(PANELF?'_'+PANELF:'');
 function ckSet(v){try{document.cookie='nexo2_ses='+encodeURIComponent(v)+';max-age=34560000;path=/;SameSite=Lax'}catch(e){}}
 function ckGet(){try{const m=document.cookie.match(/(?:^|; )nexo2_ses=([^;]*)/);return m?decodeURIComponent(m[1]):null}catch(e){return null}}
 function ckDel(){try{document.cookie='nexo2_ses=;max-age=0;path=/'}catch(e){}}
 /* cada pestaña o ventana recuerda SU panel: al actualizar vuelve al mismo, aunque haya otro panel abierto en otra pestaña */
-function sesLeer(){try{const t=sessionStorage.getItem(SES_LS);if(t&&localStorage.getItem(SES_LS))return JSON.parse(t)}catch(e){}try{return JSON.parse(localStorage.getItem(SES_LS)||'null')}catch(e){return null}}
-function sesGuardar(){try{const u=S.u;if(!u)return;const d={r:u.id};if(u.id==='cli')d.cobra=S.cobra;if(u.id==='est')d.cons=S.cons;try{sessionStorage.setItem(SES_LS,JSON.stringify(d))}catch(e){}localStorage.setItem(SES_LS,JSON.stringify(d));
+function sesLeerBase(){try{const t=sessionStorage.getItem(SES_LS);if(t&&localStorage.getItem(SES_LS))return JSON.parse(t)}catch(e){}try{return JSON.parse(localStorage.getItem(SES_LS)||'null')}catch(e){return null}}
+/* con panel fijo, el ícono abre SIEMPRE su panel si este aparato ya tiene el acceso guardado, sin importar cuál fue el último panel usado en otra ventana */
+function sesLeer(){const d=sesLeerBase();if(!PANELF)return d;if(d&&d.r===PANELF)return d;
+  try{const L=k=>{try{const l=JSON.parse(localStorage.getItem(k));return Array.isArray(l)?l:[]}catch(e){return[]}};
+    if(PANELF==='dir')return localStorage.getItem('nexo2_dirauth')?{r:'dir'}:null;
+    if(PANELF==='jefe')return L('nexo2_obras_jefe').length?{r:'jefe'}:null;
+    if(PANELF==='est')return L('nexo2_obras_est').length?{r:'est'}:null;
+    if(PANELF==='cli'){const g=L('nexo2_obras_prop');return g.length?{r:'cli',cobra:(d&&d.cobra&&g.includes(d.cobra))?d.cobra:g[0]}:null}}catch(e){}
+  return null}
+function sesGuardar(){try{const u=S.u;if(!u)return;const d={r:u.id};if(u.id==='cli')d.cobra=S.cobra;if(u.id==='est')d.cons=S.cons;try{sessionStorage.setItem(SES_LS,JSON.stringify(d))}catch(e){}if(!PANELF||u.id===PANELF)localStorage.setItem(SES_LS,JSON.stringify(d));
   try{const c={r:u.id,cobra:d.cobra,cons:d.cons};if(u.id==='dir')c.dir=S.dirAuth||localStorage.getItem('nexo2_dirauth')||'';if((u.id==='jefe'||u.id==='aud'||u.id==='est')&&LS_OBRAS[u.id]){c.g=guardadas(u.id);c.cred=localStorage.getItem('nexo2_cred')||''}ckSet(JSON.stringify(c))}catch(e){}codApi({op:'sesion_set',last:d}).catch(()=>{})}catch(e){}}
 function sesBorrar(){ckDel();try{sessionStorage.removeItem(SES_LS)}catch(e){}try{localStorage.removeItem(SES_LS)}catch(e){}try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
 const _loginSes=login;
@@ -4903,7 +4912,7 @@ try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigato
 $('#brand-icon').src=ICONO;
 /* Accesos: se borran solo al tocar Salir (o modo prueba). */
 const ACC_KEYS=['nexo2_dirauth','nexo2_cred','nexo2_sesion','nexo2_obras_prop','nexo2_obras_jefe','nexo2_obras_aud','nexo2_obras_est'];
-function accesosCero(){try{ACC_KEYS.forEach(k=>localStorage.removeItem(k))}catch(e){}try{['nexo2_adm','nexo2_ses'].forEach(c=>{document.cookie=c+'=;max-age=0;path=/'})}catch(e){}S.dirAuth='';try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
+function accesosCero(){if(PANELF){try{({dir:['nexo2_dirauth'],jefe:['nexo2_obras_jefe'],est:['nexo2_obras_est'],cli:['nexo2_obras_prop']}[PANELF]||[]).concat([SES_LS]).forEach(k=>localStorage.removeItem(k))}catch(e){}try{sessionStorage.removeItem(SES_LS)}catch(e){}S.dirAuth=PANELF==='dir'?'':S.dirAuth;return}try{ACC_KEYS.forEach(k=>localStorage.removeItem(k))}catch(e){}try{['nexo2_adm','nexo2_ses'].forEach(c=>{document.cookie=c+'=;max-age=0;path=/'})}catch(e){}S.dirAuth='';try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
 let FRESH=false;/* el dispositivo queda reconocido: cerrar y abrir la app NO borra accesos; solo el botón Salir */
 try{if(!localStorage.getItem('nexo2_reset_v2')){['nexo2_obras_prop','nexo2_obras_jefe','nexo2_obras_aud','nexo2_sesion'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('nexo2_reset_v2','1')}}catch(e){}
 /* Respaldo: si el aparato borró la memoria local pero quedó la cookie de sesión (400 días), se recupera sin pedir el código otra vez. */
@@ -4933,7 +4942,7 @@ async function cronoTraer(){try{const L=cronoObras();if(!L.length)return;const d
 setTimeout(()=>{cronoTraer().then(cronoPublicar)},6000);setInterval(()=>{cronoTraer().then(cronoPublicar)},60000);
 (async function sesRecuperar(){
   try{
-    if(FRESH||S.u||localStorage.getItem(SES_LS))return;
+    if(PANELF||FRESH||S.u||localStorage.getItem(SES_LS))return;
     const d=await codApi({op:'sesion'});if(!d||!d.ok||S.u)return;
     if(d.dir){S.dirAuth=d.dir;try{localStorage.setItem('nexo2_dirauth',d.dir)}catch(e){}}
     ['prop','jefe','aud','est'].forEach(r=>(d[r]||[]).forEach(x=>{if(OBRAS.some(o=>o.id===x.id)){guardarCod(r,x.id);credGuardar(r,x.id,x.codigo)}}));
@@ -5294,7 +5303,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261215-112000';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261215-171715';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};

@@ -1,0 +1,32 @@
+{
+ "name": "Belfast · Estudio de Arquitectura",
+ "short_name": "Estudio",
+ "description": "Belfast Construction Management",
+ "start_url": "/nexo2.html?panel=estudio",
+ "scope": "/",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#000000",
+ "theme_color": "#0d0e10",
+ "icons": [
+  {
+   "src": "/belfast-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/belfast-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/belfast-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "/nexo2.html?panel=estudio"
+}
