@@ -889,24 +889,33 @@ export default async function handler(req, res) {
     if (b.op === "cods_set") {
       if (!dirOk(b.dir)) { await pausa(600); res.status(403).json({ error: "No autorizado" }); return; }
       const d = b.data || {};
+      // pedido #33 · 5: un código que ya existe solo cambia si el pedido lo nombra en `cambia` ("obra:campo"); un aparato atrasado que manda toda la lista ya no pisa los códigos de los demás
+      const cambia = new Set((Array.isArray(b.cambia) ? b.cambia : []).map((x) => String(x).slice(0, 60)));
+      const limpio = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
       const obras = {};
+      for (const [id, x] of Object.entries(cods.obras || {})) obras[id] = { ...x };
+      for (const [id, x] of Object.entries(d.obras || {})) {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof x !== "object") continue;
+        const prev = obras[id] || {}; const o = { ...prev };
+        for (const f of ["clave", "j", "a", "e"]) {
+          const nv = limpio(x[f]);
+          if (norm(prev[f]) && norm(nv) !== norm(prev[f]) && !cambia.has(id + ":" + f)) continue; // se conserva el que estaba
+          if (nv || cambia.has(id + ":" + f)) o[f] = nv; else if (o[f] == null) o[f] = "";
+        }
+        obras[id] = o;
+      }
       const vistos = new Set();
       const nd = norm(d.dir || dirVigente(cods));
       if (nd.length < 4) { res.status(400).json({ error: "Código de Dirección inválido" }); return; }
       vistos.add(nd);
-      for (const [id, x] of Object.entries(d.obras || {})) {
-        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || typeof x !== "object") continue;
-        const o = {};
-        for (const f of ["clave", "j", "a", "e"]) {
-          const n = norm(x[f]);
-          if (n) { if (vistos.has(n)) { res.status(400).json({ error: "Código repetido: " + x[f] }); return; } vistos.add(n); }
-          o[f] = String(x[f] || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
-        }
-        obras[id] = o;
+      for (const [id, o] of Object.entries(obras)) for (const f of ["clave", "j", "a", "e"]) {
+        const n = norm(o[f]); if (!n) continue;
+        if (vistos.has(n)) { if (cambia.has(id + ":" + f)) { res.status(400).json({ error: "Código repetido: " + o[f] }); return; } continue; }
+        vistos.add(n);
       }
       const dir = String(d.dir || dirVigente(cods)).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 24);
       await escribir(H, "codigos", { dir, obras });
-      res.status(200).json({ ok: true });
+      res.status(200).json({ ok: true, dir, obras });
       return;
     }
 
@@ -1016,7 +1025,7 @@ export default async function handler(req, res) {
         const d = b.d || {}; const cut = (v, n) => String(v == null ? "" : v).slice(0, n);
         if (!String(d.u || "").startsWith(NEW_PUB) || !cut(d.k, 300)) { res.status(400).json({ error: "Archivo inválido" }); return; }
         const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) };
-        if (cur.x && cur.x[cut(d.k, 300)] && Date.now() - Number(cur.x[cut(d.k, 300)]) < 600000) { res.status(200).json({ ok: true, borrado: true }); return; } // lo acaban de borrar: un aparato atrasado no lo revive
+        if (cur.x && cur.x[cut(d.k, 300)] && (!d.re || Date.now() - Number(cur.x[cut(d.k, 300)]) < 15000)) { res.status(200).json({ ok: true, borrado: true }); return; } // pedido #33 · 1: un archivo borrado solo vuelve si alguien lo sube de nuevo a propósito (re), nunca por la sincronización // lo acaban de borrar: un aparato atrasado no lo revive
         const ant = m[cut(d.k, 300)]; // pedido #31 · 4 y 5: se guarda quién lo subió y la hora real de la primera subida (un aparato que lo vuelve a mandar no las pisa)
         m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: (ant && ant.u === cut(d.u, 500) && ant.t) || Date.now(), r: (ant && ant.u === cut(d.u, 500) && ant.r) || (["dir", "jefe", "est", "aud"].includes(cr.rol) ? cr.rol : "") };
         const ks = Object.keys(m); if (ks.length > 1500) { ks.sort((x, y) => (m[x].t || 0) - (m[y].t || 0)).slice(0, ks.length - 1500).forEach((k) => delete m[k]); }

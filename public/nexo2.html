@@ -1506,7 +1506,7 @@ const OBRAS=[
 /* quedan Los Puentes 132 y Castores 475 (sin tarjetas), Golf 293 y Los Puentes 246 */
 {const KEEP=new Set(['o1','o2','o3','o4']);for(let i=OBRAS.length-1;i>=0;i--)if(!KEEP.has(OBRAS[i].id))OBRAS.splice(i,1)}
 const DOCS=[],ADIC=[],REGISTRO=[],AUD=[],NOTIF=[],INVITES=[];
-function addDoc(o,cat,nombre,ver,estado,por,fecha,extra={}){const x={id:'d'+(++uid),obra:o,cat,nombre,ver,estado,por,fecha,file:null,obs:'',nuevo:false,...extra};if(!x.ts&&x.file&&!x.u&&fecha===TODAY)x.ts=Date.now();if(!x.rol&&x.file&&!x.u){try{x.rol=({direccion:'dir',jefe:'jefe',estudio:'est',auditor:'aud'})[ROLE()]||''}catch(e){}}/* pedido #31 · 4: quién lo subió *//* pedido #15 c: hora real de la subida, para «hace X min» */DOCS.push(x);if(x.file&&!x.u)setTimeout(()=>{try{nubeDoc(x)}catch(e){}},0);return x}
+function addDoc(o,cat,nombre,ver,estado,por,fecha,extra={}){const x={id:'d'+(++uid),obra:o,cat,nombre,ver,estado,por,fecha,file:null,obs:'',nuevo:false,...extra};if(!x.ts&&x.file&&!x.u&&fecha===TODAY)x.ts=Date.now();if(x.file&&!x.u){x._re=1;try{window.docxQuita&&window.docxQuita(o,dkey(o,x))}catch(e){}}if(!x.rol&&x.file&&!x.u){try{x.rol=({direccion:'dir',jefe:'jefe',estudio:'est',auditor:'aud'})[ROLE()]||''}catch(e){}}/* pedido #31 · 4: quién lo subió *//* pedido #15 c: hora real de la subida, para «hace X min» */DOCS.push(x);if(x.file&&!x.u)setTimeout(()=>{try{nubeDoc(x)}catch(e){}},0);return x}
 /* pedido #31 · 4: el chip de origen de un archivo es siempre quien lo subió */
 const docOg=x=>{const R={dir:'Dirección',jefe:'Jefatura',est:'Estudio',aud:'Auditoría'};if(x.rol&&R[x.rol])return R[x.rol];const p=String(x.por||''),o=x.obra||{};if(/direcci/i.test(p))return'Dirección';if(/jefatura|jefe de obra/i.test(p)||(o.jefe&&p===o.jefe))return'Jefatura';if(/auditor/i.test(p))return'Auditoría';return'Estudio'};
 function notify(to,o,txt,act,extra={}){NOTIF.unshift({id:'n'+(++uid),to,obra:o,txt,act,fecha:TODAY,leido:false,...extra})}
@@ -1774,6 +1774,7 @@ function codInit(o){if(!o.clave)o.clave=codGenerar(o,'prop');if(!o.codJefe)o.cod
 OBRAS.forEach(o=>{o.codJefe='';o.codAud='';o.codEst='';o.audNombre=''});
 const codLegacy=()=>{try{const g=JSON.parse(localStorage.getItem(COD_LS)||'null');return g&&g.obras?g:null}catch(e){return null}};
 const codData=()=>({dir:DIRCOD,obras:Object.fromEntries(OBRAS.map(o=>[o.id,{clave:o.clave,j:o.codJefe,a:o.codAud,e:o.codEst}]))});
+const CODK={prop:'clave',jefe:'j',aud:'a',est:'e'};/* pedido #33 · 5: un código solo cambia cuando se pide a propósito */
 function codAplicar(g){if(g.dir)DIRCOD=g.dir;OBRAS.forEach(o=>{const x=(g.obras||{})[o.id];if(x){o.clave=x.clave||'';o.codJefe=x.j||'';o.codAud=x.a||'';o.codEst=x.e||''}})}
 const admGet=()=>{try{const m=document.cookie.match(/(?:^|; )nexo2_adm=([^;]*)/);return m?decodeURIComponent(m[1]):''}catch(e){return''}};
 const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth')||admGet()||''}catch(e){return S.dirAuth||admGet()||''}};
@@ -1793,7 +1794,7 @@ async function codCargar(){
   try{draw()}catch(e){console.error('draw tras cargar códigos',e)}
 }
 let _codQ=Promise.resolve();
-const codGuardarLS=()=>{_codQ=_codQ.then(async()=>{try{const r=await codApi({op:'cods_set',dir:dirAuthGet(),data:codData()});if(r.ok&&DIRCOD){S.dirAuth=DIRCOD;try{localStorage.setItem('nexo2_dirauth',DIRCOD)}catch(e){}}else if(r.error)toast(r.error)}catch(e){toast('No se pudo guardar el código. Revisá la conexión.')}})};
+const codGuardarLS=(cambia)=>{_codQ=_codQ.then(async()=>{try{const r=await codApi({op:'cods_set',dir:dirAuthGet(),data:codData(),cambia:cambia||[]});if(r.ok&&r.obras){try{codAplicar({obras:r.obras})}catch(e){}}if(r.ok&&DIRCOD){S.dirAuth=DIRCOD;try{localStorage.setItem('nexo2_dirauth',DIRCOD)}catch(e){}}else if(r.error)toast(r.error)}catch(e){toast('No se pudo guardar el código. Revisá la conexión.')}})};
 const codsOtros=(ex,r)=>[normClave(DIRCOD),...OBRAS.flatMap(o=>Object.keys(CODF).filter(k=>!(o===ex&&k===r)).map(k=>normClave(o[CODF[k][0]])))].filter(Boolean);
 function codGenerar(o,r){const ini=o.nombre.split(/\s+/).map(w=>/^[A-Za-zÁÉÍÓÚÑ]/.test(w)?w[0]:'').join('').toUpperCase().replace(/Á/g,'A').replace(/É/g,'E').replace(/Í/g,'I').replace(/Ó/g,'O').replace(/Ú/g,'U');const num=(o.nombre.match(/\d+/)||[''])[0];const pre={prop:'',jefe:'J-',aud:'A-',est:'E-'}[r];let c;do{c=pre+ini+num+'-'+String(1000+Math.floor(Math.random()*9000))}while(codsOtros(o,r).includes(normClave(c)));return c}
 function codRow(o,r,edit){
@@ -2433,7 +2434,7 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.fontrole){const n=leerFuentes();n[t.dataset.fontrole]=t.value;try{localStorage.setItem(FONT_LS,JSON.stringify(n));localStorage.setItem('nexo2_fuentes_t',String(Date.now()))}catch(x){}aplicarFuentes(n);try{cfgGuardar()}catch(x){}t.style.fontFamily="'"+t.value+"'";const p=t.parentNode.querySelector('.fprev');if(p)p.style.fontFamily="'"+t.value+"',sans-serif"}});
 function vMas(){
   const r=ROLE();/* pedido #32 · 3, 4 y 7: Más sin herramientas técnicas (quedan solo con ?soporte=1), accesos en una sola entrada, jefatura sin Modelos ni Obras a cargo */
-  const SOP=/[?&]soporte=1/.test(location.search);const items=r==='direccion'?[['claves','Accesos','Todos los códigos en un solo lugar: Jefatura, Auditoría, Estudio, Propietario y Contratistas de cada obra. Copiar, enviar el acceso o cambiar un código.'],['modelos','Modelos de obra','Duraciones base por rubro, anticipación y tarjetas de cada rubro. Editable.'],['manualTarjetas','Manual: Las tarjetas','Cómo se generan, el semáforo y qué ve cada panel'],['manualRoles','Manual: Paso a paso por rol','De la creación de la obra a la entrega, y qué hace cada panel'],...(SOP?[['respaldoNube','Respaldar todo en la nube','Soporte: copia con nombre de todas las obras y datos.'],['migrarPlant','Pasar obras a la plantilla nueva','Soporte: migración de plantilla.'],['matriz','Usuarios y accesos','Soporte: quién ve y quién carga qué.']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']]:[...(r==='auditor'?[['cambiarObras','Obras a cargo','Cambiar las obras que tenés a cargo']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']];
+  const SOP=/[?&]soporte=1/.test(location.search);const items=r==='direccion'?[['verComo','Ver como…','Mirar la app como la ve la Jefatura, el Estudio, la Auditoría o el Propietario de una obra, sin cerrar tu sesión'],['claves','Accesos','Todos los códigos en un solo lugar: Jefatura, Auditoría, Estudio, Propietario y Contratistas de cada obra. Copiar, enviar el acceso o cambiar un código.'],['modelos','Modelos de obra','Duraciones base por rubro, anticipación y tarjetas de cada rubro. Editable.'],['manualTarjetas','Manual: Las tarjetas','Cómo se generan, el semáforo y qué ve cada panel'],['manualRoles','Manual: Paso a paso por rol','De la creación de la obra a la entrega, y qué hace cada panel'],...(SOP?[['respaldoNube','Respaldar todo en la nube','Soporte: copia con nombre de todas las obras y datos.'],['migrarPlant','Pasar obras a la plantilla nueva','Soporte: migración de plantilla.'],['matriz','Usuarios y accesos','Soporte: quién ve y quién carga qué.']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']]:[...(r==='auditor'?[['cambiarObras','Obras a cargo','Cambiar las obras que tenés a cargo']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']];
   return `<section class="sec"><h1>Más</h1><div class="list">${items.map(([a,t,dd])=>`<button class="entry" style="text-align:left" data-act="${a}"><b>${t}</b><span class="muted small">${dd}</span></button>`).join('')}${SOP?`<button class="entry" style="text-align:left" data-act="nubeTraer"><b>Traer todo de la nube</b><span class="muted small">Soporte: pone este aparato igual que la nube.</span></button>`:''}</div></section>`;
 }
 
@@ -2442,7 +2443,7 @@ function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Renders, avance, fotos de la semana, decisiones y certificados.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><img class="logo" src="${LOGO}" alt="Belfast Construction Management"><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. En esta demo se elige para recorrer todo.'}</p></section>`;
+  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde.'}</p></section>`;
 }
 const RICON={direccion:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',jefe:'<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5"/>',auditor:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 function vClave(){
@@ -3110,9 +3111,9 @@ const A={
   entrarProp:ds=>{try{closeSheet()}catch(e){}S.cobra=ds.o;S.chat=[];login('cli')},
   otraObra:()=>{S.codRol='prop';S.u=null;S.step='clave';draw();scrollTo(0,0)},
   claves:()=>{S.tab='claves';draw();scrollTo(0,0)},
-  guardarClave:ds=>{const o=findO(ds.o),r=ds.r||'prop',f=CODF[r][0];const v=val(`ck-${r}-${o.id}`).toUpperCase().replace(/\s+/g,'');if(!/^[A-Z0-9-]{4,24}$/.test(v)){toast('El código: 4 a 24 letras o números, sin espacios');return}if(codsOtros(o,r).includes(normClave(v))){toast('Ese código ya lo usa otra obra o rol');return}o[f]=v;if(r==='jefe'){const n=val('cn-jefe-'+o.id);if(n)o.jefe=n}if(r==='aud')o.audNombre=val('cn-aud-'+o.id);codGuardarLS();toast(`Código de ${CODF[r][1]} guardado para ${o.nombre}`);draw()},
-  genClave:ds=>{const o=findO(ds.o),r=ds.r||'prop';o[CODF[r][0]]=codGenerar(o,r);codGuardarLS();toast(`Código nuevo de ${CODF[r][1]} para ${o.nombre}`);draw()},
-  cambiarClave:ds=>{const o=findO(ds.o),r=ds.r||'prop';if(!confirm(`¿Cambiar el código de ${CODF[r][1]} de ${o.nombre}? El código anterior deja de servir.`))return;o[CODF[r][0]]=codGenerar(o,r);codGuardarLS();toast(`Código nuevo de ${CODF[r][1]} para ${o.nombre}`);draw()},
+  guardarClave:ds=>{const o=findO(ds.o),r=ds.r||'prop',f=CODF[r][0];const v=val(`ck-${r}-${o.id}`).toUpperCase().replace(/\s+/g,'');if(!/^[A-Z0-9-]{4,24}$/.test(v)){toast('El código: 4 a 24 letras o números, sin espacios');return}if(codsOtros(o,r).includes(normClave(v))){toast('Ese código ya lo usa otra obra o rol');return}o[f]=v;if(r==='jefe'){const n=val('cn-jefe-'+o.id);if(n)o.jefe=n}if(r==='aud')o.audNombre=val('cn-aud-'+o.id);codGuardarLS([o.id+':'+CODK[r]]);toast(`Código de ${CODF[r][1]} guardado para ${o.nombre}`);draw()},
+  genClave:ds=>{const o=findO(ds.o),r=ds.r||'prop';o[CODF[r][0]]=codGenerar(o,r);codGuardarLS([o.id+':'+CODK[r]]);toast(`Código nuevo de ${CODF[r][1]} para ${o.nombre}`);draw()},
+  cambiarClave:ds=>{const o=findO(ds.o),r=ds.r||'prop';if(!confirm(`¿Cambiar el código de ${CODF[r][1]} de ${o.nombre}? El código anterior deja de servir.`))return;o[CODF[r][0]]=codGenerar(o,r);codGuardarLS([o.id+':'+CODK[r]]);toast(`Código nuevo de ${CODF[r][1]} para ${o.nombre}`);draw()},
   enviarAcceso:ds=>{const o=findO(ds.o),r=ds.r||'prop';const nom=r==='jefe'?o.jefe:r==='aud'?o.audNombre:'';const link=location.origin+'/nexo2.html#'+(r==='prop'?'propietario':r==='est'?'estudio':'constructora');const t=`Hola${nom?' '+nom:''}, te paso tu acceso a Nexo${r==='prop'?' para seguir tu obra':' como '+CODF[r][1]+' de la obra'} ${o.nombre}.\nEntrá desde: ${link}${r==='prop'?'':'\nElegí '+CODF[r][1]}\nTu código: ${o[CODF[r][0]]}`;const movil=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));if(movil&&navigator.share){navigator.share({text:t}).catch(()=>{})}else{window.open('https://web.whatsapp.com/send?text='+encodeURIComponent(t),'_blank','noopener')}},
   guardarDir:()=>{const v=val('ck-dir').toUpperCase().replace(/\s+/g,'');if(!/^[A-Z0-9-]{4,24}$/.test(v)){toast('El código: 4 a 24 letras o números, sin espacios');return}if(codsOtros({},'x').includes(normClave(v))&&normClave(v)!==normClave(DIRCOD)){toast('Ese código ya lo usa una obra');return}DIRCOD=v;codGuardarLS();toast('Código de Dirección guardado');draw()},
   genDir:()=>{let c;do{c='DIR-'+String(1000+Math.floor(Math.random()*9000))}while(codsOtros({},'x').includes(normClave(c)));DIRCOD=c;codGuardarLS();toast('Código de Dirección nuevo');draw()},
@@ -3129,7 +3130,7 @@ const A={
   actualizar:async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
     const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())},
   salir:()=>{if(['jefe','auditor','cliente','estudio'].includes(ROLE())){pedirCodSalida('salirYa');return}A.salirYa()},
-  salirYa:()=>{S.bloq=false;sesBorrar();accesosCero();S.mias=[];S.audObras=[];S.u=null;if(LOCK==='constructora'){S.step='roles'}else S.step='panels';closeSheet();draw();scrollTo(0,0)},
+  salirYa:()=>{S.bloq=false;sesBorrar();accesosCero(S.u&&S.u.id);S.mias=[];S.audObras=[];S.u=null;if(LOCK==='constructora'){S.step='roles'}else S.step='panels';closeSheet();draw();scrollTo(0,0)},
   tab:ds=>{S.tab=ds.t;if(S.tab!=='docs')S.obraF='todas';S.filtro='activos';draw();scrollTo(0,0)},
   obra:ds=>{S.obra=ds.id;S.tab='obra';S.otab=ROLE()==='auditor'?'asup':'crono';window.__nxTocoObra=false;draw();const arriba=()=>{scrollTo(0,0);try{document.body.scrollTop=0;document.documentElement.scrollTop=0}catch(e){}};arriba();requestAnimationFrame(arriba);[120,400,900].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===ds.id&&!window.__nxTocoObra)arriba()},ms))},
   locked:ds=>{const o=findO(ds.id);if(!o)return;const au=ROLE()==='auditor';
@@ -3888,7 +3889,7 @@ function ovAplicar0(o,ov){if(!ov)return;try{
   Object.entries(ov.r||{}).forEach(([k,v])=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t)t.real=v});
   Object.entries(ov.t||{}).forEach(([k,v])=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t){t.start=v[0];t.end=v[1];t.weeks=v[2]}});
   (ov.xdc||[]).forEach(k=>{const i=DOCS.findIndex(x=>x.obra===o&&dkey(o,x)===k);if(i>=0)DOCS.splice(i,1)});
-  Object.entries(ov.dc||{}).forEach(([k,v])=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===k);if(!x){const s=v.sk?(o.planos||[]).find(p=>skey(p)===v.sk):null;addDoc(o,v.cat,v.n,v.v,v.e,v.p,v.f,{slot:s?s.id:undefined,nuevo:!!v.nw,obs:v.o,u:v.u||'',ts:v.ts||undefined})}else{x.estado=v.e;x.por=v.p;x.fecha=v.f;x.obs=v.o;x.nuevo=!!v.nw;if(v.u)x.u=v.u}});
+  Object.entries(ov.dc||{}).forEach(([k,v])=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===k);if(!x&&window.docBorrado&&window.docBorrado(o,k))return;if(!x){const s=v.sk?(o.planos||[]).find(p=>skey(p)===v.sk):null;addDoc(o,v.cat,v.n,v.v,v.e,v.p,v.f,{slot:s?s.id:undefined,nuevo:!!v.nw,obs:v.o,u:v.u||'',ts:v.ts||undefined})}else{x.estado=v.e;x.por=v.p;x.fecha=v.f;x.obs=v.o;x.nuevo=!!v.nw;if(v.u)x.u=v.u}});
   /* el archivo con que respondió el Estudio vuelve a quedar enganchado al ítem (la Jefatura lo puede abrir) */
   o.cards.forEach(c=>c.items.forEach(i=>{if(i._rdk&&i.respuesta){const dd=DOCS.find(z=>z.obra===o&&dkey(o,z)===i._rdk);if(dd){i.respuesta.doc=dd.id;if(dd.file)i.respuesta.file=dd.file}}}));
   (ov.xk||[]).forEach(k=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t)delete t.ctl});
@@ -4727,7 +4728,7 @@ function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Su casa, avance, fotos de la semana y certificados de cada etapa.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><div class="lg-logo"><img src="${LOGO_T}" alt="Belfast Construction Management" width="310" height="328"></div><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. En esta demo se elige para recorrer todo.'}</p>${LOCK?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
+  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
 }
 
 /* ================= inicio ================= */
@@ -4896,7 +4897,7 @@ function sesLeer(){const d=sesLeerBase();if(!PANELF)return d;if(d&&d.r===PANELF)
     if(PANELF==='est')return L('nexo2_obras_est').length?{r:'est'}:null;
     if(PANELF==='cli'){const g=L('nexo2_obras_prop');return g.length?{r:'cli',cobra:(d&&d.cobra&&g.includes(d.cobra))?d.cobra:g[0]}:null}}catch(e){}
   return null}
-function sesGuardar(){try{const u=S.u;if(!u)return;const d={r:u.id};if(u.id==='cli')d.cobra=S.cobra;if(u.id==='est')d.cons=S.cons;try{sessionStorage.setItem(SES_LS,JSON.stringify(d))}catch(e){}if(!PANELF||u.id===PANELF)localStorage.setItem(SES_LS,JSON.stringify(d));
+function sesGuardar(){try{const u=S.u;if(!u)return;const d={r:u.id};if(LOCK)d.lk=1;/* pedido #33 · 3 */if(u.id==='cli')d.cobra=S.cobra;if(u.id==='est')d.cons=S.cons;try{sessionStorage.setItem(SES_LS,JSON.stringify(d))}catch(e){}if(!PANELF||u.id===PANELF)localStorage.setItem(SES_LS,JSON.stringify(d));
   try{const c={r:u.id,cobra:d.cobra,cons:d.cons};if(u.id==='dir')c.dir=S.dirAuth||localStorage.getItem('nexo2_dirauth')||'';if((u.id==='jefe'||u.id==='aud'||u.id==='est')&&LS_OBRAS[u.id]){c.g=guardadas(u.id);c.cred=localStorage.getItem('nexo2_cred')||''}ckSet(JSON.stringify(c))}catch(e){}codApi({op:'sesion_set',last:d}).catch(()=>{})}catch(e){}}
 function sesBorrar(){ckDel();try{sessionStorage.removeItem(SES_LS)}catch(e){}try{localStorage.removeItem(SES_LS)}catch(e){}try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
 const _loginSes=login;
@@ -4904,6 +4905,7 @@ login=function(id){_loginSes(id);S.bloq=['jefe','aud','cli','est'].includes(id);
 function sesRestaurar(){
   try{
     const d=sesLeer();if(!d||S.u)return false;
+    if(d.lk&&!LOCK&&!PANELF)return false;/* pedido #33 · 3: entró con un enlace de rol; si ahora abre sin «#rol» ve los paneles (cada uno sigue pidiendo su código) */
     if(d.r==='dir'){login('dir');return true}
     if(d.r==='jefe'){const g=guardadas('jefe');if(!g.length)return false;S.mias=g;login('jefe');return true}
     if(d.r==='aud'){const g=guardadas('aud');if(!g.length)return false;S.audObras=g;login('aud');return true}
@@ -4916,7 +4918,7 @@ try{if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigato
 $('#brand-icon').src=ICONO;
 /* Accesos: se borran solo al tocar Salir (o modo prueba). */
 const ACC_KEYS=['nexo2_dirauth','nexo2_cred','nexo2_sesion','nexo2_obras_prop','nexo2_obras_jefe','nexo2_obras_aud','nexo2_obras_est'];
-function accesosCero(){if(PANELF){try{({dir:['nexo2_dirauth'],jefe:['nexo2_obras_jefe'],est:['nexo2_obras_est'],cli:['nexo2_obras_prop']}[PANELF]||[]).concat([SES_LS]).forEach(k=>localStorage.removeItem(k))}catch(e){}try{sessionStorage.removeItem(SES_LS)}catch(e){}S.dirAuth=PANELF==='dir'?'':S.dirAuth;return}try{ACC_KEYS.forEach(k=>localStorage.removeItem(k))}catch(e){}try{['nexo2_adm','nexo2_ses'].forEach(c=>{document.cookie=c+'=;max-age=0;path=/'})}catch(e){}S.dirAuth='';try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
+function accesosCero(rolId){/* pedido #33 · 2: salir de un rol borra solo el acceso de ese rol en este aparato */const POR={dir:['nexo2_dirauth'],jefe:['nexo2_obras_jefe'],aud:['nexo2_obras_aud'],est:['nexo2_obras_est'],cli:['nexo2_obras_prop']};if(!PANELF&&rolId&&POR[rolId]){try{POR[rolId].concat(['nexo2_sesion']).forEach(k=>localStorage.removeItem(k))}catch(e){}if(rolId==='dir'){S.dirAuth='';try{['nexo2_adm','nexo2_ses'].forEach(c=>{document.cookie=c+'=;max-age=0;path=/'})}catch(e){}}return}if(PANELF){try{({dir:['nexo2_dirauth'],jefe:['nexo2_obras_jefe'],est:['nexo2_obras_est'],cli:['nexo2_obras_prop']}[PANELF]||[]).concat([SES_LS]).forEach(k=>localStorage.removeItem(k))}catch(e){}try{sessionStorage.removeItem(SES_LS)}catch(e){}S.dirAuth=PANELF==='dir'?'':S.dirAuth;return}try{ACC_KEYS.forEach(k=>localStorage.removeItem(k))}catch(e){}try{['nexo2_adm','nexo2_ses'].forEach(c=>{document.cookie=c+'=;max-age=0;path=/'})}catch(e){}S.dirAuth='';try{codApi({op:'sesion_borrar'}).catch(()=>{})}catch(e){}}
 let FRESH=false;/* el dispositivo queda reconocido: cerrar y abrir la app NO borra accesos; solo el botón Salir */
 try{if(!localStorage.getItem('nexo2_reset_v2')){['nexo2_obras_prop','nexo2_obras_jefe','nexo2_obras_aud','nexo2_sesion'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('nexo2_reset_v2','1')}}catch(e){}
 /* Respaldo: si el aparato borró la memoria local pero quedó la cookie de sesión (400 días), se recupera sin pedir el código otra vez. */
@@ -5307,7 +5309,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261215-200814';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261215-201158';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -8992,14 +8994,21 @@ const credDoc=o=>{try{return credAv(o)||credAud(o)||window.credEstDoc(o)}catch(e
 /* cada archivo subido se anota en Supabase (lista de planos de la obra): así lo ve cualquier aparato y no depende de la configuración local */
 const PUT=new WeakMap();
 async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;
-  const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k:dkey(o,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u}});if(r&&r.ok)PUT.set(x,x.u)}catch(e){}}
+  const k=dkey(o,x),re=x._re?1:0;if(!re&&window.docBorrado(o,k)){PUT.set(x,x.u);return}const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k,cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u,re}});if(r&&r.ok){PUT.set(x,x.u);if(r.borrado){const i=DOCS.indexOf(x);if(i>=0&&!x.file){DOCS.splice(i,1);try{plRefresh()}catch(e){}}}}}catch(e){}}
 /* pedido #15 a: borrar un archivo de la carpeta también lo borra de la lista de la nube (si no, la sincronización lo volvía a traer) */
-window.nubeDocDel=async x=>{try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo)return;await codApi({op:'pla_doc_del',obra:o.id,cred:cr,k:dkey(o,x)})}catch(e){}};
+/* pedido #33 · 1: lo borrado queda anotado (en este aparato y en la nube) y ni la sincronización ni otro aparato lo vuelven a traer */
+const DOCX_LS='nexo2_docx';const docxLeer=()=>{try{const m=JSON.parse(localStorage.getItem(DOCX_LS)||'{}');Object.keys(m).forEach(k=>{if(Date.now()-m[k]>30*864e5)delete m[k]});return m}catch(e){return{}}};
+const DOCX=docxLeer();const docxK=(o,k)=>o.id+'§'+k;
+window.docBorrado=(o,k)=>!!DOCX[docxK(o,k)];
+const docxPon=(o,k)=>{DOCX[docxK(o,k)]=Date.now();try{localStorage.setItem(DOCX_LS,JSON.stringify(DOCX))}catch(e){}};
+window.docxQuita=(o,k)=>{if(DOCX[docxK(o,k)]){delete DOCX[docxK(o,k)];try{localStorage.setItem(DOCX_LS,JSON.stringify(DOCX))}catch(e){}}};
+window.nubeDocDel=async x=>{const o=x.obra,k=dkey(o,x);docxPon(o,k);try{const cr=credDoc(o);if(!cr||!cr.codigo){toast('Se borró en este aparato. Para borrarlo de la nube, volvé a ingresar tu código.');return}const r=await codApi({op:'pla_doc_del',obra:o.id,cred:cr,k});if(!r||!r.ok)toast('No se pudo borrar de la nube: '+((r&&r.error)||'probá de nuevo'))}catch(e){toast('No se pudo borrar de la nube. Revisá la conexión.')}};
 const LD={};
 const SELPANT=window.SELPANT=()=>S&&!S.u&&(S.step==='obras'||S.step==='obrasAud'||S.step==='roles');
 async function cargarDocs(o,fuerza){if(!o||!S||(!S.u&&!SELPANT()))return;const sinU=!S.u;if(!fuerza&&LD[o.id]&&Date.now()-LD[o.id]<15000)return;LD[o.id]=Date.now();
   try{const r=await codApi({op:'pla_doc_list',obra:o.id});const L=Object.values((r&&r.m)||{});let ch=false;
-    (r&&r.x||[]).forEach(k=>{const i=DOCS.findIndex(d=>d.obra===o&&dkey(o,d)===k&&d.u&&!d.file);if(i>=0){DOCS.splice(i,1);ch=true}});
+    (r&&r.x||[]).forEach(k=>{docxPon(o,k);let i;while((i=DOCS.findIndex(d=>d.obra===o&&dkey(o,d)===k&&d.u&&!d._re))>=0){DOCS.splice(i,1);ch=true}});
+    L.forEach(e=>{if(window.docBorrado(o,e.k))window.docxQuita(o,e.k)});/* si está en la lista de la nube es que alguien lo volvió a subir a propósito */
     L.forEach(e=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===e.k);
       if(!x){const s=e.sk?(o.planos||[]).find(p=>skey(p)===e.sk):null;if(e.sk&&!s)return;
         const nueva=L.some(z=>z!==e&&z.sk===e.sk&&z.n===e.n&&String(z.v)>String(e.v));
@@ -9171,5 +9180,22 @@ const t=setInterval(()=>{try{n++;
   if(sesRestaurar()){clearInterval(t);try{draw()}catch(e){}}
 }catch(e){}},500);
 }catch(e){console.error('nx-sesion-firme',e)}})();
+</script>
+<script id="nx-vercomo">
+/* pedido #33 · 2: la Dirección puede «Ver como…» otro rol de una obra sin cerrar su sesión. No guarda nada en el aparato: al volver sigue siendo Dirección. */
+(function(){try{
+const NOM={jefe:'Jefatura de Obra',est:'Estudio de Arquitectura',aud:'Auditoría',cli:'Propietario'};
+A.verComo=()=>{if(!esDir()||S.verComo)return;const os=obrasOrg();openSheet(`<span class="eyebrow">Dirección</span><h2>Ver como…</h2><p class="muted small">Vas a ver la app igual que ese rol en la obra elegida. Tu sesión de Dirección no se cierra. Ojo: lo que cargues mientras mirás queda guardado de verdad.</p><label class="f">Obra<select id="vc-o">${os.map(o=>`<option value="${o.id}">${esc(o.nombre)}</option>`).join('')}</select></label><div class="list" style="margin-top:10px">${Object.keys(NOM).map(r=>`<button class="entry" style="text-align:left" data-act="verComoIr" data-r="${r}"><b>${NOM[r]}</b></button>`).join('')}</div><p class="muted small">El panel del Contratista es otra app: se entra con el código CT de esa obra.</p>`,'Ver como…')};
+A.verComoIr=ds=>{const o=findO(val('vc-o'));const base=USERS.find(u=>u.id===ds.r);if(!o||!base||!esDir())return;
+  S._dir={u:S.u,mias:S.mias,aud:S.audObras,cobra:S.cobra,cons:S.cons,bloq:S.bloq,tab:S.tab};S.verComo={r:ds.r,o:o.id};
+  if(ds.r==='jefe')S.mias=[o.id];if(ds.r==='aud')S.audObras=[o.id];if(ds.r==='cli'){S.cobra=o.id;S.casa=null;S.gal=0;S.misFotos=[]}if(ds.r==='est'){S.cons=o.constructora;S.drive={obra:null,cat:null}}
+  S.u={...base,...(ds.r==='est'&&o.estudio?{name:o.estudio}:{}),...(ds.r==='cli'?{titulo:'Propietario · '+o.nombre}:{})};S.bloq=false;S.obra=null;S.tab=ds.r==='cli'?'cliente':'inicio';S.chat=[];closeSheet();draw();scrollTo(0,0)};
+A.verComoFin=()=>{const d=S._dir;if(!d)return;S.u=d.u;S.mias=d.mias;S.audObras=d.aud;S.cobra=d.cobra;S.cons=d.cons;S.bloq=d.bloq;S.verComo=null;S._dir=null;S.obra=null;S.tab='mas';S.chat=[];try{closeSheet()}catch(e){}draw();scrollTo(0,0)};
+const _mo=misObras;misObras=window.misObras=function(){if(S.verComo&&S.u&&S.u.rol!=='direccion'){const o=OBRAS.find(x=>x.id===S.verComo.o);return o?[o]:[]}return _mo.apply(this,arguments)};
+const _sal=A.salir;A.salir=function(){if(S.verComo){A.verComoFin();return}return _sal.apply(this,arguments)};
+const st=document.createElement('style');st.textContent='#nx-vercomo-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9000;display:flex;gap:10px;align-items:center;max-width:94vw;padding:7px 8px 7px 14px;border-radius:999px;background:#E8711A;color:#fff;font:600 13px var(--body,system-ui);box-shadow:0 6px 20px rgba(0,0,0,.35)}#nx-vercomo-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nx-vercomo-bar button{flex:none;border:0;border-radius:999px;padding:6px 12px;background:#fff;color:#17181C;font:700 13px var(--body,system-ui);cursor:pointer}';document.head.appendChild(st);
+const barra=()=>{let b=document.getElementById('nx-vercomo-bar');if(!S.verComo||!S.u){if(b)b.remove();return}const o=OBRAS.find(x=>x.id===S.verComo.o);const t='Viendo como '+NOM[S.verComo.r]+(o?' · '+o.nombre:'');if(!b){b=document.createElement('div');b.id='nx-vercomo-bar';b.innerHTML='<span></span><button type="button" data-act="verComoFin">Volver a Dirección</button>';document.body.appendChild(b)}b.firstChild.textContent=t};
+const _dr=draw;draw=window.draw=function(){const r=_dr.apply(this,arguments);try{barra()}catch(e){}return r};
+}catch(e){console.error('nx-vercomo',e)}})();
 </script>
 </body></html>
