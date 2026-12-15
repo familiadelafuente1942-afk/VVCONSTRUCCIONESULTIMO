@@ -5294,7 +5294,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261215-021824';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261215-081833';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6558,7 +6558,7 @@ header.top .brand b{font-size:20px!important;letter-spacing:.2em}
 <script id="bloque3">
 /* ================= Bloque 3 · Inicio con una sola barra "Para hacer hoy", Tus obras y Novedades (sección 4) ================= */
 (function(){
-const B3SVG={bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'};
+const B3SVG={chk:'<path d="M20 6 9 17l-5-5"/>',bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'};
 const ROT={direccion:'Dirección',jefe:'Jefatura de obra',estudio:'Estudio',auditor:'Auditoría',cliente:'Propietario'};
 const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const fechaHoy=()=>{const d=new Date(TODAY);return `${DIAS[d.getUTCDay()][0].toUpperCase()+DIAS[d.getUTCDay()].slice(1)} ${d.getUTCDate()} de ${MES[d.getUTCMonth()]}`};
@@ -6772,7 +6772,7 @@ function nxItem(x,res){const ob=x.obra||(()=>{try{return b3ObN(x)}catch(e){retur
   return `<button class="b3-it nx-it${nw?' nx-new':''}" style="--rc:${NX_OG[x.og]||'var(--line)'}" ${at(x.a)}><span class="nx-l1">${esc(ob||' ')}</span><span class="nx-l2">${nxChips(x)}${nw?'<span class="nx-pill"><i></i>NUEVO</span>':''}</span><span class="nx-l3">${esc(x.t)}</span><span class="nx-l4">${esc(sub)}</span></button>`}
 function nxPanel(k,L){const res=k==='res',n=L.length,ver=L.slice(0,3),nu=L.filter(x=>nxEs(x,k)).length;
   const ti=res?'Para resolver':'Novedades',h=res?(n?`${n} ${n===1?'espera':'esperan'} una acción tuya${nu?` · ${nu} ${nu===1?'nueva':'nuevas'}`:''}`:'Nada pendiente'):(n?`${n} en tus obras${nu?` · ${nu} sin leer`:''}`:'Sin novedades');
-  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${B3SVG.bell}</svg>${nu?'<span class="nx-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt"><span class="t1">${ti}</span><span class="h">${h}</span></div></div>
+  return `<section class="b3-bar" aria-label="${ti}"><div class="b3-bh"><div class="b3-ico" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${res?B3SVG.chk:B3SVG.bell}</svg>${nu?'<span class="nx-dot" aria-hidden="true"></span>':''}</div><div class="b3-bt"><span class="t1">${ti}</span><span class="h" style="white-space:normal">${res?'Lo que espera una acción tuya':'Lo que pasó en tus obras, solo para enterarte'}</span><span class="h">${h}</span></div></div>
   ${n?`<div class="b3-list">${ver.map(x=>nxItem(x,res)).join('')}</div>`:''}${n>3?`<button class="nx-mas" data-act="nxTodo" data-k="${k}">Ver todo (${n})</button>`:''}</section>`}
 A.nxTodo=ds=>{const res=ds.k==='res',L=res?nxResolver():nxNovedades();openSheet(`<span class="eyebrow">${res?'Para resolver':'Novedades'}</span><h2>${L.length} ${res?(L.length===1?'espera una acción tuya':'esperan una acción tuya'):(L.length===1?'novedad':'novedades')}</h2><div class="b3-list nx-duo" style="min-height:0">${L.map(x=>nxItem(x,res)).join('')}</div>`,res?'Para resolver':'Novedades')};
 /* achica la letra del título si no entra en 2 líneas (mínimo legible 12 px) y después corta con «…» */
