@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261215-222255"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261215-232351"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -807,6 +807,18 @@ if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 .ctit .w{font:12px/1.2 system-ui,sans-serif;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px}
 .ctp .ver{height:36px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:600 13px system-ui,sans-serif}
 .ctp .vacia{font:13px system-ui,sans-serif;color:var(--mut);padding:2px 2px 6px}
+/* pedido #37 · 4: franja ancha y baja con UNA obra a la vez, pasa sola cada 5 s (sin degradés) */
+.cthero{position:relative;margin:4px 0 12px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#14161a}
+.cthero .tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cthero .tr::-webkit-scrollbar{display:none}
+.cthero .sl{position:relative;flex:0 0 100%;scroll-snap-align:start;height:124px;border:0;padding:0;margin:0;background:#14161a center/cover no-repeat;color:#fff;text-align:left;cursor:pointer;font-family:system-ui,sans-serif;display:block}
+.cthero .sh{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.cthero .tp{position:absolute;left:14px;right:90px;top:12px;display:flex;flex-direction:column;gap:4px}
+.cthero .n{font:700 20px/1.1 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cthero .n small{display:block;margin-top:3px;font:500 13px system-ui,sans-serif;color:#e6cfa5}
+.cthero .k{font:12.5px/1.3 system-ui,sans-serif;opacity:.92}
+.cthero .pc{position:absolute;right:14px;top:10px;font:700 32px/1 system-ui,sans-serif}
+.cthero .bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}.cthero .bar i{display:block;height:100%;background:var(--gold)}
+.cthero .dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}.cthero .dots b{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45)}.cthero .dots b.on{background:#fff}
+@media (min-width:900px){.cthero .sl{height:140px}.cthero .n{font-size:26px}}
 @keyframes ctlate{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.55}}
 @keyframes ctent{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ctit.nuevo,.ctp .bell i,.ctit .chip.nu::before{animation:none}}
@@ -831,9 +843,17 @@ function datos(){const ob=x=>x.obraNombre||obNom(x.obra),f=x=>!FOBRA||x===FOBRA,
  P.sort((a,b)=>b.t-a.t);N.sort((a,b)=>b.t-a.t);return {P,N}}
 function fila(x,nv){const att=x.borr?` data-ibor="${esc(x.borr)}"`:x.sem?` data-isem="${esc(x.sem)}"`:` data-iid="${esc(x.id)}"`;
  return `<div class="ctit${nv?' nuevo':''}"${att}><div class="o">${esc(x.o||'')}</div><div class="c"><span class="chip${x.rojo?' rojo':''}">${esc(x.chip)}</span>${nv?'<span class="chip nu">NUEVO</span>':''}</div><div class="t">${esc(x.tit)}</div><div class="w">${x.t?hace(x.t)+' · ':''}${esc(x.est||'')}</div></div>`}
+function hero(){const O=OBS().filter(o=>!FOBRA||o.id===FOBRA);if(!O.length)return'';const {P}=datos();
+ const sl=o=>{const av=Math.max(0,Math.min(100,Math.round(+o.av||0))),n=P.filter(x=>(x.o||'')===(o.nombre||'')).length,L=[o.entrega?'Entrega '+new Date(+o.entrega).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Argentina/Buenos_Aires'}):'',n?n+' para resolver':''].filter(Boolean).join(' · ');
+  return `<button type="button" class="sl" data-hobra="${esc(o.id)}" aria-label="${esc(o.nombre||'Obra')}, ${av}% de avance"${o.foto?` style="background-image:url('${esc(o.foto)}')"`:''}><span class="sh"></span><span class="tp"><span class="n">${esc(o.nombre||'Obra')}${o.etapa?`<small> · ${esc(o.etapa)}</small>`:''}</span><span class="k">${esc(L)}</span></span><span class="pc">${av}%</span><span class="bar"><i style="width:${av}%"></i></span></button>`};
+ return `<div class="cthero" id="cthero"><div class="tr">${O.map(sl).join('')}</div>${O.length>1?`<div class="dots">${O.map((o,i)=>`<b${i?'':' class="on"'}></b>`).join('')}</div>`:''}</div>`}
+function heroLigar(el){const tr=el&&el.querySelector('.tr');if(!tr)return;el.querySelectorAll('[data-hobra]').forEach(b=>b.onclick=()=>{window.CTOBRA=b.dataset.hobra;window.CTAB='obras';VISTA='lista';draw();scrollTo(0,0)});
+ const ds=[...el.querySelectorAll('.dots b')],n=ds.length;if(n<2)return;let i=0;const go=k=>{i=(k+n)%n;tr.scrollTo({left:i*tr.clientWidth,behavior:'smooth'})};
+ tr.addEventListener('scroll',()=>{i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));ds.forEach((d,j)=>d.classList.toggle('on',j===i))},{passive:true});
+ const iv=setInterval(()=>{if(!document.body.contains(el)){clearInterval(iv);return}if(document.hidden||el.matches(':hover'))return;go(i+1)},5000)}
 function html(){const {P,N}=datos(),nvP=P.filter(x=>x.t>BASE).length,nvN=N.filter(x=>x.t>BASE).length,mx=Math.max(P.length,N.length),slots=VERTODO?mx:Math.min(4,mx);
  const pn=(ico,t,d,sub,L,nv,vacio)=>`<div class="ctp"><div class="h"><div class="bell">${ico}${nv?'<i></i>':''}</div><div><b>${t}</b><span class="d">${d}</span><span>${sub}</span></div></div>${L.length?'':`<div class="vacia">${vacio}</div>`}${Array.from({length:slots},(_,i)=>L[i]?fila(L[i],L[i].t>BASE):'<div class="ctit vacio"></div>').join('')}<button class="ver" data-iver="1">${VERTODO?'Ver menos':'Ver todo ('+L.length+')'}</button></div>`;
- return `<div class="ctini" id="ctini">${pn('✓','Para resolver','Lo que espera una acción tuya',P.length?P.length+(P.length===1?' espera':' esperan')+' una acción tuya'+(nvP?' · '+nvP+(nvP===1?' nueva':' nuevas'):''):'Nada pendiente',P,nvP,'Nada para resolver por ahora.')}${pn('🔔','Novedades','Lo que pasó, para enterarte',N.length?N.length+' en tus obras'+(nvN?' · '+nvN+(nvN===1?' nueva':' nuevas'):''):'Sin novedades',N,nvN,'Todavía no hay novedades.')}</div>`}
+ return `${hero()}<div class="ctini" id="ctini">${pn('✓','Para resolver','Lo que espera una acción tuya',P.length?P.length+(P.length===1?' espera':' esperan')+' una acción tuya'+(nvP?' · '+nvP+(nvP===1?' nueva':' nuevas'):''):'Nada pendiente',P,nvP,'Nada para resolver por ahora.')}${pn('🔔','Novedades','Lo que pasó, para enterarte',N.length?N.length+' en tus obras'+(nvN?' · '+nvN+(nvN===1?' nueva':' nuevas'):''):'Sin novedades',N,nvN,'Todavía no hay novedades.')}</div>`}
 window.__ctIni={datos,fila,ligar:x=>ligar(x)};
 function ligar(a){a.querySelectorAll('[data-iid]').forEach(c=>c.onclick=()=>{SEL=c.dataset.iid;ERR='';VISTA='det';draw();scrollTo(0,0)});
  a.querySelectorAll('[data-ibor]').forEach(c=>c.onclick=()=>borrAbrir(c.dataset.ibor));
@@ -843,10 +863,10 @@ const _d3=draw;draw=function(){const r=_d3.apply(this,arguments);
  try{const a=document.getElementById('app');
   if(CT&&VISTA==='lista'&&window.CTAB==='inicio'&&a&&!document.getElementById('ctini')){
    if(BASE==null){const l=rd();BASE=l||Date.now();if(!l)wr(Date.now())}
-   const w=document.createElement('div');w.innerHTML=html();const el=w.firstChild;const top=a.querySelector('.top');
-   if(top&&top.nextSibling)top.parentNode.insertBefore(el,top.nextSibling);else a.appendChild(el);ligar(el);
+   const w=document.createElement('div');w.innerHTML=html();const he=w.querySelector('#cthero'),el=w.querySelector('#ctini');const top=a.querySelector('.top');
+   if(top&&top.parentNode){const ref=top.nextSibling,pa=top.parentNode;if(he)pa.insertBefore(he,ref);pa.insertBefore(el,ref)}else{if(he)a.appendChild(he);a.appendChild(el)}ligar(el);heroLigar(he);
    /* pedido #23 · 1: el Inicio queda solo con encabezado, Para resolver / Novedades y los accesos rápidos; obras, semana, borradores y envíos viven en sus pestañas */
-   [...a.children].forEach(n=>{if(n===el||n.id==='ctbrand'||n.id==='ctobra'||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
+   [...a.children].forEach(n=>{if(n===el||n.id==='cthero'||n.id==='ctbrand'||n.id==='ctobra'||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
    /* pedido #29 · puntos 2 y 4: una sola fila de accesos, con botones planos como el resto de la app */
    const bn=a.querySelector('#nuevo'),bp=a.querySelector('#npres');if(bn&&bp&&bp.parentNode){bn.className='btn';bn.style.cssText='flex:1';bp.parentNode.style.cssText='gap:8px;margin-top:4px;flex-wrap:wrap';bp.parentNode.insertBefore(bn,bp)}
    clearTimeout(TM);TM=setTimeout(()=>{wr(Date.now())},6000)}
