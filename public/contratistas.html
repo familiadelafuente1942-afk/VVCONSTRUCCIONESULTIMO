@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261215-181829"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261215-200312"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -706,27 +706,54 @@ const IC={inicio:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1
 const TABS=[['inicio','Inicio'],['obras','Obras'],['semana','Semana'],['adic','Adicionales'],['mas','Más']];
 window.CTAB=window.CTAB||'inicio';
 const esAd=x=>x&&(x.tipo==='adicional'||x.tipo==='noconv');
-function adFase(x){const a=x.apr||{},r=x.res,e=adEst(x);if(a.fase==='obs'||(r&&r.acc==='obs')||(e&&/Rechaz/.test(e[0])))return 0;if((r&&r.acc&&r.acc!=='obs')||(e&&/Aprobado|APROBADO/.test(e[0])))return 3;if(a.fase==='dir')return 2;return 1}
-function adGrupos(its){const G=[['Para resolver · observados','var(--bad)'],['Enviados a la jefatura','var(--warn)'],['En Dirección','var(--warn)'],['Conformes / aprobados','var(--ok)']];return G.map(([t,c],k)=>{const l=its.filter(x=>adFase(x)===k);return l.length?`<div class="eyebrow" style="margin:16px 0 6px;color:${c}">${t} · ${l.length}</div>${l.map(card).join('')}`:''}).join('')}
+function adFase(x){const a=x.apr||{},r=x.res,e=adEst(x);if((e&&/Rechaz/.test(e[0]))||x.estado==='rechazado')return 4;if(a.fase==='obs'||(r&&r.acc==='obs'))return 0;if((r&&r.acc&&r.acc!=='obs')||(e&&/Aprobado|APROBADO/.test(e[0])))return 3;if(a.fase==='dir')return 2;return 1}
+function adPasos(x){const a=x.apr||{},r=x.res,e=adEst(x),P=[['ok','Cargado por vos',x.creado]];
+ if(a.fase==='jefe')P.push(['esp','En revisión de la jefatura (la ve sin el monto)',0]);
+ else if(a.fase==='obs')P.push(['mal','Observado por la jefatura'+(a.cmt?': '+a.cmt:''),a.t]);
+ else if(a.fase==='dir'){P.push(['ok','Aprobado por la jefatura',a.t]);
+  if(r&&r.acc==='obs')P.push(['mal','Observado por la Dirección'+(r.cmt?': '+r.cmt:''),r.t]);
+  else if(e&&/Rechaz/.test(e[0]))P.push(['mal','Rechazado por la Dirección'+((r&&r.cmt)||(x.cert&&x.cert.obs)?': '+((r&&r.cmt)||x.cert.obs):''),(r&&r.t)||x.editado]);
+  else if((r&&r.acc)||(e&&/Aprobado|APROBADO/.test(e[0])))P.push(['ok','Aprobado por la Dirección'+(r&&r.cmt?': '+r.cmt:''),(r&&r.t)||x.editado]);
+  else P.push(['esp','En revisión de la Dirección (la ve con el monto)',0])}
+ return P}
+function adLinea(x){return `<div class="ctlin">${adPasos(x).map(([k,t,f])=>`<div class="${k}"><i></i><span>${esc(t)}</span><em>${f?f2(f):'pendiente'}</em></div>`).join('')}</div>`}
+function cardAd(x){const h=card(x),k=h.lastIndexOf('</div>');return k<0?h:h.slice(0,k)+adLinea(x)+h.slice(k)}
+function adGrupos(its){const G=[['Para resolver · observados','var(--bad)'],['Enviados a la jefatura','var(--warn)'],['En Dirección','var(--warn)'],['Aprobados por la Dirección','var(--ok)'],['Rechazados por la Dirección','var(--bad)']];return G.map(([t,c],k)=>{const l=its.filter(x=>adFase(x)===k);return l.length?`<div class="eyebrow" style="margin:16px 0 6px;color:${c}">${t} · ${l.length}</div>${l.map(cardAd).join('')}`:''}).join('')}
 function vistaAdic(){const its=(ITEMS||[]).filter(x=>esAd(x)&&(!FOBRA||x.obra===FOBRA)).sort((a,b)=>(b.editado||0)-(a.editado||0));
  return `<div class="top"><div><div class="eyebrow">${esc(CT.obraNombre||'Obra')}</div><h1>Adicionales</h1></div></div><p class="mut sm">Lo que cargaste y en qué paso está.</p><button class="btn gold full" id="ctnuevo">Cargar adicional o tarea no convencional</button>${its.length?adGrupos(its):'<p class="mut">Todavía no cargaste adicionales.</p>'}`}
+const fEnt=t=>t?new Date(+t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Argentina/Buenos_Aires'}):'';
+function obraCard(o,its){const l=its.filter(x=>x.obra===o.id),ab=l.filter(x=>esAd(x)&&adFase(x)>0&&adFase(x)<3).length,pr=l.filter(x=>esAd(x)&&adFase(x)===0).length,av=Math.max(0,Math.min(100,Math.round(+o.av||0)));
+ return `<div class="card ctob" data-obra="${esc(o.id)}" style="cursor:pointer;padding:0;overflow:hidden"><div class="ctobf"${o.foto?` style="background-image:url('${esc(o.foto)}')"`:''}>${o.foto?'':'<img src="/belfast-icon-192.png" alt="">'}</div><div style="padding:12px 14px"><div class="row" style="justify-content:space-between;gap:8px;align-items:baseline"><b style="font-size:17px">${esc(o.nombre||'Obra')}</b><span class="mut sm">Entrar ›</span></div>${o.etapa?`<div class="mut sm">${esc(o.etapa)}</div>`:''}<div class="ctobb"><i style="width:${av}%"></i></div><div class="row mut sm" style="justify-content:space-between;gap:8px"><span>Avance <b>${av}%</b></span><span>${o.entrega?'Entrega '+fEnt(o.entrega):''}</span></div><div class="mut sm" style="margin-top:6px">${ab?ab+' adicional'+(ab===1?'':'es')+' en curso':'Sin adicionales en curso'}${pr?' · <b style="color:var(--bad)">'+pr+' para corregir</b>':''}</div></div></div>`}
 function vistaObras(){const O=OBS(),its=ITEMS||[];
- const card=o=>{const l=its.filter(x=>x.obra===o.id),ab=l.filter(x=>esAd(x)&&adFase(x)<3).length,pr=l.filter(x=>adFase(x)===0&&esAd(x)).length;
-  return `<div class="card" data-fob="${esc(o.id)}" style="cursor:pointer;${FOBRA===o.id?'border:2px solid var(--gold)':''}"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(o.nombre||'Obra')}</b><span class="mut sm">${FOBRA===o.id?'Viendo esta obra':'Ver ›'}</span></div><div class="mut sm">${ab?ab+' adicional'+(ab===1?'':'es')+' en curso':'Sin adicionales en curso'}${pr?' · <b style="color:var(--bad)">'+pr+' para corregir</b>':''}</div></div>`};
- return `<div class="top"><div><div class="eyebrow">V+V Construcciones</div><h1>Obras</h1></div></div><p class="mut sm">Elegí una obra para ver solo lo suyo en Inicio, Semana y Adicionales.</p>${O.length>1?`<div class="card" data-fob="" style="cursor:pointer;${!FOBRA?'border:2px solid var(--gold)':''}"><b>Todas las obras</b> <span class="mut sm">(${O.length})</span></div>`:''}${O.map(card).join('')}
+ if(window.CTOBRA&&O.some(o=>o.id===window.CTOBRA))return vistaObra(O.find(o=>o.id===window.CTOBRA));
+ return `<div class="top"><div><div class="eyebrow">V+V Construcciones</div><h1>Obras</h1></div></div><p class="mut sm">Tocá una obra para ver lo suyo: la semana, los adicionales y las novedades.</p><div class="ctobs">${O.map(o=>obraCard(o,its)).join('')}</div>
  <div class="card" style="margin-top:14px">${ADDOB?`<label style="margin-top:0">Código de la otra obra</label><input id="addcod" placeholder="CT-XXXXX" autocapitalize="characters" style="text-transform:uppercase">${ADDERR?`<div class="err">${esc(ADDERR)}</div>`:''}<div class="row" style="margin-top:8px"><button class="btn" id="addno">Cancelar</button><button class="btn gold" id="addsi">Sumar obra</button></div>`:`<button class="btn ghost sm" id="addob">Sumar otra obra (tengo otro código)</button>`}</div>`}
+function vistaObra(o){const its=(ITEMS||[]).filter(x=>x.obra===o.id).sort((a,b)=>(b.editado||0)-(a.editado||0)),av=Math.max(0,Math.min(100,Math.round(+o.av||0)));
+ const I=window.__ctIni,D=I?(()=>{const f=FOBRA;FOBRA=o.id;try{return I.datos()}finally{FOBRA=f}})():{P:[],N:[]};
+ const sem=(window.__semCt?__semCt().SEMS:[]).filter(w=>w.obra===o.id)[0],ads=its.filter(esAd),otros=its.filter(x=>!esAd(x));
+ const lista=(t,L,vacio)=>`<div class="eyebrow" style="margin:18px 0 6px">${t}${L.length?' · '+L.length:''}</div>${L.length?L.map(x=>I.fila(x,false)).join(''):`<p class="mut sm">${vacio}</p>`}`;
+ return `<button class="btn ghost sm" id="ctobvol">← Obras</button><div class="card ctob" style="padding:0;overflow:hidden;margin-top:10px"><div class="ctobf"${o.foto?` style="background-image:url('${esc(o.foto)}')"`:''}>${o.foto?'':'<img src="/belfast-icon-192.png" alt="">'}</div><div style="padding:12px 14px"><h1 style="margin:0">${esc(o.nombre||'Obra')}</h1>${o.etapa?`<div class="mut sm">${esc(o.etapa)}</div>`:''}<div class="ctobb"><i style="width:${av}%"></i></div><div class="row mut sm" style="justify-content:space-between;gap:8px"><span>Avance <b>${av}%</b></span><span>${o.entrega?'Entrega '+fEnt(o.entrega):''}</span></div></div></div>
+ <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" style="flex:1" id="ctobsem"${sem?'':' disabled'}>Semana de esta obra</button><button class="btn" style="flex:1" id="ctobnuevo">Cargar adicional</button></div>
+ <div id="ctobl">${lista('Para resolver',D.P,'Nada para resolver en esta obra.')}${lista('Novedades',D.N,'Sin novedades en esta obra.')}</div>
+ <div class="eyebrow" style="margin:18px 0 6px">Adicionales${ads.length?' · '+ads.length:''}</div>${ads.length?ads.map(cardAd).join(''):'<p class="mut sm">Todavía no cargaste adicionales en esta obra.</p>'}
+ ${otros.length?`<div class="eyebrow" style="margin:18px 0 6px">Todo lo enviado en esta obra · ${otros.length}</div>${otros.map(card).join('')}`:''}`}
 function vistaMas(){return `<div class="top"><div><div class="eyebrow">Contratista · V+V Construcciones</div><h1>Más</h1></div></div><div class="ctmas"><button class="btn" id="ctavisos">🔔 Avisos del celular</button><button class="btn" id="ctmodo">Modo claro / oscuro</button><button class="btn" id="ctsal">Salir</button></div>`}
 function nav(){let n=document.getElementById('ctnav');const ver=CT&&(VISTA==='lista'||VISTA==='sem');if(!ver){if(n)n.remove();return}
  if(!n){n=document.createElement('nav');n.id='ctnav';document.body.appendChild(n)}
  const act=VISTA==='sem'?'semana':CTAB;n.innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${act===t[0]?'on':''}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg>${t[1]}</button>`).join('');
  n.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const t=b.dataset.tab;
   if(t==='semana'){if(window.__ctx&&__ctx.semAbrir()){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}else{CTAB='inicio';VISTA='lista';draw();alert('Todavía no hay una semana de obra para tus tareas.')}return}
-  CTAB=t;VISTA='lista';draw();scrollTo(0,0)})}
+  if(t==='obras'&&CTAB==='obras')window.CTOBRA='';CTAB=t;VISTA='lista';draw();scrollTo(0,0)})}
 const _d=draw;draw=function(){
  if(CT&&VISTA==='lista'&&['adic','obras','mas'].includes(CTAB)){const a=document.getElementById('app');a.innerHTML=CTAB==='adic'?vistaAdic():CTAB==='obras'?vistaObras():vistaMas();
   const q=s=>a.querySelector(s);
   a.querySelectorAll('[data-id]').forEach(c=>c.onclick=()=>{SEL=c.dataset.id;ERR='';VISTA='det';draw();scrollTo(0,0)});
   a.querySelectorAll('[data-fob]').forEach(b=>b.onclick=()=>{FOBRA=b.dataset.fob;CTAB='inicio';draw()});
+  a.querySelectorAll('[data-obra]').forEach(b=>b.onclick=()=>{window.CTOBRA=b.dataset.obra;draw();scrollTo(0,0)});
+  if(q('#ctobvol'))q('#ctobvol').onclick=()=>{window.CTOBRA='';draw();scrollTo(0,0)};
+  if(q('#ctobsem'))q('#ctobsem').onclick=()=>{FOBRA=window.CTOBRA;if(window.__ctx&&__ctx.semAbrir()){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}};
+  if(q('#ctobnuevo'))q('#ctobnuevo').onclick=()=>{NEW={obra:window.CTOBRA,tipo:'',titulo:'',desc:'',tarea:'',dias:'',monto:'',fotos:[],archivos:[]};ERR='';VISTA='nuevo';draw();scrollTo(0,0)};
+  if(q('#ctobl')&&window.__ctIni)__ctIni.ligar(q('#ctobl'));
   if(q('#addob'))q('#addob').onclick=()=>{ADDOB=true;ADDERR='';draw();setTimeout(()=>{const i=document.getElementById('addcod');if(i)i.focus()},50)};if(q('#addno'))q('#addno').onclick=()=>{ADDOB=false;ADDERR='';draw()};if(q('#addsi'))q('#addsi').onclick=()=>sumarCodigo(q('#addcod').value);
   if(q('#ctnuevo'))q('#ctnuevo').onclick=()=>{NEW={obra:FOBRA||(OBS().length>1?'':CT.obra),tipo:'',titulo:'',desc:'',tarea:'',dias:'',monto:'',fotos:[],archivos:[]};ERR='';VISTA='nuevo';draw();scrollTo(0,0)};
   if(q('#ctavisos'))q('#ctavisos').onclick=()=>{if(__ctx.pushOn()){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}};
@@ -737,8 +764,8 @@ const _d=draw;draw=function(){
 const _d2=draw;draw=function(){const r=_d2.apply(this,arguments);try{cabecera()}catch(e){}return r};
 function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
  const d=new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'America/Argentina/Buenos_Aires'}),v=(document.querySelector('meta[name=app-build]')||{}).content||'';
- const ob=OBS(),rol='Contratista · '+(ob.length>1?'V+V Construcciones':esc(CT.obraNombre||'V+V Construcciones'));
- const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>Belfast</b></div><div class="r"><i>${esc(d)}</i><i>${rol}${v?' · v'+esc(v):''}<button type="button" id="ctsal2">Salir</button></i></div>`;
+ const ob=OBS(),rol='Contratista';
+ const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>Belfast</b></div><div class="r"><i>${esc(d)}</i><i>${rol}${CT.nombre?' · '+esc(CT.nombre):''}${CT.rubro?' · '+esc(CT.rubro):''}${v?' · v'+esc(v):''}</i></div>`;
  if(!h){h=document.createElement('div');h.id='ctbrand';h.className='ctbrand'}h.innerHTML=html;a.insertBefore(h,a.firstChild);
  /* pedido #29 · punto 1: sin desplegable de obras en el encabezado; la elección vive en la pestaña Obras. Si hay una obra elegida, franja para volver a «Todas» */
  let so=document.getElementById('ctobra');if(so)so.remove();const OO=OBS();
@@ -747,6 +774,15 @@ function cabecera(){const a=document.getElementById('app');let h=document.getEle
  const b=h.querySelector('#ctsal2');if(b)b.onclick=()=>{if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()}}
 if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 </script>
+<style id="ct-obras-css">
+.ctobs{display:grid;grid-template-columns:1fr;gap:12px}@media (min-width:760px){.ctobs{grid-template-columns:1fr 1fr}}
+.ctobf{height:120px;background:#14161a center/cover no-repeat;display:grid;place-items:center}.ctobf img{width:54px;height:54px;border-radius:12px;opacity:.75}
+.ctobb{height:6px;border-radius:99px;background:var(--line);margin:10px 0 6px;overflow:hidden}.ctobb i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.ctlin{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.ctlin>div{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.3}.ctlin i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--mut)}
+.ctlin .ok i{background:var(--ok)}.ctlin .mal i{background:var(--bad)}.ctlin .esp i{background:transparent;border:2px solid var(--warn)}
+.ctlin span{flex:1;min-width:0}.ctlin em{flex:none;font-style:normal;color:var(--mut);font-size:12px}.ctlin .mal span{color:var(--bad);font-weight:600}
+</style>
 <style id="ct-inicio-css">
 /* pedido #23 · etapa 3: Inicio con «Para resolver» / «Novedades» simétricos y resaltado de lo nuevo (mismo formato que nexo2) */
 .ctini{display:grid;grid-template-columns:1fr;gap:12px;margin:4px 0 16px}
@@ -782,7 +818,7 @@ const rd=()=>{try{return +localStorage.getItem(LK())||0}catch(e){return 0}},wr=t
 const hace=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<60?'hace '+(m<2?'un momento':m+' min'):m<1440?'hace '+Math.round(m/60)+' h':'hace '+Math.round(m/1440)+(Math.round(m/1440)===1?' día':' días')};
 const nomIt=it=>it.titulo||(typeof docNom==='function'?docNom(it):'')||tipoNom(it)||'Pedido';
 function datos(){const ob=x=>x.obraNombre||obNom(x.obra),f=x=>!FOBRA||x===FOBRA,P=[],N=[],usados=new Set();
- (BORR||[]).filter(x=>f(x.obra||CT.obra)||!x.obra).forEach(x=>{const o=OBS().find(z=>z.id===x.obra);P.push({t:x.t||0,o:o?o.nombre:(OBS().length>1?'':CT.obraNombre||''),chip:'Borrador',tit:(x.inf?'Cumplimiento semanal':'Auditoría')+' sin enviar',est:'Completalo y enviá',borr:x.id})});
+ (BORR||[]).filter(x=>f(x.obra||CT.obra)||!x.obra).forEach(x=>{const o=OBS().find(z=>z.id===x.obra);P.push({t:x.t||0,o:o?o.nombre:(OBS().length>1?'':CT.obraNombre||''),chip:'Borrador',tit:(x.inf?'Cumplimiento semanal sin enviar':'Auditoría de obra sin enviar'),est:x.inf?'Marcá cómo quedó cada tarea y enviá':'Completá las tareas observadas y enviá',borr:x.id})});
  (ITEMS||[]).filter(x=>f(x.obra)).forEach(x=>{const a=x.apr,r=x.res,ad=x.tipo==='adicional'||x.tipo==='noconv';
   const obs=ad&&a&&(a.fase==='obs'||(a.fase==='dir'&&r&&r.acc==='obs'));
   if(obs&&!['cerrado','rechazado'].includes(x.estado)){usados.add(x.id);P.push({t:(a.fase==='obs'?a.t:r&&r.t)||x.editado||0,o:ob(x),chip:'Observado',rojo:1,tit:nomIt(x),est:(a.fase==='obs'?'Lo observó la jefatura':'Lo observó la Dirección')+' · corregilo',id:x.id});return}
@@ -798,6 +834,7 @@ function fila(x,nv){const att=x.borr?` data-ibor="${esc(x.borr)}"`:x.sem?` data-
 function html(){const {P,N}=datos(),nvP=P.filter(x=>x.t>BASE).length,nvN=N.filter(x=>x.t>BASE).length,mx=Math.max(P.length,N.length),slots=VERTODO?mx:Math.min(4,mx);
  const pn=(ico,t,d,sub,L,nv,vacio)=>`<div class="ctp"><div class="h"><div class="bell">${ico}${nv?'<i></i>':''}</div><div><b>${t}</b><span class="d">${d}</span><span>${sub}</span></div></div>${L.length?'':`<div class="vacia">${vacio}</div>`}${Array.from({length:slots},(_,i)=>L[i]?fila(L[i],L[i].t>BASE):'<div class="ctit vacio"></div>').join('')}<button class="ver" data-iver="1">${VERTODO?'Ver menos':'Ver todo ('+L.length+')'}</button></div>`;
  return `<div class="ctini" id="ctini">${pn('✓','Para resolver','Lo que espera una acción tuya',P.length?P.length+(P.length===1?' espera':' esperan')+' una acción tuya'+(nvP?' · '+nvP+(nvP===1?' nueva':' nuevas'):''):'Nada pendiente',P,nvP,'Nada para resolver por ahora.')}${pn('🔔','Novedades','Lo que pasó en tus obras, solo para enterarte',N.length?N.length+' en tus obras'+(nvN?' · '+nvN+(nvN===1?' nueva':' nuevas'):''):'Sin novedades',N,nvN,'Todavía no hay novedades.')}</div>`}
+window.__ctIni={datos,fila,ligar:x=>ligar(x)};
 function ligar(a){a.querySelectorAll('[data-iid]').forEach(c=>c.onclick=()=>{SEL=c.dataset.iid;ERR='';VISTA='det';draw();scrollTo(0,0)});
  a.querySelectorAll('[data-ibor]').forEach(c=>c.onclick=()=>borrAbrir(c.dataset.ibor));
  a.querySelectorAll('[data-isem]').forEach(c=>c.onclick=()=>{if(window.__ctx&&__ctx.semAbrirId(c.dataset.isem)){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}});
@@ -809,7 +846,9 @@ const _d3=draw;draw=function(){const r=_d3.apply(this,arguments);
    const w=document.createElement('div');w.innerHTML=html();const el=w.firstChild;const top=a.querySelector('.top');
    if(top&&top.nextSibling)top.parentNode.insertBefore(el,top.nextSibling);else a.appendChild(el);ligar(el);
    /* pedido #23 · 1: el Inicio queda solo con encabezado, Para resolver / Novedades y los accesos rápidos; obras, semana, borradores y envíos viven en sus pestañas */
-   [...a.children].forEach(n=>{if(n===el||n.classList.contains('top')||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
+   [...a.children].forEach(n=>{if(n===el||n.id==='ctbrand'||n.id==='ctobra'||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
+   /* pedido #29 · puntos 2 y 4: una sola fila de accesos, con botones planos como el resto de la app */
+   const bn=a.querySelector('#nuevo'),bp=a.querySelector('#npres');if(bn&&bp&&bp.parentNode){bn.className='btn';bn.style.cssText='flex:1';bp.parentNode.style.cssText='gap:8px;margin-top:4px;flex-wrap:wrap';bp.parentNode.insertBefore(bn,bp)}
    clearTimeout(TM);TM=setTimeout(()=>{wr(Date.now())},6000)}
   else if(!(CT&&VISTA==='lista'&&window.CTAB==='inicio')){BASE=null;VERTODO=false}}catch(e){console.error('ct-inicio',e)}
  return r};

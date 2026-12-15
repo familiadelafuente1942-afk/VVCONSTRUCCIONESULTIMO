@@ -1274,7 +1274,9 @@ export default async function handler(req, res) {
         // todas las obras donde tiene acceso, cada reclamo con su obra
         const ids = new Set(misCt.map((c) => c.id));
         const porObra = await Promise.all(misCt.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
-        const obras = misCt.map((c) => ({ id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "" }));
+        // pedido #29 · 1: cada obra con foto, etapa, avance y entrega (de la última foto guardada por Dirección/Jefatura)
+        const snaps = await Promise.all(misCt.map((c) => leer(H, "snap_" + c.obra).catch(() => null)));
+        const obras = misCt.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; return { id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
         res.status(200).json({ ok: true, jw: ((reg.jw || {})[ct.obra]) || "", obras, yo: { nombre: ct.nombre, rubro: ct.rubro }, items: porObra.flat() }); return;
       }
       if (b.op === "ct_new") {
