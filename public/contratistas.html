@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261215-081833"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261215-121835"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -801,6 +801,8 @@ const _d3=draw;draw=function(){const r=_d3.apply(this,arguments);
    if(BASE==null){const l=rd();BASE=l||Date.now();if(!l)wr(Date.now())}
    const w=document.createElement('div');w.innerHTML=html();const el=w.firstChild;const top=a.querySelector('.top');
    if(top&&top.nextSibling)top.parentNode.insertBefore(el,top.nextSibling);else a.appendChild(el);ligar(el);
+   /* pedido #23 · 1: el Inicio queda solo con encabezado, Para resolver / Novedades y los accesos rápidos; obras, semana, borradores y envíos viven en sus pestañas */
+   [...a.children].forEach(n=>{if(n===el||n.classList.contains('top')||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
    clearTimeout(TM);TM=setTimeout(()=>{wr(Date.now())},6000)}
   else if(!(CT&&VISTA==='lista'&&window.CTAB==='inicio')){BASE=null;VERTODO=false}}catch(e){console.error('ct-inicio',e)}
  return r};
