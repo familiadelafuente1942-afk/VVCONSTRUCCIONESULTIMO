@@ -1017,7 +1017,8 @@ export default async function handler(req, res) {
         if (!String(d.u || "").startsWith(NEW_PUB) || !cut(d.k, 300)) { res.status(400).json({ error: "Archivo inválido" }); return; }
         const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) };
         if (cur.x && cur.x[cut(d.k, 300)] && Date.now() - Number(cur.x[cut(d.k, 300)]) < 600000) { res.status(200).json({ ok: true, borrado: true }); return; } // lo acaban de borrar: un aparato atrasado no lo revive
-        m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: Date.now() };
+        const ant = m[cut(d.k, 300)]; // pedido #31 · 4 y 5: se guarda quién lo subió y la hora real de la primera subida (un aparato que lo vuelve a mandar no las pisa)
+        m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: (ant && ant.u === cut(d.u, 500) && ant.t) || Date.now(), r: (ant && ant.u === cut(d.u, 500) && ant.r) || (["dir", "jefe", "est", "aud"].includes(cr.rol) ? cr.rol : "") };
         const ks = Object.keys(m); if (ks.length > 1500) { ks.sort((x, y) => (m[x].t || 0) - (m[y].t || 0)).slice(0, ks.length - 1500).forEach((k) => delete m[k]); }
         const xs2 = { ...(cur.x || {}) }; delete xs2[cut(d.k, 300)]; await escribir(H, "pldocs_" + obra, { m, x: xs2, t: Date.now() });
         res.status(200).json({ ok: true }); return;
@@ -1261,7 +1262,8 @@ export default async function handler(req, res) {
             const avisos = recs.filter((r) => ["material", "definicion", "retraso", "otro"].includes(r.tipo) && r.creado >= w.desde && r.creado < w.desde + 7 * 864e5).map((r) => ({ id: r.id, t: r.creado, tipo: r.tipo, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
               .concat((w.avisos || []).concat(rgs.filter((x) => x.t >= w.desde && x.t < w.desde + 7 * 864e5)).filter((a) => a.ct === c.id || nrmN(a.ctN) === nrmN(c.nombre)).map((a) => ({ id: a.id, t: a.t, tipo: a.tipo, txt: a.txt, res: !!a.res, por: a.por })));
             const pres = {}; [0, 1, 2, 3, 4].forEach((d) => { const o = (w.pres || {})[d] || {}; const n = o[c.id] != null ? o[c.id] : Object.entries(o).find(([id]) => T.some((t) => t.ct === id)); if (n != null) pres[d] = Array.isArray(n) ? n[1] : n; });
-            out.push({ obra: c.obra, obraNombre: c.obraNombre, id: w.id, n: w.n, desde: w.desde, est: w.est, fer: w.fer || {}, pub: w.pub ? w.pub.t : 0, cambio: ((w.cambios || []).filter((x) => (x.cts || []).includes(c.id)).slice(-1)[0] || {}).t || 0,
+            const refN = L.find((z) => Number(z.n) > 0); const nSem = Number(w.n) > 0 ? w.n : refN ? Math.max(1, Number(refN.n) + Math.round((w.desde - refN.desde) / (7 * 864e5))) : L.indexOf(w) + 1; // pedido #31 · 6
+            out.push({ obra: c.obra, obraNombre: c.obraNombre, id: w.id, n: nSem, desde: w.desde, est: w.est, fer: w.fer || {}, pub: w.pub ? w.pub.t : 0, cambio: ((w.cambios || []).filter((x) => (x.cts || []).includes(c.id)).slice(-1)[0] || {}).t || 0,
               cierre: cerr && w.cierre ? w.cierre.t : 0, vence: cerr && w.cierre ? w.cierre.t + H48 : 0,
               tareas: (w.tareas || []).map((t) => { const mia = esMia(c, t); return { id: t.id, txt: t.txt, sec: t.sec, obj: t.obj, objPct: t.objPct, extra: !!t.extra, dias: t.dias || {}, mia, ctN: t.ctN || "", ...(cerr ? { res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, ...(mia ? { rta: t.rta, final: t.final } : {}) } : {}) }; }),
               avisos, pres }); // Compras es interna: se la muestra Dirección en la discusión, no viaja al contratista
