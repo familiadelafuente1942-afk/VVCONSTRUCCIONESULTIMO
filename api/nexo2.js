@@ -2133,7 +2133,7 @@ export default async function handler(req, res) {
           const fotos = (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => typeof f === "string" && (f.startsWith(NEW_PUB) || f.startsWith(OLD_PUB))).slice(0, 10);
           const r = { id, t: Date.now(), tipo, txt, quien: sx(q.quien, 120), dias: Math.min(2000, Math.max(0, Number(q.dias) || 0)), fotos, ct: sx(q.ct, 60), ctN: sx(q.ctN, 120), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") };
           items.push(r); await escribir(H, kk, { items: items.slice(-600) });
-          if (tipo === "traba") await avisarRol(H, "dir", obra, { title: "Nueva traba de la jefatura", body: txt.slice(0, 100), tag: "rg-" + id });
+          if (tipo === "traba") await avisarRol(H, "dir", obra, { title: "Nuevo pendiente de la jefatura", body: txt.slice(0, 100), tag: "rg-" + id });
           res.status(200).json({ ok: true, item: r }); return;
         }
         const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { res.status(404).json({ ok: false, error: "No existe" }); return; }
