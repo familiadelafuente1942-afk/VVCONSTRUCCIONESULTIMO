@@ -998,7 +998,17 @@ export default async function handler(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "planos_" + obra;
       // Archivos de planos subidos: se anotan acá (Supabase) apenas suben, para que no dependan de ningún aparato
-      if (b.op === "pla_doc_list") { const v = await leer(H, "pldocs_" + obra); res.status(200).json({ ok: true, m: (v && v.m) || {} }); return; }
+      if (b.op === "pla_doc_list") { const v = await leer(H, "pldocs_" + obra); const xs = (v && v.x) || {}; res.status(200).json({ ok: true, m: (v && v.m) || {}, x: Object.keys(xs).filter((k) => Date.now() - Number(xs[k]) < 7 * 864e5) }); return; }
+      if (b.op === "pla_doc_del") { // borrar un archivo de carpeta: sale de la lista y queda anotado como borrado para que ningún aparato lo vuelva a subir
+        const cr = b.cred || {};
+        const okc = cr.rol === "dir" ? dirOk(cr.codigo) : (FIELD[cr.rol] && cr.rol !== "prop" && norm(cr.codigo) && norm((cods.obras[obra] || {})[FIELD[cr.rol]]) === norm(cr.codigo));
+        if (!okc) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+        const k = String(b.k || "").slice(0, 300); if (!k) { res.status(400).json({ error: "Falta el archivo" }); return; }
+        const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) }; const x = { ...(cur.x || {}) };
+        delete m[k]; x[k] = Date.now(); Object.keys(x).forEach((q) => { if (Date.now() - Number(x[q]) > 7 * 864e5) delete x[q]; });
+        await escribir(H, "pldocs_" + obra, { m, x, t: Date.now() });
+        res.status(200).json({ ok: true }); return;
+      }
       if (b.op === "pla_doc_put") {
         const cr = b.cred || {};
         const okc = cr.rol === "dir" ? dirOk(cr.codigo) : (FIELD[cr.rol] && cr.rol !== "prop" && norm(cr.codigo) && norm((cods.obras[obra] || {})[FIELD[cr.rol]]) === norm(cr.codigo));
@@ -1006,9 +1016,10 @@ export default async function handler(req, res) {
         const d = b.d || {}; const cut = (v, n) => String(v == null ? "" : v).slice(0, n);
         if (!String(d.u || "").startsWith(NEW_PUB) || !cut(d.k, 300)) { res.status(400).json({ error: "Archivo inválido" }); return; }
         const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) };
+        if (cur.x && cur.x[cut(d.k, 300)] && Date.now() - Number(cur.x[cut(d.k, 300)]) < 600000) { res.status(200).json({ ok: true, borrado: true }); return; } // lo acaban de borrar: un aparato atrasado no lo revive
         m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: Date.now() };
         const ks = Object.keys(m); if (ks.length > 1500) { ks.sort((x, y) => (m[x].t || 0) - (m[y].t || 0)).slice(0, ks.length - 1500).forEach((k) => delete m[k]); }
-        await escribir(H, "pldocs_" + obra, { m, t: Date.now() });
+        const xs2 = { ...(cur.x || {}) }; delete xs2[cut(d.k, 300)]; await escribir(H, "pldocs_" + obra, { m, x: xs2, t: Date.now() });
         res.status(200).json({ ok: true }); return;
       }
       if (b.op === "pla_list") { const v = await leer(H, clave); res.status(200).json({ ok: true, doc: v || null }); return; }

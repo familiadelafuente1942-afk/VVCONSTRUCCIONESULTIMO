@@ -1504,7 +1504,7 @@ const OBRAS=[
 /* quedan Los Puentes 132 y Castores 475 (sin tarjetas), Golf 293 y Los Puentes 246 */
 {const KEEP=new Set(['o1','o2','o3','o4']);for(let i=OBRAS.length-1;i>=0;i--)if(!KEEP.has(OBRAS[i].id))OBRAS.splice(i,1)}
 const DOCS=[],ADIC=[],REGISTRO=[],AUD=[],NOTIF=[],INVITES=[];
-function addDoc(o,cat,nombre,ver,estado,por,fecha,extra={}){const x={id:'d'+(++uid),obra:o,cat,nombre,ver,estado,por,fecha,file:null,obs:'',nuevo:false,...extra};DOCS.push(x);if(x.file&&!x.u)setTimeout(()=>{try{nubeDoc(x)}catch(e){}},0);return x}
+function addDoc(o,cat,nombre,ver,estado,por,fecha,extra={}){const x={id:'d'+(++uid),obra:o,cat,nombre,ver,estado,por,fecha,file:null,obs:'',nuevo:false,...extra};if(!x.ts&&x.file&&!x.u&&fecha===TODAY)x.ts=Date.now();/* pedido #15 c: hora real de la subida, para «hace X min» */DOCS.push(x);if(x.file&&!x.u)setTimeout(()=>{try{nubeDoc(x)}catch(e){}},0);return x}
 function notify(to,o,txt,act,extra={}){NOTIF.unshift({id:'n'+(++uid),to,obra:o,txt,act,fecha:TODAY,leido:false,...extra})}
 function seedReal(o){
   o.tasks.forEach(t=>{if(t.start>TODAY)return;
@@ -3852,7 +3852,7 @@ function ovMapa(o){const m={r:{},c:{},p:{},dc:{},t:{},k:{}};(o.tasks||[]).forEac
   _cs.forEach(cd=>{const its={};[...cd.items,..._tr.flatMap(t=>t.its.filter(r=>r.c===cd&&!cd.items.includes(r.i)).map(r=>r.i))].forEach(i=>{its[ikey(i)]=[i.estado,i.fecha||0,i.obs||'',i.resp,i.respuesta?[i.respuesta.txt||'',i.respuesta.fecha||0,i.respuesta.por||'',i.respuesta.nuevo?1:0,(()=>{const dd=i.respuesta.doc&&DOCS.find(z=>z.id===i.respuesta.doc);return dd?dkey(o,dd):''})()]:0,i.txt,i.tipo,i.g||'',i.origen||'',i.x||0]});
     m.c[ckey(o,cd)]=JSON.stringify({e:cd.enviada||0,im:cd.impacto||'',it:cd.impactoTxt||'',tp:cd.tipo,d:cd.rdesc||'',a:cd.apert==null?null:cd.apert,p:cd.plazo==null?null:cd.plazo,rt:cd.rtipo||'',cu:cd.custom?1:0,ky:cd.ckey||'',tk:tkey(o,cd.task),i:its,...(cd.esc?{es:cd.esc}:{})})});
   [...(o.planos||[]),..._tr.map(t=>t.s)].forEach(s=>{m.p[skey(s)]=JSON.stringify(s.reclamos?{r:s.rubro,f:s.folder,n:s.nombre,m:s.manual?1:0,rc:s.reclamos,ur:s.ultReclamo||0}:{r:s.rubro,f:s.folder,n:s.nombre,m:s.manual?1:0})});
-  [...DOCS.filter(x=>x.obra===o),..._tr.flatMap(t=>t.docs)].forEach(x=>{const s=x.slot?[...(o.planos||[]),..._tr.map(t=>t.s)].find(p=>p.id===x.slot):null;m.dc[dkey(o,x)]=JSON.stringify({sk:s?skey(s):'',cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,o:x.obs||'',nw:x.nuevo?1:0,u:x.u||''})});
+  [...DOCS.filter(x=>x.obra===o),..._tr.flatMap(t=>t.docs)].forEach(x=>{const s=x.slot?[...(o.planos||[]),..._tr.map(t=>t.s)].find(p=>p.id===x.slot):null;m.dc[dkey(o,x)]=JSON.stringify({sk:s?skey(s):'',cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,o:x.obs||'',nw:x.nuevo?1:0,u:x.u||'',...(x.ts?{ts:x.ts}:{})})});
   return m}
 function ovDiff(o){const cur=ovMapa(o),b=OV_B[o.id]||{r:{},c:{},p:{},dc:{},t:{},k:{}},out={};
   ['r','c','p','dc','t','k'].forEach(g=>{const ch={},de=[];Object.keys(cur[g]).forEach(k=>{if(cur[g][k]!==(b[g]||{})[k])ch[k]=JSON.parse(cur[g][k])});Object.keys(b[g]||{}).forEach(k=>{if(!(k in cur[g]))de.push(k)});if(Object.keys(ch).length)out[g]=ch;if(de.length)out['x'+g]=de});
@@ -3883,7 +3883,7 @@ function ovAplicar0(o,ov){if(!ov)return;try{
   Object.entries(ov.r||{}).forEach(([k,v])=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t)t.real=v});
   Object.entries(ov.t||{}).forEach(([k,v])=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t){t.start=v[0];t.end=v[1];t.weeks=v[2]}});
   (ov.xdc||[]).forEach(k=>{const i=DOCS.findIndex(x=>x.obra===o&&dkey(o,x)===k);if(i>=0)DOCS.splice(i,1)});
-  Object.entries(ov.dc||{}).forEach(([k,v])=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===k);if(!x){const s=v.sk?(o.planos||[]).find(p=>skey(p)===v.sk):null;addDoc(o,v.cat,v.n,v.v,v.e,v.p,v.f,{slot:s?s.id:undefined,nuevo:!!v.nw,obs:v.o,u:v.u||''})}else{x.estado=v.e;x.por=v.p;x.fecha=v.f;x.obs=v.o;x.nuevo=!!v.nw;if(v.u)x.u=v.u}});
+  Object.entries(ov.dc||{}).forEach(([k,v])=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===k);if(!x){const s=v.sk?(o.planos||[]).find(p=>skey(p)===v.sk):null;addDoc(o,v.cat,v.n,v.v,v.e,v.p,v.f,{slot:s?s.id:undefined,nuevo:!!v.nw,obs:v.o,u:v.u||'',ts:v.ts||undefined})}else{x.estado=v.e;x.por=v.p;x.fecha=v.f;x.obs=v.o;x.nuevo=!!v.nw;if(v.u)x.u=v.u}});
   /* el archivo con que respondió el Estudio vuelve a quedar enganchado al ítem (la Jefatura lo puede abrir) */
   o.cards.forEach(c=>c.items.forEach(i=>{if(i._rdk&&i.respuesta){const dd=DOCS.find(z=>z.obra===o&&dkey(o,z)===i._rdk);if(dd){i.respuesta.doc=dd.id;if(dd.file)i.respuesta.file=dd.file}}}));
   (ov.xk||[]).forEach(k=>{const t=o.tasks.find(x=>tkey(o,x)===k);if(t)delete t.ctl});
@@ -4285,7 +4285,7 @@ Object.assign(CHG,{
   respFile:async(v,el)=>{const fs=[...(el.files||[])].slice(0,10);if(!fs.length)return;if((el.files||[]).length>10)toast('Se toman los primeros 10 archivos');const t=$('#resp-txt')?.value;const ids=[];for(const f of fs){const r=await readFile(f);if(r)ids.push(r.id)}RESPF=ids[0]||null;RESPX=ids.slice(1);keepScroll(()=>sheetCard(el.dataset.c));if(t&&$('#resp-txt'))$('#resp-txt').value=t},
   slotFile:async(v,el)=>{const f=el.files?.[0];if(!f)return;const o=findO(el.dataset.o),s=o.planos.find(p=>p.id===el.dataset.s);const r=await readFile(f);if(!r)return;const est=ROLE()==='estudio';
     const x=subirPlano(s,r.id,est?S.u.name:'Jefatura · recibido por fuera de la app');toast(`${s.nombre}: subido rev ${x.ver}. Le llega a ${est?'la jefatura y a la auditoría':'la auditoría y al estudio'}`);draw();if(document.querySelector('.sheet'))keepScroll(()=>sheetRubro(o.id,s.folder))},
-  folderFile:async(v,el)=>{const o=findO(el.dataset.o),fd=el.dataset.f;let n=0;for(const f of [...(el.files||[])]){const r=await readFile(f);if(!r)continue;const dx=addDoc(o,fd,f.name.replace(/\.[^.]+$/,''),'A','en revisión',ROLE()==='estudio'?S.u.name:'Jefatura',TODAY,{file:r.id,nuevo:true});notify('auditor',o,`Archivo nuevo para revisar: ${dx.nombre} (${FN(o,fd)})`,{t:'doc',id:dx.id});n++}
+  folderFile:async(v,el)=>{const o=findO(el.dataset.o),fd=el.dataset.f;let n=0;for(const f of [...(el.files||[])]){const r=await readFile(f);if(!r)continue;const dx=addDoc(o,fd,f.name.replace(/\.[^.]+$/,''),'A','en revisión',ROLE()==='estudio'?S.u.name:(esDir()?'Dirección':'Jefatura'),TODAY,{file:r.id,nuevo:true});notify('auditor',o,`Archivo nuevo para revisar: ${dx.nombre} (${FN(o,fd)})`,{t:'doc',id:dx.id});n++}
     if(n){notify(ROLE()==='estudio'?'jefe':'estudio',o,`${plural(n,'archivo nuevo','archivos nuevos')} en ${FN(o,fd)}`,null);toast(`${plural(n,'archivo agregado','archivos agregados')} a ${FN(o,fd)}`)}draw();if(document.querySelector('.sheet'))keepScroll(()=>sheetRubro(o.id,fd))},
   clFoto:async(v,el)=>{S.misFotos=S.misFotos||[];for(const f of [...(el.files||[])]){const r=await readFile(f);if(r)S.misFotos.unshift(r.id)}toast('Fotos guardadas');draw()}
 });
@@ -4296,7 +4296,7 @@ function sheetNombre(titulo,eb,nombre,submit,attrs,conArchivo){openSheet(`<span 
 Object.assign(A,{
   docEdit:ds=>{const x=DOCS.find(d=>d.id===ds.id);if(!x)return;sheetNombre('Editar archivo',`${esc(x.obra.nombre)} · ${esc(FN(x.obra,x.cat)||x.cat)}`,x.nombre,'docEdit',`data-id="${x.id}"`,true)},
   docRen:ds=>{const x=DOCS.find(d=>d.id===ds.id);if(!x)return;sheetNombre('Renombrar tarjeta',`${esc(x.obra.nombre)} · ${esc(FN(x.obra,x.cat)||x.cat)}`,x.nombre,'docEdit',`data-id="${x.id}"`,false)},
-  docDel:ds=>{const x=DOCS.find(d=>d.id===ds.id);if(!x)return;if(!confirm('¿Eliminar este archivo de la carpeta?'))return;const k=DOCS.indexOf(x);if(k>=0)DOCS.splice(k,1);toast('Archivo eliminado');volverCarpeta(x.obra,x.cat)},
+  docDel:ds=>{const x=DOCS.find(d=>d.id===ds.id);if(!x)return;if(!confirm('¿Eliminar este archivo de la carpeta?'))return;const k=DOCS.indexOf(x);if(k>=0)DOCS.splice(k,1);try{window.nubeDocDel&&window.nubeDocDel(x)}catch(e){}toast('Archivo eliminado');volverCarpeta(x.obra,x.cat)},
   slotEdit:ds=>{const o=findO(ds.o),sl=o.planos.find(p=>p.id===ds.s);if(!sl)return;sheetNombre('Editar plano',`${esc(o.nombre)} · ${esc(FN(o,sl.folder)||sl.folder)}`,sl.nombre,'slotEdit',`data-o="${o.id}" data-s="${sl.id}"`,true)},
   slotRen:ds=>{const o=findO(ds.o),sl=o.planos.find(p=>p.id===ds.s);if(!sl)return;sheetNombre('Renombrar tarjeta',`${esc(o.nombre)} · ${esc(FN(o,sl.folder)||sl.folder)}`,sl.nombre,'slotEdit',`data-o="${o.id}" data-s="${sl.id}"`,false)},
   slotDel:ds=>{const o=findO(ds.o),sl=o.planos.find(p=>p.id===ds.s);if(!sl)return;if(!confirm('¿Eliminar este plano de la carpeta?'))return;
@@ -5294,7 +5294,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261215-081833';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261215-112000';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6643,7 +6643,7 @@ function b3Novs(){const r=ROLE(),obras=misObras(),N=[],ya=new Set(),hace=TODAY-1
       add('r'+c.id+i.id,p.fecha,`${p.por===c.obra.estudio||/estudio/i.test(p.por)?'El Estudio':p.por} respondió: ${i.txt}`,c.obra,{act:'card',id:c.id})}));
     cardsDe(obras).filter(c=>c.tipo==='mat').forEach(c=>c.items.forEach(i=>{const x=i.x||{};if(i.estado==='ok'&&i.fecha&&i.fecha>=hace)add('m'+c.id+i.id,i.fecha,`Material recibido en obra: ${i.txt}`,c.obra,{act:'card',id:c.id})}));
   }
-  DOCS.filter(x=>obras.includes(x.obra)&&x.fecha&&x.fecha>=hace&&x.estado!=='reemplazado').forEach(x=>{if(r==='estudio'&&x.estado!=='con observaciones'&&x.estado!=='vigente')return;add('d'+x.id,x.fecha,r==='estudio'?(x.estado==='vigente'?`Auditoría aprobó ${x.nombre}`:`Auditoría observó ${x.nombre}`):`Plano nuevo en ${x.nombre}`,x.obra,{act:'doc',id:x.id})});
+  DOCS.filter(x=>obras.includes(x.obra)&&x.fecha&&x.fecha>=hace&&x.estado!=='reemplazado').forEach(x=>{if(r==='estudio'&&x.estado!=='con observaciones'&&x.estado!=='vigente')return;add('d'+x.id,(x.ts&&x.fecha===TODAY?x.ts:x.fecha),r==='estudio'?(x.estado==='vigente'?`Auditoría aprobó ${x.nombre}`:`Auditoría observó ${x.nombre}`):`Plano nuevo en ${x.nombre}`,x.obra,{act:'doc',id:x.id})});
   AUD.filter(a=>obras.includes(a.obra)&&a.fecha&&a.fecha>=hace&&a.real!==false&&!a.auto).forEach(a=>add('a'+a.id,a.fecha,`Auditoría cargó ${(AUD_TIPO[a.tipo]||{}).corto||'un registro'} ${a.num||''}${a.resultado?': '+a.resultado:''}`,a.obra,{act:'verAud',id:a.id}));
   if(r!=='estudio')obras.forEach(o=>{try{const dv=desvioSem(o);if(dv>0)add('dv'+o.id,TODAY,`La obra viene ${plural(dv,'semana','semanas')} atrasada respecto del plan`,o,{act:'obra',id:o.id})}catch(e){}});
   misNotifs().filter(n=>!SISTEMA.test(n.txt||'')).forEach(n=>add('n'+(n.obra?n.obra.id:'')+n.txt,n.fecha||TODAY,n.txt,n.obra,{act:'abrirNotif',id:n.id}));
@@ -8975,14 +8975,17 @@ const credDoc=o=>{try{return credAv(o)||credAud(o)||window.credEstDoc(o)}catch(e
 const PUT=new WeakMap();
 async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;
   const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k:dkey(o,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u}});if(r&&r.ok)PUT.set(x,x.u)}catch(e){}}
+/* pedido #15 a: borrar un archivo de la carpeta también lo borra de la lista de la nube (si no, la sincronización lo volvía a traer) */
+window.nubeDocDel=async x=>{try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo)return;await codApi({op:'pla_doc_del',obra:o.id,cred:cr,k:dkey(o,x)})}catch(e){}};
 const LD={};
 const SELPANT=window.SELPANT=()=>S&&!S.u&&(S.step==='obras'||S.step==='obrasAud'||S.step==='roles');
 async function cargarDocs(o,fuerza){if(!o||!S||(!S.u&&!SELPANT()))return;const sinU=!S.u;if(!fuerza&&LD[o.id]&&Date.now()-LD[o.id]<15000)return;LD[o.id]=Date.now();
   try{const r=await codApi({op:'pla_doc_list',obra:o.id});const L=Object.values((r&&r.m)||{});let ch=false;
+    (r&&r.x||[]).forEach(k=>{const i=DOCS.findIndex(d=>d.obra===o&&dkey(o,d)===k&&d.u&&!d.file);if(i>=0){DOCS.splice(i,1);ch=true}});
     L.forEach(e=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===e.k);
       if(!x){const s=e.sk?(o.planos||[]).find(p=>skey(p)===e.sk):null;if(e.sk&&!s)return;
         const nueva=L.some(z=>z!==e&&z.sk===e.sk&&z.n===e.n&&String(z.v)>String(e.v));
-        x=addDoc(o,e.cat,e.n,e.v,nueva?'reemplazado':e.e,e.p,e.f,{slot:s?s.id:undefined,nuevo:false,obs:'',u:e.u});ch=true}
+        x=addDoc(o,e.cat,e.n,e.v,nueva?'reemplazado':e.e,e.p,e.f,{slot:s?s.id:undefined,nuevo:false,obs:'',u:e.u,ts:e.f===TODAY&&e.t?e.t:undefined});ch=true}
       else if(!x.u&&e.u){x.u=e.u;ch=true}
       if(x.u)PUT.set(x,x.u)});
     if(ch){if(sinU){try{if(SELPANT()&&!document.querySelector('input:focus'))draw()}catch(e){}}else{try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}}}catch(e){}}
