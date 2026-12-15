@@ -272,7 +272,7 @@ async function pushEnviar(H, subs, payload) {
 const EST_TXT = { gestion: "Está en gestión", resuelto: "Quedó resuelto: confirmalo", rechazado: "No corresponde", cerrado: "Cerrado" };
 async function avisarRol(H, rol, obra, payload, ctId) {
   try {
-    const k = rol === "ct" ? "push_ct_" + String(ctId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : rol === "dir" ? "push_dir" : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    const k = rol === "ct" ? "push_ct_" + String(ctId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : rol === "dir" ? "push_dir" : rol === "est" ? "push_est_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
     const v = await leer(H, k); const subs = (v && v.subs) || []; if (!subs.length) return;
     const vivos = await pushEnviar(H, subs, { url: rol === "ct" ? "/contratistas.html" : "/nexo2.html", ...payload });
     if (vivos.length !== subs.length) await escribir(H, k, { subs: vivos });
@@ -1200,7 +1200,7 @@ export default async function handler(req, res) {
       else if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).j) === norm(cr.codigo)) quien = "jefe";
       // auditoría y propietario: solo leen las constancias de tarea no convencional (la auditoría todas; el propietario las que Dirección compartió)
-      else if (cr.rol === "est" && b.op === "ct_up_url" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
+      else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
       else if (cr.rol === "aud" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
@@ -1213,14 +1213,24 @@ export default async function handler(req, res) {
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
       const arch = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && pubOk(a.u)).map((a) => ({ u: a.u, n: str(a.n, 120) })).slice(0, 10);
       if (b.op === "ct_push_rol") {
-        if (quien !== "dir" && quien !== "jefe" && quien !== "ct") { res.status(403).json({ error: "Solo Dirección, jefatura o contratista" }); return; }
+        if (quien !== "dir" && quien !== "jefe" && quien !== "ct" && quien !== "est") { res.status(403).json({ error: "Solo Dirección, jefatura, estudio o contratista" }); return; }
         const sb = b.sub || {};
         if (typeof sb.endpoint !== "string" || !/^https:\/\//.test(sb.endpoint) || sb.endpoint.length > 1000 || !sb.keys || typeof sb.keys.p256dh !== "string" || typeof sb.keys.auth !== "string") { res.status(400).json({ error: "Suscripción inválida" }); return; }
         const lim = { endpoint: sb.endpoint, keys: { p256dh: sb.keys.p256dh.slice(0, 200), auth: sb.keys.auth.slice(0, 100) } };
-        const kp = quien === "dir" ? "push_dir" : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
+        const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
         const vp = await leer(H, kp); let subs = ((vp && vp.subs) || []).filter((x) => x.endpoint !== lim.endpoint);
         if (!b.quitar) subs.push(lim);
         await escribir(H, kp, { subs: subs.slice(-12) });
+        res.status(200).json({ ok: true }); return;
+      }
+
+      // aviso al celular de otro rol de la misma obra (consultas al estudio, reuniones en obra): lo manda Dirección, la jefatura o el estudio ya identificados
+      if (b.op === "ct_aviso") {
+        if (quien !== "dir" && quien !== "jefe" && quien !== "est") { res.status(403).json({ error: "Solo Dirección, jefatura o estudio" }); return; }
+        const para = ["dir", "jefe", "est"].includes(b.para) ? b.para : "";
+        if (!para || para === quien) { res.status(400).json({ error: "Destinatario inválido" }); return; }
+        const txt = str(b.txt, 140); if (!txt) { res.status(400).json({ error: "Falta el texto" }); return; }
+        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Nexo", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: "/nexo2.html" });
         res.status(200).json({ ok: true }); return;
       }
 
