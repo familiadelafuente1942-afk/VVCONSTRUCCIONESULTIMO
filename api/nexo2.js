@@ -426,6 +426,32 @@ export default async function handler(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
+      // Control rápido de sincronización (lo usa Sofía): latidos de la base y de Storage, ida y vuelta con una fila propia
+      // «devped_sincro_<ts>» (queda fuera de las copias, igual que el buzón) (no es de ninguna obra; se borra al terminar) y datos recientes. Solo lectura sobre las obras.
+      if (b.op === "dev_sync") {
+        const out = { ok: true, t: new Date().toISOString(), base: {}, storage: {}, ida_vuelta: {}, ultimos_cambios: [] };
+        try {
+          const t0 = Date.now();
+          const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&order=actualizado.desc&limit=8`, { headers: H });
+          out.base = { ok: r.ok, status: r.status, ms: Date.now() - t0 };
+          if (r.ok) out.ultimos_cambios = (await r.json()).filter((x) => !/^devped_/.test(x.clave)).slice(0, 5).map((x) => ({ clave: String(x.clave).replace(/_[0-9a-f-]{8,}.*$/, "_…"), actualizado: x.actualizado }));
+        } catch (e) { out.base = { ok: false, error: String(e.message || e) }; }
+        try {
+          const t0 = Date.now();
+          const r = await fetch(`${URL_BASE}/storage/v1/object/list/nexo2-fotos`, { method: "POST", headers: H, body: JSON.stringify({ prefix: "devped/", limit: 1, offset: 0 }) });
+          out.storage = { ok: r.ok, status: r.status, ms: Date.now() - t0 };
+        } catch (e) { out.storage = { ok: false, error: String(e.message || e) }; }
+        try {
+          const k = "devped_sincro_" + Date.now(), marca = "sincro-" + Math.random().toString(36).slice(2, 10), t0 = Date.now();
+          await escribir(H, k, { marca });
+          const v = await leer(H, k);
+          out.ida_vuelta = { ok: !!(v && v.marca === marca), ms: Date.now() - t0 };
+          const d = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(k)}`, { method: "DELETE", headers: H });
+          out.ida_vuelta.borrada = d.ok;
+        } catch (e) { out.ida_vuelta = { ok: false, error: String(e.message || e) }; }
+        out.ok = !!(out.base.ok && out.storage.ok && out.ida_vuelta.ok);
+        res.status(200).json(out); return;
+      }
       // Adjuntos (imágenes y PDF) en pedidos y respuestas. Se guardan en el mismo bucket de fotos de Nexo (nexo2-fotos/devped/...).
       // Formato de «adjuntos» en dev_add / dev_resp (hasta 10): lista de
       //   { "nombre": "captura.png", "tipo": "image/png", "base64": "<contenido en base64, sin el prefijo data:>" }   (se sube en el servidor; máx. ~3 MB por archivo)

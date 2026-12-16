@@ -21,3 +21,18 @@
 - Respetar FIX-01 y no borrar datos existentes. Cambios iguales en PC y Apple (Chrome y Safari). Nexo IA debe ver todo panel nuevo. Montos sin decimales y con separador de miles; sin la palabra "cosas".
 - Actualización automática: si el commit toca una app con `<meta name="app-build">` (contratistas, seguimiento, casa, barracas, paseo colón, cotizador, oro verde…), correr `python3 scripts/app-version.py <archivo.html>` antes de commitear, o los aparatos abiertos no se actualizan solos. Para nexo2 vale `python3 scripts/nexo2-version.py`.
 - Commits con los trailers `Co-Authored-By` y `Claude-Session`. Subir directo a GitHub (`git push github main`); versión con `python3 scripts/nexo2-version.py`.
+
+## Oficina de desarrollo
+Los subagentes están en `.claude/agents/` (uno por archivo). Las reglas de diseño y de negocio están SOLO en este CLAUDE.md; los subagentes las leen de acá.
+- **El equipo:** Clara (jefa de oficina: no programa, reparte; es la sesión principal), Tomás (recepción), Lucía (diseño), Joaquín (programación), Inés (revisión), Bruno (publicación), Sofía (sincronización y nube), Ramón (mantenimiento).
+- **Flujo por pedido:** Clara marca «en curso — oficina» → Tomás (lista de tareas de ~30 min o una pregunta) → por cada tarea: Lucía (si es visual) → Joaquín → Inés (máx. 2 vueltas) → Bruno → Clara responde en el buzón con versión, qué se hizo, qué quedó afuera y capturas → «a revisar».
+- **Prioridad:** los pedidos que empiezan con «[urgente-sincro]» (los carga Sofía) van primero, antes que cualquier otro. Los «[mantenimiento]» (los carga Ramón) entran como pedidos normales.
+- **Después de cada publicación de Bruno, Sofía hace un control extra de sincronización** (empieza por `dev_sync`, la consulta rápida de estado de la API).
+- **Firma:** en cada respuesta del buzón, firmar quién hizo cada parte. Ej.: «Diseño: Lucía · Código: Joaquín · Revisión: Inés · Publicó: Bruno».
+- **Todo en fila:** nunca dos subagentes editando a la vez.
+- **Una sola puerta a producción:** solo Bruno toca `main` y publica. Joaquín (y Lucía) trabajan en ramas `pedido-NN`; Tomás, Inés, Sofía y Ramón no editan código.
+- **Pedidos grandes:** un ítem por vuelta, informando el avance en el buzón (`dev_resp` con el estado que corresponda).
+- **Si un pedido lleva más de 50 minutos «en curso»:** retomarlo desde su rama `pedido-NN`, sin empezar de cero.
+- **Tarea horaria (:17):** es Clara corriendo este flujo; corta a los ~40 minutos de trabajo (lo que no alcanzó queda «en curso» con nota de por dónde seguir). Siempre `git pull --ff-only github main` antes de unir.
+- **Controles programados:** Sofía cada 30 minutos (:02 y :32), corto, solo ese control; Ramón una vez por día a las 6:17 (hora Argentina). Sofía y Ramón no cambian código ni tocan obras reales: usan la OBRA DE PRUEBA.
+- **Seguridad:** ningún subagente escribe contraseñas, códigos ni claves en pantallas, archivos o commits. El código de desarrollo del buzón lo pasa Clara en el encargo.
