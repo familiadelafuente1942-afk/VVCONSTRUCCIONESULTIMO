@@ -405,9 +405,11 @@ async function handlerInner(req, res) {
     // ===== Idempotencia por `cid` (pedido #49): un reintento con el mismo cid no repite la escritura. Sin cid, el flujo es el de siempre. =====
     // Fila cid_<cid> en nexo2_estado {estado:"en curso"|"hecho", op, t, status, resp}. Solo se guardan como hechas las respuestas 2xx.
     if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid) && typeof b.op === "string" && !b.op.startsWith("dev_")
-        && !/(^|_)(get|list|all|mine|leer|ver|login|resumen|comparar|diag2?|panel|pdf|foto|fotos|planos|up_url|recuperables|log)$/.test(b.op) && b.op !== "sesion" && b.op !== "mas_cod") {
+        && !/(^|_)(get|list|all|mine|leer|ver|login|resumen|comparar|diag2?|panel|pdf|foto|fotos|planos|up_url|recuperables|log)$/.test(b.op) && !b.op.startsWith("sesion") && b.op !== "mas_cod") {
       const ck = "cid_" + b.cid, ctx = req.__cidCtx || {};
       const previo = await leer(H, ck).catch(() => null);
+      if (previo && previo.op !== b.op) { /* cid de otra operación: ejecutar normal, sin marca */ }
+      else {
       if (previo && previo.estado === "hecho") {
         res.status(Number(previo.status) || 200).json({ ...(previo.resp && typeof previo.resp === "object" ? previo.resp : { ok: true }), dup: true });
         return;
@@ -433,6 +435,7 @@ async function handlerInner(req, res) {
         })();
         return ctx.pend.then(() => jsonOrig(obj), () => jsonOrig(obj)) && res;
       };
+      }
     }
 
     // Código de MÁS (Compras y CAD Check): lo damos nosotros al cambiar el valor de la suscripción. Solo se guarda la huella; se cambia con MAS_SHA256 en Vercel.
