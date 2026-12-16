@@ -2038,11 +2038,11 @@ const rendersDe=o=>rendersItems(o).map(x=>x.u);
 const img=o=>rendersDe(o)[0]||imgVacia(o);
 let HEROT=0;
 function heroPar(o){const L=rendersDe(o),n=L.length;if(!n)return[imgVacia(o),imgVacia(o)];if(n===1)return[L[0],imgVacia(o)];if(n===2)return[L[0],L[1]];return[L[HEROT%n],L[(HEROT+1)%n]]}
-function heroDos(o){const[a,b]=heroPar(o);
-  return `<div class="hero2" data-o="${o.id}">${[a,b].map((u,i)=>`<div class="hs"><img class="on" src="${esc(u)}" alt="${i?esc(o.nombre):'Render de '+esc(o.nombre)}"><img src="" alt="" aria-hidden="true"></div>`).join('')}</div>`}
+function heroDos(o){const a=heroPar(o)[0];
+  return `<div class="hero2" data-o="${o.id}">${[a].map((u,i)=>`<div class="hs"><img class="on" src="${esc(u)}" alt="${i?esc(o.nombre):'Render de '+esc(o.nombre)}"><img src="" alt="" aria-hidden="true"></div>`).join('')}</div>`}
 /* pase automático y suave de los renders (solo visual, sin controles) */
 setInterval(()=>{if(document.hidden)return;const hs=document.querySelectorAll('.hero2[data-o]');if(!hs.length)return;HEROT++;
-  hs.forEach(h=>{const o=findO(h.dataset.o);if(!o||rendersDe(o).length<3)return;const par=heroPar(o);h.querySelectorAll('.hs').forEach((sl,i)=>{const cur=sl.querySelector('img.on'),nx=[...sl.querySelectorAll('img')].find(x=>x!==cur);if(!cur||!nx||cur.getAttribute('src')===par[i])return;
+  hs.forEach(h=>{const o=findO(h.dataset.o);if(!o||rendersDe(o).length<2)return;const par=[rendersDe(o)[HEROT%rendersDe(o).length]];h.querySelectorAll('.hs').forEach((sl,i)=>{const cur=sl.querySelector('img.on'),nx=[...sl.querySelectorAll('img')].find(x=>x!==cur);if(!cur||!nx||cur.getAttribute('src')===par[i])return;
     nx.onload=()=>{nx.classList.add('on');cur.classList.remove('on')};nx.src=par[i]})})},4500);
 const LOCKSVG='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const CICON={doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',mat:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',ope:'<path d="M4 20h16M6 20V10l6-5 6 5v10"/><path d="M10 20v-5h4v5"/>',ser:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'};
@@ -2120,7 +2120,7 @@ const KPI={
     det:()=>`<p>Compara la entrega prevista según el cronograma conforme a obra con la entrega de la base que fijó la Dirección.</p>${listRows(misObras().map(o=>[`${esc(o.nombre)}<br><span class="muted small">avance real ${avance(o)}% · según la base ${avancePlan(o)}%</span>`,desvioSem(o)>0?`+${desvioSem(o)} sem · ${fmt(finObra(o))}`:`en plazo · ${fmt(finObra(o))}`,desvioSem(o)>0?'t-naranja':'t-verde']))}`},
   atiempo:{t:'Definiciones a tiempo',calc:()=>{const r=pctATiempo(cardsDe(misObras()).filter(c=>c.tipo==='doc'));return{v:r.n?r.pct+'%':'—',l:'de las tarjetas de planos y definiciones se completaron antes del rojo',s:`${r.ok} de ${r.n}`,c:r.pct>=80?'verde':r.pct>=60?'naranja':'rojo'}},
     det:()=>`<p>De las tarjetas de planos y definiciones que ya debían estar completas, cuántas se completaron antes de su fecha límite.</p>${listRows(misObras().map(o=>{const r=pctATiempo(o.cards.filter(c=>c.tipo==='doc'));return[esc(o.nombre),r.n?`${r.pct}% · ${r.ok}/${r.n}`:'sin datos',r.pct>=80?'t-verde':r.pct>=60?'t-naranja':'t-rojo']}))}`},
-  vencidos:{t:'Tarjetas vencidas',calc:()=>{const cs=cardsDe(misObras()).filter(c=>color(c)==='rojo');return{v:cs.length,l:'tarjetas vencidas',s:`${cs.reduce((s,c)=>s+c.items.filter(i=>!iDone(i)).length,0)} ítems sin resolver`,c:cs.length?'rojo':'verde'}},
+  vencidos:{t:'Tarjetas vencidas',calc:()=>{const cs=cardsDe(misObras()).filter(c=>color(c)==='rojo');return{v:nTar(cs),l:'tarjetas vencidas',s:`${cs.reduce((s,c)=>s+c.items.filter(i=>!iDone(i)).length,0)} ítems sin resolver`,c:cs.length?'rojo':'verde'}},
     det:()=>`<p>Tarjetas que pasaron su fecha límite (3 días hábiles antes de que arranque la tarea) con ítems sin resolver.</p><div class="list">${cardsDe(misObras()).filter(c=>color(c)==='rojo').map(c=>cardHTML(c)).join('')||'<p class="muted">Ninguna.</p>'}</div>`},
   pedir:{t:'Para resolver esta semana',calc:()=>{const cs=paraPedir();return{v:cs.length,l:'tarjetas con la ventana abierta',s:'todavía con ítems pendientes',c:cs.length?'naranja':'verde'}},
     det:()=>`<p>Tarjetas cuya ventana ya abrió según el cronograma y que tienen ítems pendientes. Resolverlas ahora evita que lleguen al rojo.</p><div class="list">${paraPedir().map(c=>cardHTML(c)).join('')||'<p class="muted">Ninguna.</p>'}</div>`},
@@ -2188,7 +2188,7 @@ function vObras(){
   const r=ROLE();
   if(r==='estudio')return `<section class="sec"><h1>Obras con ${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</h1><div class="list">${misObras().map(o=>{const pend=o.cards.filter(c=>c.tipo==='doc'&&itemsEstudio(c).some(i=>!iDone(i)&&!nuevoResp(i))&&color(c)!=='futuro').length;return `<button class="orow" data-act="obra" data-id="${o.id}"><img src="${img(o)}" alt=""><span class="info"><span class="ohd"><b>${esc(o.nombre)}</b><span class="muted small">${avance(o)}%</span></span><span class="muted small">${modeloFull(o)}</span><span class="ogrid"><span><span>Etapa</span><b>${esc(etapaDe(o))}</b></span><span><span>Para entregar</span><b class="${pend?'t-naranja':'t-verde'}">${pend?plural(pend,'tarjeta','tarjetas'):'Al día'}</b></span><span><span>Entrega prevista</span><b>${fmt(finContractual(o))}</b></span></span></span></button>`}).join('')}</div></section>`;
   const head=r==='direccion'?'<button class="btn gold sm" data-act="nuevaObra">+ Nueva obra</button>':`<button class="btn sm ghost" data-act="cambiarObras">Cambiar obras</button>`;
-  const recH=r==='direccion'?recHtml():'';
+  const recH='';
   return `<section class="sec"><div class="sec-head"><h1>${r==='direccion'?'Cartera de obras':'Obras'}</h1>${head}</div>${recH}<p class="muted small">${r==='direccion'?'Datos de gestión de cada obra.':r==='auditor'?'Las obras que auditás, con sus próximas auditorías.':'Ves todas las obras de la constructora; entrás solo a las que tenés a cargo.'}</p><div class="list">${obrasOrg().filter(o=>r==='direccion'||puedeVer(o)).map(orow).join('')}${r!=='direccion'?obrasOrg().filter(o=>!puedeVer(o)).map(orow).join(''):''}</div></section>`;
 }
 
@@ -2198,7 +2198,7 @@ function vObra(){
   const r=ROLE(),est=r==='estudio',aud=r==='auditor',a=actual(o),n=proxima(o);
   const tabs=est?[['crono','Cronograma'],['sol','Tarjetas'],['docs','Planos'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría']]:aud?[['asup','Supervisiones'],['arev','Revisión de doc.'],['acert','Certificación'],['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['avances','Avances'],['nconv','Constancias']]:[['crono','Cronograma'],['semana','Semana de obra'],['docs','Planos'],['informes','Informes'],['avances','Avances'],['adic','Adicionales'],['audit','Auditoría'],...(r==='direccion'?[['gestion','Registros']]:[])];
   if(!tabs.find(t=>t[0]===S.otab))S.otab=tabs[0][0];
-  const cs=est?o.cards.filter(c=>c.tipo==='doc'):o.cards;const falt=cs.filter(c=>!cDone(c)&&color(c)!=='futuro').length,res=cs.filter(cDone).length,nuevos=o.cards.filter(cNuevos).length;
+  const cs=est?o.cards.filter(c=>c.tipo==='doc'):o.cards;const falt=nTar(cs.filter(c=>!cDone(c)&&color(c)!=='futuro')),res=nTar(cs.filter(cDone)),nuevos=nTar(o.cards.filter(cNuevos));
   const dv=desvioSem(o);
   const body={crono:tabCrono,sol:tabSol,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,audit:tabAudit,equipo:tabEquipo,gestion:o=>tabGestion(o),check:tabCheck,reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>window.tabSemana?tabSemana(o):''}[S.otab](o);
   const facts=aud?'':`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div><div class="fact"><span>Entrega prevista</span><b class="${!est&&dv>0?'t-naranja':''}">${fmt(est?finContractual(o):finObra(o))}</b><small>${est?'según el cronograma presentado':(dv>0?`${plural(dv,'semana','semanas')} después de la base`:'igual que la base')}</small></div><div class="fact"><span>${esDir()?'Pérdida por esperas':est?'Para entregar':'Tarjetas vencidas'}</span><b class="${esDir()?'t-rojo':''}">${esDir()?money(econ([o])[0].perdida):est?falt:o.cards.filter(c=>color(c)==='rojo').length}</b></div></div>`;
@@ -2207,7 +2207,7 @@ function vObra(){
   <div class="bar"><i style="width:${avance(o)}%"></i><s style="left:${avancePlan(o)}%"></s></div><span class="muted small">Avance real ${avance(o)}% · según la base debería ir ${avancePlan(o)}% · etapa: ${esc(etapaDe(o))}</span>
   <div class="dots"><span class="chip gold">${modeloFull(o)}</span>${aud?'':`<span class="chip">${jefeTxt(o)}</span>`}<span class="chip">Estudio: ${esc(o.estudio)}</span></div>
   ${facts}
-  ${est||aud?'':`<div class="ptiles"><span class="eyebrow">Tarjetas de esta obra</span><div class="kpis k3"><button class="kpi k-rojo" data-act="irPedidos" data-o="${o.id}" data-f="activos"><span class="kgo">ver ›</span><b>${falt}</b><span class="kl">pendientes</span></button><button class="kpi k-verde" data-act="irPedidos" data-o="${o.id}" data-f="ok"><span class="kgo">ver ›</span><b>${res}</b><span class="kl">completas</span></button><button class="kpi ${nuevos?'k-gold':''}" data-act="irPedidos" data-o="${o.id}" data-f="${nuevos?'nuevos':'todos'}"><span class="kgo">ver ›</span><b>${nuevos||cs.length}</b><span class="kl">${nuevos?'con respuestas':'en total'}</span></button></div></div>`}</div>
+  ${est||aud?'':`<div class="ptiles"><span class="eyebrow">Tarjetas de esta obra</span><div class="kpis k3"><button class="kpi k-rojo" data-act="irPedidos" data-o="${o.id}" data-f="activos"><span class="kgo">ver ›</span><b>${falt}</b><span class="kl">pendientes</span></button><button class="kpi k-verde" data-act="irPedidos" data-o="${o.id}" data-f="ok"><span class="kgo">ver ›</span><b>${res}</b><span class="kl">completas</span></button><button class="kpi ${nuevos?'k-gold':''}" data-act="irPedidos" data-o="${o.id}" data-f="${nuevos?'nuevos':'todos'}"><span class="kgo">ver ›</span><b>${nuevos||nTar(cs)}</b><span class="kl">${nuevos?'con respuestas':'en total'}</span></button></div></div>`}</div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="otab" data-t="${k}" aria-selected="${S.otab===k}">${l}</button>`).join('')}</div>
   <section class="sec">${body}</section>`;
 }
@@ -2304,7 +2304,9 @@ function tabEquipo(o){
 function selectObras(obras,val,act){return `<label class="f">Obra<select data-chg="${act}" id="sel-${act}"><option value="todas">${obras.length>1?'Todas mis obras':'Mi obra'}</option>${obras.map(o=>`<option value="${o.id}" ${val===o.id?'selected':''}>${esc(o.nombre)}</option>`).join('')}</select></label>`}
 const FILTROS=[['activos','Abiertas'],['nuevos','Con respuestas'],['rojo','Vencidas'],['amarillo','Urgentes'],['verde','Ventana abierta'],['futuro','Próximas'],['ok','Completas']];
 const fOk=(c,k)=>k==='activos'?!['futuro','ok'].includes(color(c)):k==='nuevos'?cNuevos(c)>0:k==='todos'?true:color(c)===k;
-const cuentaF=(cs,k)=>cs.filter(c=>fOk(c,k)).length;
+/* pedido #43: los contadores cuentan TAREAS (una tarjeta por tarea), no cada sección planos/materiales/condiciones */
+const nTar=cs=>new Set(cs.map(c=>c.obra.id+'|'+c.task.id)).size;
+const cuentaF=(cs,k)=>nTar(cs.filter(c=>fOk(c,k)));
 function filtrosColor(cs){return `<div class="filters wrap">${FILTROS.filter(([k])=>k!=='nuevos'||cuentaF(cs,'nuevos')).map(([k,l])=>`<button data-act="filtro" data-f="${k}" aria-pressed="${S.filtro===k}">${!['activos','nuevos'].includes(k)?`<span class="dot c-${k}"></span>`:k==='nuevos'?'<span class="dot c-gold"></span>':''}${l} <span class="muted">${cuentaF(cs,k)}</span></button>`).join('')}</div>`}
 function porTarea(cs,showObra){const g=new Map();cs.sort((a,b)=>a.task.start-b.task.start||CARD_ORD.indexOf(a.tipo)-CARD_ORD.indexOf(b.tipo)).forEach(c=>{const k=c.obra.id+c.task.id;if(!g.has(k))g.set(k,{o:c.obra,t:c.task,cs:[]});g.get(k).cs.push(c)});
   return [...g.values()].sort((a,b)=>Math.min(...a.cs.map(c=>ORDEN[color(c)]))-Math.min(...b.cs.map(c=>ORDEN[color(c)]))||a.t.start-b.t.start).map(x=>tareaBlock(x.o,x.t,x.cs,showObra)).join('')}
@@ -3163,7 +3165,7 @@ const A={
   capa:ds=>{S.capas[ds.k]=!S.capas[ds.k];draw()},
   tarea:ds=>sheetTarea(ds.o,ds.id),
   hito:ds=>openSheet(`<span class="eyebrow">Hito · ${esc(findO(ds.o).nombre)}</span><h2>${esc(ds.n)}</h2><p>${fmtLargo(+ds.t)} de ${new Date(+ds.t).getUTCFullYear()}</p><p class="muted small">Los hitos se mueven solos cuando se mueve su tarea.</p>`,'Hito'),
-  irPedidos:ds=>{S.tab='pedidos';S.obraF=ds.o;S.filtro=ds.f;S.tipoF='Todas';draw();scrollTo(0,0)},
+  irPedidos:ds=>{S.tab='pedidos';S.obraF=ds.o;S.filtro=ds.f;S.tipoF='Todas';draw();const top=()=>{try{scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;const v=document.getElementById('view');if(v)v.scrollTop=0}catch(e){}};top();requestAnimationFrame(top);setTimeout(top,120)},
   kpi:ds=>sheetKpi(ds.k),
   econ:()=>sheetEcon(),
   card:ds=>sheetCard(ds.id),
@@ -3467,14 +3469,16 @@ function formGuardar(){const v=document.getElementById('view');if(!v)return null
   const a=document.activeElement;let foco=null;if(a&&a.id&&v.contains(a)){foco={id:a.id};try{foco.s=a.selectionStart;foco.e=a.selectionEnd}catch(e){}}return{L,foco,y:scrollY}}
 function formRestaurar(k){if(!k)return;k.L.forEach(x=>{const el=document.getElementById(x.id);if(el&&el.closest('#view')&&el.value!==x.v){el.value=x.v;el.dataset.tocado='1'}else if(el)el.dataset.tocado='1'});
   if(k.foco){const el=document.getElementById(k.foco.id);if(el&&el.closest('#view')){try{el.focus({preventScroll:true});if(k.foco.s!=null)el.setSelectionRange(k.foco.s,k.foco.e)}catch(e){}}}}
+/* barras de pestañas deslizables: no se resetean al redibujar y dejan visible la pestaña elegida (pedido #43) */
+function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role=tablist]').forEach((bar,i)=>{if(bar.scrollWidth<=bar.clientWidth+2)return;if(prev&&prev[i]>0)bar.scrollLeft=prev[i];const a=bar.querySelector('[aria-selected="true"],[aria-current="true"]');if(!a)return;const br=bar.getBoundingClientRect(),ar=a.getBoundingClientRect();if(ar.left<br.left+8||ar.right>br.right-8)bar.scrollLeft=Math.max(0,bar.scrollLeft+(ar.left-br.left)-(br.width-ar.width)/2)})}catch(e){}}
 function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
   const view=!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?vCons():S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(masOk()?(window.vCad||vInicio):vMasBloq),desempeno:vDesempeno,compras:(masOk()?(window.vCompras||vInicio):vMasBloq),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
-  {const kf=formGuardar();$('#view').innerHTML=view;formRestaurar(kf)}
+  {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=view;formRestaurar(kf);tabsAnclar(tbx)}
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<button class="rol rolbtn" data-act="cambiarCons">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)} ▾</button>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
-  const badge=r==='estudio'?estPend().filter(c=>color(c)==='rojo').length:cardsDe(misObras()).filter(c=>color(c)==='rojo').length;
+  const badge=r==='estudio'?nTar(estPend().filter(c=>color(c)==='rojo')):nTar(cardsDe(misObras()).filter(c=>color(c)==='rojo'));
   $('#nav').innerHTML=navItems().map(([k,l,ic])=>`<button data-act="tab" data-t="${k}" ${S.tab===k||(S.tab==='obra'&&k==='obras')||(S.tab==='config'&&k==='mas')||(S.tab==='claves'&&k==='mas')||(S.tab==='ctadmin'&&k==='mas')||(S.tab==='claude'&&k==='mas')||(S.tab==='compras'&&k==='mas')||(S.tab==='cad'&&k==='mas')?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg>${l}${k==='pedidos'&&badge?`<span class="badge">${badge}</span>`:''}${k==='compras'&&window.cmBadge&&cmBadge()?`<span class="badge">${cmBadge()}</span>`:''}${(k==='inicio'||k==='cliente')&&nb?`<span class="badge gold">${nb}</span>`:''}</button>`).join('');
   $('#nav').parentElement.hidden=!S.u;
   const g=$('#gwrap');if(g)g.scrollLeft=+g.dataset.scroll||0;
@@ -4363,7 +4367,7 @@ const _eadd=SUBMIT.eadd;SUBMIT.eadd=f=>{_eadd(f);enviarAbiertas(findO(EOID))};
 
 /* ================= v7 · inicio más limpio: carrusel de obras, sin miniaturas; obras con foto grande ================= */
 /* puntitos con la cantidad de tarjetas de definiciones de cada color */
-function dotsDef(o){const cs=o.cards.filter(c=>c.tipo==='doc'&&(ROLE()!=='estudio'||itemsEstudio(c).length));const n=k=>cs.filter(c=>color(c)===k).length;
+function dotsDef(o){const cs=o.cards.filter(c=>c.tipo==='doc'&&(ROLE()!=='estudio'||itemsEstudio(c).length));const n=k=>nTar(cs.filter(c=>color(c)===k));
   return `<span class="ddots" aria-label="Tarjetas de planos y definiciones por color">${[['rojo','vencidas'],['amarillo','urgentes'],['verde','ventana abierta'],['ok','completas']].map(([k,l])=>n(k)?`<span class="chip" title="${l}">${k==='ok'?'<b class="t-verde">✓</b>':`<span class="dot c-${k}"></span>`}${n(k)}</span>`:'').join('')}</span>`}
 /* datos de cada diapositiva según el rol */
 function carFacts(o){const r=ROLE(),dv=desvioSem(o),ro=o.cards.filter(c=>color(c)==='rojo').length,na=o.cards.filter(c=>['naranja','amarillo'].includes(color(c))).length,n=proxima(o);
@@ -4422,7 +4426,7 @@ function vObras(){
   const r=ROLE();
   if(r==='estudio')return `<section class="sec"><h1>Obras con ${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</h1>${esAdmin()?'':'<button class="btn gold full" data-act="agregarObraEst">+ Agregar obra con un código</button>'}<div class="list">${misObras().map(o=>{const pend=o.cards.filter(c=>c.tipo==='doc'&&itemsEstudio(c).some(i=>!iDone(i)&&!nuevoResp(i))&&color(c)!=='futuro').length;return `<button class="orow2" data-act="obra" data-id="${o.id}"><span class="o2-img" style="background-image:url('${img(o)}')"><span class="o2-pct">${avance(o)}%</span></span><span class="info"><span class="ohd"><b>${esc(o.nombre)}</b></span><span class="muted small">${modeloFull(o)}</span><span class="ogrid"><span><span>Etapa</span><b>${esc(etapaDe(o))}</b></span><span><span>Para entregar</span><b class="${pend?'t-naranja':'t-verde'}">${pend?plural(pend,'tarjeta','tarjetas'):'Al día'}</b></span><span><span>Entrega prevista</span><b>${fmt(finContractual(o))}</b></span></span>${dotsDef(o)}</span></button>`}).join('')}</div></section>`;
   const head=r==='direccion'?'<button class="btn gold sm" data-act="nuevaObra">+ Nueva obra</button>':`<button class="btn sm ghost" data-act="cambiarObras">Cambiar obras</button>`;
-  const recH=r==='direccion'?recHtml():'';
+  const recH='';
   return `<section class="sec"><div class="sec-head"><h1>${r==='direccion'?'Cartera de obras':'Obras'}</h1>${head}</div>${recH}<p class="muted small">${r==='direccion'?'Datos de gestión de cada obra. Los puntos cuentan las tarjetas de planos y definiciones por color.':r==='auditor'?'Las obras que auditás, con sus próximas auditorías.':'Ves todas las obras de la constructora; entrás solo a las que tenés a cargo.'}</p><div class="list">${obrasOrg().filter(o=>r==='direccion'||puedeVer(o)).map(orow).join('')}${r!=='direccion'?obrasOrg().filter(o=>!puedeVer(o)).map(orow).join(''):''}</div></section>`;
 }
 /* arranca el carrusel cada vez que se dibuja el inicio */
@@ -5341,7 +5345,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-023119';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-042430';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7140,7 +7144,8 @@ A.nubeTraer=async()=>{if(!confirm('¿Poner este aparato igual a la nube?\n\nSe t
 body:has([data-act="gdrag"][aria-pressed="true"]) .g6 .gbar[data-act="tarea"]{height:20px;top:11px;touch-action:none;cursor:grab;box-shadow:inset -7px 0 0 rgba(255,255,255,.55)}
 .g6 .gbar.gdragging{cursor:grabbing;outline:2px solid var(--gold);z-index:5;opacity:.9}
 #gdtip{position:fixed;z-index:2147483001;transform:translateX(-50%);background:#111;color:#fff;padding:5px 10px;border-radius:8px;font:600 12px/1.2 system-ui,sans-serif;pointer-events:none;display:none;white-space:nowrap}
-@media (min-width:700px){.hero2 .hs{width:100%;aspect-ratio:auto!important;max-height:none!important;height:clamp(220px,42vh,560px)}}
+/* una sola franja baja que rota los renders (pedido #43) */
+.hero2{grid-template-columns:1fr!important}.hero2 .hs{aspect-ratio:auto!important;height:clamp(110px,22vw,170px)!important;max-height:170px!important;width:100%}
 /* con una hoja abierta (editar cronograma, tarea, obra) el aviso de guardado sube arriba para no tapar los botones */
 body:has(.sheet) #nx-sync{bottom:auto!important;top:calc(56px + env(safe-area-inset-top,0px))}
 .erow2:not(.erow3){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 62px 30px!important;gap:6px}.erow2:not(.erow3) .en{grid-column:1/-1}.erow2:not(.erow3) input{min-width:0;width:100%;padding-left:8px;padding-right:6px}
@@ -9186,6 +9191,39 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
   const _dr=draw;draw=window.draw=function(){const r=_dr.apply(this,arguments);try{aplica()}catch(e){}return r};
   addEventListener('resize',()=>{try{aplica()}catch(e){}});addEventListener('orientationchange',()=>setTimeout(()=>{try{aplica()}catch(e){}},300));
   setTimeout(()=>{try{aplica()}catch(e){}},400);setTimeout(()=>{try{aplica()}catch(e){}},1500)})();
+</script>
+<style id="nx-ia-globo-css">
+/* pedido #43 · el panel de Belfast IA crece como globito desde la burbuja y vuelve a ella al cerrar; marrón de la burbuja con vidrio esmerilado */
+.scrim.ia-globo{--ia-bg:color-mix(in srgb,var(--gold) 80%,transparent);background:rgba(0,0,0,.28)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.scrim.ia-globo .sheet{background:var(--ia-bg)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.4)!important;backdrop-filter:blur(22px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:0 12px 40px rgba(0,0,0,.38)!important;
+ --fg:#fff6e6;--muted:rgba(255,246,230,.74);--surface:rgba(255,255,255,.14);--line:rgba(255,255,255,.26);--gold:#E8C585;--gold-soft:rgba(232,197,133,.22);color:#fff6e6;animation:iaGrow .3s cubic-bezier(.2,.9,.3,1) both}
+.scrim.ia-globo.ia-out{background:rgba(0,0,0,0)!important;transition:background .22s}
+.scrim.ia-globo.ia-out .sheet{animation:iaShrink .22s ease-in both}
+@keyframes iaGrow{from{transform:scale(.04);opacity:0;border-radius:999px}to{transform:none;opacity:1}}
+@keyframes iaShrink{from{transform:none;opacity:1}to{transform:scale(.04);opacity:0;border-radius:999px}}
+@media (prefers-reduced-motion:reduce){.scrim.ia-globo .sheet,.scrim.ia-globo.ia-out .sheet{animation:none!important}}
+/* con el panel abierto la burbuja no tapa nada */
+body:has(.scrim.ia-globo:not(.ia-out)) .iafab{opacity:0!important;pointer-events:none!important;transition:opacity .12s}
+</style>
+<script id="nx-ia-globo">
+(function(){try{
+const abrir=A.iaOpen;
+A.iaOpen=function(){
+  openSheet(vIA(),'Belfast IA');
+  const sc=document.querySelector('#layer .scrim'),sh=sc&&sc.querySelector('.sheet'),f=document.getElementById('iafab');
+  if(sc&&sh){sc.classList.add('ia-globo');
+    try{const r=sh.getBoundingClientRect();let cx=innerWidth-40,cy=innerHeight-120;if(f){const b=f.getBoundingClientRect();cx=b.left+b.width/2;cy=b.top+b.height/2}
+      sh.style.transformOrigin=Math.round(cx-r.left)+'px '+Math.round(cy-r.top)+'px'}catch(e){}}
+  const q=document.getElementById('ia-q');if(q&&!(matchMedia&&matchMedia('(pointer:coarse)').matches))q.focus()};
+const cerrar=()=>{const sc=document.querySelector('#layer .scrim.ia-globo');if(!sc||sc.classList.contains('ia-out')){closeSheet();return}
+  if(matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches){closeSheet();return}
+  const f=document.getElementById('iafab'),sh=sc.querySelector('.sheet');
+  try{const r=sh.getBoundingClientRect();if(f){const b=f.getBoundingClientRect();sh.style.transformOrigin=Math.round(b.left+b.width/2-r.left)+'px '+Math.round(b.top+b.height/2-r.top)+'px'}}catch(e){}
+  sc.classList.add('ia-out');setTimeout(closeSheet,230)};
+const c0=A.close,s0=A.scrim;
+A.close=function(){const sc=document.querySelector('#layer .scrim.ia-globo');if(sc)return cerrar();return c0.apply(this,arguments)};
+A.scrim=function(ds,el,e){const sc=document.querySelector('#layer .scrim.ia-globo');if(sc){if(e&&e.target===el)cerrar();return}return s0.apply(this,arguments)};
+}catch(e){}})();
 </script>
 <script id="nube-doc">
 /* Planos cargados desde un archivo: nunca se pierden. El archivo se guarda en el aparato hasta que sube a la nube (se reintenta solo, también si la app se recarga), la app no se recarga sola mientras sube, y si falta el código de la obra se avisa en vez de callar. */
