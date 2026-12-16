@@ -487,6 +487,7 @@ div.glabel{cursor:default}
 .seg.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg.three button{justify-content:center;border-radius:10px;padding:10px 6px}
 .card.pend{border-color:#5a4a30}
+.pendmk{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid #e0894f;color:#e0894f;margin-left:6px;vertical-align:middle;white-space:nowrap}
 /* formularios de auditoría e informe */
 .frm{display:flex;flex-direction:column;gap:10px}
 .rep{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--bg);position:relative}
@@ -1805,7 +1806,20 @@ const admGet=()=>{try{const m=document.cookie.match(/(?:^|; )nexo2_adm=([^;]*)/)
 const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth')||admGet()||''}catch(e){return S.dirAuth||admGet()||''}};
 /* Aparato del administrador: con el código de Dirección recordado, entra a cualquier panel sin pedir claves (sobrevive a "Salir"). */
 const esAdmin=()=>!!dirAuthGet();
-async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola)return window.nxCola.enviar(body);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
+/* 49-1b · lo que está en la cola sin subir se muestra en las listas con pend:true («pendiente de subir»); el servidor manda en cuanto lo acepta */
+function nxQ(op,obra){try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op===op&&x.estado!=='rechazado'&&x.body&&x.body.obra===obra)}catch(e){return[]}}
+function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return r;const o=b.obra,L=r.items.slice();
+  const pon=(x,add)=>{const i=L.findIndex(z=>z.id===x.id);if(i>=0)L[i]={...L[i],...x,pend:true};else if(add)L.push({...x,pend:true})};
+  if(b.op==='sem_rego_list')nxQ('sem_rego_add',o).forEach(q=>{const g=q.body.reg||{};if(g.id)pon({...g,t:g.t||Math.floor(q.seq/1000),por:'Jefatura de obra'},1)});
+  else if(b.op==='ges_list')nxQ('ges_save',o).forEach(q=>{const g=q.body.registro||{};if(g.id)pon(g,1)});
+  else if(b.op==='inf_list')nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});
+  else if(b.op==='sem_list')nxQ('sem_save',o).forEach(q=>{const g=q.body.semana||{};if(g.id)pon(g,1)});
+  else if(b.op==='av_list')nxQ('av_edit',o).forEach(q=>{const g=q.body.item||{};if(q.body.id)pon({...g,id:q.body.id},0)});
+  else return r;
+  return {...r,items:L}}catch(e){return r}}
+const nxEsPend=x=>!!(x&&x.pend);
+const pendMk=x=>x&&x.pend?'<span class="pendmk" role="status">pendiente de subir</span>':'';
+async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola){const r=await window.nxCola.enviar(body);return /_list$/.test((body||{}).op||'')?nxMezcla(body,r):r}const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
 async function codCargar(){
   if(window.__nxBoot)return;
   try{
@@ -2277,7 +2291,7 @@ function tabInformes(o){
   const own=puedePedir(o),lun=lunesDe(TODAY),esta=o.informes.find(i=>i.desde===lun);
   if(!INFL[o.id]||Date.now()-INFL[o.id].t>30000)infLoad(o);
   return `${own&&!esta?`<button class="btn gold" data-act="informe" data-id="${o.id}">Armar el informe de esta semana</button>`:esta?`<div class="infobox">El informe de esta semana ya se envió el ${fmt(esta.fecha)}.</div>`:''}${own?`<button class="btn ghost" data-act="informeOtra" data-id="${o.id}" style="margin:6px 0">Cargar un informe de una semana anterior</button>`:''}
-  <div class="list">${o.informes.slice().reverse().map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · semana del ${fmt(i.desde)}</b><span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${own?`<button class="btn sm ghost" data-act="infEditar" data-id="${i.id}" data-d="${i.desde}">Editar</button>`:''}${own&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
+  <div class="list">${o.informes.slice().reverse().map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · semana del ${fmt(i.desde)}</b>${pendMk(i)}<span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${own?`<button class="btn sm ghost" data-act="infEditar" data-id="${i.id}" data-d="${i.desde}">Editar</button>`:''}${own&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
 }
 function adicCard(x){const[e,c]=adicEstado(x);return `<button class="card" data-act="adic" data-id="${x.id}"><span class="top"><b>${esc(x.obra.nombre)} · Adicional N° ${x.n}</b><span class="status ${c}">${e}</span></span><span class="muted small">${esc(x.sector)} · ${esc(x.txt)}</span>${verCostos()||ROLE()==='estudio'?`<span class="mono">${x.total?money(x.total):'Sin cotizar'}</span>`:''}</button>`}
 /* adicionales siempre en orden: por obra y del N° 001 en adelante */
@@ -3310,7 +3324,7 @@ const SUBMIT={
       const id=D.editId||(prev&&prev.nube?prev.id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
       const n=prev?prev.n:(o.informes.reduce((m,x)=>Math.max(m,x.n||0),0)+1);
       const q={id,n,desde:D.desde,hasta:D.hasta,etapa:D.etapa||etapaDe(o),av:avance(o),avPlan:avancePlan(o),trab:D.trab,lluvia:D.lluvia,dot:D.dot,fin:fmtY(finObra(o)),tareas:D.tareas.map(x=>({name:x.name,equipo:x.equipo,av:x.av,estado:x.causa?'Atrasada':'En plazo',causa:x.causa})),ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
-      const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q});if(!r.ok)throw new Error(r.error||'guardar');
+      const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente&&!r.informe)r.informe={...q,editado:Date.now(),pend:true};
       if(D.actualSem)D.tareas.forEach(x=>{const t=o.tasks.find(y=>y.id===x.id);if(!t)return;const ini=t.real?.ini||Math.min(TODAY,t.start);t.real={ini,fin:x.av>=100?(t.real?.fin||D.hasta):null,av:x.av,causa:x.causa,dot:D.dot};if(t.real.fin)t.end=t.real.fin});
       const i=infDesdeNube(o,r.informe);o.informes=[...o.informes.filter(x=>x.desde!==i.desde&&x.id!==i.id),i].sort((x,y)=>x.desde-y.desde);
       if(INFL[o.id])INFL[o.id].sig='';
@@ -5239,7 +5253,7 @@ function fusion(viejo,nuevo){
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
 const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]).length;
-function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría'};
+function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',av_edit:'Avance'};
   const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err||'el servidor lo rechazó'):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button><button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
@@ -5404,7 +5418,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-203457';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-204721';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5585,6 +5599,7 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
       tareas:D.tareas.map(x=>({tid:x.tid,name:x.name,equipo:x.equipo,fase:x.fase,etapa:x.etapa,nivel:x.nivel,tipo:x.tipo,av:x.av,previsto:x.previsto,estado:x.estado||'',causa:x.causa,causaTxt:x.causaTxt,resp:x.causa?resp(x):'',desdeF:x.estado==='frenada'?(x.desdeF||D.desde):0,card:x.card,vinc:x.vinc,add:!!x.add,nueva:x.nueva,sd:!!x.sd})),
       ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
     const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||''});
+    if(r.ok&&r.pendiente&&!r.informe)r.informe={...q,editado:Date.now(),pend:true};
     if(!r.ok){if(r.error==='dup'){const x=o.informes.find(z=>z.nube&&hastaDe(z)===D.hasta&&z.id!==id);D.sub='';D.dup={id:(x&&x.id)||r.id,hasta:D.hasta};if(INFD===D)infRe();toast('Ya existe un informe de esa semana');return}throw new Error(r.error||'guardar')}
     const prev=o.informes.find(x=>x.id===id);
     infCrearNuevas(o,D);
@@ -5605,7 +5620,7 @@ function tabInformes(o){
   const own=puedePedir(o),esta=o.informes.find(i=>hastaDe(i)===viernesMax());
   if(!INFL[o.id]||Date.now()-INFL[o.id].t>30000)infLoad(o);
   return `<div class="infobox">Acá queda el archivo de informes. El informe de cada semana se arma solo al cerrar la Semana de obra.</div>${esDir()?`<button class="btn ghost" data-act="infFrenos" data-id="${o.id}" style="margin:6px 0">Reprogramaciones y frenos de obra</button>`:''}
-  <div class="list">${o.informes.slice().sort((a,b)=>hastaDe(b)-hastaDe(a)).map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · ${perTxt(i.desde,hastaDe(i))}</b><span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${esDir()&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
+  <div class="list">${o.informes.slice().sort((a,b)=>hastaDe(b)-hastaDe(a)).map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · ${perTxt(i.desde,hastaDe(i))}</b>${pendMk(i)}<span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${esDir()&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
 }
 function infRepro(i){const T=(i.tareas||[]),fr=T.filter(x=>x.estado==='frenada'),ad=T.filter(x=>x.estado==='adelantada'),re=T.filter(x=>x.estado==='reanudada');
   const dias=x=>workBetween((x.desdeF||i.desde)-DAY,hastaDe(i));
@@ -5810,9 +5825,9 @@ function tabGestion(o){
    ${R.imp.length?`<table class="tb"><tr><th>Imputable a</th><th>Registros</th><th>Días</th><th>Perjuicio</th></tr>${R.imp.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.d}</td><td>${money(v.$)}</td></tr>`).join('')}</table>`:''}
    ${R.cau.length?`<table class="tb"><tr><th>Causa</th><th>Registros</th><th>Días</th></tr>${R.cau.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${v.d}</td></tr>`).join('')}</table>`:''}
    <div class="fbtns" style="margin-top:8px"><button class="btn sm gold" data-act="gesPdf" data-o="${o.id}">PDF de los marcados (${nSel})</button><button class="btn sm gold" data-act="gesPdf" data-o="${o.id}" data-todos="1">PDF de todos (${L.length})</button><button class="btn sm ghost" data-act="gesCsv" data-o="${o.id}">Excel (CSV)</button><button class="btn sm ghost" data-act="gesSelTodos" data-o="${o.id}" data-v="1">Marcar todos</button><button class="btn sm ghost" data-act="gesSelTodos" data-o="${o.id}" data-v="0">Ninguno</button></div></div>`:(a&&a.items?'<p class="muted">Todavía no hay registros. Cargá el primero con el botón de arriba.</p>':'')}
-  <div class="list">${L.map(r=>{const c=gesCalc(r),nf=(r.fotosIni||[]).length+(r.fotosFin||[]).length;if(r.tipo==='hecho')return `<div class="entry"><label class="chk2"><input type="checkbox" data-chg="gesSel" data-o="${o.id}" data-id="${esc(r.id)}" ${sel[r.id]!==false?'checked':''}> <b>${esc(gesTitulo(r))}</b> <span class="muted small">· hecho</span></label><span class="muted small" style="display:block">${fD(r.fecha)}${r.resp?' · '+esc(r.resp):''}${r.imputable?' · imputable a '+esc(r.imputable):''}${c.monto?' · costo '+money(c.monto):''}${nf?' · '+plural(nf,'foto','fotos'):''}</span>${r.desc?`<span class="small" style="display:block">${esc(r.desc.slice(0,200))}${r.desc.length>200?'…':''}</span>`:''}<span class="fbtns"><button class="btn sm gold" data-act="gesPdf" data-o="${o.id}" data-id="${esc(r.id)}">PDF</button><button class="btn sm" data-act="gesEditar" data-o="${o.id}" data-id="${esc(r.id)}">Ver / editar</button><button class="btn sm ghost" data-act="gesBorrar" data-o="${o.id}" data-id="${esc(r.id)}">Borrar</button></span></div>`;return `<div class="entry"><label class="chk2"><input type="checkbox" data-chg="gesSel" data-o="${o.id}" data-id="${esc(r.id)}" ${sel[r.id]!==false?'checked':''}> <b>${esc(gesTitulo(r))}</b></label>
+  <div class="list">${L.map(r=>{const c=gesCalc(r),nf=(r.fotosIni||[]).length+(r.fotosFin||[]).length;if(r.tipo==='hecho')return `<div class="entry"><label class="chk2"><input type="checkbox" data-chg="gesSel" data-o="${o.id}" data-id="${esc(r.id)}" ${sel[r.id]!==false?'checked':''}> <b>${esc(gesTitulo(r))}</b> <span class="muted small">· hecho</span>${pendMk(r)}</label><span class="muted small" style="display:block">${fD(r.fecha)}${r.resp?' · '+esc(r.resp):''}${r.imputable?' · imputable a '+esc(r.imputable):''}${c.monto?' · costo '+money(c.monto):''}${nf?' · '+plural(nf,'foto','fotos'):''}</span>${r.desc?`<span class="small" style="display:block">${esc(r.desc.slice(0,200))}${r.desc.length>200?'…':''}</span>`:''}<span class="fbtns"><button class="btn sm gold" data-act="gesPdf" data-o="${o.id}" data-id="${esc(r.id)}">PDF</button><button class="btn sm" data-act="gesEditar" data-o="${o.id}" data-id="${esc(r.id)}">Ver / editar</button><button class="btn sm ghost" data-act="gesBorrar" data-o="${o.id}" data-id="${esc(r.id)}">Borrar</button></span></div>`;return `<div class="entry"><label class="chk2"><input type="checkbox" data-chg="gesSel" data-o="${o.id}" data-id="${esc(r.id)}" ${sel[r.id]!==false?'checked':''}> <b>${esc(gesTitulo(r))}</b></label>
    <span class="muted small" style="display:block">${[r.etapa,r.resp].filter(Boolean).map(esc).concat(['inicio '+fD(r.inicio),'fin '+fD(r.fin)]).join(' · ')}</span>
-   <span class="small" style="display:block"><b class="${c.dif>0?'t-rojo':'t-verde'}">${c.dif>0?'+':''}${c.dif} días hábiles</b> · estimados ${c.est} · reales ${c.real}${c.arr?` · atraso en el arranque ${c.arr}`:''}${r.imputable?` · imputable a ${esc(r.imputable)}`:''}${r.evitable?' · evitable':''}${c.monto?` · perjuicio ${money(c.monto)}`:''}${nf?` · ${plural(nf,'foto','fotos')}`:''}</span>
+   <span class="small" style="display:block"><b class="${c.dif>0?'t-rojo':'t-verde'}">${c.dif>0?'+':''}${c.dif} días hábiles</b> · estimados ${c.est} · reales ${c.real}${c.arr?` · atraso en el arranque ${c.arr}`:''}${r.imputable?` · imputable a ${esc(r.imputable)}`:''}${r.evitable?' · evitable':''}${c.monto?` · perjuicio ${money(c.monto)}`:''}${nf?` · ${plural(nf,'foto','fotos')}`:''}${pendMk(r)}</span>
    <span class="fbtns"><button class="btn sm gold" data-act="gesPdf" data-o="${o.id}" data-id="${esc(r.id)}">PDF</button><button class="btn sm" data-act="gesEditar" data-o="${o.id}" data-id="${esc(r.id)}">Ver / editar</button><button class="btn sm ghost" data-act="gesBorrar" data-o="${o.id}" data-id="${esc(r.id)}">Borrar</button></span></div>`}).join('')}</div>`}
 /* --- formulario --- */
 function gesNuevoForm(o,r){const t=r&&r.tid?o.tasks.find(x=>x.id===r.tid):null;
@@ -5877,6 +5892,7 @@ SUBMIT.gestionReg=async()=>{gesLeer();const o=findO(GF.obra),cr=gesCred();if(GF.
     const fotosIni=await sube(D.fi,'de inicio'),fotosFin=await sube(D.ff,'de fin');
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),titulo:D.titulo,tid:D.tid,tarea:D.tarea,etapa:D.etapa,resp:D.resp,personal:D.personal,posible:D.posible,inicio:D.inicio,fin:D.fin,estDias:c.est,realDias:c.real,arranqueDias:c.arr,causas:D.causas,causaTxt:D.causaTxt,evitable:D.evitable,imputable:D.imputable,detenida:D.detenida,certAfecta:D.certAfecta,personas:gesNum(D.personas,0),valor:gesNum(D.valor,0),nota:D.nota,fotosIni,fotosFin,creado:D.creado||Date.now()};
     const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg});if(!r.ok)throw new Error(r.error||'guardar');
+    if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,pend:true}])}
     GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetGestion()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 
@@ -5900,7 +5916,7 @@ function sheetHecho(){const o=findO(GF.obra);
 SUBMIT.gestionHecho=async()=>{hechoLeer();const o=findO(GF.obra),cr=gesCred(),D=GF;if(D.sub)return;if(!D.titulo){toast('Poné qué pasó');return}
   try{D.sub='guardando';sheetHecho();const out=[];for(let i=0;i<D.fi.length;i++){const f=D.fi[i];let u=f.u;if(!u){D.sub=`foto ${i+1} de ${D.fi.length}`;sheetHecho();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:FILES[f.id].url});if(!r.url)throw new Error(r.error||'foto');u=r.url;f.u=u}out.push({u,f:d(D.fdIni||iso(D.fecha))||D.fecha})}
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:'hecho',titulo:D.titulo,fecha:D.fecha,resp:D.resp,personal:D.personal,imputable:D.imputable,costo:gesNum(D.costo,0),desc:D.desc,fotosIni:out,fotosFin:[],creado:D.creado||Date.now()};
-    const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg});if(!r.ok)throw new Error(r.error||'guardar');GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
+    const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,pend:true}])}GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetHecho()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 /* --- salida: PDF y Excel de los registros marcados --- */
 function gesElegidos(o){const sel=GSEL[o.id]||{};return((GES[o.id]||{}).items||[]).filter(r=>sel[r.id]!==false).sort((p,q)=>(p.inicio||p.fin||p.fecha||0)-(q.inicio||q.fin||q.fecha||0))}
@@ -8234,13 +8250,15 @@ function faltaPara(o,W){const f=[];if(!W.tareas.length)f.push('al menos una tare
 const textoSimple=(o,W)=>{const R=resumenCierre(o,W),llu=K.lluviaDe(W);return `Esta semana ${R.term.length?'terminamos '+R.term.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):'seguimos avanzando'}${R.curso.length?' y avanzamos con '+R.curso.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):''}.${llu?' La lluvia nos frenó '+(llu===1?'un día':llu+' días')+'.':''}${(W.prox||[]).length?' La semana próxima seguimos con '+W.prox.map(x=>x.txt.toLowerCase()).slice(0,3).join(', ')+'.':''}`};
 
 /* ---------- guardar ---------- */
-function limpio(W){const x=JSON.parse(JSON.stringify(W));delete x._nueva;return x}
+function limpio(W){const x=JSON.parse(JSON.stringify(W));delete x._nueva;delete x.pend;return x}
 async function guardar(est,extra){const o=findO(SW.o),W=SW.W;if(!o||!W)return false;const cr=K.credSem(o);if(!cr||!cr.codigo){toast('Para guardar volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
   const q=limpio(W);if(est)q.est=est;q.cal=K.calendarioEn(o,W.desde,W);q.cal={lab:q.cal.lab,fer:q.cal.fer,llu:q.cal.llu};q.finObra=fmtY(finObra(o));q.n=K.semNum(o,W.desde);
   if(q.est!=='plan'&&!(q.prox||[]).length)q.prox=proxAuto(o,W);
   SW.sub='Guardando…';pinta();
-  try{const r=await codApi({op:'sem_save',obra:o.id,cred:cr,semana:q,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:'',...(extra||{})});SW.sub='';
+  try{if(q.est==='cerrada'||(extra&&extra.reabrir)){try{await window.nxCola.vaciar()}catch(e){}}
+    const r=await codApi({op:'sem_save',obra:o.id,cred:cr,semana:q,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:'',...(extra||{})});SW.sub='';
     if(!r||!r.ok){toast(r&&(r.msg||r.error)==='dup'?'Ya hay una Semana de obra de esa semana':(r&&(r.msg||r.error))||'No se pudo guardar');pinta();return false}
+    if(r.pendiente&&!r.semana)r.semana={...JSON.parse(JSON.stringify(q)),editado:Date.now(),pend:true};
     const a=K.SEM[o.id]=K.SEM[o.id]||{items:[]};a.items=[...(a.items||[]).filter(x=>x.id!==r.semana.id),r.semana].sort((x,y)=>x.desde-y.desde);a.sig='';a.t=Date.now();SW.W=JSON.parse(JSON.stringify(r.semana));SW.dirty=false;try{localStorage.removeItem(dk())}catch(e){}pinta();return true}
   catch(e){SW.sub='';toast('No se pudo guardar: revisá la conexión. Queda el borrador en este aparato.');pinta();return false}}
 const dk=()=>'nexo2_sem_borr_'+SW.o+'_'+SW.desde;
@@ -8314,7 +8332,7 @@ function tabSemana(o){try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}const 
   const estP=W.est==='cerrada'?'<span class="sx-pill p-ok">Cerrada</span>':W.est==='pub'?'<span class="sx-pill p-par">Plan publicado</span>':'<span class="sx-pill p-gr">'+(W._nueva?'Sin empezar':'Borrador')+'</span>';
   const lista=((a&&a.items)||[]).slice().sort((x,y)=>y.desde-x.desde);
   return `<div class="semx" id="semx"><div><span class="sx-lab">${rolTxt} · ${esc(o.nombre)}</span>
-   <div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><button class="sx-x" data-act="semIr" data-k="-1" aria-label="Semana anterior">‹</button><h2 class="sx-t" style="flex:1;text-align:center">Semana N° ${K.semNum(o,W.desde)} · lunes ${dm2(W.desde)} al viernes ${dm2(vie)}</h2><button class="sx-x" data-act="semIr" data-k="1" aria-label="Semana siguiente" ${W.desde>=lunesDe(TODAY)+7*DAY?'disabled':''}>›</button></div>
+   <div class="sx-row" style="justify-content:space-between;flex-wrap:nowrap"><button class="sx-x" data-act="semIr" data-k="-1" aria-label="Semana anterior">‹</button><h2 class="sx-t" style="flex:1;text-align:center">Semana N° ${K.semNum(o,W.desde)} · lunes ${dm2(W.desde)} al viernes ${dm2(vie)}${pendMk(((K.SEM[o.id]||{}).items||[]).find(x=>x.id===W.id))}</h2><button class="sx-x" data-act="semIr" data-k="1" aria-label="Semana siguiente" ${W.desde>=lunesDe(TODAY)+7*DAY?'disabled':''}>›</button></div>
    <div class="sx-row" style="justify-content:center"><span class="sx-sub">FASE ${E.fase||'-'} / ${esc(String(E.etapa||'').toUpperCase())} / <b>${esc(E.mes||'')}</b></span>${estP}${ROLE()==='jefe'?`<button class="sx-btn sec sm" data-act="rgoNuevo" data-o="${o.id}" data-t="novedad">+ Registro de obra</button>`:''}${fs.map(k=>`<span class="sx-pill p-gr">Feriado ${['lu','ma','mi','ju','vi'][k]} ${dm2(W.desde+k*DAY)}</span>`).join('')}${SW.sub?`<span class="sx-mut">${esc(SW.sub)}</span>`:SW.dirty?'<span class="sx-mut">Borrador sin guardar</span>':''}</div>
    ${puedeEditar(o)&&W.est!=='cerrada'?`<details><summary class="sx-mut" style="cursor:pointer;text-align:center">Corregir fase, etapa o mes</summary><div class="sx-row" style="margin-top:6px"><label class="sx-f" style="max-width:90px">Fase<input type="number" min="0" max="9" data-sw="enc.fase" data-num="1" data-encm="1" value="${E.fase||0}"></label><label class="sx-f">Etapa${sel('enc.etapa',[...new Set([E.etapa,...etapasObra(o)].filter(Boolean))],E.etapa,'data-encm="1"')}</label><label class="sx-f">Mes<input data-sw="enc.mes" data-encm="1" value="${esc(E.mes||'')}"></label></div></details>`:''}
    ${W.est==='pub'&&puedeDeshacer(o,W)?`<div style="text-align:center;margin-top:8px"><button class="sx-btn sec sm" style="width:auto" data-act="semEliminar">Descartar el plan</button></div>`:''}</div>
@@ -9040,7 +9058,7 @@ const items=o=>((RGO[o.id]||{}).items||[]);
 /* ---------- lista (Jefatura con acciones, Dirección solo lectura) ---------- */
 const ADICS=()=>{try{return JSON.parse(localStorage.getItem('nx_rgo_adic')||'{}')}catch(e){return{}}};
 function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'t-rojo':'';
-  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}${r.falta?' · '+esc(r.falta):''}</span>${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
+  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}${r.falta?' · '+esc(r.falta):''}</span>${pendMk(r)}${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
   <span>${esc(r.txt)}</span>${r.quien||r.dias||r.ctN?`<span class="muted small" style="display:block">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' '+(r.dias===1?'día':'días'):'',r.ctN?'Contratista: '+esc(r.ctN):''].filter(Boolean).join(' · ')}</span>`:''}
   <span class="muted small" style="display:block">Cargó: ${esc(r.por||'Jefatura')}</span>
   ${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}
@@ -9077,6 +9095,7 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.get
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
     const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,ct:c?c.id:'',ctN:c?c.nombre:''};
     const r=await codApi({op:'sem_rego_add',obra:o.id,cred:cr,reg});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
+    if(r.pendiente&&!r.item)r.item={...reg,t:Date.now(),por:'Jefatura de obra',pend:true};
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}

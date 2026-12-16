@@ -6,14 +6,19 @@
   var URL_API = '/api/nexo2', DB = 'nx_cola', ST = 'items';
   /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
-  var ESCRIBE = { reg_nota: 1, crono_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1 };
+  var ESCRIBE = { reg_nota: 1, crono_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1,
+    /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
+    sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1 };
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0;
   var TAB = Math.random().toString(36).slice(2), bc = null;
 
-  function esLectura(op) {
-    return !(typeof op === 'string' && ESCRIBE[op] === 1);
+  function esLectura(op, body) {
+    if (!(typeof op === 'string' && ESCRIBE[op] === 1)) return true;
+    /* cerrar o reabrir una semana calcula cosas en el servidor que la pantalla necesita: va directo, como siempre */
+    if (op === 'sem_save' && body && (body.reabrir || (body.semana && body.semana.est === 'cerrada'))) return true;
+    return false;
   }
   function nuevoCid() {
     var c = '';
@@ -89,7 +94,7 @@
       if (r.ok) return r.json().catch(function () { return { ok: true }; }).then(function (j) { return { t: 'ok', j: j }; });
       var st = r.status;
       if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar' };
-      return r.json().catch(function () { return null; }).then(function (j) { return { t: 'rechazo', status: st, srv: j && j.error }; });
+      return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; return { t: 'rechazo', status: st, srv: j && j.error }; });
     }, function () { return { t: 'reintentar' }; });
   }
 
@@ -146,7 +151,7 @@
 
   function enviar(body) {
     body = body || {};
-    if (esLectura(body.op)) {
+    if (esLectura(body.op, body)) {
       return post(body).then(function (r) {
         if (!r.ok) { return r.json().catch(function () { return null; }).then(function (j) { throw mkErr(r.status, j && j.error); }); }
         return r.json();
@@ -155,10 +160,11 @@
     var cid = (typeof body.cid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.cid)) ? body.cid : nuevoCid();
     var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid;
     var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '' };
-    var REEMP = { snap_save: 1, aud_fotos_save: 1 };
+    var REEMP = { snap_save: 1, aud_fotos_save: 1, sem_save: 1 };
+    var mismo = function (x) { return x.body && x.body.obra === b.obra && (b.op !== 'sem_save' || (x.body.semana && b.semana && x.body.semana.id === b.semana.id && !x.body.reabrir)); };
     var previo = REEMP[b.op] ? cargar().then(function (a) {
       /* un automático nuevo reemplaza al anterior pendiente de la misma obra */
-      return Promise.all(a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && x.body && x.body.obra === b.obra; })
+      return Promise.all(a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && mismo(x); })
         .map(function (x) { resolver(x.id, function (w) { w.ok({ ok: true, pendiente: true, cid: x.cid }); }); return borrar(x.id); }));
     }) : Promise.resolve();
     return new Promise(function (ok, ko) {
