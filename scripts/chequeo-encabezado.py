@@ -21,7 +21,7 @@ try:
         pg=b.new_page(viewport={'width':w,'height':h}); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.route('**/api/**',lambda r:r.fulfill(status=200,content_type='application/json',body='{"ok":false}'))
-        pg.add_init_script("localStorage.setItem('nexo2_dirauth','ABC123');document.cookie='nexo2_adm=ABC123;path=/'")
+        pg.add_init_script("localStorage.setItem('nexo2_sync_t_nexo2_obras_cfg','1');localStorage.setItem('nexo2_dirauth','ABC123');document.cookie='nexo2_adm=ABC123;path=/'")
         pg.goto(URL); pg.wait_for_timeout(2200)
         try: pg.evaluate(js)
         except Exception as ex: errs.append('login: '+str(ex)[:60])

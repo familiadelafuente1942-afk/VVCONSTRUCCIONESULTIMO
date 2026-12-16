@@ -1558,6 +1558,9 @@ const certFecha=c=>['losa','fund','pileta'].includes(c.task.rubro)?c.task.end-2*
 const certEstado=c=>c.estado==='certificada'?'certificada':certFecha(c)-TODAY<30*DAY?'pendiente':'programada';
 /* ===== configuración de las obras guardada en este aparato: modelo, m², inicio, jefatura, jornal, obras nuevas ===== */
 const CFG_LS='nexo2_obras_cfg';
+/* pedido #62 · arranque: sin una copia de la nube en este aparato (primer ingreso en un dominio) NO se dibuja ninguna obra hasta que baje la configuración y las obras de la nube; la cartera de ejemplo de arriba nunca se muestra */
+window.__nxT0=Date.now();window.__nxBoot=(()=>{try{return !localStorage.getItem('nexo2_sync_t_nexo2_obras_cfg')}catch(e){return true}})();
+function vBoot(){const m=window.__nxBootMsg||'Cargando tus obras…';return `<section class="sec nx-boot" role="status"><span class="nx-boot-sp" aria-hidden="true"></span><p class="muted small">${m}</p></section>`}
 /* si este aparato no tenía lugar, la última copia buena está en la memoria de la pestaña */
 const cfgLeer=()=>{try{const m=sessionStorage.getItem('nxmem_'+CFG_LS);if(m!=null)return m}catch(e){}try{return localStorage.getItem(CFG_LS)}catch(e){return null}};
 const CFG_KEYS=['audNombre','nombre','ubic','plantas','subsuelo','pileta','m2','nivel','inicio','jefe','pasante','estudio','estTel','jornal','dot','late','margen','edits','invitados','imgUrl','sinImg','renders','rndOcultos','tpl','mod2','ov','resp','reanud','cero','cg','cgu','sinCrono','enCurso','ovt'];
@@ -3490,7 +3493,7 @@ function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role
 function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
-  const view=!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(masOk()?(window.vCad||vInicio):vMasBloq),desempeno:vDesempeno,compras:(masOk()?(window.vCompras||vInicio):vMasBloq),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
+  const view=(window.__nxBoot&&S.u)?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(masOk()?(window.vCad||vInicio):vMasBloq),desempeno:vDesempeno,compras:(masOk()?(window.vCompras||vInicio):vMasBloq),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
   {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=view;formRestaurar(kf);tabsAnclar(tbx)}
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<span class="rol">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</span>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
@@ -4773,11 +4776,13 @@ function markAnim(){
 }
 /* pedido #44b: aviso único al llegar desde la dirección vieja (nexoentorno): los códigos y avisos son por dirección */
 const DESDE_VIEJA=(()=>{try{if(!/[?&]desde=nexoentorno(&|$)/.test(location.search))return false;if(localStorage.getItem('nx_desde_vieja_v1'))return false;localStorage.setItem('nx_desde_vieja_v1','1');return true}catch(e){return false}})();
+/* pedido #62 · aviso único para agregar a la pantalla de inicio (solo en el navegador, no en la app instalada) */
+const INSTALAR=(()=>{try{const sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(sa||localStorage.getItem('nx_instalar_v1'))return '';const ua=navigator.userAgent||'';const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);const and=/Android/.test(ua);if(!ios&&!and)return '';const ya=()=>{try{localStorage.setItem('nx_instalar_v1','1')}catch(e){}};document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-act=panel]'))ya()},true);setTimeout(ya,30000);return ios?'Para usar Livella sin barras: tocá Compartir y «Agregar a inicio»':'Para usar Livella sin barras: tocá el menú ⋮ y «Instalar»'}catch(e){return ''}})();
 function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Su casa, avance, fotos de la semana y certificados de cada etapa.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><div class="lg-logo"><img src="${LOGO_T}" alt="Belfast Construction Management" width="310" height="328"></div><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  ${DESDE_VIEJA?'<p class="note" style="font-weight:600">Livella cambió de dirección. Volvé a poner tu código y a activar los avisos una vez (menú de arriba › Avisos en este aparato).</p>':''}<p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
+  ${INSTALAR?'<p class="note nx-instalar" style="font-weight:600">'+INSTALAR+'</p>':''}${DESDE_VIEJA?'<p class="note" style="font-weight:600">Livella cambió de dirección. Volvé a poner tu código y a activar los avisos una vez (menú de arriba › Avisos en este aparato).</p>':''}<p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
 }
 
 /* ================= inicio ================= */
@@ -5325,12 +5330,13 @@ Storage.prototype.setItem=function(k,v){
   return rawSet.call(this,k,v);
 };
 async function bajar(){
-  let cambio=false,okNube=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
+  let cambio=false,okNube=false,bootFin=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
   try{
     const r=await fetch(API,{cache:'no-store'});
     if(r.ok){okNube=true;
       const rows=await r.json();
       try{if(rows.build&&rows.build>(window.NEXO_BUILD_V||''))nxVersionVieja(false)}catch(e){}
+      if(rows[MAP.nexo2_obras_cfg]&&rows[MAP.nexo2_obras_cfg].v)bootFin=true;
       for(const k of Object.keys(MAP)){
         const d=rows[MAP[k]];
         try{const L=JSON.parse(lget(k)||'{}')||{},C=d?JSON.parse(d.v)||{}:{};if(((L.fu&&L.fu.t)||0)>((C.fu&&C.fu.t)||0))marcar(k)}catch(e){}
@@ -5356,10 +5362,24 @@ async function bajar(){
   window.__sync.ocupado=Math.max(0,window.__sync.ocupado-1);
   window.__sync.est=okNube?'ok':'error';if(okNube)window.__sync.ok=Date.now();
   listo=true;
+  /* pedido #62 · arranque sin copia de la nube: recién cuando bajó la configuración se recarga y se muestran las obras; si falla, mensaje corto y reintento cada 4 s */
+  if(window.__nxBoot){
+    if(bootFin){let rl=0;try{rl=+sessionStorage.getItem('nx_boot_rl')||0}catch(e){}
+      if(lget('nexo2_sync_t_nexo2_obras_cfg')&&rl<2){try{sessionStorage.setItem('nx_boot_rl',String(rl+1))}catch(e){}location.reload();return}
+      window.__nxBootMsg='No se pudo guardar en este aparato. Reintentando…'}
+    else window.__nxBootMsg=okNube?'Todavía no llegaron las obras de la nube. Reintentando…':'Sin conexión. Reintentando…';
+    try{if(S.u)draw()}catch(e){}
+    if(!window.__nxBootT){window.__nxBootT=setTimeout(()=>{window.__nxBootT=0;bajar()},4000)}
+    sucio.forEach(k=>subir(k));return}
   if(estAntes!=='ok'&&okNube&&!cambio){try{if(S.u)draw()}catch(e){}}
   if(cambio){
+    /* pedido #62 · copia local vieja: en la primera bajada de esta apertura, si todavía no se tocó nada, se recarga ya para mostrar lo de la nube (una vez por minuto como máximo) */
+    let rapido=false;try{const t0=+sessionStorage.getItem('nx_first_rl')||0;rapido=!window.__nxPrimera&&Date.now()-(window.__nxT0||0)<25000&&!document.querySelector('.sheet,input:focus,textarea:focus,select:focus')&&!(S&&(S.gfull||S.gdrag))&&Date.now()-t0>60000;if(rapido)sessionStorage.setItem('nx_first_rl',String(Date.now()))}catch(e){}
+    window.__nxPrimera=1;
+    if(rapido){location.reload();return}
     recargarCuando();
   }
+  window.__nxPrimera=1;
   sucio.forEach(k=>subir(k));
 }
 /* otra pestaña o ventana de este mismo aparato guardó cambios (por ej. Dirección generó el cronograma): este panel se recarga para mostrarlos */
@@ -5369,7 +5389,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-192157';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-195413';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9575,6 +9595,7 @@ header.top #brand-icon{width:26px!important;height:26px!important}
 #nx-dd .nx-n{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
 #nx-dd .nx-n b{font-size:15px}#nx-dd .nx-n small{color:var(--muted);font-size:12px}
 #nx-dd .nx-sep{height:1px;background:var(--line);margin:4px 6px}
+@keyframes nxbs{to{transform:rotate(360deg)}}.nx-boot{text-align:center;padding:48px 12px}.nx-boot-sp{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(128,128,128,.35);border-top-color:var(--gold,#b8915a);animation:nxbs .9s linear infinite}.nx-boot p{margin:10px 0 0}
 #nx-ind{position:fixed;right:140px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;font:700 10px/1.2 var(--body,system-ui,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
 :root[data-tema=oscuro] #nx-ind{background:rgba(20,20,24,.55)}
 #nx-dd .nx-sal span{color:#d64040;font-weight:700}
