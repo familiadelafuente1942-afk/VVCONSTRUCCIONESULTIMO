@@ -5233,20 +5233,21 @@ function fusion(viejo,nuevo){
     {const dn=new Set([...(A.delN||[]),...(B.delN||[])]);B.nuevas=B.nuevas||[];(A.nuevas||[]).forEach(x=>{if(x&&x.id&&!dn.has(x.id)&&!B.nuevas.some(y=>y&&y.id===x.id)){B.nuevas.push(x);ch=true}});if(dn.size&&JSON.stringify([...dn])!==JSON.stringify(B.delN||[])){B.delN=[...dn];ch=true}}
     return ch?JSON.stringify(B):nuevo}catch(e){return nuevo}}
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
-let _syT=null;
-function estado(tipo){return;/* un solo aviso: el chico de arriba (Actualizando… / Actualizado / pendiente) */try{let e=document.getElementById('nx-sync');
-  if(!e){e=document.createElement('div');e.id='nx-sync';e.setAttribute('role','status');e.style.cssText='position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;pointer-events:none;opacity:.92;border-radius:999px;padding:6px 14px;font:600 13px/1.2 var(--f-cond,sans-serif);letter-spacing:.04em;box-shadow:0 6px 22px rgba(0,0,0,.3);display:none;align-items:center;gap:10px;max-width:92vw';document.body.appendChild(e)}
-  clearTimeout(_syT);
-  if(tipo==='ok'){e.style.pointerEvents='none';e.style.background='#2f7d4f';e.style.color='#fff';e.innerHTML='Guardado ✓';e.style.display='flex';_syT=setTimeout(()=>{e.style.display='none'},2200)}
-  else if(tipo==='guardando'){e.style.background='#444';e.style.color='#fff';e.innerHTML='Guardando…';e.style.display='flex';e.style.pointerEvents='none';_syT=setTimeout(()=>{e.style.display='none'},8000)}
-  else if(tipo==='pend'){e.style.background='#b3542a';e.style.color='#fff';e.innerHTML='<span>Pendiente de sincronizar</span><button type="button" style="background:#fff;color:#b3542a;border:0;border-radius:999px;padding:4px 12px;font:700 13px var(--f-cond,sans-serif)">Reintentar</button>';e.style.display='flex';e.style.pointerEvents='auto';e.querySelector('button').onclick=()=>window.nexoSubirYa&&window.nexoSubirYa()}
-  else e.style.display='none'}catch(x){}}
+function nxColaHoja(){try{const L=window.nxCola.lista(),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría'};
+  const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err||'el servidor lo rechazó'):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button><button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
+  openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
+A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
+A.nxColaDes=ds=>{window.nxCola.descartar(ds.id).then(()=>{if(window.nxCola.contar()>0)nxColaHoja();else closeSheet();indSync()})};
 function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='error'||S.fallo,pend=sucio.size>0||S.ocupado>0;let tx,c;
-  if(off){tx=navigator.onLine?'No se guardó en la nube · tocá para reintentar':'Sin conexión · pendiente de sincronizar';c=navigator.onLine?'#e05a4f':'#e0894f'}else if(pend&&!S.ocupado&&S.est!=='cargando'){tx='Guardando…';c='#c9a24a'}
+  const nq=((window.nxCola&&window.nxCola.contar())||0)+((window.nubePendN&&window.nubePendN())||0);
+  if(nq>0){tx=nq+(nq===1?' pendiente de subir':' pendientes de subir');c='#e0894f'}else if(off){tx=navigator.onLine?'Reintentando…':'Sin conexión · pendiente de sincronizar';c=navigator.onLine?'#c9a24a':'#e0894f'}else if(pend&&!S.ocupado&&S.est!=='cargando'){tx='Guardando…';c='#c9a24a'}
   else if(S.ocupado>0||S.est==='cargando'){tx='Actualizando…';c='#c9a24a'}
   else{const s=Math.max(0,Math.round((Date.now()-(S.ok||Date.now()))/1000));tx='Actualizado hace '+(s<60?s+' s':Math.floor(s/60)+' min');c='#4fa86f'}
   if(window.__nxRec&&window.__nxRec.pend&&!off&&!sucio.size){tx=window.__nxRec.ver&&!window.__nxRec.datos?'Versión nueva · se instala sola, o tocá':'Cambios nuevos · se aplican solos, o tocá';c='#c9a24a'}
-  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
+  try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
+    if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(window.nxCola&&window.nxCola.contar()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
+    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';if(z.textContent!==tx)z.textContent=tx;z.style.color=c}catch(x){}
+  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(window.nxCola&&window.nxCola.contar()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
 const POSTS_T=[];
 /* ===================== FIX-01 · guardado por cambios =====================
@@ -5308,7 +5309,7 @@ async function subir(k){
     falloAviso=false;window.__sync.fallo=false;window.__sync.ok=Date.now();
     if(resto.length){clearTimeout(tim[k]);tim[k]=setTimeout(()=>subir(k),300)}else limpio(k);
     return true}
-  catch(e){if(window.__sync.ocupado>0)window.__sync.ocupado--;window.__sync.fallo=true;estado('pend');if(!falloAviso){falloAviso=true;try{toast('No se guardó en la nube · tocá el aviso de arriba para reintentar. El cambio quedó en este aparato.')}catch(x){}}return false}
+  catch(e){if(window.__sync.ocupado>0)window.__sync.ocupado--;window.__sync.fallo=true;return false}
 }
 /* después de guardar: se baja la nube y se deja en el aparato junto con lo que todavía no subió */
 async function nxRefrescar(k){try{const g=await fetch(API,{cache:'no-store'});if(!g.ok)return;const rows=await g.json();if(rows.build&&rows.build>BUILD_ACT())nxVersionVieja(false);const d=rows[MAP[k]];if(!d||!d.v)return;
@@ -5370,7 +5371,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-175623';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-180409';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -7660,7 +7661,7 @@ A.ncResp=ds=>{const o=findO(ds.o),r=ncDe(o).find(x=>x.id===ds.id);if(!r)return;c
 /* lo que no se pudo guardar queda pendiente y se reintenta desde el indicador rojo de arriba */
 const PEND=window.__ncPend=window.__ncPend||[];
 async function ncMandar(o,body,ok){try{const r=await codApi(body);if(!r||!r.ok)throw new Error((r&&r.error)||'error');ok(r);return true}catch(e){if(/Escrib|Poné|Explic|Elegí/.test(e.message||'')){toast(e.message);return false}
-  PEND.push(()=>ncMandar(o,body,ok));try{window.__sync.fallo=true;indSync()}catch(x){}toast('No se guardó en la nube · tocá el aviso de arriba para reintentar');return false}}
+  PEND.push(()=>ncMandar(o,body,ok));try{window.__sync.fallo=true;indSync()}catch(x){}return false}}
 {const sy=window.nexoSubirYa;window.nexoSubirYa=async function(){let ok=true;const L=PEND.splice(0);for(const f of L){if(!(await f()))ok=false}const r=sy?await sy.apply(this,arguments):true;if(PEND.length)try{window.__sync.fallo=true}catch(e){}return r&&ok}}
 const ncPut=(o,rec)=>{const a=CTR[o.id];if(a&&a.items){const k=a.items.findIndex(x=>x.id===rec.id);if(k>=0)a.items[k]=rec;else a.items.push(rec)}try{CTALL.t=0}catch(e){}};
 SUBMIT.ncResp=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc;const body={op:'ct_nc_resp',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,nombre:val('nc-nom')||'',cmt:val('nc-cmt')||''};
@@ -9338,6 +9339,7 @@ const put=async v=>{try{const d=await open();d.transaction(ST,'readwrite').objec
 const del=async k=>{try{const d=await open();d.transaction(ST,'readwrite').objectStore(ST).delete(k)}catch(e){}};
 const all=()=>open().then(d=>new Promise(ok=>{const q=d.transaction(ST).objectStore(ST).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})).catch(()=>[]);
 const PEND=new Map();
+window.nubePendN=()=>{const n=Date.now();for(const[x,t]of PEND){if(x.u||n-t>240000)PEND.delete(x)}return PEND.size};
 window.nubePend=()=>{const n=Date.now();for(const[x,t]of PEND){if(x.u||n-t>240000)PEND.delete(x)}return PEND.size>0};
 const kOf=x=>{try{return x.obra.id+'|'+dkey(x.obra,x)}catch(e){return ''}};
 A.nubeRe=ds=>{const x=DOCS.find(d=>d.id===ds.doc);if(!x)return;x.upErr='';toast('Subiendo…');nubeDoc(x,0)};
@@ -9554,8 +9556,9 @@ header.top #brand-icon{width:26px!important;height:26px!important}
 #nx-dd .nx-n{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
 #nx-dd .nx-n b{font-size:15px}#nx-dd .nx-n small{color:var(--muted);font-size:12px}
 #nx-dd .nx-sep{height:1px;background:var(--line);margin:4px 6px}
+#nx-ind{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 50px);z-index:60;font:600 11px/1.2 var(--body,system-ui,sans-serif);padding:3px 10px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
+:root[data-tema=oscuro] #nx-ind{background:rgba(20,20,24,.55)}
 #nx-dd .nx-sal span{color:#d64040;font-weight:700}
-#nx-aviso{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);z-index:99997;background:#b3542a;color:#fff;border-radius:999px;padding:6px 14px;font:600 13px/1.2 var(--body,system-ui,sans-serif);box-shadow:0 6px 22px rgba(0,0,0,.3);cursor:pointer;max-width:92vw;display:none}
 #nx-ptr{position:fixed;left:50%;top:0;z-index:99996;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--card,#fff);color:var(--fg,#222);box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transform:translateY(-60px);opacity:0;pointer-events:none}
 #nx-ptr svg{width:20px;height:20px}
 #nx-ptr.gira svg{animation:nxptr .8s linear infinite}
@@ -9617,10 +9620,6 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
 (function(){const _m=vMas;vMas=function(){let h=_m.apply(this,arguments);['verComo','pushRol','pushPrueba','manualTarjetas','manualRoles'].forEach(a=>{h=h.replace(new RegExp('<button class="entry"[^>]*data-act="'+a+'">[\\s\\S]*?</button>','g'),'')});return h}})();
 const w=document.getElementById('who');if(w)new MutationObserver(pinta).observe(w,{childList:true,subtree:true});
 pinta();setInterval(pinta,1500);
-const av=document.createElement('div');av.id='nx-aviso';av.setAttribute('role','status');document.body.appendChild(av);
-av.onclick=()=>{try{window.nexoSubirYa&&window.nexoSubirYa()}catch(x){}};
-setInterval(()=>{try{const Sy=window.__sync||{},off=!navigator.onLine||Sy.est==='error'||Sy.fallo;
-  if(off&&S&&S.u){av.textContent=navigator.onLine?'No se guardó en la nube · tocá para reintentar':'Sin conexión · se guarda al volver';av.style.display='block'}else av.style.display='none'}catch(x){}},1500);
 const pt=document.createElement('div');pt.id='nx-ptr';pt.setAttribute('aria-hidden','true');pt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';document.body.appendChild(pt);
 let busy=false;
 async function actualizar(){if(busy)return;busy=true;pt.style.transition='transform .2s,opacity .2s';pt.style.opacity='1';pt.style.transform='translateY(24px)';pt.classList.add('gira');

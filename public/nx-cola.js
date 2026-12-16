@@ -4,15 +4,16 @@
   'use strict';
   if (window.nxCola) return;
   var URL_API = '/api/nexo2', DB = 'nx_cola', ST = 'items';
-  var LECT = { login: 1, sesion: 1, push_key: 1, av_comparar: 1, obras_recuperables: 1, ct_aviso_prueba: 1, cz_leer: 1, aud_up_url: 1, ct_up_url: 1, nube_log: 1, respaldo_manual: 1, semd_all: 1, sem_rego_list: 1 };
+  /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
+     Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
+  var ESCRIBE = { reg_nota: 1, crono_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1 };
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0;
   var TAB = Math.random().toString(36).slice(2), bc = null;
 
   function esLectura(op) {
-    if (typeof op !== 'string') return false;
-    return !!LECT[op] || op.indexOf('dev_') === 0 || /_(get|list|list_all|list_obra)$/.test(op);
+    return !(typeof op === 'string' && ESCRIBE[op] === 1);
   }
   function nuevoCid() {
     var c = '';
@@ -26,6 +27,8 @@
   function abrir() {
     return new Promise(function (ok) {
       if (db || usaMem) return ok();
+      var tm = setTimeout(function () { if (!db) usaMem = true; ok(); }, 2500);
+      var ok0 = ok; ok = function () { clearTimeout(tm); ok0(); };
       try {
         if (!window.indexedDB) { usaMem = true; return ok(); }
         var rq = indexedDB.open(DB, 1);
