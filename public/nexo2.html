@@ -3333,7 +3333,7 @@ const SUBMIT={
     if((r==='jefe'||r==='aud')&&S.pend&&S.pend.length){S.pend=S.pend.filter(x=>x!==o.id);if(S.pend.length){toast(`Código de ${o.nombre} guardado`);draw();return}const ids=S.sel.filter(id=>guardadas(r).includes(id));S.pend=null;if(r==='jefe'){S.mias=ids;login('jefe')}else{S.audObras=ids;login('aud')}return}
     if(r==='est'){S.cons=o.constructora;S.drive={obra:null,cat:null};login('est')}else if(r==='prop'){S.cobra=o.id;S.chat=[];login('cli')}else if(r==='jefe'){S.mias=guardadas('jefe');login('jefe')}else{S.audObras=guardadas('aud');login('aud')}},
   invitar:f=>{const o=findO(f.dataset.o),rol=f.dataset.r;const mail=val('in-mail');if(!mail||!/@/.test(mail)){toast('Poné un mail válido');return}INVITES.push({id:'iv'+(++uid),obra:o,rol,para:rol==='estudio'?o.estudio:'Propietario',email:mail,estado:'pendiente',fecha:TODAY});o.invitados[rol]='pendiente';if(rol==='estudio')notify('estudio',o,`Invitación a ${o.nombre}: aceptala desde Inicio`,null);closeSheet();toast(`Invitación enviada a ${mail}`);draw()},
-  crearObra:()=>{readNO();let nid;do{nid='o'+(++uid)}while(OBRAS.some(x=>x.id===nid));const o=buildObra({...NO,id:nid,tpl:true,constructora:ORG,nuevo:true,invitados:{estudio:'',propietario:''}});codInit(o);codGuardarLS();OBRAS.push(o);closeSheet();S.obra=o.id;S.tab='obra';S.otab='equipo';toast(`Se generaron ${o.tasks.length} tareas con sus tarjetas. Ahora invitá al estudio y al propietario.`);draw()}
+  crearObra:()=>{readNO();let nid;do{nid='o'+(++uid)}while(OBRAS.some(x=>x.id===nid));const o=buildObra({...NO,id:nid,tpl:true,constructora:ORG,nuevo:true,invitados:{estudio:'',propietario:''}});codInit(o);codGuardarLS();OBRAS.push(o);closeSheet();S.obra=o.id;S.tab='obra';S.otab='equipo';toast(`Se generaron ${o.tasks.length} tareas con sus tarjetas. Ahora invitá al estudio y al propietario.`);draw();plGuiaPorDefecto(o)}
 };
 function pedirCodSalida(a){openSheet(`<span class="eyebrow">Salir de este panel</span><h2>Solo la Dirección puede salir</h2><p class="muted">Este acceso quedó asignado a tu jefatura. Para salir o cambiar de panel hace falta el código de Dirección.</p><form class="frm" data-submit="salirCod" data-a="${a}"><label class="f">Código de Dirección<input id="sa-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: DIR-0000" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Salir</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Salir')}
 const CHG={
@@ -5334,7 +5334,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-022744';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-022819';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5984,6 +5984,10 @@ Object.assign(SUBMIT,{
 });
 function plLogSolo(o,txt){plEnsure(o);o.plLog.push({t:Date.now(),por:plQuien(),txt});plTouch(o)}
 async function plTplList(){try{const r=await plPost({op:'pla_tpl_list'});return(r.j&&r.j.items)||[]}catch(e){return[]}}
+/* pedido #15 · 1: toda obra nueva arranca con las carpetas y planos de la plantilla «Guía Golf 293» (id tmxnzd2s1) + Sanitaria y gas + Climatización */
+async function plGuiaPorDefecto(o){try{const L=await plTplList();const t=L.find(x=>x.id==='tmxnzd2s1')||L.find(x=>/gu[ií]a golf 293/i.test(x.nombre||''));if(!t)return;
+  const n=plAplicarTpl(o,t);const ord=['gen','prel','est','arq','mamp','aisl','san','ele','cli','carp','pil','ren'];o.fold.ord=ord.concat((o.fold.ord||[]).filter(k=>!ord.includes(k)));
+  plTouch(o,'Carpetas y planos de la «'+t.nombre+'» al crear la obra ('+n+' planos)');draw()}catch(e){console.error('plGuiaPorDefecto',e)}}
 function plAplicarTpl(o,t){plEnsure(o);const F=o.fold;let n=0;const have=new Set(plFolderKeys(o));
   (t.carp||[]).forEach(([k,nom])=>{const dup=plFolderKeys(o).find(x=>FN(o,x)===nom);if(dup)return;if(FNAME[k])return;F.ext.push([k,nom])});
   (t.slots||[]).forEach(e=>{if(o.planos.some(s=>s.nombre===e.n))return;const kf=plFolderKeys(o).includes(e.f)?e.f:(plFolderKeys(o).find(x=>FN(o,x)===((t.carp||[]).find(c=>c[0]===e.f)||[])[1])||e.f);const s=nuevoSlotM(o,e.ru,kf,e.n);s.sync=true;s.desc=e.d||'';s.resp=e.r||'';s.opc=e.ob===0;n++});
