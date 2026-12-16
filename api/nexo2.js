@@ -328,7 +328,13 @@ function certLimpio(c) {
     return lim(JSON.parse(raw), 0);
   } catch (e) { return null; }
 }
+// Espera a que termine de guardarse la respuesta idempotente (cid_) antes de cerrar la función
 export default async function handler(req, res) {
+  const ctx = {}; req.__cidCtx = ctx;
+  await handlerInner(req, res);
+  if (ctx.pend) { try { await ctx.pend; } catch (e) {} }
+}
+async function handlerInner(req, res) {
   const sk = process.env.SUPABASE_SERVICE_KEY;
   if (!sk) { res.status(500).json({ error: "Falta SUPABASE_SERVICE_KEY en Vercel." }); return; }
   const H = headers(sk);
@@ -358,13 +364,15 @@ export default async function handler(req, res) {
       // copia completa diaria de la base (todas las filas de nexo2_estado), guardada 30 días. La llama el cron de Vercel.
       const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
       if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10).replace(/-/g, "");
       await escribir(H, "bk_" + hoy, { t: Date.now(), n: filas.length, filas });
       // FIX-01 · el registro de cambios se conserva 90 días
       try { const lim = new Date(Date.now() - 108e5 - 91 * 864e5).toISOString().slice(0, 10).replace(/-/g, ""); const rr = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave&clave=like.reg_*&limit=5000`, { headers: H }); const regs = rr.ok ? await rr.json() : []; for (const f of regs) { const m = /^reg_.+_(\d{8})$/.exec(f.clave); if (m && m[1] < lim) await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(f.clave)}`, { method: "DELETE", headers: H }); } } catch (e) {}
+      // pedido #49 · marcas de idempotencia (cid_): solo se borran las de más de 14 días; ninguna otra clave
+      try { const lc = Date.now() - 14 * 864e5; const rc = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&clave=like.cid_*&limit=5000`, { headers: H }); const cs = rc.ok ? await rc.json() : []; for (const f of cs) { if (/^cid_[A-Za-z0-9_-]+$/.test(f.clave) && f.actualizado && Date.parse(f.actualizado) < lc) await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(f.clave)}`, { method: "DELETE", headers: H }); } } catch (e) {}
       const l = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave&clave=like.bk_*`, { headers: H });
       let borradas = 0;
       if (l.ok) {
@@ -393,6 +401,39 @@ export default async function handler(req, res) {
     }
     if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+
+    // ===== Idempotencia por `cid` (pedido #49): un reintento con el mismo cid no repite la escritura. Sin cid, el flujo es el de siempre. =====
+    // Fila cid_<cid> en nexo2_estado {estado:"en curso"|"hecho", op, t, status, resp}. Solo se guardan como hechas las respuestas 2xx.
+    if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid) && typeof b.op === "string" && !b.op.startsWith("dev_")
+        && !/(^|_)(get|list|all|mine|leer|ver|login|resumen|comparar|diag2?|panel|pdf|foto|fotos|planos|up_url|recuperables|log)$/.test(b.op) && b.op !== "sesion" && b.op !== "mas_cod") {
+      const ck = "cid_" + b.cid, ctx = req.__cidCtx || {};
+      const previo = await leer(H, ck).catch(() => null);
+      if (previo && previo.estado === "hecho") {
+        res.status(Number(previo.status) || 200).json({ ...(previo.resp && typeof previo.resp === "object" ? previo.resp : { ok: true }), dup: true });
+        return;
+      }
+      if (previo && previo.estado === "en curso" && Date.now() - Number(previo.t || 0) < 60000) {
+        res.status(409).json({ error: "en proceso", reintentar: true });
+        return;
+      }
+      const t0 = Date.now(), opN = b.op;
+      await escribir(H, ck, { estado: "en curso", op: opN, t: t0 });
+      const jsonOrig = res.json.bind(res);
+      res.json = (obj) => {
+        const st = res.statusCode || 200;
+        ctx.pend = (async () => {
+          try {
+            if (st >= 200 && st < 300) {
+              let resp = obj; try { if (JSON.stringify(obj).length > 200000) resp = { ok: true, dup: true }; } catch (e) { resp = { ok: true, dup: true }; }
+              await escribir(H, ck, { estado: "hecho", op: opN, t: t0, status: st, resp });
+            } else {
+              await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(ck)}`, { method: "DELETE", headers: H });
+            }
+          } catch (e) {}
+        })();
+        return ctx.pend.then(() => jsonOrig(obj), () => jsonOrig(obj)) && res;
+      };
+    }
 
     // Código de MÁS (Compras y CAD Check): lo damos nosotros al cambiar el valor de la suscripción. Solo se guarda la huella; se cambia con MAS_SHA256 en Vercel.
     if (b.op === "mas_cod") {
@@ -824,7 +865,7 @@ export default async function handler(req, res) {
       // respaldo con nombre (no lo borra la limpieza de 30 días): todas las filas, incluidos cfg, auditorías, registro y obras
       const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { res.status(403).json({ error: "Solo Dirección" }); return; }
       const nom = "bk_" + String(b.nombre || "manual").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40) + "_" + new Date(Date.now() - 108e5).toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       await escribir(H, nom, { t: Date.now(), n: filas.length, filas });
