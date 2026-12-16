@@ -1410,6 +1410,7 @@ async function handlerInner(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid)) rec.cid = b.cid; // pedido #49: la app sabe qué envío de su cola ya subió
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(q.fecha || ""))) rec.fecha = q.fecha;
         if (q.simple && tipo === "adicional") rec.simple = true;
         if (nc && nc.simple) rec.simple = true;

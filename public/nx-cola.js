@@ -3,12 +3,28 @@
 (function () {
   'use strict';
   if (window.nxCola) return;
-  var URL_API = '/api/nexo2', DB = 'nx_cola', ST = 'items';
+  var URL_API = '/api/nexo2', DB = window.NX_COLA_DB || 'nx_cola', ST = 'items';
+  /* cada pantalla con su propia cola (Contratistas usa nx_cola_ct): no se mezclan envíos ni candados entre apps */
+  var SUF = DB === 'nx_cola' ? '' : '_' + DB;
   /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
   var ESCRIBE = { reg_nota: 1, crono_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1 };
+  /* 49-5 · la credencial (código de Dirección / jefatura / contratista) NO se guarda en el aparato dentro de la cola: al encolar se quita del cuerpo
+     (queda solo el rol) y justo antes de enviar la pone la pantalla desde la sesión (setCred). Sin sesión, el ítem espera sin enviarse. */
+  var credProv = null, credRoles = {}, okOyentes = [];
+  function credDe(it) {
+    if (it.body && it.body.cred && typeof it.body.cred === 'object') return it.body.cred; /* ítems viejos, guardados con su credencial */
+    if (!it.credRol) return undefined;
+    var c = null; try { c = credProv && credProv(it.credRol, it.body && it.body.obra, it.body); } catch (e) {}
+    return c && c.codigo ? c : null;
+  }
+  function sinCred(b, it) {
+    var c = b.cred;
+    /* un rol que la pantalla no declaró como suyo no se toca: la credencial queda en el ítem como antes */
+    if (c && typeof c === 'object' && c.codigo && credRoles[String(c.rol || '')]) { it.credRol = String(c.rol || ''); delete b.cred; }
+  }
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', descartados = {}, bases = {};
@@ -119,15 +135,21 @@
     for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) { try { locales[ph] = URL.createObjectURL(L[j].blob); } catch (e) {} return locales[ph] || ph; } } }
     return ph;
   }
+  function soltar(it) {
+    try { (it && it.fotos || []).forEach(function (f) { if (locales[f.ph]) { try { URL.revokeObjectURL(locales[f.ph]); } catch (e) {} delete locales[f.ph]; } }); } catch (e) {}
+  }
   function subirFotos(it) {
     var L = it.fotos || [];
     function sig() {
       var f = null; for (var i = 0; i < L.length; i++) { if (!L[i].url) { f = L[i]; break; } }
       if (!f) return Promise.resolve({ t: 'ok' });
+      var cr = credDe(it);
+      if (cr === null) return Promise.resolve({ t: 'espera' });
       return aData(f.blob).then(function (d) {
-        return post({ op: 'av_foto', obra: it.body.obra, cred: it.body.cred, data: d });
+        /* cid propio: el aviso de arranque de nexo2.html (503 mientras carga) deja pasar lo que lleva cid */
+        return post({ op: 'av_foto', obra: it.body.obra, cred: cr, data: d, cid: ('f' + L.indexOf(f) + String(it.cid)).slice(0, 64) });
       }).then(function (r) {
-        return clasif(r).then(function (c) {
+        return Promise.resolve(clasif(r)).then(function (c) {
           if (c.t !== 'ok') return c;
           if (!c.j || !c.j.url) return { t: 'reintentar' };
           f.url = c.j.url;
@@ -143,17 +165,20 @@
     var previo = (it.fotos && it.fotos.length) ? subirFotos(it) : Promise.resolve({ t: 'ok' });
     return previo.then(function (c0) {
       if (c0.t !== 'ok') return c0;
+      var cr = credDe(it);
+      if (cr === null) return { t: 'espera' };
       if (it.fotos && it.fotos.length) { var mp = {}; it.fotos.forEach(function (f) { mp[f.ph] = f.url; }); cuerpo = sust(it.body, mp); }
       if (cuerpo.base > 0 && (it.intentos > 0 || Date.now() - Math.floor(it.seq / 1000) > 10000)) { var c2 = {}; for (var k in cuerpo) c2[k] = cuerpo[k]; c2.chk = 1; cuerpo = c2; }
+      if (cr) { var c3 = {}; for (var k3 in cuerpo) c3[k3] = cuerpo[k3]; c3.cred = cr; cuerpo = c3; }
       return post(cuerpo).then(clasif, function () { return { t: 'reintentar' }; });
     });
   }
 
   function conLock(fn) {
     if (navigator.locks && navigator.locks.request) {
-      return navigator.locks.request('nx_cola_vaciar', { ifAvailable: true }, function (l) { return l ? fn() : false; });
+      return navigator.locks.request('nx_cola_vaciar' + SUF, { ifAvailable: true }, function (l) { return l ? fn() : false; });
     }
-    var K = 'nx_cola_lock', ahora = Date.now(), v = null;
+    var K = 'nx_cola_lock' + SUF, ahora = Date.now(), v = null;
     try { v = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
     if (v && v.tab !== TAB && ahora - v.t < 15000) return Promise.resolve(false);
     var hb = setInterval(function () { try { localStorage.setItem(K, JSON.stringify({ tab: TAB, t: Date.now() })); } catch (e) {} }, 4000);
@@ -177,21 +202,28 @@
     if (corriendo) { otra = true; return Promise.resolve(); }
     corriendo = true; otra = false;
     return conLock(function () {
+      var saltar = {};
       function paso() {
         return cargar().then(function (a) {
           var it = null;
-          for (var i = 0; i < a.length; i++) { if (a[i].estado === 'pendiente') { it = a[i]; break; } }
+          for (var i = 0; i < a.length; i++) { if (a[i].estado === 'pendiente' && !saltar[a[i].id]) { it = a[i]; break; } }
           if (!it) return;
-          if (descartados[it.id]) { return borrar(it.id).then(function () { return paso(); }); }
+          if (descartados[it.id]) { soltar(it); return borrar(it.id).then(function () { return paso(); }); }
           if (!forzar && it.prox && it.prox > Date.now()) return;
           return intentar(it).then(function (r) {
             enVuelo = '';
+            if (r.t === 'espera') { /* sin sesión para firmar: no se envía ni se cuenta como intento */
+              saltar[it.id] = 1; resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
+              return paso();
+            }
             if (r.t === 'ok') {
-              subio(it, r.j);
+              subio(it, r.j); soltar(it);
+              okOyentes.forEach(function (f) { try { f(it, r.j); } catch (e) {} });
               return borrar(it.id).then(function () { resolver(it.id, function (w) { w.ok(r.j); }); avisar(true); return paso(); });
             }
             if (r.t === 'rechazo') {
               it.estado = 'rechazado'; it.err = r.srv || String(r.status); it.status = r.status;
+              if (it.body && it.body.cred) { sinCred(it.body, it); }
               return guardar(it).then(function () { resolver(it.id, function (w) { w.ko(mkErr(r.status, r.srv)); }); avisar(true); return paso(); });
             }
             it.intentos = (it.intentos || 0) + 1;
@@ -224,6 +256,7 @@
     var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid;
     if (b.base > 0) { var lk = llave(b); if (lk && bases[lk] > b.base) b.base = bases[lk]; }
     var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '' };
+    sinCred(b, it);
     var REEMP = { snap_save: 1, aud_fotos_save: 1, sem_save: 1 };
     var mismo = function (x) { return x.body && x.body.obra === b.obra && (b.op !== 'sem_save' || (x.body.semana && b.semana && x.body.semana.id === b.semana.id && !x.body.reabrir)); };
     var previo = REEMP[b.op] ? cargar().then(function (a) {
@@ -255,6 +288,7 @@
       var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid;
       if (b.base > 0) { var lk = llave(b); if (lk && bases[lk] > b.base) b.base = bases[lk]; }
       var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '', fotos: arr };
+      sinCred(b, it);
       /* sin respaldo en memoria: si no se puede guardar de verdad, no se encola */
       return tx('readwrite', function (s) { return s.put(it); }).then(function () {
         arr.forEach(function (f) { try { locales[f.ph] = URL.createObjectURL(f.blob); } catch (e) {} });
@@ -267,6 +301,11 @@
   }
 
   /* ---------- API ---------- */
+  function quitar(id) {
+    if (enVuelo === id) return Promise.resolve(false);
+    descartados[id] = 1; var x0 = cache.filter(function (x) { return x.id === id; })[0]; soltar(x0); cache = cache.filter(function (x) { return x.id !== id; });
+    return borrar(id).then(function () { delete descartados[id]; avisar(true); return true; });
+  }
   window.nxCola = {
     enviar: enviar,
     enviarF: enviarF,
@@ -286,17 +325,20 @@
     },
     enVuelo: function (id) { return enVuelo === id; },
     /* quita un envío de la cola sin mandarlo (false si justo se está enviando) */
-    quitar: function (id) {
-      if (enVuelo === id) return Promise.resolve(false);
-      descartados[id] = 1; cache = cache.filter(function (x) { return x.id !== id; });
-      return borrar(id).then(function () { delete descartados[id]; avisar(true); return true; });
-    },
-    descartar: function (id) { return borrar(id).then(function () { avisar(true); }); },
+    quitar: quitar,
+    /* igual de protegido que quitar: devuelve false si justo se está enviando (no se borra a medio subir) */
+    descartar: quitar,
+    /* otras pantallas (Contratistas) suman sus propias operaciones encolables */
+    permitir: function (ops) { (ops || []).forEach(function (o) { if (typeof o === 'string') ESCRIBE[o] = 1; }); },
+    /* la pantalla da la credencial de la sesión: fn(rol, obra) → {rol, codigo} o null */
+    setCred: function (fn, roles) { credProv = typeof fn === 'function' ? fn : null; credRoles = {}; (roles || []).forEach(function (r) { credRoles[String(r)] = 1; }); },
+    /* avisa cuando un envío de la cola subió bien: fn(item, respuesta) */
+    alSubir: function (fn) { if (typeof fn === 'function') okOyentes.push(fn); },
     onCambio: function (fn) { if (typeof fn === 'function') oyentes.push(fn); return function () { oyentes = oyentes.filter(function (f) { return f !== fn; }); }; }
   };
 
   /* ---------- disparadores ---------- */
-  try { bc = new BroadcastChannel('nx_cola'); bc.onmessage = function (e) { if (e.data && e.data.de !== TAB) { avisar(false); setTimeout(function () { vaciar(false); }, 300); } }; } catch (e) {}
+  try { bc = new BroadcastChannel('nx_cola' + SUF); bc.onmessage = function (e) { if (e.data && e.data.de !== TAB) { avisar(false); setTimeout(function () { vaciar(false); }, 300); } }; } catch (e) {}
   window.addEventListener('online', function () { vaciar(true); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) vaciar(false); });
   setInterval(function () { if (cache.length) vaciar(false); }, 3000);
