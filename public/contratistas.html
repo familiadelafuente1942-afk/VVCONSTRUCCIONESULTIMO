@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261216-002558"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261216-022636"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexo · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -762,6 +762,24 @@ const _d=draw;draw=function(){
   nav();return}
  const r=_d.apply(this,arguments);nav();return r};
 const _d2=draw;draw=function(){const r=_d2.apply(this,arguments);try{cabecera()}catch(e){}return r};
+function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remove();return}
+ let on=false;try{on=!!__ctx.pushOn()}catch(e){}
+ const claro=document.documentElement.getAttribute('data-tema')==='claro';
+ let v=(document.querySelector('meta[name=app-build]')||{}).content||'';const m=/^(\d{4})(\d\d)(\d\d)/.exec(v);const vc=m?'v'+m[3]+'/'+m[2]:v;
+ const fila=(k,t,x,c)=>'<button type="button" class="ctr'+(c?' '+c:'')+'" data-k="'+k+'"><span>'+t+'</span>'+(x!=null?'<em>'+x+'</em>':'')+'</button>';
+ const d=document.createElement('div');d.id='ctdd';d.setAttribute('role','menu');
+ d.innerHTML='<div class="ctr ctn"><b>'+esc(CT.nombre||'Contratista')+'</b><small>Contratista · V+V Construcciones</small></div>'+fila('push','Avisos en este aparato',on?'Encendidos':'Apagados')+fila('modo','Modo claro u oscuro',claro?'Claro':'Oscuro')+fila('acerca','Acerca de Nexo',esc(vc))+'<div class="ctsep"></div>'+fila('salir','Salir',null,'ctsal');
+ document.body.appendChild(d);
+ const av=document.getElementById('ctav');if(av){const q=av.getBoundingClientRect();d.style.top=(q.bottom+6)+'px'}
+ const cerrar=()=>{d.remove();document.removeEventListener('pointerdown',fuera,true)};
+ const fuera=ev=>{if(!d.contains(ev.target)&&!(ev.target.closest&&ev.target.closest('#ctav')))cerrar()};
+ setTimeout(()=>document.addEventListener('pointerdown',fuera,true),0);
+ d.addEventListener('click',ev=>{const b=ev.target.closest('button.ctr');if(!b)return;const k=b.dataset.k;cerrar();
+  if(k==='push'){if(on){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}}
+  else if(k==='modo')document.getElementById('tema').click();
+  else if(k==='acerca')alert('Nexo · versión '+v+'\nCuenta: '+(CT.nombre||''));
+  else if(k==='salir'){if(confirm('¿Salir de la app? Después vas a tener que volver a poner tu código.'))salir()}})}
+window.ctMenuCuenta=menuCuenta;
 function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
  const nm=(CT.nombre||'').trim().split(/\s+/).filter(Boolean),ini=((nm[0]||'C')[0]+(nm.length>1?nm[nm.length-1][0]:'')).toUpperCase();
  const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>V+V Construcciones</b></div><div class="r"><span class="ctpill">Contratista</span><button type="button" id="ctav" class="ctav" aria-label="Mi cuenta">${esc(ini)}</button></div>`;
@@ -770,10 +788,24 @@ function cabecera(){const a=document.getElementById('app');let h=document.getEle
  let so=document.getElementById('ctobra');if(so)so.remove();const OO=OBS();
  if(OO.length>1&&FOBRA&&VISTA!=='sem'){const ob=OO.find(o=>o.id===FOBRA);so=document.createElement('div');so.id='ctobra';so.className='mut sm';so.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 10px';so.innerHTML='<span>Viendo: <b>'+esc(ob?ob.nombre:'Obra')+'</b></span><button type="button" class="btn ghost sm">Ver todas</button>';
   so.querySelector('button').onclick=()=>{FOBRA='';draw()};h.insertAdjacentElement('afterend',so)}
- const av=h.querySelector('#ctav');if(av)av.onclick=()=>{CTAB='mas';VISTA='lista';draw();scrollTo(0,0)}}
+ const av=h.querySelector('#ctav');if(av)av.onclick=menuCuenta}
 if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 </script>
 <style id="ct-enc-css">.ctbrand .r{display:flex;align-items:center;gap:6px}.ctbrand .b{gap:6px}.ctbrand b{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:11px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ctbrand .b{flex:1 1 auto}.ctbrand .r{flex:0 0 auto}.ctpill{display:inline-block;border-radius:999px;padding:3px 9px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.04em;color:#fff;background:#E8711A}.ctbrand .ctav{width:32px;height:32px;border-radius:50%;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 system-ui,sans-serif;color:var(--ink,inherit);background:none;border:1px solid var(--line)}</style>
+<style id="ct-menu-css">
+/* pedidos #39 y #40: encabezado bajo, sin título repetido; menú desplegable del círculo */
+#ctbrand~.top h1{display:none}
+.ctbrand{padding:4px 52px 4px 0!important;margin-bottom:6px!important;min-height:44px}
+.ctbrand img{width:26px!important;height:26px!important}
+#ctdd{position:fixed;right:12px;top:56px;z-index:99998;min-width:260px;max-width:92vw;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:6px;font:14px/1.3 system-ui,sans-serif}
+#ctdd .ctr{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;background:none;border:0;color:inherit;text-align:left;padding:11px 12px;border-radius:9px;font:inherit;cursor:pointer;min-height:44px;margin:0}
+#ctdd button.ctr:hover{background:var(--line)}
+#ctdd .ctr em{font-style:normal;color:var(--mut);font-size:13px;white-space:nowrap}
+#ctdd .ctn{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);margin-bottom:4px;cursor:default}
+#ctdd .ctn b{font-size:15px}#ctdd .ctn small{color:var(--mut);font-size:12px}
+#ctdd .ctsep{height:1px;background:var(--line);margin:4px 6px}
+#ctdd .ctsal span{color:#d64040;font-weight:700}
+</style>
 <style id="ct-obras-css">
 .ctobs{display:grid;grid-template-columns:1fr;gap:12px}@media (min-width:760px){.ctobs{grid-template-columns:1fr 1fr}}
 .ctobf{height:120px;background:#14161a center/cover no-repeat;display:grid;place-items:center}.ctobf img{width:54px;height:54px;border-radius:12px;opacity:.75}
