@@ -2116,6 +2116,36 @@ async function handlerInner(req, res) {
       await escribir(H, "crono_" + obra, val);
       res.status(200).json({ ok: true, t: val.t }); return;
     }
+    // ===== pedido #34 etapa 2 · visitas de Auditoría publicadas (vis_<obra>): una sola lista para todos los paneles =====
+    // vis_get: lectura abierta como crono_get (solo fechas y motivos). vis_save: Dirección o Jefatura de esa obra.
+    // Sin `reemplazar`, solo guarda si todavía no hay nada publicado (no pisa lo existente: FIX-01).
+    if (b.op === "vis_get") {
+      const ids = (Array.isArray(b.obras) ? b.obras : []).map(String).filter((x) => /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 40);
+      const out = {};
+      await Promise.all(ids.map(async (id) => { const v = await leer(H, "vis_" + id); if (v && Array.isArray(v.visitas)) out[id] = v; }));
+      res.status(200).json({ ok: true, vis: out }); return;
+    }
+    if (b.op === "vis_save") {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      const cr = b.cred || {};
+      const ok = (cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "jefe" && norm(cr.codigo) && norm(((cods.obras || {})[obra] || {}).j) === norm(cr.codigo));
+      if (!ok) { await pausa(600); res.status(403).json({ error: "Solo Dirección o la jefatura de la obra" }); return; }
+      const prev = await leer(H, "vis_" + obra);
+      if (prev && Array.isArray(prev.visitas) && !b.reemplazar) { res.status(200).json({ ok: true, ya: true, t: prev.t, visitas: prev.visitas }); return; }
+      const seen = new Set();
+      const visitas = (Array.isArray(b.visitas) ? b.visitas : []).slice(0, 200).map((v) => {
+        const f = Number(v && v.fecha), tipo = ["sup", "prev", "hito", "cert"].includes(v && v.tipo) ? v.tipo : "";
+        const id = String((v && v.id) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        if (!id || !tipo || !(f > 9e11 && f < 4.2e12) || seen.has(id)) return null;
+        seen.add(id);
+        return { id, fecha: Math.round(f), tipo, motivo: String((v && v.motivo) || "").slice(0, 120) };
+      }).filter(Boolean).sort((x, y) => x.fecha - y.fecha);
+      if (!visitas.length && !b.reemplazar) { res.status(200).json({ ok: true, vacio: true }); return; }
+      const val = { t: Date.now(), por: cr.rol === "dir" ? "dir" : "jefe", visitas };
+      await escribir(H, "vis_" + obra, val);
+      res.status(200).json({ ok: true, t: val.t, visitas }); return;
+    }
     if (b.op === "snap_save") {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
