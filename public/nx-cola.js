@@ -13,16 +13,17 @@
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1 };
   /* 49-5 · la credencial (código de Dirección / jefatura / contratista) NO se guarda en el aparato dentro de la cola: al encolar se quita del cuerpo
      (queda solo el rol) y justo antes de enviar la pone la pantalla desde la sesión (setCred). Sin sesión, el ítem espera sin enviarse. */
-  var credProv = null;
+  var credProv = null, credRoles = {}, okOyentes = [];
   function credDe(it) {
     if (it.body && it.body.cred && typeof it.body.cred === 'object') return it.body.cred; /* ítems viejos, guardados con su credencial */
     if (!it.credRol) return undefined;
-    var c = null; try { c = credProv && credProv(it.credRol, it.body && it.body.obra); } catch (e) {}
+    var c = null; try { c = credProv && credProv(it.credRol, it.body && it.body.obra, it.body); } catch (e) {}
     return c && c.codigo ? c : null;
   }
   function sinCred(b, it) {
     var c = b.cred;
-    if (c && typeof c === 'object' && c.codigo) { it.credRol = String(c.rol || ''); delete b.cred; }
+    /* un rol que la pantalla no declaró como suyo no se toca: la credencial queda en el ítem como antes */
+    if (c && typeof c === 'object' && c.codigo && credRoles[String(c.rol || '')]) { it.credRol = String(c.rol || ''); delete b.cred; }
   }
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
@@ -217,6 +218,7 @@
             }
             if (r.t === 'ok') {
               subio(it, r.j); soltar(it);
+              okOyentes.forEach(function (f) { try { f(it, r.j); } catch (e) {} });
               return borrar(it.id).then(function () { resolver(it.id, function (w) { w.ok(r.j); }); avisar(true); return paso(); });
             }
             if (r.t === 'rechazo') {
@@ -329,7 +331,9 @@
     /* otras pantallas (Contratistas) suman sus propias operaciones encolables */
     permitir: function (ops) { (ops || []).forEach(function (o) { if (typeof o === 'string') ESCRIBE[o] = 1; }); },
     /* la pantalla da la credencial de la sesión: fn(rol, obra) → {rol, codigo} o null */
-    setCred: function (fn) { credProv = typeof fn === 'function' ? fn : null; },
+    setCred: function (fn, roles) { credProv = typeof fn === 'function' ? fn : null; credRoles = {}; (roles || []).forEach(function (r) { credRoles[String(r)] = 1; }); },
+    /* avisa cuando un envío de la cola subió bien: fn(item, respuesta) */
+    alSubir: function (fn) { if (typeof fn === 'function') okOyentes.push(fn); },
     onCambio: function (fn) { if (typeof fn === 'function') oyentes.push(fn); return function () { oyentes = oyentes.filter(function (f) { return f !== fn; }); }; }
   };
 
