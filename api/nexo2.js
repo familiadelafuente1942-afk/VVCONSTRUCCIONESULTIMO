@@ -52,6 +52,17 @@ async function escribir(H, clave, valor) {
   });
   if (!r.ok) throw new Error("db " + r.status);
 }
+// inserta solo si la clave no existe (atómico en la base); devuelve true si insertó, false si ya había una fila
+async function escribirSiNo(H, clave, valor) {
+  const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?on_conflict=clave`, {
+    method: "POST",
+    headers: { ...H, Prefer: "resolution=ignore-duplicates,return=representation" },
+    body: JSON.stringify({ clave, valor, actualizado: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error("db " + r.status);
+  const rows = await r.json().catch(() => []);
+  return Array.isArray(rows) && rows.length > 0;
+}
 /* FIX-01 · registro de cambios: una fila por obra y por día (reg_<obra>_<AAAAMMDD>), se conserva 90 días */
 async function registrar(H, reg, meta, build, req) {
   if (!Array.isArray(reg) || !reg.length) return;
@@ -2143,7 +2154,10 @@ async function handlerInner(req, res) {
       }).filter(Boolean).sort((x, y) => x.fecha - y.fecha);
       if (!visitas.length && !b.reemplazar) { res.status(200).json({ ok: true, vacio: true }); return; }
       const val = { t: Date.now(), por: cr.rol === "dir" ? "dir" : "jefe", visitas };
-      await escribir(H, "vis_" + obra, val);
+      // carrera (Dirección y Jefatura a la vez): sin reemplazar se inserta solo si no existe; si otro ganó, se devuelve su lista
+      if (!b.reemplazar) {
+        if (!(await escribirSiNo(H, "vis_" + obra, val))) { const ya2 = await leer(H, "vis_" + obra); if (ya2 && Array.isArray(ya2.visitas)) { res.status(200).json({ ok: true, ya: true, t: ya2.t, visitas: ya2.visitas }); return; } }
+      } else await escribir(H, "vis_" + obra, val);
       res.status(200).json({ ok: true, t: val.t, visitas }); return;
     }
     if (b.op === "snap_save") {
