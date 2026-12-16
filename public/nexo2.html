@@ -86,6 +86,7 @@ p{margin:0}
 .btn.wa{background:#1f6f45;border-color:#1f6f45;color:#fff}
 .btn.red{background:rgba(226,73,62,.14);border-color:var(--rojo);color:#ffb3ad}
 .row2{display:flex;gap:8px;flex-wrap:wrap}
+.rgo-fb .btn:not(.gold){flex:0 0 auto;min-width:48px;display:inline-flex;align-items:center;justify-content:center}.rgo-fb .gold{flex:1}
 .row2>*{flex:1 1 140px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--raise);border:1px solid var(--line);white-space:nowrap}
 .chip.gold{border-color:#5a4a30;color:#e6cfa5}
@@ -487,6 +488,7 @@ div.glabel{cursor:default}
 .seg.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg.three button{justify-content:center;border-radius:10px;padding:10px 6px}
 .card.pend{border-color:#5a4a30}
+.edmk{display:inline-block;margin-left:6px;white-space:nowrap}
 .pendmk{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;border:1px solid #e0894f;color:#e0894f;margin-left:6px;vertical-align:middle;white-space:nowrap}
 /* formularios de auditoría e informe */
 .frm{display:flex;flex-direction:column;gap:10px}
@@ -1808,11 +1810,15 @@ const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth'
 const esAdmin=()=>!!dirAuthGet();
 /* 49-1b · lo que está en la cola sin subir se muestra en las listas con pend:true («pendiente de subir»); el servidor manda en cuanto lo acepta */
 function nxQ(op,obra){try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op===op&&x.estado!=='rechazado'&&x.body&&x.body.obra===obra)}catch(e){return[]}}
-function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return r;const o=b.obra,L=r.items.slice();
+function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return r;const o=b.obra;let L=r.items.slice();
   const pon=(x,add)=>{const i=L.findIndex(z=>z.id===x.id);if(i>=0)L[i]={...L[i],...nxLoc(x),pend:true};else if(add)L.push(nxLoc({...x,pend:true}))};
-  if(b.op==='sem_rego_list')nxQ('sem_rego_add',o).forEach(q=>{const g=q.body.reg||{};if(g.id)pon({...g,t:g.t||Math.floor(q.seq/1000),por:'Jefatura de obra'},1)});
+  if(b.op==='sem_rego_list'){nxQ('sem_rego_add',o).forEach(q=>{const g=q.body.reg||{};if(g.id)pon({...g,t:g.t||Math.floor(q.seq/1000),por:'Jefatura de obra'},1)});
+    /* 64 B · ediciones y borrados que esperan en la cola se ven ya en la lista */
+    nxQ('sem_rego_edit',o).forEach(q=>{const g=q.body.reg||{},i=L.findIndex(z=>z.id===g.id);if(i<0)return;const s0=L[i],srv=s0._srv||(s0.fotos||[]).slice(),qt=q.body.quitar||[];
+      L[i]={...s0,tipo:g.tipo,txt:g.txt,falta:g.falta||'',quien:g.quien||'',dias:+g.dias||0,ct:g.ct||'',ctN:g.ctN||'',fotos:nxLoc([...srv.filter(u=>!qt.includes(u)),...(g.fotos||[])]),editado:{t:Math.floor(q.seq/1000),por:'Jefatura de obra'},_srv:srv,pend:true}});
+    nxQ('sem_rego_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
   else if(b.op==='ges_list')nxQ('ges_save',o).forEach(q=>{const g=q.body.registro||{};if(g.id)pon(g,1)});
-  else if(b.op==='inf_list')nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});
+  else if(b.op==='inf_list'){nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});nxQ('inf_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
   else if(b.op==='sem_list')nxQ('sem_save',o).forEach(q=>{const g=q.body.semana||{};if(g.id)pon(g,1)});
   else if(b.op==='av_list')nxQ('av_edit',o).forEach(q=>{const g=q.body.item||{};if(q.body.id)pon({...g,id:q.body.id},0)});
   else return r;
@@ -3387,7 +3393,7 @@ const SUBMIT={
       const id=D.editId||(prev&&prev.nube?prev.id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
       const n=prev?prev.n:(o.informes.reduce((m,x)=>Math.max(m,x.n||0),0)+1);
       const q={id,n,desde:D.desde,hasta:D.hasta,etapa:D.etapa||etapaDe(o),av:avance(o),avPlan:avancePlan(o),trab:D.trab,lluvia:D.lluvia,dot:D.dot,fin:fmtY(finObra(o)),tareas:D.tareas.map(x=>({name:x.name,equipo:x.equipo,av:x.av,estado:x.causa?'Atrasada':'En plazo',causa:x.causa})),ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
-      const p0=o.informes.find(x=>x.id===q.id&&x.nube),base=p0?(+p0.editado||0):0;const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,base});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente&&!r.informe)r.informe={...q,editado:base,pend:true};
+      const p0=o.informes.find(x=>x.id===q.id&&x.nube),base=p0?(+p0.editado||0):0;const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,base,edicion:p0?1:0});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente&&!r.informe)r.informe={...q,editado:base,pend:true};
       if(D.actualSem)D.tareas.forEach(x=>{const t=o.tasks.find(y=>y.id===x.id);if(!t)return;const ini=t.real?.ini||Math.min(TODAY,t.start);t.real={ini,fin:x.av>=100?(t.real?.fin||D.hasta):null,av:x.av,causa:x.causa,dot:D.dot};if(t.real.fin)t.end=t.real.fin});
       const i=infDesdeNube(o,r.informe);o.informes=[...o.informes.filter(x=>x.desde!==i.desde&&x.id!==i.id),i].sort((x,y)=>x.desde-y.desde);
       if(INFL[o.id])INFL[o.id].sig='';
@@ -5316,7 +5322,7 @@ function fusion(viejo,nuevo){
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
 const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]).length;
-function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',av_edit:'Avance'};
+function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',sem_rego_edit:'Registro editado',sem_rego_del:'Registro borrado',inf_del:'Informe borrado',av_edit:'Avance'};
   const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}${(()=>{try{const o=x.body&&x.body.obra&&findO(x.body.obra),n=o&&o.nombre;return n?' · '+esc(String(n).slice(0,40)):''}catch(e){return''}})()}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err==='viejo'?'el servidor ya tiene una copia más nueva (este cambio es viejo)':(x.err||'el servidor lo rechazó')):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`${x.err==='viejo'?'':`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button>`}<button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
@@ -5481,7 +5487,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-221701';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-224409';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5662,7 +5668,7 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
       tareas:D.tareas.map(x=>({tid:x.tid,name:x.name,equipo:x.equipo,fase:x.fase,etapa:x.etapa,nivel:x.nivel,tipo:x.tipo,av:x.av,previsto:x.previsto,estado:x.estado||'',causa:x.causa,causaTxt:x.causaTxt,resp:x.causa?resp(x):'',desdeF:x.estado==='frenada'?(x.desdeF||D.desde):0,card:x.card,vinc:x.vinc,add:!!x.add,nueva:x.nueva,sd:!!x.sd})),
       ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
     const p0=o.informes.find(x=>x.id===id&&x.nube),base=p0?(+p0.editado||0):0;
-    const r=await codApiF({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||'',base},fm,(i,n)=>{D.sub=`foto ${i} de ${n}`;sheetInformeForm()});
+    const r=await codApiF({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||'',base,edicion:p0?1:0},fm,(i,n)=>{D.sub=`foto ${i} de ${n}`;sheetInformeForm()});
     if(r.ok&&r.pendiente&&!r.informe)r.informe=nxLoc({...q,editado:base,pend:true});
     if(!r.ok){if(r.error==='dup'){const x=o.informes.find(z=>z.nube&&hastaDe(z)===D.hasta&&z.id!==id);D.sub='';D.dup={id:(x&&x.id)||r.id,hasta:D.hasta};if(INFD===D)infRe();toast('Ya existe un informe de esa semana');return}throw new Error(r.error||'guardar')}
     const prev=o.informes.find(x=>x.id===id);
@@ -5677,6 +5683,7 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
   catch(e){D.sub='';if(INFD===D)sheetInformeForm();toast('No se pudo guardar el informe: no se guardó nada. Revisá la conexión y probá de nuevo.')}
 };
 A.infBorrar=async ds=>{const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===ds.id);if(!i||!i.nube)return;const o=i.obra,cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código para borrar');return}
+  if(!(await nxConfirm('¿Borrar este informe? También se quitan sus fotos de Avances. No se puede deshacer.')))return;
   const pq=await nxQuitarPend('inf_save',o.id,i.id,b=>(b.informe||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq==='alta'){o.informes=o.informes.filter(x=>x.id!==i.id);infRenum(o);infDerivar(o);if(INFL[o.id])INFL[o.id].sig='';toast('Informe borrado');draw();return}
   try{const r=await codApi({op:'inf_del',obra:o.id,cred:cr,id:i.id});if(!r.ok)throw new Error(r.error||'borrar');o.informes=o.informes.filter(x=>x.id!==i.id);infRenum(o);infDerivar(o);if(INFL[o.id])INFL[o.id].sig='';toast('Informe borrado');avLoad(o,true);draw()}catch(e){toast('No se pudo borrar el informe')}};
 A.infEditar=ds=>{const o=OBRAS.find(x=>x.informes.some(i=>i.id===ds.id));const i=o.informes.find(x=>x.id===ds.id);nuevoInforme(o,i.desde);sheetInformeForm()};
@@ -5685,7 +5692,7 @@ function tabInformes(o){
   const own=puedePedir(o),esta=o.informes.find(i=>hastaDe(i)===viernesMax());
   if(!INFL[o.id]||Date.now()-INFL[o.id].t>30000)infLoad(o);
   return `<div class="infobox">Acá queda el archivo de informes. El informe de cada semana se arma solo al cerrar la Semana de obra.</div>${esDir()?`<button class="btn ghost" data-act="infFrenos" data-id="${o.id}" style="margin:6px 0">Reprogramaciones y frenos de obra</button>`:''}
-  <div class="list">${o.informes.slice().sort((a,b)=>hastaDe(b)-hastaDe(a)).map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · ${perTxt(i.desde,hastaDe(i))}</b>${pendMk(i)}<span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${esDir()&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
+  <div class="list">${o.informes.slice().sort((a,b)=>hastaDe(b)-hastaDe(a)).map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · ${perTxt(i.desde,hastaDe(i))}</b>${pendMk(i)}${i.edita&&i.edita.t?`<span class="edmk muted small">editado ${fAR(i.edita.t)}</span>`:''}<span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">PDF</button>${puedePedir(o)&&i.nube&&!i.pend?`<button class="btn sm ghost" data-act="infEditar" data-id="${i.id}" aria-label="Editar informe" title="Editar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>`:''}${(esDir()||puedePedir(o))&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
 }
 function infRepro(i){const T=(i.tareas||[]),fr=T.filter(x=>x.estado==='frenada'),ad=T.filter(x=>x.estado==='adelantada'),re=T.filter(x=>x.estado==='reanudada');
   const dias=x=>workBetween((x.desdeF||i.desde)-DAY,hastaDe(i));
@@ -7075,7 +7082,7 @@ const _jp=window.jefePed;window.jefePed=function(){const L=_jp.apply(this,argume
   return L.sort((a,b)=>(b.f||0)-(a.f||0))};
 /* hoja con el detalle del registro: la Dirección destraba (con respuesta), la jefatura la ve */
 A.rgoVer=ds=>{const o=findO(ds.o);if(!o)return;const r=((RG()[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(!r)return;const dir=ROLE()==='direccion';
-  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Registro de obra</span><h2>${r.res?'Pendiente resuelto':'Pendiente sin resolver'}</h2><p>${esc(r.txt)}</p><p class="muted small">${esc(r.por||'Jefatura')} · ${fmt(r.t)}${r.quien?' · lo provocó: '+esc(r.quien):''}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+esc(r.ctN):''}</p>${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}${r.resp?`<div class="infobox"><b>Respuesta de ${esc(r.resp.por||'Dirección')}</b><br><span class="small">${esc(r.resp.txt)}</span></div>`:''}${r.res?`<p class="muted small">Resuelto por ${esc(r.res.por||'')} el ${fmt(r.res.t)}.</p>`:''}
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Registro de obra</span><h2>${r.res?'Pendiente resuelto':'Pendiente sin resolver'}</h2><p>${esc(r.txt)}</p><p class="muted small">${esc(r.por||'Jefatura')} · ${fmt(r.t)}${r.quien?' · lo provocó: '+esc(r.quien):''}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+esc(r.ctN):''}</p>${(r.fotos||[]).length?`<div class="avgrid">${r.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del registro" loading="lazy"></button>`).join('')}</div>`:''}${r.resp?`<div class="infobox"><b>Respuesta de ${esc(r.resp.por||'Dirección')}</b><br><span class="small">${esc(r.resp.txt)}</span></div>`:''}${r.res?`<p class="muted small">Resuelto por ${esc(r.res.por||'')} el ${fmt(r.res.t)}.</p>`:''}
   ${r.fwd?`<div class="infobox"><b>Reenviado al estudio</b><span class="small"><br>${fmt(r.fwd.t)}${r.fwd.txt?'<br>'+esc(r.fwd.txt):''}</span></div>`:''}
   ${dir&&!r.res?`<form class="sec" data-submit="rgoFwd" data-o="${o.id}" data-id="${esc(r.id)}"><label class="f">Reenviar al estudio de arquitectura<textarea id="rgf-t" rows="3">${esc(r.fwd?r.fwd.txt:r.txt)}</textarea></label><button class="btn" type="submit">${r.fwd?'Volver a reclamar al estudio':'Reenviar al estudio'}</button></form>`:''}
   ${dir&&!r.res?`<form class="sec" data-submit="rgoDestrabar" data-o="${o.id}" data-id="${esc(r.id)}"><label class="f">Respuesta para la jefatura (opcional)<textarea id="rgd-t" rows="3" placeholder="Ej: el estudio entrega el plano el jueves"></textarea></label><button class="btn gold" type="submit">Marcar destrabado</button></form>`:''}
@@ -9125,20 +9132,21 @@ async function load(o,f){const x=RGO[o.id]=RGO[o.id]||{items:null,t:0,c:false};i
 window.__rgoLoad=load;
 const items=o=>((RGO[o.id]||{}).items||[]);
 /* ---------- lista (Jefatura con acciones, Dirección solo lectura) ---------- */
+const edMk=r=>r&&r.editado&&r.editado.t?`<span class="edmk muted small">editado ${fAR(r.editado.t)}</span>`:'';
 const ADICS=()=>{try{return JSON.parse(localStorage.getItem('nx_rgo_adic')||'{}')}catch(e){return{}}};
 function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'t-rojo':'';
-  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}${r.falta?' · '+esc(r.falta):''}</span>${pendMk(r)}${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
+  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}${r.falta?' · '+esc(r.falta):''}</span>${pendMk(r)}${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${edMk(r)}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoEdit" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Editar" title="Editar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
   <span>${esc(r.txt)}</span>${r.quien||r.dias||r.ctN?`<span class="muted small" style="display:block">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' '+(r.dias===1?'día':'días'):'',r.ctN?'Contratista: '+esc(r.ctN):''].filter(Boolean).join(' · ')}</span>`:''}
   <span class="muted small" style="display:block">Cargó: ${esc(r.por||'Jefatura')}</span>
-  ${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}
+  ${(r.fotos||[]).length?`<div class="avgrid">${r.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del registro" loading="lazy"></button>`).join('')}</div>`:''}
   ${r.resp?`<span class="muted small" style="display:block"><b>Respuesta de ${esc(r.resp.por||'Dirección')}:</b> ${esc(r.resp.txt)}</span>`:''}${(own||ROLE()==='direccion')&&r.tipo==='traba'?`<span class="fbtns"><button class="btn sm ghost" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">${r.res?'Volver a sin resolver':(ROLE()==='direccion'?'Marcar destrabado':'Marcar resuelto')}</button></span>`:''}
   ${own&&r.tipo==='cambio'&&!ADICS()[r.id]?`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`:''}</div>`}
 /* ---------- formulario (página de la barra de abajo y hoja dentro de la obra) ---------- */
-S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};
+S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};S.rgKeep=S.rgKeep||[];S.rgSrv=S.rgSrv||[];S.rgEdit=S.rgEdit||null;
 const FALTAS=['Falta plano','Falta definición','Falta material','Falta servicio','Otro gremio'];
-function leerForm(){const g=id=>{const e=document.getElementById(id);return e?e.value:''};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt'),quien:g('r-quien'),dias:g('r-dias'),ct:g('r-ct'),falta:(S.rgD||{}).falta||''}}
+function leerForm(){const g=id=>{const e=document.querySelector('.sheet #'+id)||document.getElementById(id);return e?e.value:''};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt'),quien:g('r-quien'),dias:g('r-dias'),ct:g('r-ct'),falta:(S.rgD||{}).falta||''}}
 A.rgoFalta=ds=>{leerForm();S.rgD.falta=S.rgD.falta===ds.t?'':ds.t;reabrir()};
-function formHTML(o,obras,sheet){const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
+function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector('.sheet #rgo-form'))return '';S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[]}const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
   return `<form class="${sheet?'frm':'sec'}" id="rgo-form" data-submit="rgoSave">
   ${sheet?`<input type="hidden" id="r-obra" value="${o.id}">`:`<label class="f">Obra<select id="r-obra" data-chg="rgoObra">${obras.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`}
   <span class="eyebrow">Tipo</span>
@@ -9147,18 +9155,20 @@ function formHTML(o,obras,sheet){const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return 
   <label class="f">Qué pasó<textarea id="r-txt" rows="3" placeholder="Escribí o dictá lo que pasó">${esc(D.txt||'')}</textarea></label>
   <div class="row2"><label class="f">Quién lo provocó (opcional)<input id="r-quien" list="r-quien-l" value="${esc(D.quien||'')}" placeholder="Ej: Corralón, Estudio…"><datalist id="r-quien-l"><option>Belfast</option><option>Estudio</option><option>Propietario</option><option>Gremios</option><option>Clima</option><option>Corralón / proveedor</option></datalist></label><label class="f">Días que afecta (opcional)<input id="r-dias" type="number" min="0" inputmode="numeric" value="${esc(D.dias||'')}"></label></div>
   ${t==='traba'&&cts.length?`<label class="f">Contratista afectado (opcional)<select id="r-ct"><option value="">A la obra en general</option>${cts.map(c=>`<option value="${esc(c.id)}" ${D.ct===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
-  ${S.rgFotos.length?`<div class="infph">${S.rgFotos.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarFoto" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}</div>`:''}
-  <div class="row2"><label class="btn ghost" for="r-fotos" style="cursor:pointer">${S.rgFotos.length?'+ Más fotos':'Adjuntar fotos'}</label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden><button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':'Guardar registro'}</button></div>
+  ${S.rgFotos.length||S.rgKeep.length?`<div class="infph">${S.rgKeep.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarOld" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}${S.rgFotos.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarFoto" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}</div>`:''}
+  <div class="row2 rgo-fb"><label class="btn ghost" for="r-fcam" style="cursor:pointer" aria-label="Sacar foto" title="Sacar foto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label><input id="r-fcam" type="file" accept="image/*" capture="environment" data-chg="rgoFoto" hidden><label class="btn ghost" for="r-fotos" style="cursor:pointer" aria-label="Elegir fotos de la galería" title="Elegir de la galería"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg></label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden><button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':S.rgEdit?'Guardar cambios':'Guardar registro'}</button></div>
   </form>`}
 function reabrir(){const o=findO((document.getElementById('r-obra')||{}).value||S.rgO);if(!o)return;if(document.querySelector('.sheet #rgo-form'))A.rgoNuevo({o:o.id,t:S.rgT,keep:1});else draw()}
 A.rgoTipo=ds=>{leerForm();S.rgT=ds.t;reabrir()};
 CHG.rgoObra=()=>{leerForm();S.rgO=(document.getElementById('r-obra')||{}).value;draw()};
-CHG.rgoFoto=async(v,el)=>{leerForm();for(const f of [...(el.files||[])].slice(0,10-S.rgFotos.length)){const d=await reducir(f);if(d)S.rgFotos.push(d)}reabrir()};
+CHG.rgoFoto=async(v,el)=>{leerForm();const L=[...(el.files||[])].slice(0,Math.max(0,10-S.rgFotos.length-S.rgKeep.length));try{el.value=''}catch(e){}if(!L.length)return reabrir();for(const f of L){const d=await reducir(f);if(d)S.rgFotos.push(d)}reabrir()};
 A.rgoQuitarFoto=ds=>{leerForm();S.rgFotos.splice(+ds.i,1);reabrir()};
-A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El registro de obra lo carga la jefatura de obra.');return}if(ds.t)S.rgT=ds.t;if(!ds.keep){S.rgD={};S.rgFotos=[]}S.rgO=o.id;load(o);
-  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Registro de obra</h2>${formHTML(o,[o],true)}`,'Registro de obra')};
-SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.getElementById('r-obra').value),D=S.rgD||{};if(!o)return;
+A.rgoQuitarOld=ds=>{leerForm();S.rgKeep.splice(+ds.i,1);reabrir()};
+A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El registro de obra lo carga la jefatura de obra.');return}if(ds.t)S.rgT=ds.t;if(!ds.keep){S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgEdit=null}S.rgO=o.id;load(o);
+  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>${S.rgEdit?'Editar registro':'Registro de obra'}</h2>${formHTML(o,[o],true)}`,S.rgEdit?'Editar registro':'Registro de obra')};
+SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO((document.querySelector('.sheet #r-obra')||document.getElementById('r-obra')).value),D=S.rgD||{};if(!o)return;
   if(!String(D.txt||'').trim()){toast('Escribí qué pasó');return}const cr=cred(o);if(!cr||!cr.codigo){toast('Para guardar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  if(S.rgEdit)return rgoEditar(o,D,cr);
   S.rgSub=true;reabrir();
   try{const fotos=[],fm={};for(const d of S.rgFotos){const u=nxFid();fm[u]=d;fotos.push(u)}
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
@@ -9169,9 +9179,38 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.get
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
   catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
+/* pedido #64 B · editar un registro ya subido (o que todavía espera en la cola): texto, tipo, qué falta, fotos (quitar y sumar) */
+A.rgoEdit=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const r=items(o).find(z=>z.id===ds.id);if(!r)return;
+  const addQ=nxQ('sem_rego_add',o.id).find(x=>(x.body.reg||{}).id===r.id),edQ=nxQ('sem_rego_edit',o.id).find(x=>(x.body.reg||{}).id===r.id);
+  const srvF=edQ?(r._srv||[]).slice():addQ?[]:(r.fotos||[]).slice();
+  const src=edQ?[...srvF.filter(u=>!(edQ.body.quitar||[]).includes(u)),...((edQ.body.reg||{}).fotos||[])]:addQ?((addQ.body.reg||{}).fotos||[]):srvF;
+  const keep=[],loc=[];for(const u of src){if(/^nxf:/.test(u)){let d='';try{d=await window.nxCola.dataDe(u)}catch(e){}if(d)loc.push(d)}else keep.push(u)}
+  S.rgEdit=r.id;S.rgT=r.tipo;S.rgD={txt:r.txt||'',quien:r.quien||'',dias:r.dias?String(r.dias):'',ct:r.ct||'',falta:r.falta||''};S.rgFotos=loc;S.rgKeep=keep;S.rgSrv=srvF;
+  A.rgoNuevo({o:o.id,keep:1});if(S.tab==='registro')draw()};
+async function rgoEditar(o,D,cr){const id=S.rgEdit,r0=items(o).find(z=>z.id===id);
+  if(!r0){S.rgEdit=null;closeSheet();toast('Ese registro ya no está.');return}
+  S.rgSub=true;reabrir();
+  try{const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
+    const fm={},nuevas=[];for(const d of S.rgFotos){const u=nxFid();fm[u]=d;nuevas.push(u)}
+    const addQ=nxQ('sem_rego_add',o.id).find(x=>(x.body.reg||{}).id===id),edQ=nxQ('sem_rego_edit',o.id).find(x=>(x.body.reg||{}).id===id);
+    const base=edQ?(+edQ.body.base||0):(+(r0.editado&&r0.editado.t)||+r0.t||0);
+    const campos={tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,ct:c?c.id:'',ctN:c?c.nombre:''};
+    const quitar=S.rgSrv.filter(u=>!S.rgKeep.includes(u)),mas=[...S.rgKeep.filter(u=>!S.rgSrv.includes(u)),...nuevas];let r;
+    if(addQ){const pq=await nxQuitarPend('sem_rego_add',o.id,id,b=>(b.reg||{}).id);if(pq==='vuelo'){S.rgSub=false;nxVuelo();reabrir();return}
+      r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas}},fm)}
+    else{if(edQ){const pq=await nxQuitarPend('sem_rego_edit',o.id,id,b=>(b.reg||{}).id);if(pq==='vuelo'){S.rgSub=false;nxVuelo();reabrir();return}}
+      r=await codApiF({op:'sem_rego_edit',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas},quitar,base},fm)}
+    if(!r||!r.ok)throw new Error((r&&r.error)||'editar');
+    let it;if(r.item&&!r.pendiente)it=r.item;
+    else if(addQ)it=nxLoc({...r0,...campos,fotos:mas,pend:true});
+    else it=nxLoc({...r0,...campos,fotos:[...S.rgSrv.filter(u=>S.rgKeep.includes(u)),...mas],editado:{t:Date.now(),por:'Jefatura de obra'},_srv:S.rgSrv.slice(),pend:true});
+    const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).map(z=>z.id===id?it:z);x.t=Date.now();
+    S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgSub=false;closeSheet();toast('Registro editado');repinta();draw()}
+  catch(e){S.rgSub=false;toast(e&&e.status===409?'Ese registro cambió en el servidor. Cerrá y volvé a abrirlo.':'No se pudo guardar los cambios. Probá de nuevo.');reabrir()}}
 A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||(ROLE()!=='jefe'&&ROLE()!=='direccion'))return;const cr=cred(o);try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
 A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;
   const pq=await nxQuitarPend('sem_rego_add',o.id,ds.id,b=>(b.reg||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq){const x=RGO[o.id];if(x)x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado');return}
+  const pe=await nxQuitarPend('sem_rego_edit',o.id,ds.id,b=>(b.reg||{}).id);if(pe==='vuelo'){nxVuelo();return}
   try{const r=await codApi({op:'sem_rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
 A.rgoAdic=ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r)return;const n=String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:o,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fAR(r.t),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);try{const m=ADICS();m[r.id]=1;localStorage.setItem('nx_rgo_adic',JSON.stringify(m))}catch(e){}draw();sheetAdic(a.id)};
 /* ---------- página «Registro» de la barra de abajo (Jefatura) ---------- */
@@ -9193,7 +9232,7 @@ window.__rgoObra=function(o){load(o);const own=ROLE()==='jefe',V=items(o).slice(
 window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filter(r=>r.tipo!=='traba'&&r.t>=W.desde&&r.t<fin);
   const G=(esDir()&&GES[o.id]&&GES[o.id].items)?GES[o.id].items.filter(r=>{const f=r.tipo==='hecho'?r.fecha:(r.inicio||r.fin||r.creado||0);return f>=W.desde&&f<fin}):[];if(esDir()&&!GES[o.id])gesLoad(o);
   if(!L.length&&!G.length)return '';
-  return `<span class="sx-lab" style="display:block;margin-top:10px">Otros registros de la semana</span>`+L.map(r=>`<div class="sx-az"><b>${tl(r.tipo)}</b> · <span class="sx-mut">${fAR(r.t)} ${hAR(r.t)} · ${esc(r.por||'Jefatura')}</span><div>${esc(r.txt)}</div>${r.quien||r.dias?`<span class="sx-mut">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' días':''].filter(Boolean).join(' · ')}</span>`:''}</div>`).join('')
+  return `<span class="sx-lab" style="display:block;margin-top:10px">Otros registros de la semana</span>`+L.map(r=>`<div class="sx-az"><b>${tl(r.tipo)}</b> · <span class="sx-mut">${fAR(r.t)} ${hAR(r.t)} · ${esc(r.por||'Jefatura')}</span>${edMk(r)}<div>${esc(r.txt)}</div>${r.quien||r.dias?`<span class="sx-mut">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' días':''].filter(Boolean).join(' · ')}</span>`:''}</div>`).join('')
    +G.map(r=>`<div class="sx-az"><b>Registro anterior</b> · <span class="sx-mut">${esc(gesTitulo(r))}</span></div>`).join('')}catch(e){return ''}};
 /* ---------- Dirección: pestaña Registros de la obra = solo lectura ---------- */
 {const f=tabGestion;tabGestion=window.tabGestion=function(o){load(o);let h=f.apply(this,arguments);
@@ -9203,7 +9242,7 @@ window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filte
   const L=items(o).slice().sort((a,b)=>b.t-a.t);
   return `<section class="sec"><span class="eyebrow">Registro de obra · cargado por la jefatura</span><div class="list">${L.map(r=>fila(o,r,false)).join('')||'<p class="muted">La jefatura todavía no cargó registros en esta obra.</p>'}</div></section>`+h}}
 /* ---------- NEXO IA ---------- */
-try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object')r.registro_de_obra=items(o).slice(-15).map(x=>({fecha:iso(x.t),tipo:tl(x.tipo),texto:x.txt,provoco:x.quien||'',dias:x.dias||0,resuelto:x.tipo==='traba'?!!x.res:undefined}))}catch(e){}return r}}catch(e){}
+try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object')r.registro_de_obra=items(o).slice(-15).map(x=>({fecha:iso(x.t),tipo:tl(x.tipo),texto:x.txt,provoco:x.quien||'',dias:x.dias||0,resuelto:x.tipo==='traba'?!!x.res:undefined,editado:x.editado&&x.editado.t?iso(x.editado.t):undefined,fotos:(x.fotos||[]).length}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-01b',e)}})();
 </script>
 <script id="nx-01c">

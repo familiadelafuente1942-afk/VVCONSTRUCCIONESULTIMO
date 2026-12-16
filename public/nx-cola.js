@@ -10,7 +10,9 @@
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
   var ESCRIBE = { reg_nota: 1, crono_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
-    sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1 };
+    sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1,
+    /* pedido #64 B: editar y borrar un registro de la jefatura, y borrar un informe ya subido */
+    sem_rego_edit: 1, sem_rego_del: 1, inf_del: 1 };
   /* 49-5 · la credencial (código de Dirección / jefatura / contratista) NO se guarda en el aparato dentro de la cola: al encolar se quita del cuerpo
      (queda solo el rol) y justo antes de enviar la pone la pantalla desde la sesión (setCred). Sin sesión, el ítem espera sin enviarse. */
   var credProv = null, credRoles = {}, okOyentes = [];
@@ -44,8 +46,9 @@
   }
   /* 49-1b · sem_save / inf_save / ges_save pisan el documento entero: el aparato manda `base` (el `editado` de la copia del servidor que vio)
      y, si el envío esperó en la cola, el servidor lo compara (chk) y rechaza con «viejo» en vez de pisar lo más nuevo. */
-  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'] };
+  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'], sem_rego_edit: ['reg', 'item'] };
   function entId(b) { var e = ENT[b && b.op]; var o = e && b[e[0]]; return o && o.id ? String(o.id) : ''; }
+  function edDe(x) { var e = x && x.editado; return e && typeof e === 'object' ? Number(e.t) || 0 : Number(e) || 0; }
   function llave(b) { var i = entId(b); return i ? b.op + '|' + b.obra + '|' + i : ''; }
   function mkErr(status, srv) { var er = new Error(String(status)); er.status = status; if (srv) er.srv = srv; return er; }
 
@@ -190,10 +193,10 @@
   /* tras subir, la base de lo que sigue en cola (y de lo que se encole) pasa a ser el `editado` que devolvió el servidor: el aparato no se pisa a sí mismo */
   function subio(it, j) {
     try {
-      var e = ENT[it.op], x = e && j && j[e[1]], k = llave(it.body);
-      if (!x || !(x.editado > 0) || !k) return;
-      bases[k] = x.editado;
-      cache.forEach(function (o) { if (o.id !== it.id && o.body && o.body.base > 0 && llave(o.body) === k && o.body.base < x.editado) { o.body.base = x.editado; guardar(o); } });
+      var e = ENT[it.op], x = e && j && j[e[1]], k = llave(it.body), ed = edDe(x);
+      if (!x || !(ed > 0) || !k) return;
+      bases[k] = ed;
+      cache.forEach(function (o) { if (o.id !== it.id && o.body && o.body.base > 0 && llave(o.body) === k && o.body.base < ed) { o.body.base = ed; guardar(o); } });
     } catch (er) {}
   }
   function resolver(id, fn) { var w = waiters[id]; if (w) { delete waiters[id]; fn(w); } }
@@ -310,6 +313,8 @@
     enviar: enviar,
     enviarF: enviarF,
     sust: sust,
+    /* pedido #64 B: la foto local de un envío pendiente (marcador nxf:<id>) como dataURL, para volver a editarla */
+    dataDe: function (ph) { for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) return aData(L[j].blob); } } return Promise.resolve(''); },
     /* copia del objeto con los marcadores nxf:<id> cambiados por la foto local (para mostrar «pendiente de subir») */
     loc: function (o) { try { if (JSON.stringify(o).indexOf('nxf:') < 0) return o; var mp = {}; (JSON.stringify(o).match(/nxf:[A-Za-z0-9]+/g) || []).forEach(function (m) { mp[m] = urlLocal(m); }); return sust(o, mp); } catch (e) { return o; } },
     contar: function () { return cache.length; },

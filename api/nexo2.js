@@ -2227,7 +2227,7 @@ async function handlerInner(req, res) {
         itf.fwd = { t: Date.now(), txt: String(b.txt || "").slice(0, 600).trim(), por: "Dirección" };
         await escribir(H, kf, { items: vf.items }); res.status(200).json({ ok: true, item: itf }); return;
       }
-      if (b.op === "sem_rego_add" || b.op === "sem_rego_res" || b.op === "sem_rego_del") {
+      if (b.op === "sem_rego_add" || b.op === "sem_rego_res" || b.op === "sem_rego_del" || b.op === "sem_rego_edit") {
         if (quien !== "jefe" && !(quien === "dir" && b.op === "sem_rego_res")) { res.status(403).json({ ok: false, error: "Dirección no carga registros: los carga la jefatura de obra." }); return; }
         const kk = "regobra_" + obra; const v = await leer(H, kk); let items = (v && v.items) || [];
         const sx = (x, n) => String(x == null ? "" : x).slice(0, n);
@@ -2242,7 +2242,27 @@ async function handlerInner(req, res) {
           if (tipo === "traba") await avisarRol(H, "dir", obra, { title: "Nuevo pendiente de la jefatura", body: txt.slice(0, 100), tag: "rg-" + id });
           res.status(200).json({ ok: true, item: r }); return;
         }
-        const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { res.status(404).json({ ok: false, error: "No existe" }); return; }
+        if (b.op === "sem_rego_edit") {
+          // Pedido 64 B: la jefatura edita un registro ya subido. Las fotos existentes se conservan salvo las que `quitar` pide sacar; `reg.fotos` solo suma fotos nuevas.
+          const q = b.reg || {}; const eid = sx(q.id, 40); const it0 = items.find((x) => x.id === eid);
+          if (!it0) { res.status(404).json({ ok: false, error: "No existe" }); return; }
+          if (typeof b.cid === "string" && b.cid && it0.ecid === b.cid) { res.status(200).json({ ok: true, item: it0 }); return; }
+          const exEd = Number(it0.editado && it0.editado.t) || Number(it0.t) || 0;
+          if (b.chk && Number(b.base) > 0 && exEd > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; }
+          const txt = sx(q.txt, 1200).trim(); if (!txt) { res.status(400).json({ ok: false, error: "Escribí qué pasó" }); return; }
+          const tipo = ["novedad", "traba", "cambio"].includes(q.tipo) ? q.tipo : it0.tipo;
+          const quitar = new Set((Array.isArray(b.quitar) ? b.quitar : []).filter((f) => typeof f === "string").map((f) => f.slice(0, 600)));
+          const keep = (Array.isArray(it0.fotos) ? it0.fotos : []).filter((f) => !quitar.has(f));
+          const nuevas = (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => typeof f === "string" && (f.startsWith(NEW_PUB) || f.startsWith(OLD_PUB)) && !keep.includes(f));
+          it0.tipo = tipo; it0.txt = txt;
+          it0.falta = tipo === "traba" && ["Falta plano", "Falta definición", "Falta material", "Falta servicio", "Otro gremio"].includes(q.falta) ? q.falta : "";
+          it0.quien = sx(q.quien, 120); it0.dias = Math.min(2000, Math.max(0, Number(q.dias) || 0)); it0.ct = sx(q.ct, 60); it0.ctN = sx(q.ctN, 120);
+          it0.fotos = [...new Set([...keep, ...nuevas])].slice(0, 10);
+          it0.editado = { t: Date.now(), por: "Jefatura de obra" }; if (typeof b.cid === "string" && b.cid) it0.ecid = b.cid.slice(0, 64);
+          await escribir(H, kk, { items });
+          res.status(200).json({ ok: true, item: it0 }); return;
+        }
+        const it = items.find((x) => x.id === sx(b.id, 40)); if (!it) { if (b.op === "sem_rego_del") { res.status(200).json({ ok: true }); return; } res.status(404).json({ ok: false, error: "No existe" }); return; }
         if (b.op === "sem_rego_res") { if (it.tipo !== "traba") { res.status(400).json({ ok: false, error: "Solo las trabas se marcan resueltas" }); return; } if (it.res) delete it.res; else it.res = { t: Date.now(), por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; { const tx = sx(b.txt, 600).trim(); if (tx) it.resp = { t: Date.now(), txt: tx, por: (quien === "dir" ? "Dirección" : "Jefatura de obra") }; } await escribir(H, kk, { items });
           if (quien === "dir" && it.res) await avisarRol(H, "jefe", obra, { title: "La Dirección destrabó tu registro", body: String((it.resp && it.resp.txt) || it.txt || "").slice(0, 100), tag: "rg-" + it.id });
           res.status(200).json({ ok: true, item: it }); return; }
@@ -2421,6 +2441,8 @@ async function handlerInner(req, res) {
         const v = await leer(H, clave);
         // 49-1b: un envío que esperó en la cola (chk) trae `base` = el editado que el aparato vio; si el servidor ya tiene algo más nuevo, no se pisa
         { const ex = ((v && v.items) || []).find((x) => x.id === id); if (b.chk && Number(b.base) > 0 && ex && Number(ex.editado) > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; } }
+        // Pedido 64 B: marca «editado» (solo si la pantalla lo pide al editar uno ya subido; se conserva en guardados siguientes)
+        { const ex0 = ((v && v.items) || []).find((x) => x.id === id); if (ex0 && ex0.edita) inf.edita = ex0.edita; if (ex0 && b.edicion) inf.edita = { t: inf.editado, por: quien === "dir" ? "Dirección" : "Jefatura de obra" }; }
         const semDe = (((await leer(H, "semanas_" + obra)) || {}).items || []).find((x) => x.desde === inf.desde);
         if (semDe) { res.status(409).json({ ok: false, error: "sem", msg: "Esa semana ya tiene una Semana de obra: el informe sale de ahí." }); return; }
         const choque = ((v && v.items) || []).find((x) => x.id !== id && x.desde === inf.desde);
