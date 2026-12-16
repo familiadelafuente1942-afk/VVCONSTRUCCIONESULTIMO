@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta name="app-build" content="20261216-165751"><meta charset=utf8><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
+<!doctype html><html><head><meta name="app-build" content="20261216-170125"><meta charset=utf8><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet"><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.infph{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}.infph .ph1{width:92px}.infph .ph1 span{position:relative;display:block;width:92px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}.infph .ph1 img{width:100%;height:100%;object-fit:cover}.infph .ph1 button{position:absolute;top:2px;right:2px}.infph .fdi{width:92px;font-size:11px;padding:3px;margin-top:3px;min-width:0}.infph .addph{width:72px;height:72px}
 .enm{width:100%;font:inherit;font-weight:600;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;color:inherit;min-width:0}.ghdr .glabel{background:var(--surface2,rgba(127,127,127,.12));font-weight:700}.gb-agg{position:absolute;top:50%;transform:translateY(-50%);height:10px;border-radius:5px;background:#6b6f7a;overflow:hidden}.gb-agg i{display:block;height:100%;background:var(--gold,#b8915a)}.gavi{color:#e08a00}.pe-row{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}.pe-et summary{cursor:pointer;padding:8px 0}.gman{opacity:.6;font-size:11px}.gnota{font-style:normal;font-size:10px;color:var(--gold)}.gpct{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;color:var(--tx,#334);white-space:nowrap;pointer-events:none;line-height:1}.grow.tall .gpct{top:15px;transform:none;line-height:14px}.gpct.done{color:#1f9d55}
 .acrow{display:grid;gap:4px;margin:2px 0 8px}.acrow>div{display:flex;gap:6px}.acrow input{flex:1;min-width:0}.acrow input:nth-child(2){max-width:80px}.acrow input:nth-child(3){max-width:130px}
 /* listas desplegables: siempre letra oscura sobre fondo claro (se leen en modo claro y oscuro, PC y Apple) */
@@ -4381,7 +4381,7 @@ let CAR_T=null,CAR_I=0;
 function carStart(){clearInterval(CAR_T);const t=document.getElementById('cartrack');if(!t)return;CAR_I=0;
   t.addEventListener('scroll',()=>{const i=Math.round(t.scrollLeft/t.clientWidth);if(i!==CAR_I){CAR_I=i;carDots()}},{passive:true});
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;if(reduce||t.children.length<2)return;
-  CAR_T=setInterval(()=>{const tt=document.getElementById('cartrack');if(!tt){clearInterval(CAR_T);return}if(document.querySelector('.scrim')||tt.matches(':hover'))return;carGo((CAR_I+1)%tt.children.length)},5000)}
+  CAR_T=setInterval(()=>{const tt=document.getElementById('cartrack');if(!tt){clearInterval(CAR_T);return}if(document.querySelector('.scrim')||tt.matches(':hover'))return;carGo((CAR_I+1)%tt.children.length)},4500)}
 function carGo(i){const t=document.getElementById('cartrack');if(!t)return;CAR_I=i;t.scrollTo({left:i*t.clientWidth,behavior:'smooth'});carDots()}
 function carDots(){document.querySelectorAll('.car-dots button').forEach((b,k)=>b.setAttribute('aria-current',k===CAR_I))}
 A.carGo=ds=>carGo(+ds.i);
@@ -5329,7 +5329,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-165751';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-170125';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6823,7 +6823,7 @@ setInterval(window.nxFit,500);
 const nxDuo=()=>{const R=nxResolver(),a=R.length?nxPanel('res',R):'',b=nxPanel('nov',nxNovedades());return `<div class="b3-duo nx-duo${a?'':' nx-solo'}${(window.__nxW&&window.__nxW.anim)?' nx-anim':''}">${a}${b}</div>`};
 window.nxDuo=nxDuo;
 const _viDir=vInicio;window.vInicio=vInicio=function(){if(ROLE()!=='direccion')return _viDir();const obras=misObras();let extra='';try{extra=econPanel(obras)}catch(e){}
-  /* pedido #37 · 3: «Impacto económico» y «Desempeño» quedan en sus pantallas, no en el inicio */return `${carrusel(obras)}${nxDuo()}`};
+  return `${carrusel(obras)}${nxDuo()}${extra}`};
 /* jefatura: mismos dos paneles, en lugar de reclamos / mis pedidos / adicionales */
 const _b3Base=b3Bar;b3Bar=function(L,cuenta){if(ROLE()==='jefe'||ROLE()==='estudio'||ROLE()==='auditor'||ROLE()==='cliente')return nxDuo();return _b3Base.apply(this,arguments)};
 /* jefatura: primero los reclamos de los contratistas, después sus tarjetas y pedidos para destrabar, al final los adicionales */
@@ -9337,17 +9337,7 @@ iaDatosObra=window.iaDatosObra=function(o){
 /* pantallas angostas (celular): no entra entre el logo y la fecha → renglón propio, centrado y grande */
 @media(max-width:700px){#nx-panel{position:static;transform:none;max-width:none;order:1;font-size:22px;white-space:normal;padding:2px 0}header.top .brand{order:0}header.top .who{order:2}}
 </style>
-<style id="nx-hero-css">
-.car-hero .car-img{aspect-ratio:auto!important;height:124px!important;animation:none!important;background-size:cover!important}
-.car-hero .car-sh{background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.45))!important}
-.car-hero .car-top{left:14px;right:96px;top:12px;bottom:auto;gap:4px}
-.car-hero .car-n{font-size:22px;line-height:1.1}
-.car-hero .car-n small{font-size:13px;font-weight:500;color:#e6cfa5;font-family:var(--body,system-ui)}
-.car-hero .car-key{font-size:12.5px;line-height:1.3;color:#fff;opacity:.92}
-.car-hero .car-pct{right:14px;bottom:auto;top:10px;font-size:34px}
-.car-hero .car-bar{height:3px;bottom:10px}
-@media(min-width:900px){.car-hero .car-img{height:140px!important}.car-hero .car-n{font-size:28px}}
-</style>
+
 
 <script id="nx-panel-nombre">
 /* Nombre del panel bien grande, centrado entre el logo y la fecha, para saber siempre dónde se está trabajando */
@@ -9391,15 +9381,6 @@ const barra=()=>{let b=document.getElementById('nx-vercomo-bar');if(!S.verComo||
 const _dr=draw;draw=window.draw=function(){const r=_dr.apply(this,arguments);try{barra()}catch(e){}return r};
 }catch(e){console.error('nx-vercomo',e)}})();
 
-/* ===== Pedido #37 · 1: inicio con UNA obra a la vez en franja ancha y baja, que pasa sola cada 5 s ===== */
-(function(){try{
-const cnt=o=>{let n=0;try{n=nxResolver().filter(x=>String(x.d||'').indexOf(o.nombre)===0).length}catch(e){}return n};
-carrusel=window.carrusel=function(obras){if(!obras||!obras.length)return'';
-  const sl=o=>{let ent='',aud='';try{const dv=desvioSem(o);ent='Entrega '+fmt(finObra(o))+(dv>0?' (+'+dv+' sem)':'')}catch(e){}
-    try{const s=(o.sup||[]).filter(x=>x.estado==='programada'&&x.fecha>=TODAY).sort((a,b)=>a.fecha-b.fecha)[0];if(s)aud='próxima auditoría '+dm(s.fecha)}catch(e){}
-    const n=cnt(o),L=[ent,aud,n?n+' para resolver':''].filter(Boolean).join(' · ');
-    return `<button class="car-sl" data-act="obra" data-id="${o.id}" aria-label="${esc(o.nombre)}, ${avance(o)}% de avance"><span class="car-img" style="background-image:url('${img(o)}')"><span class="car-sh"></span><span class="car-top"><span class="car-n">${esc(o.nombre)}<small> · ${esc(etapaDe(o))}</small></span><span class="car-key">${esc(L)}</span></span><span class="car-pct">${avance(o)}%</span><span class="car-bar"><i style="width:${avance(o)}%"></i></span></span></button>`};
-  return `<section class="car car-hero" aria-label="Obras" aria-roledescription="carrusel"><div class="car-track" id="cartrack">${obras.map(sl).join('')}</div>${obras.length>1?`<div class="car-dots">${obras.map((o,i)=>`<button data-act="carGo" data-i="${i}" aria-label="Ver ${esc(o.nombre)}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</section>`};
-}catch(e){console.error('nx-hero',e)}})();
+
 </script>
 <script src="/app-update.js"></script></body></html>
