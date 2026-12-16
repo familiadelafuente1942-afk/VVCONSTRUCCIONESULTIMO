@@ -1314,6 +1314,13 @@ export default async function handler(req, res) {
         const obras = misCt.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; return { id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
         res.status(200).json({ ok: true, jw: ((reg.jw || {})[ct.obra]) || "", obras, yo: { nombre: ct.nombre, rubro: ct.rubro }, items: porObra.flat() }); return;
       }
+      if (b.op === "ct_planos") { // pedido #29 (Nico 15/12): todo contratista ve y descarga TODOS los planos vigentes de sus obras; no sube
+        if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
+        const FNOM = { gen: "Generales y gestión", prel: "Preliminares y suelos", est: "Estructura", arq: "Arquitectura", mamp: "Mampostería", aisl: "Aislaciones y cubiertas", revo: "Revoques y contrapisos", san: "Sanitaria y gas", ele: "Eléctrica y corrientes débiles", cli: "Climatización", carp: "Carpinterías", term: "Terminaciones", mes: "Mesadas y amoblamiento", pil: "Pileta", ext: "Exteriores y paisajismo", ren: "Renders", otros: "Otros" };
+        const solo = String(b.obra || "");
+        const por = await Promise.all(misCt.filter((c) => !solo || c.obra === solo).map(async (c) => { const v = await leer(H, "pldocs_" + c.obra); const m = (v && v.m) || {}; return Object.values(m).filter((d) => d && /^https:\/\//.test(String(d.u || "")) && String(d.e || "") !== "reemplazado").map((d) => ({ obra: c.obra, cat: String(d.cat || ""), carpeta: FNOM[d.cat] || "Otros", n: String(d.n || "").slice(0, 160), v: String(d.v || "").slice(0, 8), f: Number(d.f) || 0, u: String(d.u).slice(0, 500) })); }));
+        res.status(200).json({ ok: true, items: por.flat().slice(0, 1500) }); return;
+      }
       if (b.op === "ct_new") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         const q = b.rec || {};
