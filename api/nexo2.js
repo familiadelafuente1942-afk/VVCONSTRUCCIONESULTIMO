@@ -1971,6 +1971,8 @@ async function handlerInner(req, res) {
           fotosIni: fts(q.fotosIni), fotosFin: fts(q.fotosFin), creado: num(q.creado, 0, 4e12) || Date.now(), editado: Date.now(),
         };
         const v = await leer(H, clave);
+        // 49-1b: un envío que esperó en la cola (chk) trae `base` = el editado que el aparato vio; si el servidor ya tiene algo más nuevo, no se pisa
+        { const ex = ((v && v.items) || []).find((x) => x.id === id); if (b.chk && Number(b.base) > 0 && ex && Number(ex.editado) > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; } }
         const items = ((v && v.items) || []).filter((x) => x.id !== id);
         items.push(r);
         await escribir(H, clave, { items: items.slice(-300) });
@@ -2319,6 +2321,8 @@ async function handlerInner(req, res) {
       if (b.op === "sem_save") {
         const v = await leer(H, claveSem); let items = (v && v.items) || []; const q = b.semana || {}; const prev = items.find((x) => x.id === String(q.id || ""));
         const w = limpiarSem(q, prev); if (!w.id || !w.desde) { res.status(400).json({ error: "Semana inválida" }); return; }
+        // 49-1b: un envío que esperó en la cola (chk) trae `base` = el editado que el aparato vio; si el servidor ya tiene algo más nuevo, no se pisa
+        if (b.chk && Number(b.base) > 0 && prev && Number(prev.editado) > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; }
         const otra = items.find((x) => x.id !== w.id && x.desde === w.desde); if (otra) { res.status(409).json({ ok: false, error: "dup", id: otra.id }); return; }
         const infs = ((await leer(H, clave)) || {}).items || []; const viejo = infs.find((x) => x.desde === w.desde && x.sw !== w.id);
         if (viejo) { res.status(409).json({ ok: false, error: "dup_inf", id: viejo.id, msg: "Esa semana ya tiene un informe con el formato anterior. No puede haber informe viejo y Semana de obra en la misma semana." }); return; }
@@ -2414,6 +2418,8 @@ async function handlerInner(req, res) {
         };
         if (!inf.ejecutados || !fotos.length) { res.status(400).json({ error: "El informe necesita lo ejecutado y al menos una foto" }); return; }
         const v = await leer(H, clave);
+        // 49-1b: un envío que esperó en la cola (chk) trae `base` = el editado que el aparato vio; si el servidor ya tiene algo más nuevo, no se pisa
+        { const ex = ((v && v.items) || []).find((x) => x.id === id); if (b.chk && Number(b.base) > 0 && ex && Number(ex.editado) > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; } }
         const semDe = (((await leer(H, "semanas_" + obra)) || {}).items || []).find((x) => x.desde === inf.desde);
         if (semDe) { res.status(409).json({ ok: false, error: "sem", msg: "Esa semana ya tiene una Semana de obra: el informe sale de ahí." }); return; }
         const choque = ((v && v.items) || []).find((x) => x.id !== id && x.desde === inf.desde);
