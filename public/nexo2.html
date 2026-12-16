@@ -5248,7 +5248,9 @@ function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='err
   if(window.__nxRec&&window.__nxRec.pend&&!off&&!sucio.size){tx=window.__nxRec.ver&&!window.__nxRec.datos?'Versión nueva · se instala sola, o tocá':'Cambios nuevos · se aplican solos, o tocá';c='#c9a24a'}
   try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
     if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(nqCola()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
-    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';if(z.textContent!==tx)z.textContent=tx;const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
+    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
+    try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill');if(bn&&pl){const L=bn.getBoundingClientRect().right+8,R=pl.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
+const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
   document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
 const POSTS_T=[];
@@ -5373,7 +5375,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-181318';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-182000';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9558,7 +9560,7 @@ header.top #brand-icon{width:26px!important;height:26px!important}
 #nx-dd .nx-n{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
 #nx-dd .nx-n b{font-size:15px}#nx-dd .nx-n small{color:var(--muted);font-size:12px}
 #nx-dd .nx-sep{height:1px;background:var(--line);margin:4px 6px}
-#nx-ind{position:fixed;right:140px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;font:700 10px/1.2 var(--body,system-ui,sans-serif);padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
+#nx-ind{position:fixed;right:140px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;font:700 10px/1.2 var(--body,system-ui,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
 :root[data-tema=oscuro] #nx-ind{background:rgba(20,20,24,.55)}
 #nx-dd .nx-sal span{color:#d64040;font-weight:700}
 #nx-ptr{position:fixed;left:50%;top:0;z-index:99996;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--card,#fff);color:var(--fg,#222);box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transform:translateY(-60px);opacity:0;pointer-events:none}
