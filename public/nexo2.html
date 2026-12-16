@@ -1560,6 +1560,9 @@ const certEstado=c=>c.estado==='certificada'?'certificada':certFecha(c)-TODAY<30
 const CFG_LS='nexo2_obras_cfg';
 /* pedido #62 · arranque: sin una copia de la nube en este aparato (primer ingreso en un dominio) NO se dibuja ninguna obra hasta que baje la configuración y las obras de la nube; la cartera de ejemplo de arriba nunca se muestra */
 window.__nxT0=Date.now();window.__nxBoot=(()=>{try{return !localStorage.getItem('nexo2_sync_t_nexo2_obras_cfg')}catch(e){return true}})();
+/* pedido #62 · mientras __nxBoot esté activo no sale ningún envío ni lectura sobre la cartera de ejemplo (snap_save, crono_save, cods_set, cfg_ops, aud/adic/pla/inf_list…): solo el ingreso (login, sesion) y la bajada de la nube */
+const BOOT_OK={login:1,sesion:1};
+{const f0=window.fetch;window.fetch=function(u,o){try{if(window.__nxBoot&&o&&String(o.method).toUpperCase()==='POST'&&/\/api\/nexo2/.test(String((u&&u.url)||u))){let b={};try{b=JSON.parse(o.body)||{}}catch(e){}if(!BOOT_OK[b.op]&&!b.cid)return Promise.resolve(new Response('{"ok":false,"boot":1}',{status:503,headers:{'Content-Type':'application/json'}}))}}catch(e){}return f0.apply(this,arguments)}}
 function vBoot(){const m=window.__nxBootMsg||'Cargando tus obras…';return `<section class="sec nx-boot" role="status"><span class="nx-boot-sp" aria-hidden="true"></span><p class="muted small">${m}</p></section>`}
 /* si este aparato no tenía lugar, la última copia buena está en la memoria de la pestaña */
 const cfgLeer=()=>{try{const m=sessionStorage.getItem('nxmem_'+CFG_LS);if(m!=null)return m}catch(e){}try{return localStorage.getItem(CFG_LS)}catch(e){return null}};
@@ -1802,8 +1805,9 @@ const admGet=()=>{try{const m=document.cookie.match(/(?:^|; )nexo2_adm=([^;]*)/)
 const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth')||admGet()||''}catch(e){return S.dirAuth||admGet()||''}};
 /* Aparato del administrador: con el código de Dirección recordado, entra a cualquier panel sin pedir claves (sobrevive a "Salir"). */
 const esAdmin=()=>!!dirAuthGet();
-async function codApi(body){if(window.nxCola)return window.nxCola.enviar(body);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
+async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola)return window.nxCola.enviar(body);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
 async function codCargar(){
+  if(window.__nxBoot)return;
   try{
     const d=await codApi({op:'cods_get',dir:dirAuthGet()});
     codAplicar(d);
@@ -3446,7 +3450,7 @@ function audPendDel(id){try{localStorage.setItem(PEND_K,JSON.stringify(audPendLo
 function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(x.data));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
 
 let _audT=0,_audSig={};
-async function audSync(fuerza){if(!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
+async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const d=await codApi({op:'aud_list',obra:o.id});if(!d.ok)return;const items=d.items||[],sig=items.map(x=>x.id+':'+x.editado).join('|')+'#'+(d.trash||[]).length;if(sig===_audSig[o.id])return;_audSig[o.id]=sig;
     AUDT=AUDT.filter(x=>x.obra!==o.id).concat((d.trash||[]).map(x=>({...x,obra:o.id})));
@@ -3461,6 +3465,7 @@ const _audFH={};
 async function audFotoMini(url){return new Promise(r=>{const im=new Image();im.onload=()=>{try{const k=Math.min(1,560/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.55))}catch(e){r('')}};im.onerror=()=>r('');im.src=url})}
 async function audFotosPub(o){try{const L=AUD.filter(a=>a.obra===o&&(a.data.fotos||[]).some(id=>FILES[id])).sort((a,b)=>b.fecha-a.fecha).slice(0,12);const key=L.map(a=>a.id+':'+a.data.fotos.join(',')).join('|');if(key===_audFH[o.id])return;_audFH[o.id]=key;const m={};for(const a of L){const u=[];for(const id of a.data.fotos.slice(0,4)){const f=FILES[id];if(f&&f.url&&/^image/.test(f.type||'image')){const d=await audFotoMini(f.url);if(d)u.push(d)}}if(u.length)m[a.id]=u}codApi({op:'aud_fotos_save',obra:o.id,fotos:m,cred:{rol:'dir',codigo:dirAuthGet()}}).catch(()=>{_audFH[o.id]=''})}catch(e){}}
 function snapPublicar(){
+  if(window.__nxBoot)return;
   try{
     /* CON-02: la foto que lee el conector la actualizan Dirección (todas las obras) y también la Jefatura (las suyas) */
     const esD=(ROLE()==='direccion'||MODO_PRUEBAS)&&!!dirAuthGet(),esJ=ROLE()==='jefe';
@@ -4516,7 +4521,7 @@ function acVer(id){const a=ADIC.find(x=>x.id===id);if(!a)return;closeSheet();doc
   d.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0F1B2D"><button id="ac-x" style="white-space:nowrap;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:9px 12px;font-weight:700">‹ Volver</button><span style="color:#fff;font-size:12px;font-weight:700">Certificado de tarea adicional</span><button id="ac-p" style="white-space:nowrap;background:#B0894F;border:0;color:#fff;border-radius:8px;padding:9px 13px;font-weight:700">Guardar / Imprimir</button></div><iframe id="ac-if" style="flex:1;border:0;background:#fff"></iframe>';
   document.body.appendChild(d);$('#ac-if').srcdoc=acHtml(a);$('#ac-x').onclick=()=>{d.remove();sheetAdic(id)};$('#ac-p').onclick=()=>{const w=$('#ac-if').contentWindow;w.focus();w.print()}}
 const acEdita=o=>ROLE()==='direccion'||puedePedir(o);
-async function adicSync(fuerza){if(!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
+async function adicSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const cr=credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
     const ids=new Set((d.items||[]).map(x=>x.id)),qa=new Set(((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='adic_save').map(x=>x.body&&x.body.rec&&x.body.rec.id));for(let i=ADIC.length-1;i>=0;i--)if(ADIC[i].obra===o&&ADIC[i].nube&&!ids.has(ADIC[i].id)&&!qa.has(ADIC[i].id))ADIC.splice(i,1);
@@ -5288,6 +5293,7 @@ function nxVersionVieja(aviso){if(window.__nxVieja)return;window.__nxVieja=true;
   setTimeout(()=>{if(!ya()){const iv=setInterval(()=>{if(ya())clearInterval(iv)},3000)}},aviso?1500:2500)}
 const BUILD_ACT=()=>window.NEXO_BUILD_V||'';
 async function subir(k){
+  if(window.__nxBoot)return false;
   let L=opsLeer();
   if(!L.length){limpio(k);return true}
   {const ahora=Date.now();while(POSTS_T.length&&ahora-POSTS_T[0]>60000)POSTS_T.shift();if(POSTS_T.length>=25){clearTimeout(tim[k]);tim[k]=setTimeout(()=>subir(k),30000);return false}POSTS_T.push(ahora)}
@@ -5329,6 +5335,13 @@ Storage.prototype.setItem=function(k,v){
     let hayOps=false;{const mb=MEMB[k],enPantalla=v;try{if(mb!=null&&mb!==v){const nv=diffOps(mb,v,Date.now());if(nv.length){opsGuardar(opsLeer().concat(nv));hayOps=true}}}catch(e){}let m3v=null;if(mb!=null&&antes!=null&&antes!==mb&&v!==antes)m3v=merge3(mb,v,antes);v=m3v||fusion(antes,v);MEMB[k]=enPantalla}nxGuardarLocal(k,v);if(lget(k)!==v){try{toast('No se pudo guardar en este aparato (memoria llena). El cambio puede perderse al cerrar.')}catch(e){}}if(antes!==v||hayOps){marcar(k);if(listo){clearTimeout(tim[k]);tim[k]=setTimeout(()=>subir(k),700)}}return}
   return rawSet.call(this,k,v);
 };
+function nxBootRel(){if(window.__nxBootR)return;window.__nxBootR=setInterval(()=>{try{let rl=0;try{rl=+sessionStorage.getItem('nx_boot_rl')||0}catch(e){}
+    const foco=document.querySelector('.sheet,input:focus,textarea:focus,select:focus'),cola=(typeof nqCola==='function')&&nqCola()>0;
+    /* con sesión: recarga cuando no hay hoja ni campo en foco ni cola; sin sesión: solo en la pantalla inicial de paneles (sin código a medio tipear) */
+    const ok=!foco&&!cola&&(S.u||!S.step||S.step==='panels');
+    if(!ok||document.visibilityState!=='visible')return;
+    if(rl>=3){clearInterval(window.__nxBootR);window.__nxBootMsg='No se pudo guardar en este aparato.';try{if(S.u)draw()}catch(e){}return}
+    clearInterval(window.__nxBootR);try{sessionStorage.setItem('nx_boot_rl',String(rl+1))}catch(e){}location.reload()}catch(e){}},1500)}
 async function bajar(){
   let cambio=false,okNube=false,bootFin=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
   try{
@@ -5336,7 +5349,7 @@ async function bajar(){
     if(r.ok){okNube=true;
       const rows=await r.json();
       try{if(rows.build&&rows.build>(window.NEXO_BUILD_V||''))nxVersionVieja(false)}catch(e){}
-      if(rows[MAP.nexo2_obras_cfg]&&rows[MAP.nexo2_obras_cfg].v)bootFin=true;
+      try{const c0=rows[MAP.nexo2_obras_cfg],j0=c0&&c0.v?JSON.parse(c0.v):null;if(j0&&typeof j0==='object'&&(Object.keys(j0.mod||{}).length||(j0.nuevas||[]).length))bootFin=true}catch(e){}
       for(const k of Object.keys(MAP)){
         const d=rows[MAP[k]];
         try{const L=JSON.parse(lget(k)||'{}')||{},C=d?JSON.parse(d.v)||{}:{};if(((L.fu&&L.fu.t)||0)>((C.fu&&C.fu.t)||0))marcar(k)}catch(e){}
@@ -5362,19 +5375,17 @@ async function bajar(){
   window.__sync.ocupado=Math.max(0,window.__sync.ocupado-1);
   window.__sync.est=okNube?'ok':'error';if(okNube)window.__sync.ok=Date.now();
   listo=true;
-  /* pedido #62 · arranque sin copia de la nube: recién cuando bajó la configuración se recarga y se muestran las obras; si falla, mensaje corto y reintento cada 4 s */
+  /* pedido #62 · arranque sin copia de la nube: la config baja y se guarda en el aparato; la recarga que muestra las obras espera a que no haya nada abierto. Si falla o no trae obras: mensaje corto y reintento (4 s las primeras 5 veces, luego 15 s) */
   if(window.__nxBoot){
-    if(bootFin){let rl=0;try{rl=+sessionStorage.getItem('nx_boot_rl')||0}catch(e){}
-      if(lget('nexo2_sync_t_nexo2_obras_cfg')&&rl<2){try{sessionStorage.setItem('nx_boot_rl',String(rl+1))}catch(e){}location.reload();return}
-      window.__nxBootMsg='No se pudo guardar en este aparato. Reintentando…'}
-    else window.__nxBootMsg=okNube?'Todavía no llegaron las obras de la nube. Reintentando…':'Sin conexión. Reintentando…';
+    if(bootFin&&lget('nexo2_sync_t_nexo2_obras_cfg')){window.__nxBootMsg='Cargando tus obras…';try{if(S.u)draw()}catch(e){}nxBootRel();return}
+    window.__nxBootMsg=okNube?'Todavía no llegaron las obras. Reintentando…':'Sin conexión. Reintentando…';
     try{if(S.u)draw()}catch(e){}
-    if(!window.__nxBootT){window.__nxBootT=setTimeout(()=>{window.__nxBootT=0;bajar()},4000)}
-    sucio.forEach(k=>subir(k));return}
+    if(!window.__nxBootT){window.__nxBootN=(window.__nxBootN||0)+1;window.__nxBootT=setTimeout(()=>{window.__nxBootT=0;bajar()},window.__nxBootN>5?15000:4000)}
+    return}
   if(estAntes!=='ok'&&okNube&&!cambio){try{if(S.u)draw()}catch(e){}}
   if(cambio){
     /* pedido #62 · copia local vieja: en la primera bajada de esta apertura, si todavía no se tocó nada, se recarga ya para mostrar lo de la nube (una vez por minuto como máximo) */
-    let rapido=false;try{const t0=+sessionStorage.getItem('nx_first_rl')||0;rapido=!window.__nxPrimera&&Date.now()-(window.__nxT0||0)<25000&&!document.querySelector('.sheet,input:focus,textarea:focus,select:focus')&&!(S&&(S.gfull||S.gdrag))&&Date.now()-t0>60000;if(rapido)sessionStorage.setItem('nx_first_rl',String(Date.now()))}catch(e){}
+    let rapido=false;try{const t0=+sessionStorage.getItem('nx_first_rl')||0;rapido=!window.__nxPrimera&&Date.now()-(window.__nxT0||0)<25000&&(!window.nxOcupado()||((window.__nxAct||0)-(window.__nxT0||0)<3000&&!document.querySelector('.sheet,input:focus,textarea:focus,select:focus')&&!(S&&(S.gfull||S.gdrag))))&&Date.now()-t0>60000;if(rapido)sessionStorage.setItem('nx_first_rl',String(Date.now()))}catch(e){}
     window.__nxPrimera=1;
     if(rapido){location.reload();return}
     recargarCuando();
@@ -5389,7 +5400,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-195413';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-200910';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
