@@ -2353,7 +2353,7 @@ function vDocs(){
 }
 
 /* ================= registro diario ================= */
-const RTIPOS=['Novedad','Pedido','Incidencia','Cambio'];
+const RTIPOS=['Novedad','Pedido','Incidencia','Cambio','Pendiente'];
 function vRegistro(){
   const obras=misObras(),c=S.regTipo==='Cambio',f=S.regF;
   const ents=REGISTRO.filter(r=>obras.includes(r.obra)&&(f==='Todos'||r.tipo===f)).sort((a,b)=>b.fecha-a.fecha);
@@ -3184,6 +3184,9 @@ const A={
   filtro:ds=>{S.filtro=ds.f;draw()},
   tipoF:ds=>{S.tipoF=ds.f;draw()},
   drive:ds=>{S.drive={obra:ds.o||null,cat:ds.c||null};draw();scrollTo(0,0)},
+  regFabAbrir:()=>{S.fabTipo=S.fabTipo||'Novedad';S.regFoto=null;sheetRegFab()},
+  regFabTipo:ds=>{const t=$('#rf-txt')?.value||'';S.fabTipo=ds.t;sheetRegFab();const x=$('#rf-txt');if(x)x.value=t},
+  regFabVer:()=>{closeSheet();S.tab='registro';S.regF='Todos';draw();scrollTo(0,0)},
   regTipo:ds=>{S.regTipo=ds.t;S.regF=ds.t;const v=$('#r-txt')?.value||'';draw();const t=$('#r-txt');if(t)t.value=v},
   regF:ds=>{S.regF=ds.t;draw()},
   gal:ds=>{S.gal=+ds.i;draw()},
@@ -3273,6 +3276,7 @@ const A={
   iaSug:ds=>iaAsk(ds.q)
 };
 const SUBMIT={
+  regFab:()=>{const t=val('rf-txt');if(!t){toast('Escribí qué pasó');return}const o=findO(S.obra);if(!o)return;const h=new Date();REGISTRO.unshift({id:'r'+(++uid),obra:o,fecha:TODAY,hora:String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0'),tipo:S.fabTipo||'Novedad',txt:t,foto:S.regFoto});S.regFoto=null;closeSheet();toast('Guardado en el registro de la obra.');draw()},
   registro:()=>{const t=val('r-txt');if(!t){toast('Escribí qué pasó');return}const h=new Date();REGISTRO.unshift({id:'r'+(++uid),obra:findO(val('r-obra')),fecha:TODAY,hora:String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0'),tipo:S.regTipo,txt:t,foto:S.regFoto});S.regFoto=null;S.regF=S.regTipo;toast('Guardado. El registro queda cerrado como respaldo.');draw()},
   addItem:f=>{const c=findC(f.dataset.c),t=val('ai-txt');if(!t){toast('Escribí el ítem');return}addItem(c,{txt:t,origen:'manual'});if(c.tipo==='doc')notify('estudio',c.obra,`Nuevo ítem en ${titulo(c)}: ${t}`,{t:'card',id:c.id});toast('Ítem agregado');draw();sheetCard(c.id)},
   editItem:f=>{const c=findC(f.dataset.c),i=c.items.find(x=>x.id===f.dataset.i);const t=val('ei-txt');if(!t){toast('Escribí el ítem');return}i.txt=t;if($('#ei-resp'))i.resp=val('ei-resp');if($('#ei-tipo'))i.tipo=val('ei-tipo');if($('#ei-g'))i.g=val('ei-g');toast('Ítem actualizado');draw();sheetCard(c.id)},
@@ -3360,6 +3364,7 @@ const CHG={
   codFil:v=>{S.codFil=v;draw()},
   codNombre:(v,el)=>{const o=findO(el.dataset.o),r=el.dataset.r;if(!o)return;if(r==='jefe'){if(v.trim())o.jefe=v.trim()}else if(r==='aud')o.audNombre=v.trim();codGuardarLS();toast('Nombre guardado')},
   obraF:v=>{S.obraF=v;draw()},
+  regFabFoto:async(v,el)=>{const f=el.files?.[0];if(!f)return;const r=await readFile(f);S.regFoto=r?.id||null;const l=document.getElementById('rf-fl');if(l)l.textContent=S.regFoto?'Foto: '+(f.name||''):'Adjuntar foto'},
   regFoto:async(v,el)=>{const f=el.files?.[0];if(!f)return;const t=$('#r-txt')?.value||'';const r=await readFile(f);S.regFoto=r?.id||null;draw();const x=$('#r-txt');if(x)x.value=t},
   niObra:v=>{NI.obra=v;NI.task=null;sheetNuevoItem()},
   niTask:v=>{NI.task=v;sheetNuevoItem()},
@@ -3387,7 +3392,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-submit]')
 
 /* ================= navegación ================= */
 const ICON={cad:'<path d="M4 4h11l5 5v11H4z"/><path d="M15 4v5h5"/><path d="M7 13h4M7 16h3"/><path d="M13.5 15.5l1.8 1.8 3.2-3.6"/>',inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',obras:'<path d="M4 21V9l8-5 8 5v12M9 21v-6h6v6"/>',pedidos:'<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',registro:'<path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/>',mas:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',compras:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2.5l2.2 11h10.6L21 8H6.3"/>',folder:'<path d="M3 7h6l2 2h10v10H3z"/>'};
-function navItems(){const r=ROLE();return{direccion:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['desempeno','Desempeño','chart'],['mas','Más','mas']],jefe:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['registro','Registro','registro'],['mas','Más','mas']],auditor:[['inicio','Inicio','inicio'],['obras','Obras','obras']],estudio:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['docs','Documentos','folder']],cliente:[['cliente','Mi obra','inicio']]}[r]||[]}
+function navItems(){const r=ROLE();return{direccion:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['desempeno','Desempeño','chart'],['mas','Más','mas']],jefe:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['mas','Más','mas']],auditor:[['inicio','Inicio','inicio'],['obras','Obras','obras']],estudio:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['docs','Documentos','folder']],cliente:[['cliente','Mi obra','inicio']]}[r]||[]}
 let _snapH='',_snapT=0;
 function credAud(o){if(ROLE()==='direccion')return{rol:'dir',codigo:dirAuthGet()};if(MODO_PRUEBAS)return{rol:'dir',codigo:dirAuthGet()};if(ROLE()==='auditor'){try{return{rol:'aud',codigo:((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').aud)||{})[o.id]||''}}catch(e){}}return null}
 function audReid(a){const old=a.id,nid='ar'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),o=a.obra;o.sup.forEach(s=>{if(s.acta===old)s.acta=nid});o.cert.forEach(c=>{if(c.doc===old)c.doc=nid});DOCS.forEach(x=>{if(x.rev===old)x.rev=nid});a.id=nid;a.real=true;a.auto=false}
@@ -3494,6 +3499,7 @@ function draw(){
   $('#nav').innerHTML=navItems().map(([k,l,ic])=>`<button data-act="tab" data-t="${k}" ${S.tab===k||(S.tab==='obra'&&k==='obras')||(S.tab==='config'&&k==='mas')||(S.tab==='claves'&&k==='mas')||(S.tab==='ctadmin'&&k==='mas')||(S.tab==='claude'&&k==='mas')||(S.tab==='compras'&&k==='mas')||(S.tab==='cad'&&k==='mas')?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg>${l}${k==='pedidos'&&badge?`<span class="badge">${badge}</span>`:''}${k==='compras'&&window.cmBadge&&cmBadge()?`<span class="badge">${cmBadge()}</span>`:''}${(k==='inicio'||k==='cliente')&&nb?`<span class="badge gold">${nb}</span>`:''}</button>`).join('');
   $('#nav').parentElement.hidden=!S.u;
   const g=$('#gwrap');if(g)g.scrollLeft=+g.dataset.scroll||0;
+  try{regFabSync()}catch(e){}
 }
 
 /* ================= v6 · tarjetas por rubro, avisos, planos por rubro, registro, propietario =================
@@ -3647,7 +3653,7 @@ function vRegistro(){
   ${c?'<div class="infobox alert">Un cambio puede ser un adicional o un retrabajo. Queda marcado en rojo y se puede iniciar el adicional desde el registro: le llega a la Dirección y al estudio.</div>':''}
   <label class="f">Qué pasó<textarea id="r-txt" rows="3" placeholder="Escribí o dictá lo que pasó hoy en obra"></textarea></label>
   <div class="row2"><label class="btn ghost" for="r-foto" style="cursor:pointer">${S.regFoto?'Foto: '+esc(FILES[S.regFoto]?.name||''):'Adjuntar foto'}</label><input id="r-foto" type="file" accept="image/*" data-chg="regFoto" hidden><button class="btn gold" type="submit">Guardar ${S.regTipo.toLowerCase()}</button></div></form></section>
-  <section class="sec"><div class="sec-head"><h2>${f==='Todos'?'Últimos hechos':'Últimos · '+f}</h2>${f!=='Todos'?'<button class="btn sm ghost" data-act="regF" data-t="Todos">Ver todos</button>':''}</div><div class="list">${ents.map(r=>`<div class="entry ${r.tipo==='Cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(r.obra.nombre)}</b><span>${fmt(r.fecha)} · ${r.hora||''}</span><span class="${r.tipo==='Incidencia'?'t-naranja':r.tipo==='Pedido'?'t-amarillo':r.tipo==='Cambio'?'t-rojo':''}">${r.tipo==='Cambio'?'Cambio · posible adicional o retrabajo':r.tipo}</span>${r.editado?`<span class="muted">editado ${esc(r.editado)}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="regEdit" data-id="${r.id}" aria-label="Editar">✎</button><button class="ib" data-act="regDel" data-id="${r.id}" aria-label="Eliminar">✕</button></span>`:''}</span><span>${esc(r.txt)}</span>${r.foto&&FILES[r.foto]?`<img class="rfoto" src="${FILES[r.foto].url}" alt="Foto del registro">`:''}${r.tipo==='Cambio'&&!r.adic&&own?`<button class="btn sm red" data-act="adicDesde" data-id="${r.id}" style="align-self:flex-start">Iniciar adicional</button>`:''}${r.adic?'<span class="muted small">Adicional iniciado · lo ven la Dirección y el estudio</span>':''}</div>`).join('')||`<p class="muted">No hay hechos de tipo ${f.toLowerCase()} todavía.</p>`}</div></section>`;
+  <section class="sec"><div class="sec-head"><h2>${f==='Todos'?'Últimos hechos':'Últimos · '+f}</h2>${f!=='Todos'?'<button class="btn sm ghost" data-act="regF" data-t="Todos">Ver todos</button>':''}</div><div class="list">${ents.map(r=>`<div class="entry ${r.tipo==='Cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(r.obra.nombre)}</b><span>${fmt(r.fecha)} · ${r.hora||''}</span><span class="${(r.tipo==='Incidencia'||r.tipo==='Pendiente')?'t-naranja':r.tipo==='Pedido'?'t-amarillo':r.tipo==='Cambio'?'t-rojo':''}">${r.tipo==='Cambio'?'Cambio · posible adicional o retrabajo':r.tipo}</span>${r.editado?`<span class="muted">editado ${esc(r.editado)}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="regEdit" data-id="${r.id}" aria-label="Editar">✎</button><button class="ib" data-act="regDel" data-id="${r.id}" aria-label="Eliminar">✕</button></span>`:''}</span><span>${esc(r.txt)}</span>${r.foto&&FILES[r.foto]?`<img class="rfoto" src="${FILES[r.foto].url}" alt="Foto del registro">`:''}${r.tipo==='Cambio'&&!r.adic&&own?`<button class="btn sm red" data-act="adicDesde" data-id="${r.id}" style="align-self:flex-start">Iniciar adicional</button>`:''}${r.adic?'<span class="muted small">Adicional iniciado · lo ven la Dirección y el estudio</span>':''}</div>`).join('')||`<p class="muted">No hay hechos de tipo ${f.toLowerCase()} todavía.</p>`}</div></section>`;
 }
 function sheetRegEdit(id){const r=REGISTRO.find(x=>x.id===id);openSheet(`<span class="eyebrow">${esc(r.obra.nombre)} · ${fmt(r.fecha)} ${r.hora||''}</span><h2>Editar hecho</h2><form class="sec" data-submit="regEdit" data-id="${r.id}"><label class="f">Tipo<select id="re-tipo">${RTIPOS.map(t=>`<option ${r.tipo===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="f">Qué pasó<textarea id="re-txt" rows="4">${esc(r.txt)}</textarea></label><div class="row2"><button class="btn" type="button" data-act="close">Cancelar</button><button class="btn gold" type="submit">Guardar cambios</button></div></form>`,'Editar hecho')}
 
@@ -5360,7 +5366,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-112423';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-122351';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9188,6 +9194,32 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 .fab-menu button{background:none;border:0;text-align:left;padding:11px 12px;border-radius:8px;color:var(--fg);font:inherit}
 .fab-menu button:active{background:var(--gold-soft)}
 </style>
+<style>
+/* pedido #34 · etapa 1: botón «+» fijo del Registro dentro de la obra */
+#regfab{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;width:52px;height:52px;border-radius:50%;border:0;background:var(--gold);color:#17140d;font-size:30px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#regfab.der{left:auto;right:14px}
+#regfab[hidden]{display:none}
+</style>
+<script id="nx-regfab">
+/* pedido #34 · etapa 1: el Registro deja de ser pestaña; se carga con un «+» flotante (Novedad · Cambio · Pendiente) */
+const FABTIPOS=['Novedad','Cambio','Pendiente'];
+function sheetRegFab(){const o=findO(S.obra);if(!o)return;const t=FABTIPOS.includes(S.fabTipo)?S.fabTipo:'Novedad';S.fabTipo=t;
+  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Cargar en el registro</h2>
+  <form class="sec" data-submit="regFab"><div class="tipos" role="group" aria-label="Tipo de hecho">${FABTIPOS.map(x=>`<button type="button" class="${x==='Cambio'?'tc':''}" data-act="regFabTipo" data-t="${x}" aria-pressed="${t===x}">${x}</button>`).join('')}</div>
+  ${t==='Cambio'?'<div class="infobox alert">Un cambio puede ser un adicional o un retrabajo. Queda marcado en rojo.</div>':''}${t==='Pendiente'?'<div class="infobox">Algo que falta o frena la obra: plano, definición, material, servicio u otro gremio. Escribilo y aclará qué falta.</div>':''}
+  <label class="f">Qué pasó<textarea id="rf-txt" rows="4" placeholder="Escribí o dictá lo que pasó hoy en obra"></textarea></label>
+  <div class="row2"><label class="btn ghost" for="rf-foto" style="cursor:pointer" id="rf-fl">Adjuntar foto</label><input id="rf-foto" type="file" accept="image/*" data-chg="regFabFoto" hidden><button class="btn gold" type="submit">Guardar</button></div>
+  <button class="btn sm ghost" type="button" data-act="regFabVer">Ver el registro de la obra</button></form>`,'Cargar en el registro')}
+function regFabSync(){let b=document.getElementById('regfab');
+  const ver=S.u&&S.tab==='obra'&&(ROLE()==='jefe'||ROLE()==='direccion')&&findO(S.obra);
+  if(!ver){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement('button');b.id='regfab';b.type='button';b.setAttribute('aria-label','Cargar en el registro');b.dataset.act='regFabAbrir';b.textContent='+';document.body.appendChild(b)}
+  b.hidden=false;b.classList.remove('der');b.style.bottom='';
+  const f=document.getElementById('iafab');if(f){const hit=(r,q)=>!(q.right<r.left-8||q.left>r.right+8||q.bottom<r.top-8||q.top>r.bottom+8);const q=f.getBoundingClientRect();
+    if(hit(b.getBoundingClientRect(),q)){b.classList.add('der');if(hit(b.getBoundingClientRect(),q))b.style.bottom='calc('+Math.round(q.height+110)+'px + env(safe-area-inset-bottom,0px))'}}}
+document.addEventListener('pointerup',()=>setTimeout(()=>{try{regFabSync()}catch(e){}},300),true);
+addEventListener('resize',()=>{try{regFabSync()}catch(e){}});
+</script>
 <script id="nx-burbuja-ia">
 /* pedido #16 · burbuja de Belfast IA: se arrastra (dedo o mouse), se pega al borde, recuerda su lugar, toque abre el chat y toque largo abre un menú corto */
 (function(){const KEY='nx_fab_pos',M=8,HH=46;let pos=null;
