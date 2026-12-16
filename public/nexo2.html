@@ -2466,7 +2466,7 @@ function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Renders, avance, fotos de la semana, decisiones y certificados.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><img class="logo" src="${LOGO}" alt="Belfast Construction Management"><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde.'}</p></section>`;
+  <p class="con-livella"><img src="/livella/icon-32.png" alt="" width="16" height="16"><span>con Livella</span></p></section>`;
 }
 const RICON={direccion:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',jefe:'<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5"/>',auditor:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 function vClave(){
@@ -2610,7 +2610,7 @@ function snapshot(){
     planos_en_revision:DOCS.filter(x=>x.obra===o&&docRevisa(x)).map(x=>x.nombre),
     auditorias:{proxima_supervision:iso((o.sup.find(s=>s.estado==='programada')||{fecha:TODAY}).fecha),certificados_pendientes:o.cert.filter(c=>certEstado(c)==='pendiente').map(c=>c.etapa)}}));
 }
-function iaRules(){return `Sos Belfast IA, el asistente de la app de gestión de obra Nexo. Quien pregunta es ${S.u.name} (${ROL_TXT[ROLE()]}). Hoy es ${fmtLargo(TODAY)} de 2026.
+function iaRules(){return `Sos Belfast IA, el asistente de la app de gestión de obra Livella. Quien pregunta es ${S.u.name} (${ROL_TXT[ROLE()]}). Hoy es ${fmtLargo(TODAY)} de 2026.
 Cada tarea de obra tiene tarjetas: planos y definiciones (del estudio), materiales y recursos, condiciones operativas y servicios. Cada tarjeta tiene ítems y un semáforo según su fecha límite.
 Respondé SOLO con los datos en JSON que siguen. No inventes nada: si un dato no está, decilo.${verCostos()?'':' No hables de costos ni montos.'}
 Español rioplatense, breve y concreto. Primero la respuesta directa en una o dos oraciones; después, si suma, hasta 4 líneas que empiecen con "- ". Fechas como "20 oct".`}
@@ -2640,7 +2640,7 @@ function vIA(){
   return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b><span class="muted">Preguntale a la app. Responde solo con lo cargado en tus obras.</span></div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}>${m.role==='user'?esc(m.text):iaFormat(m.text)}${m.note?`<span class="ia-note">${m.note}</span>`:''}</div>`).join('')}</div>
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
-  <form class="ia-form" data-submit="ia"><input id="ia-q" autocomplete="off" placeholder="Hola Nexo, ¿en qué estado está…?" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
+  <form class="ia-form" data-submit="ia"><input id="ia-q" autocomplete="off" placeholder="Hola Belfast IA, ¿en qué estado está…?" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
 function iaRender(){const s=document.querySelector('.ia');if(!s)return;const tmp=document.createElement('div');tmp.innerHTML=vIA();s.replaceWith(tmp.firstElementChild);const l=$('#ia-log');if(l)l.scrollTop=l.scrollHeight}
 function IA_SUBMIT(){if(IA_BUSY){IA_CTL&&IA_CTL.abort();return}const v=$('#ia-q').value;$('#ia-q').value='';iaAsk(v)}
@@ -3714,7 +3714,7 @@ function vIA(){
   return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b><span class="muted">${sub}</span></div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}>${m.role==='user'?esc(m.text):iaFormat(m.text)}${m.note?`<span class="ia-note">${m.note}</span>`:''}</div>`).join('')}</div>
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
-  <form class="ia-form" data-submit="ia"><input id="ia-q" autocomplete="off" placeholder="${r==='cliente'?'¿Cuándo colocan las aberturas?':'Hola Nexo, ¿en qué estado está…?'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
+  <form class="ia-form" data-submit="ia"><input id="ia-q" autocomplete="off" placeholder="${r==='cliente'?'¿Cuándo colocan las aberturas?':'Hola Belfast IA, ¿en qué estado está…?'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
 const _snapshot=snapshot;
 snapshot=function(){if(ROLE()!=='cliente')return _snapshot();const o=COBRA(),ct=contractual(o);
@@ -4671,10 +4671,10 @@ function vIA(){
   const nn=o0.nombre;const sug=r==='cliente'?['¿Cómo viene mi obra?','Mostrame cómo se ve la casa hoy','Pasame el estado general en PDF','Mostrame los renders']:r==='direccion'?[`Contame el estado general de ${nn}`,'¿Qué obra está más atrasada y por qué?','Armame un PDF con el estado de todas las obras','Mostrame los renders de '+nn]:r==='estudio'?[`¿Qué me falta entregar de ${nn}?`,`Pasame el estado general de ${nn} en PDF`,'Mostrame los renders']:r==='auditor'?['¿Qué tengo que hacer esta semana?',`Estado general de ${nn} en PDF`,'Mostrame las fotos de la obra']:[`¿Cómo viene ${nn}?`,`Pasame el estado general de ${nn} en PDF`,'Mostrame las últimas fotos de obra'];
   const sub={cliente:'Preguntale lo que quieras sobre tu casa. Te cuenta, te muestra fotos y renders y te arma PDFs.',direccion:'Preguntale lo que quieras sobre cualquier obra: te contesta, te arma PDFs y te muestra fotos y renders.',auditor:'Preguntale sobre tu agenda y tus obras. También te arma PDFs y te muestra fotos.',estudio:'Preguntale sobre tus entregas, planos y obras. También te arma PDFs y te muestra renders.',jefe:'Preguntale lo que quieras sobre tus obras. También te arma PDFs y te muestra fotos y renders.'}[r];
   const n=misChats().length;
-  return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b><span class="muted">${sub}</span></div><div class="ia-tools"><button class="btn sm ghost" data-act="iaHist" aria-label="Historial de chats">Historial${n?` · ${n}`:''}</button>${S.chat.length?'<button class="btn sm ghost" data-act="iaNuevo">Nuevo chat</button>':''}</div></div>
+  return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b></div><div class="ia-tools"><button class="btn sm ghost" data-act="iaHist" aria-label="Historial de chats">Historial${n?` · ${n}`:''}</button>${S.chat.length?'<button class="btn sm ghost" data-act="iaNuevo">Nuevo chat</button>':''}</div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}><div class="mtx">${m.role==='user'?esc(m.text):iaFormat(m.text)}</div>${iaAdj(m,i)}${m.note?`<span class="ia-note">${m.note}</span>`:''}${m.pending?'':`<span class="macts"><button data-act="iaCopy" data-i="${i}" aria-label="Copiar mensaje">${ICO_COPY}<span>Copiar</span></button>${m.role==='assistant'?`<button data-act="iaSpeak" data-i="${i}" aria-label="Escuchar respuesta">${ICO_SPK}<span>Escuchar</span></button>`:''}</span>`}</div>`).join('')}</div>
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
-  <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí o tocá el micrófono para hablar'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
+  <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
 async function iaAsk(q){
   q=(q||'').trim();if(!q||IA_BUSY)return;
@@ -4752,9 +4752,9 @@ const hablarNav=function(t){try{const s=window.speechSynthesis;if(!s){toast('Est
   partes.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang=v?v.lang:'es-AR';if(v)u.voice=v;u.rate=/natural|neural|online|siri/i.test(v?.name||'')?1.05:0.98;u.pitch=1;s.speak(u)})}catch(e){toast('No se pudo leer en voz alta')}};
 try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
 A.iaVoz=()=>{const vs=vocesEs().sort((a,b)=>puntajeVoz(b)-puntajeVoz(a)),cur=mejorVoz();
-  openSheet(`<span class="eyebrow">Belfast IA</span><h2>Elegí la voz</h2><p class="muted small">Nexo habla con su voz de ElevenLabs. Estas voces del dispositivo se usan solo si no hay conexión con ese servicio. Son las voces en español que tiene tu dispositivo. Las que dicen "Natural", "Online" o "Google" suenan mucho más humanas. En Windows, Microsoft Edge trae voces naturales argentinas (Elena y Tomás); en iPhone y Mac se descargan voces mejoradas desde Ajustes › Accesibilidad › Contenido leído.</p><div class="hlist">${vs.map(v=>`<div class="hrow"><button class="hopen" data-act="iaVozSel" data-n="${esc(v.name)}"><b>${cur&&cur.name===v.name?'✓ ':''}${esc(v.name)}</b><span class="muted small">${esc(v.lang)}${puntajeVoz(v)>=45?' · natural':''}</span></button><button class="btn sm ghost" data-act="iaVozProbar" data-n="${esc(v.name)}">Probar</button></div>`).join('')||'<p class="muted">Este dispositivo no tiene voces en español instaladas.</p>'}</div>`,'Voz de Belfast IA')};
+  openSheet(`<span class="eyebrow">Belfast IA</span><h2>Elegí la voz</h2><p class="muted small">Belfast IA habla con su voz de ElevenLabs. Estas voces del dispositivo se usan solo si no hay conexión con ese servicio. Son las voces en español que tiene tu dispositivo. Las que dicen "Natural", "Online" o "Google" suenan mucho más humanas. En Windows, Microsoft Edge trae voces naturales argentinas (Elena y Tomás); en iPhone y Mac se descargan voces mejoradas desde Ajustes › Accesibilidad › Contenido leído.</p><div class="hlist">${vs.map(v=>`<div class="hrow"><button class="hopen" data-act="iaVozSel" data-n="${esc(v.name)}"><b>${cur&&cur.name===v.name?'✓ ':''}${esc(v.name)}</b><span class="muted small">${esc(v.lang)}${puntajeVoz(v)>=45?' · natural':''}</span></button><button class="btn sm ghost" data-act="iaVozProbar" data-n="${esc(v.name)}">Probar</button></div>`).join('')||'<p class="muted">Este dispositivo no tiene voces en español instaladas.</p>'}</div>`,'Voz de Belfast IA')};
 A.iaVozSel=ds=>{try{localStorage.setItem('nexo_voz',ds.n)}catch(e){}toast('Voz elegida');keepScroll(A.iaVoz);hablar('Listo, voy a hablarte con esta voz. ¿En qué te ayudo?')};
-A.iaVozProbar=ds=>{const v=vocesEs().find(x=>x.name===ds.n);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Hola, soy Nexo. Esta semana la obra avanzó con las instalaciones y la entrega sigue prevista para abril.');if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)}catch(e){}};
+A.iaVozProbar=ds=>{const v=vocesEs().find(x=>x.name===ds.n);try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Hola, soy Belfast IA. Esta semana la obra avanzó con las instalaciones y la entrega sigue prevista para abril.');if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)}catch(e){}};
 hablar=async function(t){
   vozParar();
   let txt=paraHablar(String(t||''));if(!txt)return;
@@ -4871,7 +4871,7 @@ function iaSistema(){
   const r=ROLE(),os=misObras();
   const alcance=r==='cliente'?`Hablás con el propietario de la casa ${COBRA().nombre}. Solo conocés su obra: no hablás de costos de la constructora, de otras obras ni de temas internos.`:IA_ALCANCE[r];
   const idx=os.map(o=>({obra:o.nombre,etapa:etapaDe(o),avance:avance(o)+'%',entrega_prevista:iso(r==='cliente'?finContractual(o):finObra(o))}));
-  return `Sos Belfast IA, el asistente de inteligencia artificial de la app de gestión de obra Nexo. Hablás con ${S.u.name} (${ROL_TXT[r]||'Propietario'}). Hoy es ${fmtLargo(TODAY)} de 2026.
+  return `Sos Belfast IA, el asistente de inteligencia artificial de la app de gestión de obra Livella. Hablás con ${S.u.name} (${ROL_TXT[r]||'Propietario'}). Hoy es ${fmtLargo(TODAY)} de 2026.
 ${alcance}
 Cómo respondés: conversá como lo haría una persona muy capaz y cercana, en español rioplatense. Contestá lo que te preguntan con tus palabras, de forma natural, sin plantillas ni respuestas armadas; podés explicar, comparar, opinar con fundamento, resumir y razonar sobre los datos. Breve y concreto, pero completo cuando la pregunta lo pide. Usá listas solo cuando ayudan a leer.
 Datos: tenés herramientas para consultar la información real de la app. Antes de contestar sobre una obra, usá consultar_obra. Nunca inventes datos, fechas ni números: si algo no está en la app, decilo. Si te preguntan algo que no tiene que ver con la obra, ayudá igual de forma breve y volvé a lo tuyo.
@@ -5369,7 +5369,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-142920';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-143155';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9261,25 +9261,43 @@ addEventListener('resize',()=>{try{regFabSync()}catch(e){}});
   setTimeout(()=>{try{aplica()}catch(e){}},400);setTimeout(()=>{try{aplica()}catch(e){}},1500)})();
 </script>
 <style id="nx-ia-globo-css">
-/* pedido #43 · el panel de Belfast IA crece como globito desde la burbuja y vuelve a ella al cerrar; marrón de la burbuja con vidrio esmerilado */
-.scrim.ia-globo{background:rgba(0,0,0,.28)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-/* panel IA: marrón de la burbuja, traslúcido con blur; el resto de las hojas no se toca (pedido #43 · 3) */
-#layer .scrim.ia-globo .sheet{background-color:rgba(98,70,34,.90)!important;background-image:none!important;-webkit-backdrop-filter:blur(22px) saturate(1.4)!important;backdrop-filter:blur(22px) saturate(1.4)!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:0 12px 40px rgba(0,0,0,.38)!important;
- --fg:#fff6e6;--ink:#fff6e6;--muted:rgba(255,246,230,.80);--surface:rgba(255,255,255,.14);--line:rgba(255,255,255,.30);--gold:#F0D29A;--gold-soft:rgba(240,210,154,.24);color:#fff6e6!important;animation:iaGrow .3s cubic-bezier(.2,.9,.3,1) both}
-#layer .scrim.ia-globo .sheet *{color:inherit}
-#layer .scrim.ia-globo .sheet h1,#layer .scrim.ia-globo .sheet h2,#layer .scrim.ia-globo .sheet b,#layer .scrim.ia-globo .sheet .eyebrow{color:#FFE9BE!important}
-#layer .scrim.ia-globo .sheet .muted,#layer .scrim.ia-globo .sheet .small{color:rgba(255,246,230,.82)!important}
-#layer .scrim.ia-globo .sheet input,#layer .scrim.ia-globo .sheet textarea{background:rgba(0,0,0,.28)!important;color:#fff6e6!important;border-color:rgba(255,255,255,.35)!important}
-#layer .scrim.ia-globo .sheet input::placeholder,#layer .scrim.ia-globo .sheet textarea::placeholder{color:rgba(255,246,230,.7)!important}
-#layer .scrim.ia-globo .sheet button{color:#fff6e6!important;border-color:rgba(255,255,255,.35)!important;background-image:none!important;background-color:rgba(255,255,255,.14)!important}
-#layer .scrim.ia-globo .sheet button.gold,#layer .scrim.ia-globo .sheet .btn.gold{background-color:#F0D29A!important;color:#3a2a10!important}
-.scrim.ia-globo.ia-out{background:rgba(0,0,0,0)!important;transition:background .22s}
-.scrim.ia-globo.ia-out .sheet{animation:iaShrink .22s ease-in both}
+/* pedido #48 · Belfast IA: globito que sale de la burbuja y crece con el chat (hasta la mitad de la pantalla), sin X ni marco marrón, con burbujas de chat de alto contraste */
+#layer .scrim.ia-globo{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;align-items:stretch;justify-content:stretch}
+#layer .scrim.ia-globo .sheet{position:fixed;left:var(--gl,auto);right:var(--gr,12px);bottom:var(--gb,96px);top:auto;width:min(calc(100vw - 16px),400px);max-width:none;height:auto;max-height:var(--gmh,50vh);overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line)!important;box-shadow:0 12px 40px rgba(0,0,0,.28)!important;color:var(--fg);animation:iaGrow .28s cubic-bezier(.2,.9,.3,1) both}
+#layer .scrim.ia-globo .sheet>.x{display:none!important}
+#layer .scrim.ia-globo .sheet .ia{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:hidden}
+#layer .scrim.ia-globo .sheet .ia-head{flex:0 0 auto;gap:8px;align-items:center}
+#layer .scrim.ia-globo .sheet .ia-head b{color:inherit!important;letter-spacing:.08em}
+#layer .scrim.ia-globo .sheet .ia-head .ia-ico{width:28px;height:28px}
+#layer .scrim.ia-globo .sheet .ia-tools{margin-left:auto}
+#layer .scrim.ia-globo .sheet .ia-log{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+#layer .scrim.ia-globo .sheet .ia-sug,#layer .scrim.ia-globo .sheet .ia-form{flex:0 0 auto}
+#layer .scrim.ia-globo .sheet .ia-sug button{background:var(--raise,#f3f4f8)!important;color:var(--fg,#111)!important;border:1px solid var(--line)!important}
+#layer .scrim.ia-globo .sheet .ia-form input{background:var(--raise,#f3f4f8)!important;color:var(--fg,#111)!important;border:1px solid var(--line)!important;border-radius:999px;padding:10px 14px;font-size:16px}
+#layer .scrim.ia-globo .sheet .ia-form input::placeholder{color:var(--muted,#777)!important;opacity:1}
+#layer .scrim.ia-globo .sheet .ia-tools button,#layer .scrim.ia-globo .sheet .btn.mic{background:transparent!important;color:var(--fg,#111)!important;border:1px solid var(--line)!important}
+#layer .scrim.ia-globo .sheet .ia-form .btn.gold{background:var(--gold)!important;color:#fff!important;border-color:transparent!important}
+/* burbujas de chat: usuario negra con texto blanco, Belfast IA blanca con texto negro (en oscuro, al revés) */
+#layer .scrim.ia-globo .sheet .msg{border-radius:18px;font-size:14.5px;line-height:1.45;max-width:90%}
+#layer .scrim.ia-globo .sheet .msg.user{background:#111!important;color:#fff!important;border:1px solid #111!important;border-bottom-right-radius:6px}
+#layer .scrim.ia-globo .sheet .msg.assistant{background:#fff!important;color:#111!important;border:1px solid #cfd2da!important;border-bottom-left-radius:6px}
+#layer .scrim.ia-globo .sheet .msg.user *{color:#fff!important}
+#layer .scrim.ia-globo .sheet .msg.assistant *{color:#111!important}
+#layer .scrim.ia-globo .sheet .msg b,#layer .scrim.ia-globo .sheet .msg strong,#layer .scrim.ia-globo .sheet .msg h1,#layer .scrim.ia-globo .sheet .msg h2,#layer .scrim.ia-globo .sheet .msg h3{color:inherit!important;font-weight:700}
+#layer .scrim.ia-globo .sheet .msg .macts button{background:transparent!important;border:0!important;opacity:.75}
+:root[data-tema="oscuro"] #layer .scrim.ia-globo .sheet .msg.user{background:#f2f2f2!important;color:#111!important;border-color:#f2f2f2!important}
+:root[data-tema="oscuro"] #layer .scrim.ia-globo .sheet .msg.user *{color:#111!important}
+:root[data-tema="oscuro"] #layer .scrim.ia-globo .sheet .msg.assistant{background:#26282d!important;color:#f5f5f5!important;border-color:#3a3d44!important}
+:root[data-tema="oscuro"] #layer .scrim.ia-globo .sheet .msg.assistant *{color:#f5f5f5!important}
+.scrim.ia-globo.ia-out{transition:none}
+.scrim.ia-globo.ia-out .sheet{animation:iaShrink .22s ease-in both!important}
 @keyframes iaGrow{from{transform:scale(.04);opacity:0;border-radius:999px}to{transform:none;opacity:1}}
 @keyframes iaShrink{from{transform:none;opacity:1}to{transform:scale(.04);opacity:0;border-radius:999px}}
 @media (prefers-reduced-motion:reduce){.scrim.ia-globo .sheet,.scrim.ia-globo.ia-out .sheet{animation:none!important}}
-/* con el panel abierto la burbuja no tapa nada */
+/* con el globo abierto la burbuja no tapa nada */
 body:has(.scrim.ia-globo:not(.ia-out)) .iafab{opacity:0!important;pointer-events:none!important;transition:opacity .12s}
+/* «Parar voz» arriba, para no tapar el texto de la respuesta */
+.vozstop{top:calc(54px + env(safe-area-inset-top,0px))!important;bottom:auto!important;padding:8px 14px!important;font-size:13px!important}
 </style>
 <script id="nx-ia-globo">
 (function(){try{
@@ -9288,8 +9306,10 @@ A.iaOpen=function(){
   openSheet(vIA(),'Belfast IA');
   const sc=document.querySelector('#layer .scrim'),sh=sc&&sc.querySelector('.sheet'),f=document.getElementById('iafab');
   if(sc&&sh){sc.classList.add('ia-globo');
-    try{const r=sh.getBoundingClientRect();let cx=innerWidth-40,cy=innerHeight-120;if(f){const b=f.getBoundingClientRect();cx=b.left+b.width/2;cy=b.top+b.height/2}
-      sh.style.transformOrigin=Math.round(cx-r.left)+'px '+Math.round(cy-r.top)+'px'}catch(e){}}
+    try{let cx=innerWidth-40,cy=innerHeight-120,fb=innerHeight-96,fl=innerWidth-60,fr=innerWidth-12;if(f){const b=f.getBoundingClientRect();cx=b.left+b.width/2;cy=b.top+b.height/2;fb=b.bottom;fl=b.left;fr=b.right}
+      const gb=Math.max(12,Math.round(innerHeight-fb));sc.style.setProperty('--gb',gb+'px');sc.style.setProperty('--gmh',Math.max(180,Math.min(Math.round(innerHeight*.5),innerHeight-gb-56))+'px');
+      if(cx>innerWidth/2){sc.style.setProperty('--gr',Math.max(8,Math.round(innerWidth-fr))+'px');sc.style.setProperty('--gl','auto')}else{sc.style.setProperty('--gl',Math.max(8,Math.round(fl))+'px');sc.style.setProperty('--gr','auto')}
+      const r=sh.getBoundingClientRect();sh.style.transformOrigin=Math.round(cx-r.left)+'px '+Math.round(cy-r.top)+'px'}catch(e){}}
   const q=document.getElementById('ia-q');if(q&&!(matchMedia&&matchMedia('(pointer:coarse)').matches))q.focus()};
 const cerrar=()=>{const sc=document.querySelector('#layer .scrim.ia-globo');if(!sc||sc.classList.contains('ia-out')){closeSheet();return}
   if(matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches){closeSheet();return}
@@ -9538,7 +9558,7 @@ body{overscroll-behavior-y:contain}
 <script id="nx-enc-unico">
 (function(){try{
 const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Mi casa','#0E9AA7']};
-const TIT={inicio:'Inicio',obras:'Obras',obra:'Obra',pedidos:'Tarjetas',registro:'Registro',mas:'Más',config:'Configuración',claves:'Claves',claude:'Nexo IA',cad:'CAD',desempeno:'Desempeño',compras:'Compras',docs:'Documentos',cliente:'Tu casa',ctadmin:'Contratistas'};
+const TIT={inicio:'Inicio',obras:'Obras',obra:'Obra',pedidos:'Tarjetas',registro:'Registro',mas:'Más',config:'Configuración',claves:'Claves',claude:'Belfast IA',cad:'CAD',desempeno:'Desempeño',compras:'Compras',docs:'Documentos',cliente:'Tu casa',ctadmin:'Contratistas'};
 const e=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function empresa(r){if(r==='estudio'){try{const c=CONSTRUCTORAS.find(c=>c.id===S.cons);return c?c.n:'Estudio'}catch(x){return'Estudio'}}return'Belfast'}
 function ini(n){const p=String(n||'').trim().split(/\s+/).filter(Boolean);return((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase()}
@@ -9567,7 +9587,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
    +(r==='direccion'&&esDir()&&!S.verComo?fila('vc','Ver como…','otro rol'):'')
    +(r==='estudio'?fila('cons','Cambiar constructora',''):'')
    +(r==='direccion'?fila('ayuda','Ayuda y manuales',''):'')
-   +fila('acerca','Acerca de Nexo',e(verCorta()))
+   +fila('acerca','Acerca de Livella',e(verCorta()))
    +((LOCK&&LOCK!=='constructora')?'':'<div class="nx-sep"></div>'+fila('salir','Salir',null,'nx-sal'));
   document.body.appendChild(dd);
   const cerrar=()=>{dd.remove();document.removeEventListener('pointerdown',fuera,true);document.removeEventListener('keydown',tec,true)};
@@ -9582,7 +9602,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
    else if(k==='cons')A.cambiarCons();
    else if(k==='ayuda')openSheet('<span class="eyebrow">Ayuda</span><h2>Ayuda y manuales</h2><div class="list"><button class="entry" style="text-align:left" data-act="manualTarjetas"><b>Manual: Las tarjetas</b><span class="muted small">Cómo se generan, el semáforo y qué ve cada panel</span></button><button class="entry" style="text-align:left" data-act="manualRoles"><b>Manual: Paso a paso por rol</b><span class="muted small">De la creación de la obra a la entrega, y qué hace cada panel</span></button></div>','Ayuda y manuales');
    else if(k==='acerca'){const ver=window.NEXO_BUILD_V||(typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''),ok=window.__sync&&window.__sync.ok,nube=ok?new Date(ok).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
-     openSheet('<div class="nx-menu"><h2>Acerca de Livella</h2><div class="nx-fila"><span>Versión</span><b>'+e(ver)+'</b></div><div class="nx-fila"><span>Última sincronización con la nube</span><b>'+e(nube)+'</b></div><button class="btn" type="button" data-act="close" style="margin-top:12px">Listo</button></div>','Acerca de Livella')}
+     openSheet('<div class="nx-menu"><div style="display:flex;align-items:center;gap:10px"><img src="/livella/icon-192.png" alt="" width="40" height="40" style="border-radius:9px"><h2 style="margin:0">Acerca de Livella</h2></div><div class="nx-fila"><span>Versión</span><b>'+e(ver)+'</b></div><div class="nx-fila"><span>Última sincronización con la nube</span><b>'+e(nube)+'</b></div><button class="btn" type="button" data-act="close" style="margin-top:12px">Listo</button></div>','Acerca de Livella')}
    else if(k==='salir')A.salir()});
   const av=document.querySelector('.nx-av');if(av){const q=av.getBoundingClientRect();dd.style.top=(q.bottom+6)+'px'}};
 /* «Más» queda solo con herramientas: lo de la persona y el aparato vive en el menú del círculo */
@@ -9678,4 +9698,11 @@ window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.
 .tj-seg button[aria-pressed=true]{background:var(--surface,#fff)!important;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 @media(max-width:440px){.tj-tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}.kpis.tj-tiles .kpi:last-child{grid-column:auto!important}}
 </style>
+<style id="livella-44">.con-livella{display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0 4px;font-size:11px;letter-spacing:.08em;color:var(--muted,#777);opacity:.8}.con-livella img{border-radius:4px}</style>
+<style id="nov-48">/* pedido #48 · 2: el texto de Novedades / Para resolver aparece ya en su lugar y tamaño: la entrada es solo opacidad */
+@keyframes nxIn{from{opacity:0}to{opacity:1}}
+.nx-it .nx-l1,.nx-it .nx-l2,.nx-it .nx-l3,.nx-it .nx-l4{transform:none!important}
+</style>
+<script>(function(){try{const d0=window.draw;if(typeof d0==='function'){window.draw=draw=function(){const r=d0.apply(this,arguments);try{window.nxFit&&window.nxFit()}catch(e){}return r}}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{document.querySelectorAll('.nx-l3[data-fit]').forEach(function(e){delete e.dataset.fit;e.style.fontSize='';e.style.lineHeight=''});window.nxFit&&window.nxFit()}catch(e){}})}catch(e){}})()</script>
 </body></html>
