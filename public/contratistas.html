@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261216-072554"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261216-082412"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -703,8 +703,8 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 <script id="ct-nav-js">
 (function(){try{
 const IC={inicio:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',semana:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',adic:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',obras:'<path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-6h4v6"/>',mas:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'};
-const TABS=[['inicio','Inicio'],['obras','Obras'],['semana','Semana'],['adic','Adicionales'],['mas','Más']];
-window.CTAB=window.CTAB||'inicio';
+const TABS=[['inicio','Inicio'],['obras','Obras'],['semana','Semana'],['adic','Adicionales']];
+window.CTAB=(window.CTAB&&window.CTAB!=='mas')?window.CTAB:'inicio';
 const esAd=x=>x&&(x.tipo==='adicional'||x.tipo==='noconv');
 function adFase(x){const a=x.apr||{},r=x.res,e=adEst(x);if((e&&/Rechaz/.test(e[0]))||x.estado==='rechazado')return 4;if(a.fase==='obs'||(r&&r.acc==='obs'))return 0;if((r&&r.acc&&r.acc!=='obs')||(e&&/Aprobado|APROBADO/.test(e[0])))return 3;if(a.fase==='dir')return 2;return 1}
 function adPasos(x){const a=x.apr||{},r=x.res,e=adEst(x),P=[['ok','Cargado por vos',x.creado]];
@@ -791,7 +791,7 @@ function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remo
   else if(k==='salir'){ctSalirHoja()}})}
 window.ctMenuCuenta=menuCuenta;
 function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
- const nm=(CT.nombre||'').trim().split(/\s+/).filter(Boolean),ini=((nm[0]||'C')[0]+(nm.length>1?nm[nm.length-1][0]:'')).toUpperCase();
+ const ini='C';/* pedido #40: el círculo muestra la inicial del rol del panel */
  const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>V+V Construcciones</b></div><div class="r"><span class="ctpill">Contratista</span><button type="button" id="ctav" class="ctav" aria-label="Mi cuenta">${esc(ini)}</button></div>`;
  if(!h){h=document.createElement('div');h.id='ctbrand';h.className='ctbrand'}h.innerHTML=html;a.insertBefore(h,a.firstChild);
  /* pedido #29 · punto 1: sin desplegable de obras en el encabezado; la elección vive en la pestaña Obras. Si hay una obra elegida, franja para volver a «Todas» */
