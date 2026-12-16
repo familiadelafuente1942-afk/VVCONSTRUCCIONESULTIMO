@@ -1558,6 +1558,12 @@ const certFecha=c=>['losa','fund','pileta'].includes(c.task.rubro)?c.task.end-2*
 const certEstado=c=>c.estado==='certificada'?'certificada':certFecha(c)-TODAY<30*DAY?'pendiente':'programada';
 /* ===== configuración de las obras guardada en este aparato: modelo, m², inicio, jefatura, jornal, obras nuevas ===== */
 const CFG_LS='nexo2_obras_cfg';
+/* pedido #62 · arranque: sin una copia de la nube en este aparato (primer ingreso en un dominio) NO se dibuja ninguna obra hasta que baje la configuración y las obras de la nube; la cartera de ejemplo de arriba nunca se muestra */
+window.__nxT0=Date.now();window.__nxBoot=(()=>{try{return !localStorage.getItem('nexo2_sync_t_nexo2_obras_cfg')}catch(e){return true}})();
+/* pedido #62 · mientras __nxBoot esté activo no sale ningún envío ni lectura sobre la cartera de ejemplo (snap_save, crono_save, cods_set, cfg_ops, aud/adic/pla/inf_list…): solo el ingreso (login, sesion) y la bajada de la nube */
+const BOOT_OK={login:1,sesion:1};
+{const f0=window.fetch;window.fetch=function(u,o){try{if(window.__nxBoot&&o&&String(o.method).toUpperCase()==='POST'&&/\/api\/nexo2/.test(String((u&&u.url)||u))){let b={};try{b=JSON.parse(o.body)||{}}catch(e){}if(!BOOT_OK[b.op]&&!b.cid)return Promise.resolve(new Response('{"ok":false,"boot":1}',{status:503,headers:{'Content-Type':'application/json'}}))}}catch(e){}return f0.apply(this,arguments)}}
+function vBoot(){const m=window.__nxBootMsg||'Cargando tus obras…';return `<section class="sec nx-boot" role="status"><span class="nx-boot-sp" aria-hidden="true"></span><p class="muted small">${m}</p></section>`}
 /* si este aparato no tenía lugar, la última copia buena está en la memoria de la pestaña */
 const cfgLeer=()=>{try{const m=sessionStorage.getItem('nxmem_'+CFG_LS);if(m!=null)return m}catch(e){}try{return localStorage.getItem(CFG_LS)}catch(e){return null}};
 const CFG_KEYS=['audNombre','nombre','ubic','plantas','subsuelo','pileta','m2','nivel','inicio','jefe','pasante','estudio','estTel','jornal','dot','late','margen','edits','invitados','imgUrl','sinImg','renders','rndOcultos','tpl','mod2','ov','resp','reanud','cero','cg','cgu','sinCrono','enCurso','ovt'];
@@ -1799,8 +1805,9 @@ const admGet=()=>{try{const m=document.cookie.match(/(?:^|; )nexo2_adm=([^;]*)/)
 const dirAuthGet=()=>{try{return S.dirAuth||localStorage.getItem('nexo2_dirauth')||admGet()||''}catch(e){return S.dirAuth||admGet()||''}};
 /* Aparato del administrador: con el código de Dirección recordado, entra a cualquier panel sin pedir claves (sobrevive a "Salir"). */
 const esAdmin=()=>!!dirAuthGet();
-async function codApi(body){if(window.nxCola)return window.nxCola.enviar(body);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
+async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola)return window.nxCola.enviar(body);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
 async function codCargar(){
+  if(window.__nxBoot)return;
   try{
     const d=await codApi({op:'cods_get',dir:dirAuthGet()});
     codAplicar(d);
@@ -3443,7 +3450,7 @@ function audPendDel(id){try{localStorage.setItem(PEND_K,JSON.stringify(audPendLo
 function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(x.data));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
 
 let _audT=0,_audSig={};
-async function audSync(fuerza){if(!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
+async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const d=await codApi({op:'aud_list',obra:o.id});if(!d.ok)return;const items=d.items||[],sig=items.map(x=>x.id+':'+x.editado).join('|')+'#'+(d.trash||[]).length;if(sig===_audSig[o.id])return;_audSig[o.id]=sig;
     AUDT=AUDT.filter(x=>x.obra!==o.id).concat((d.trash||[]).map(x=>({...x,obra:o.id})));
@@ -3458,6 +3465,7 @@ const _audFH={};
 async function audFotoMini(url){return new Promise(r=>{const im=new Image();im.onload=()=>{try{const k=Math.min(1,560/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.55))}catch(e){r('')}};im.onerror=()=>r('');im.src=url})}
 async function audFotosPub(o){try{const L=AUD.filter(a=>a.obra===o&&(a.data.fotos||[]).some(id=>FILES[id])).sort((a,b)=>b.fecha-a.fecha).slice(0,12);const key=L.map(a=>a.id+':'+a.data.fotos.join(',')).join('|');if(key===_audFH[o.id])return;_audFH[o.id]=key;const m={};for(const a of L){const u=[];for(const id of a.data.fotos.slice(0,4)){const f=FILES[id];if(f&&f.url&&/^image/.test(f.type||'image')){const d=await audFotoMini(f.url);if(d)u.push(d)}}if(u.length)m[a.id]=u}codApi({op:'aud_fotos_save',obra:o.id,fotos:m,cred:{rol:'dir',codigo:dirAuthGet()}}).catch(()=>{_audFH[o.id]=''})}catch(e){}}
 function snapPublicar(){
+  if(window.__nxBoot)return;
   try{
     /* CON-02: la foto que lee el conector la actualizan Dirección (todas las obras) y también la Jefatura (las suyas) */
     const esD=(ROLE()==='direccion'||MODO_PRUEBAS)&&!!dirAuthGet(),esJ=ROLE()==='jefe';
@@ -3490,7 +3498,7 @@ function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role
 function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
-  const view=!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(masOk()?(window.vCad||vInicio):vMasBloq),desempeno:vDesempeno,compras:(masOk()?(window.vCompras||vInicio):vMasBloq),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
+  const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(masOk()?(window.vCad||vInicio):vMasBloq),desempeno:vDesempeno,compras:(masOk()?(window.vCompras||vInicio):vMasBloq),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
   {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=view;formRestaurar(kf);tabsAnclar(tbx)}
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<span class="rol">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</span>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
@@ -4513,7 +4521,7 @@ function acVer(id){const a=ADIC.find(x=>x.id===id);if(!a)return;closeSheet();doc
   d.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0F1B2D"><button id="ac-x" style="white-space:nowrap;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:9px 12px;font-weight:700">‹ Volver</button><span style="color:#fff;font-size:12px;font-weight:700">Certificado de tarea adicional</span><button id="ac-p" style="white-space:nowrap;background:#B0894F;border:0;color:#fff;border-radius:8px;padding:9px 13px;font-weight:700">Guardar / Imprimir</button></div><iframe id="ac-if" style="flex:1;border:0;background:#fff"></iframe>';
   document.body.appendChild(d);$('#ac-if').srcdoc=acHtml(a);$('#ac-x').onclick=()=>{d.remove();sheetAdic(id)};$('#ac-p').onclick=()=>{const w=$('#ac-if').contentWindow;w.focus();w.print()}}
 const acEdita=o=>ROLE()==='direccion'||puedePedir(o);
-async function adicSync(fuerza){if(!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
+async function adicSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const cr=credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
     const ids=new Set((d.items||[]).map(x=>x.id)),qa=new Set(((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='adic_save').map(x=>x.body&&x.body.rec&&x.body.rec.id));for(let i=ADIC.length-1;i>=0;i--)if(ADIC[i].obra===o&&ADIC[i].nube&&!ids.has(ADIC[i].id)&&!qa.has(ADIC[i].id))ADIC.splice(i,1);
@@ -4773,11 +4781,13 @@ function markAnim(){
 }
 /* pedido #44b: aviso único al llegar desde la dirección vieja (nexoentorno): los códigos y avisos son por dirección */
 const DESDE_VIEJA=(()=>{try{if(!/[?&]desde=nexoentorno(&|$)/.test(location.search))return false;if(localStorage.getItem('nx_desde_vieja_v1'))return false;localStorage.setItem('nx_desde_vieja_v1','1');return true}catch(e){return false}})();
+/* pedido #62 · aviso único para agregar a la pantalla de inicio (solo en el navegador, no en la app instalada) */
+const INSTALAR=(()=>{try{const sa=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);if(sa||localStorage.getItem('nx_instalar_v1'))return '';const ua=navigator.userAgent||'';const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);const and=/Android/.test(ua);if(!ios&&!and)return '';const ya=()=>{try{localStorage.setItem('nx_instalar_v1','1')}catch(e){}};document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-act=panel]'))ya()},true);setTimeout(ya,30000);return ios?'Para usar Livella sin barras: tocá Compartir y «Agregar a inicio»':'Para usar Livella sin barras: tocá el menú ⋮ y «Instalar»'}catch(e){return ''}})();
 function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Su casa, avance, fotos de la semana y certificados de cada etapa.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><div class="lg-logo"><img src="${LOGO_T}" alt="Belfast Construction Management" width="310" height="328"></div><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  ${DESDE_VIEJA?'<p class="note" style="font-weight:600">Livella cambió de dirección. Volvé a poner tu código y a activar los avisos una vez (menú de arriba › Avisos en este aparato).</p>':''}<p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
+  ${INSTALAR?'<p class="note nx-instalar" style="font-weight:600">'+INSTALAR+'</p>':''}${DESDE_VIEJA?'<p class="note" style="font-weight:600">Livella cambió de dirección. Volvé a poner tu código y a activar los avisos una vez (menú de arriba › Avisos en este aparato).</p>':''}<p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
 }
 
 /* ================= inicio ================= */
@@ -5283,6 +5293,7 @@ function nxVersionVieja(aviso){if(window.__nxVieja)return;window.__nxVieja=true;
   setTimeout(()=>{if(!ya()){const iv=setInterval(()=>{if(ya())clearInterval(iv)},3000)}},aviso?1500:2500)}
 const BUILD_ACT=()=>window.NEXO_BUILD_V||'';
 async function subir(k){
+  if(window.__nxBoot)return false;
   let L=opsLeer();
   if(!L.length){limpio(k);return true}
   {const ahora=Date.now();while(POSTS_T.length&&ahora-POSTS_T[0]>60000)POSTS_T.shift();if(POSTS_T.length>=25){clearTimeout(tim[k]);tim[k]=setTimeout(()=>subir(k),30000);return false}POSTS_T.push(ahora)}
@@ -5324,15 +5335,27 @@ Storage.prototype.setItem=function(k,v){
     let hayOps=false;{const mb=MEMB[k],enPantalla=v;try{if(mb!=null&&mb!==v){const nv=diffOps(mb,v,Date.now());if(nv.length){opsGuardar(opsLeer().concat(nv));hayOps=true}}}catch(e){}let m3v=null;if(mb!=null&&antes!=null&&antes!==mb&&v!==antes)m3v=merge3(mb,v,antes);v=m3v||fusion(antes,v);MEMB[k]=enPantalla}nxGuardarLocal(k,v);if(lget(k)!==v){try{toast('No se pudo guardar en este aparato (memoria llena). El cambio puede perderse al cerrar.')}catch(e){}}if(antes!==v||hayOps){marcar(k);if(listo){clearTimeout(tim[k]);tim[k]=setTimeout(()=>subir(k),700)}}return}
   return rawSet.call(this,k,v);
 };
+function nxBootRel(){if(window.__nxBootR)return;window.__nxBootR=setInterval(()=>{try{let rl=0;try{rl=+sessionStorage.getItem('nx_boot_rl')||0}catch(e){}
+    const foco=document.querySelector('.sheet,input:focus,textarea:focus,select:focus'),cola=(typeof nqCola==='function')&&nqCola()>0;
+    /* con sesión: recarga cuando no hay hoja ni campo en foco ni cola; sin sesión: solo en la pantalla inicial de paneles (sin código a medio tipear) */
+    const ok=!foco&&!cola&&(S.u||!S.step||S.step==='panels'||S.step==='obras'||S.step==='obrasAud'||S.step==='cons');
+    if(!ok||document.visibilityState!=='visible')return;
+    if(rl>=3){clearInterval(window.__nxBootR);window.__nxBoot=false;window.__nxBootMsg='';try{draw()}catch(e){}return}
+    clearInterval(window.__nxBootR);try{sessionStorage.setItem('nx_boot_rl',String(rl+1))}catch(e){}location.reload()}catch(e){}},1500)}
+/* pedido #62 · una config de la nube cuenta solo si trae contenido real (claves que escribe cfgGuardar: mod, nuevas, del, delN, plant, avisos, fu.sel); {} o claves vacías no */
+function nxCfgReal(j){if(!j||typeof j!=='object'||Array.isArray(j))return false;const lleno=v=>v!=null&&typeof v==='object'?Object.keys(v).length>0:false;return ['mod','nuevas','del','delN','plant','avisos'].some(k=>lleno(j[k]))||!!(j.fu&&lleno(j.fu.sel))}
 async function bajar(){
-  let cambio=false,okNube=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
+  let cambio=false,okNube=false,bootFin=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
   try{
     const r=await fetch(API,{cache:'no-store'});
     if(r.ok){okNube=true;
       const rows=await r.json();
       try{if(rows.build&&rows.build>(window.NEXO_BUILD_V||''))nxVersionVieja(false)}catch(e){}
+      try{const c0=rows[MAP.nexo2_obras_cfg],j0=c0&&c0.v?JSON.parse(c0.v):null;if(nxCfgReal(j0))bootFin=true}catch(e){}
       for(const k of Object.keys(MAP)){
         const d=rows[MAP[k]];
+        /* pedido #62 · arranque sin copia: una config vacía de la nube ({} o sin contenido) no se guarda ni marca el aparato como al día */
+        if(window.__nxBoot&&!bootFin)continue;
         try{const L=JSON.parse(lget(k)||'{}')||{},C=d?JSON.parse(d.v)||{}:{};if(((L.fu&&L.fu.t)||0)>((C.fu&&C.fu.t)||0))marcar(k)}catch(e){}
         if(!d)continue;
         const lt=+lget('nexo2_sync_t_'+k)||0;
@@ -5356,10 +5379,22 @@ async function bajar(){
   window.__sync.ocupado=Math.max(0,window.__sync.ocupado-1);
   window.__sync.est=okNube?'ok':'error';if(okNube)window.__sync.ok=Date.now();
   listo=true;
+  /* pedido #62 · arranque sin copia de la nube: la config baja y se guarda en el aparato; la recarga que muestra las obras espera a que no haya nada abierto. Si falla o no trae obras: mensaje corto y reintento (4 s las primeras 5 veces, luego 15 s) */
+  if(window.__nxBoot){
+    if(bootFin&&lget('nexo2_sync_t_nexo2_obras_cfg')){window.__nxBootMsg='Cargando tus obras…';try{if(S.u)draw()}catch(e){}nxBootRel();return}
+    window.__nxBootMsg=okNube?'Todavía no llegaron las obras. Reintentando…':'Sin conexión. Reintentando…';
+    try{if(S.u)draw()}catch(e){}
+    if(!window.__nxBootT){window.__nxBootN=(window.__nxBootN||0)+1;window.__nxBootT=setTimeout(()=>{window.__nxBootT=0;bajar()},window.__nxBootN>5?15000:4000)}
+    return}
   if(estAntes!=='ok'&&okNube&&!cambio){try{if(S.u)draw()}catch(e){}}
   if(cambio){
+    /* pedido #62 · copia local vieja: en la primera bajada de esta apertura, si todavía no se tocó nada, se recarga ya para mostrar lo de la nube (una vez por minuto como máximo) */
+    let rapido=false;try{const t0=+sessionStorage.getItem('nx_first_rl')||0;rapido=!window.__nxPrimera&&Date.now()-(window.__nxT0||0)<25000&&(!window.nxOcupado()||((window.__nxAct||0)-(window.__nxT0||0)<3000&&!document.querySelector('.sheet,input:focus,textarea:focus,select:focus')&&!(S&&(S.gfull||S.gdrag))))&&Date.now()-t0>60000;if(rapido)sessionStorage.setItem('nx_first_rl',String(Date.now()))}catch(e){}
+    window.__nxPrimera=1;
+    if(rapido){location.reload();return}
     recargarCuando();
   }
+  window.__nxPrimera=1;
   sucio.forEach(k=>subir(k));
 }
 /* otra pestaña o ventana de este mismo aparato guardó cambios (por ej. Dirección generó el cronograma): este panel se recarga para mostrarlos */
@@ -5369,7 +5404,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-192157';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-202835';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9575,6 +9610,7 @@ header.top #brand-icon{width:26px!important;height:26px!important}
 #nx-dd .nx-n{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
 #nx-dd .nx-n b{font-size:15px}#nx-dd .nx-n small{color:var(--muted);font-size:12px}
 #nx-dd .nx-sep{height:1px;background:var(--line);margin:4px 6px}
+@keyframes nxbs{to{transform:rotate(360deg)}}.nx-boot{text-align:center;padding:48px 12px}.nx-boot-sp{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(128,128,128,.35);border-top-color:var(--gold,#b8915a);animation:nxbs .9s linear infinite}.nx-boot p{margin:10px 0 0}
 #nx-ind{position:fixed;right:140px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;font:700 10px/1.2 var(--body,system-ui,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box;padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
 :root[data-tema=oscuro] #nx-ind{background:rgba(20,20,24,.55)}
 #nx-dd .nx-sal span{color:#d64040;font-weight:700}

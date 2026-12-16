@@ -1,0 +1,16 @@
+{
+ "name": "Pedidos · Livella",
+ "short_name": "Pedidos",
+ "description": "Pedidos internos de Livella",
+ "start_url": "/pedidos.html",
+ "scope": "/",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#0d0e10",
+ "theme_color": "#0d0e10",
+ "icons": [
+  {"src": "/livella/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "/livella/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "/livella/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
