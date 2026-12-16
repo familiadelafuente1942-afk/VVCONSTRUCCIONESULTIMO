@@ -5342,6 +5342,8 @@ function nxBootRel(){if(window.__nxBootR)return;window.__nxBootR=setInterval(()=
     if(!ok||document.visibilityState!=='visible')return;
     if(rl>=3){clearInterval(window.__nxBootR);window.__nxBoot=false;window.__nxBootMsg='';try{draw()}catch(e){}return}
     clearInterval(window.__nxBootR);try{sessionStorage.setItem('nx_boot_rl',String(rl+1))}catch(e){}location.reload()}catch(e){}},1500)}
+/* pedido #62 · una config de la nube cuenta solo si trae contenido real (claves que escribe cfgGuardar: mod, nuevas, del, delN, plant, avisos, fu.sel); {} o claves vacías no */
+function nxCfgReal(j){if(!j||typeof j!=='object'||Array.isArray(j))return false;const lleno=v=>v!=null&&typeof v==='object'?Object.keys(v).length>0:false;return ['mod','nuevas','del','delN','plant','avisos'].some(k=>lleno(j[k]))||!!(j.fu&&lleno(j.fu.sel))}
 async function bajar(){
   let cambio=false,okNube=false,bootFin=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
   try{
@@ -5349,9 +5351,11 @@ async function bajar(){
     if(r.ok){okNube=true;
       const rows=await r.json();
       try{if(rows.build&&rows.build>(window.NEXO_BUILD_V||''))nxVersionVieja(false)}catch(e){}
-      try{const c0=rows[MAP.nexo2_obras_cfg],j0=c0&&c0.v?JSON.parse(c0.v):null;if(j0&&typeof j0==='object'&&!Array.isArray(j0))bootFin=true}catch(e){}
+      try{const c0=rows[MAP.nexo2_obras_cfg],j0=c0&&c0.v?JSON.parse(c0.v):null;if(nxCfgReal(j0))bootFin=true}catch(e){}
       for(const k of Object.keys(MAP)){
         const d=rows[MAP[k]];
+        /* pedido #62 · arranque sin copia: una config vacía de la nube ({} o sin contenido) no se guarda ni marca el aparato como al día */
+        if(window.__nxBoot&&!bootFin)continue;
         try{const L=JSON.parse(lget(k)||'{}')||{},C=d?JSON.parse(d.v)||{}:{};if(((L.fu&&L.fu.t)||0)>((C.fu&&C.fu.t)||0))marcar(k)}catch(e){}
         if(!d)continue;
         const lt=+lget('nexo2_sync_t_'+k)||0;
@@ -5400,7 +5404,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-202159';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-202835';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
