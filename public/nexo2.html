@@ -3263,7 +3263,7 @@ const A={
   tab:ds=>{S.tab=ds.t;if(S.tab!=='docs')S.obraF='todas';S.filtro='activos';draw();scrollTo(0,0)},
   obra:ds=>{S.obra=ds.id;S.tab='obra';S.otab='home';window.__nxTocoObra=false;draw();const arriba=()=>{scrollTo(0,0);try{document.body.scrollTop=0;document.documentElement.scrollTop=0}catch(e){}};arriba();requestAnimationFrame(arriba);[120,400,900].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===ds.id&&!window.__nxTocoObra)arriba()},ms))},
   locked:ds=>{const o=findO(ds.id);if(!o)return;const au=ROLE()==='auditor';
-    openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>${au?'Esta obra la audita otro auditor':'Esta obra está a cargo de otro jefe de obra'}</h2><p class="muted">Si te la asignaron a vos, poné el código de esta obra para tomarla.</p><form class="frm" data-submit="tomarObra" data-o="${o.id}"><label class="f">Código de ${esc(o.nombre)}<input id="to-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${au?'Ej.: A-LP132-0000':'Ej.: J-LP132-0000'}" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Tomar la obra</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Obra bloqueada')},
+    openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>${au?'Esta obra la audita otro auditor':'Esta obra está a cargo de otro jefe de obra'}</h2><form class="frm" data-submit="tomarObra" data-o="${o.id}"><label class="f">Código de ${esc(o.nombre)}<input id="to-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${au?'Ej.: A-LP132-0000':'Ej.: J-LP132-0000'}" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Tomar la obra</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Obra bloqueada')},
   otab:ds=>{const h=S.otab==='home'||ds.t==='home';S.otab=ds.t;draw();if(h){try{scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}catch(e){}}},
   ver:ds=>{S.ver=ds.m;draw()},
   capa:ds=>{S.capas[ds.k]=!S.capas[ds.k];draw()},
@@ -3299,7 +3299,7 @@ const A={
     nxCrit(o,'borrar');o.sinCrono=true;try{ovFlush()}catch(e){}cfgGuardar();closeSheet();toast('Cronograma borrado. Actualizando…');setTimeout(async()=>{try{await window.nexoSubirYa()}catch(e){}location.reload()},300)},
   cronoVolver:ds=>{const o=findO(ds.o);if(!o||!esDir())return;if(!confirm(`¿Volver a generar el cronograma de ${o.nombre} con su modelo?`))return;nxCrit(o,'volver');o.sinCrono=false;cfgGuardar();closeSheet();toast('Generando el cronograma…');setTimeout(async()=>{try{await window.nexoSubirYa()}catch(e){}location.reload()},300)},
   codFaltan:()=>{OBRAS.forEach(codInit);codGuardarLS();toast('Códigos generados');draw()},
-  agregarObraEst:()=>openSheet(`<span class="eyebrow">Estudio</span><h2>Agregar obra</h2><p class="muted">Poné el código que te dio la constructora para la nueva obra.</p><form class="frm" data-submit="agregarObraEst"><label class="f">Código de la obra<input id="ae-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: E-LP132-0000" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Agregar</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Agregar obra'),
+  agregarObraEst:()=>openSheet(`<span class="eyebrow">Estudio</span><h2>Agregar obra</h2><form class="frm" data-submit="agregarObraEst"><label class="f">Código de la obra<input id="ae-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: E-LP132-0000" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Agregar</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Agregar obra'),
   brillo:()=>openSheet(`<span class="eyebrow">Aspecto</span><h2>Del blanco al negro</h2><p class="muted small">Deslizá el cursor.</p>${nivelSlider()}<button class="btn" type="button" data-act="close">Listo</button>`,'Brillo'),
   quitarRender:ds=>{const o=findO(ds.o);if(!o||!esDir())return;if(!confirm('¿Quitar este render? Los demás quedan.'))return;const it=rendersItems(o).find(x=>x.k===ds.k);if(!it)return;if(it.nuevo)o.renders=(o.renders||[]).filter(u=>u!==it.u);else o.rndOcultos=[...(o.rndOcultos||[]),it.k];toast('Render quitado');draw();A.editarObra&&A.editarObra({o:o.id})},
   recObras:async()=>{const ids=[...document.querySelectorAll('[data-rec]')].filter(c=>c.checked).map(c=>c.dataset.rec);if(!ids.length){toast('Marcá al menos una obra');return}try{const d=await codApi({op:'obras_restaurar',dir:dirAuthGet(),ids,min:{constructora:ORG,nuevo:true,tpl:true,ubic:'',plantas:2,subsuelo:false,pileta:false,m2:300,nivel:'alto',inicio:new Date(Date.now()-108e5).toISOString().slice(0,10),jefe:'',estudio:'',jornal:75000,dot:5,late:.1,margen:15,edits:[],invitados:{estudio:'',propietario:''}}});if(!d.ok)throw new Error(d.error||'error');toast(`Listo: se recuperaron ${d.n} obra${d.n===1?'':'s'}. Recargando…`);try{localStorage.setItem('nexo2_sync_t_nexo2_obras_cfg','0')}catch(e){}setTimeout(()=>location.reload(),1200)}catch(e){toast('No se pudo recuperar: '+(e.message||'probá de nuevo'))}},
@@ -3448,7 +3448,7 @@ const SUBMIT={
   invitar:f=>{const o=findO(f.dataset.o),rol=f.dataset.r;const mail=val('in-mail');if(!mail||!/@/.test(mail)){toast('Poné un mail válido');return}INVITES.push({id:'iv'+(++uid),obra:o,rol,para:rol==='estudio'?o.estudio:'Propietario',email:mail,estado:'pendiente',fecha:TODAY});o.invitados[rol]='pendiente';if(rol==='estudio')notify('estudio',o,`Invitación a ${o.nombre}: aceptala desde Inicio`,null);closeSheet();toast(`Invitación enviada a ${mail}`);draw()},
   crearObra:()=>{readNO();let nid;do{nid='o'+(++uid)}while(OBRAS.some(x=>x.id===nid));const o=buildObra({...NO,id:nid,tpl:true,constructora:ORG,nuevo:true,invitados:{estudio:'',propietario:''}});codInit(o);codGuardarLS();OBRAS.push(o);closeSheet();S.obra=o.id;S.tab='obra';S.otab='equipo';toast(`Se generaron ${o.tasks.length} tareas con sus tarjetas. Ahora invitá al estudio y al propietario.`);draw();plGuiaPorDefecto(o)}
 };
-function pedirCodSalida(a){openSheet(`<span class="eyebrow">Salir de este panel</span><h2>Solo la Dirección puede salir</h2><p class="muted">Este acceso quedó asignado a tu jefatura. Para salir o cambiar de panel hace falta el código de Dirección.</p><form class="frm" data-submit="salirCod" data-a="${a}"><label class="f">Código de Dirección<input id="sa-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: DIR-0000" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Salir</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Salir')}
+function pedirCodSalida(a){openSheet(`<span class="eyebrow">Salir de este panel</span><h2>Solo la Dirección puede salir</h2><form class="frm" data-submit="salirCod" data-a="${a}"><label class="f">Código de Dirección<input id="sa-cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: DIR-0000" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Salir</button><button class="btn" type="button" data-act="close">Cancelar</button></form>`,'Salir')}
 const CHG={
   codFil:v=>{S.codFil=v;draw()},
   codNombre:(v,el)=>{const o=findO(el.dataset.o),r=el.dataset.r;if(!o)return;if(r==='jefe'){if(v.trim())o.jefe=v.trim()}else if(r==='aud')o.audNombre=v.trim();codGuardarLS();toast('Nombre guardado')},
@@ -5515,7 +5515,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-231000';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-232358';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6327,7 +6327,7 @@ ovInit();draw();
 <script>
 /* ACC-01 · campos de código: se escribe con el teclado del dispositivo */
 (function(){
-var SEL='#cl-clave,[id^="cl-m-"],#sa-cod,#to-cod,#ae-cod';
+var SEL='#cl-clave,[id^="cl-m-"],#sa-cod,#to-cod,#ae-cod,#mas-c';
 function visible(i){return !!(i&&(i.offsetParent||i.getClientRects().length))}
 function setup(i){
   if(i.dataset.cod)return;i.dataset.cod='1';
@@ -6651,7 +6651,7 @@ const _vMasP=vMas;vMas=function(){let h=_vMasP.apply(this,arguments);const r=ROL
 
 /* ===== Compras y CAD Check viven en MÁS, con código que damos nosotros al cambiar la suscripción ===== */
 window.masOk=function(){try{return sessionStorage.getItem('nx_mas_ok')==='1'}catch(e){return false}};
-window.vMasBloq=function(){const t=S.tab==='cad'?'CAD Check':'Compras';return `<button class="back" data-act="tab" data-t="mas">← Más</button><section class="sec"><span class="eyebrow">Más</span><h1>${t}</h1><p class="muted">Esta sección necesita el código que te damos nosotros.</p><form class="sec" data-submit="masCod" data-t="${S.tab==='cad'?'cad':'compras'}"><label class="f">Código<input id="mas-c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código"></label><button class="btn gold full" type="submit">Entrar</button></form></section>`};
+window.vMasBloq=function(){const t=S.tab==='cad'?'CAD Check':'Compras';return `<button class="back" data-act="tab" data-t="mas">← Más</button><section class="sec"><span class="eyebrow">Más</span><h1>${t}</h1><form class="sec" data-submit="masCod" data-t="${S.tab==='cad'?'cad':'compras'}"><label class="f"><input id="mas-c" aria-label="Código" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold full" type="submit">Entrar</button></form></section>`};
 const _vMasC=vMas;vMas=function(){let h=_vMasC.apply(this,arguments);if(ROLE()!=='direccion')return h;
  const lk=masOk()?'':' 🔒';const n=window.cmBadge&&masOk()?cmBadge():0;
  const e=`<button class="entry" style="text-align:left" data-act="masIr" data-t="compras"><b>Compras${lk}${n?` · ${n}`:''}</b></button><button class="entry" style="text-align:left" data-act="masIr" data-t="cad"><b>CAD Check${lk}</b></button>`;
@@ -9609,7 +9609,6 @@ setTimeout(repasar,6000);setInterval(repasar,30000);
 <script id="clave-voz">
 /* Clave por voz: un micrófono al lado de cada campo de código; se dicta letra por letra y número por número */
 (function(){try{
-const SEL='#to-cod,#ae-cod,#sa-cod,#mas-c,#ck-dir';/* pedido #45: sin micrófono en el ingreso (#cl-clave) */
 const N={cero:'0',uno:'1',una:'1',dos:'2',tres:'3',cuatro:'4',cinco:'5',seis:'6',siete:'7',ocho:'8',nueve:'9'};
 const Lt={a:'A',be:'B',b:'B',ce:'C',c:'C',de:'D',d:'D',e:'E',efe:'F',f:'F',ge:'G',g:'G',hache:'H',ache:'H',h:'H',i:'I',jota:'J',j:'J',ka:'K',k:'K',ele:'L',l:'L',eme:'M',m:'M',ene:'N',n:'N',o:'O',pe:'P',p:'P',cu:'Q',q:'Q',erre:'R',r:'R',ese:'S',s:'S',te:'T',t:'T',u:'U',uve:'V',ve:'V',v:'V',equis:'X',x:'X',ye:'Y',y:'Y',zeta:'Z',z:'Z'};
 function norm(t){const w=String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.,;:¿?¡!]/g,' ').split(/\s+/).filter(Boolean);let o='';
@@ -9621,21 +9620,7 @@ function norm(t){const w=String(t||'').toLowerCase().normalize('NFD').replace(/[
     o+=x.toUpperCase().replace(/\s+/g,'')}
   return o.replace(/[^A-Z0-9-]/g,'')}
 window.nxClaveNorm=norm;
-let REC2=null,BTN=null;
-function parar(){try{REC2&&REC2.stop()}catch(e){}REC2=null;if(BTN){BTN.textContent='🎤';BTN.classList.remove('on')}BTN=null}
-function hablar(inp,btn){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){try{toast('Tocá el micrófono del teclado del aparato para dictar el código.')}catch(e){}try{inp.focus()}catch(e){}return}
-  if(REC2){parar();return}
-  const r=new SR();r.lang='es-AR';r.interimResults=true;r.continuous=false;REC2=r;BTN=btn;btn.textContent='●';btn.classList.add('on');
-  r.onresult=e=>{const t=[...e.results].map(z=>z[0].transcript).join(' ');inp.value=norm(t);inp.dispatchEvent(new Event('input',{bubbles:true}))};
-  r.onerror=e=>{try{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'El micrófono no está habilitado. Permitilo en el aparato o usá el micrófono del teclado.':'No te escuché bien, probá de nuevo')}catch(x){}};
-  r.onend=()=>parar();
-  try{r.start();try{toast('Decí el código: letra por letra y número por número')}catch(e){}}catch(e){parar()}}
-function poner(){document.querySelectorAll(SEL).forEach(inp=>{if(inp.dataset.mic)return;inp.dataset.mic='1';
-  const b=document.createElement('button');b.type='button';b.className='btn sm ghost';b.textContent='🎤';b.setAttribute('aria-label','Decir el código por voz');b.style.cssText='margin-left:6px;min-width:44px;font-size:18px';
-  b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();hablar(inp,b)});
-  inp.insertAdjacentElement('afterend',b)})}
-new MutationObserver(()=>{try{poner()}catch(e){}}).observe(document.body,{childList:true,subtree:true});poner();
+/* pedido #65: sin micrófono en ningún campo de código */
 }catch(e){console.error('clave-voz',e)}})();
 </script>
 <script id="rueda-suave">
