@@ -1817,6 +1817,12 @@ function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return
   else if(b.op==='av_list')nxQ('av_edit',o).forEach(q=>{const g=q.body.item||{};if(q.body.id)pon({...g,id:q.body.id},0)});
   else return r;
   return {...r,items:L}}catch(e){return r}}
+/* 49-1b · borrar algo que todavía está en la cola: se saca de la cola y no se llama al servidor (no lo conoce). Devuelve 'vuelo' | 'alta' | 'edicion' | '' */
+async function nxQuitarPend(op,obra,id,sel){try{if(!window.nxCola)return'';const L=window.nxCola.lista().filter(x=>x.op===op&&x.body&&x.body.obra===obra&&sel(x.body)===id);if(!L.length)return'';
+  if(L.some(x=>window.nxCola.enVuelo(x.id)))return'vuelo';let alta=false;
+  for(const x of L){if(!(x.body.base>0))alta=true;if(!(await window.nxCola.quitar(x.id)))return'vuelo'}
+  return alta?'alta':'edicion'}catch(e){return''}}
+const nxVuelo=()=>toast('Se está subiendo ahora. Esperá unos segundos y probá de nuevo.');
 const nxEsPend=x=>!!(x&&x.pend);
 const pendMk=x=>x&&x.pend?'<span class="pendmk" role="status">pendiente de subir</span>':'';
 async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola){const r=await window.nxCola.enviar(body);return /_list$/.test((body||{}).op||'')?nxMezcla(body,r):r}const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
@@ -3250,6 +3256,7 @@ const A={
   infEditar:ds=>{const o=OBRAS.find(x=>x.informes.some(i=>i.id===ds.id));nuevoInforme(o,+ds.d);sheetInformeForm()},
   informeOtra:ds=>{const o=findO(ds.id);nuevoInforme(o,lunesDe(TODAY)-7*DAY);sheetInformeForm()},
   infBorrar:async ds=>{const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===ds.id);if(!i||!i.nube)return;const o=i.obra,cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código para borrar el informe.');return}if(!confirm('¿Borrar este informe? También se quitan sus fotos de Avances.'))return;
+    const pq=await nxQuitarPend('inf_save',o.id,i.id,b=>(b.informe||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq==='alta'){o.informes=o.informes.filter(x=>x.id!==i.id);toast('Informe borrado');draw();return}
     try{const r=await codApi({op:'inf_del',obra:o.id,cred:cr,id:i.id});if(!r.ok)throw new Error(r.error||'borrar');o.informes=o.informes.filter(x=>x.id!==i.id);toast('Informe borrado');avLoad(o,true);draw()}catch(e){toast('No se pudo borrar el informe. Probá de nuevo.')}},
   infRegistro:()=>{readInf();const o=findO(INFD.obra);const rs=REGISTRO.filter(r=>r.obra===o&&r.fecha>=INFD.desde-2*DAY&&r.fecha<=INFD.hasta+DAY&&r.tipo!=='Pedido');INFD.ejecutados=[INFD.ejecutados,...rs.map(r=>'- '+r.txt)].filter(Boolean).join('\n');if(!rs.length)toast('No hay hechos cargados esta semana');sheetInformeForm()},
   infVenc:()=>{readInf();const o=findO(INFD.obra);INFD.obs=[INFD.obs,...o.cards.filter(c=>color(c)==='rojo').map(c=>`- ${titulo(c)}: vencida hace ${diasRojo(c)} días hábiles`)].filter(Boolean).join('\n');sheetInformeForm()},
@@ -3324,7 +3331,7 @@ const SUBMIT={
       const id=D.editId||(prev&&prev.nube?prev.id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
       const n=prev?prev.n:(o.informes.reduce((m,x)=>Math.max(m,x.n||0),0)+1);
       const q={id,n,desde:D.desde,hasta:D.hasta,etapa:D.etapa||etapaDe(o),av:avance(o),avPlan:avancePlan(o),trab:D.trab,lluvia:D.lluvia,dot:D.dot,fin:fmtY(finObra(o)),tareas:D.tareas.map(x=>({name:x.name,equipo:x.equipo,av:x.av,estado:x.causa?'Atrasada':'En plazo',causa:x.causa})),ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
-      const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente&&!r.informe)r.informe={...q,editado:Date.now(),pend:true};
+      const p0=o.informes.find(x=>x.id===q.id&&x.nube),base=p0?(+p0.editado||0):0;const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,base});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente&&!r.informe)r.informe={...q,editado:base,pend:true};
       if(D.actualSem)D.tareas.forEach(x=>{const t=o.tasks.find(y=>y.id===x.id);if(!t)return;const ini=t.real?.ini||Math.min(TODAY,t.start);t.real={ini,fin:x.av>=100?(t.real?.fin||D.hasta):null,av:x.av,causa:x.causa,dot:D.dot};if(t.real.fin)t.end=t.real.fin});
       const i=infDesdeNube(o,r.informe);o.informes=[...o.informes.filter(x=>x.desde!==i.desde&&x.id!==i.id),i].sort((x,y)=>x.desde-y.desde);
       if(INFL[o.id])INFL[o.id].sig='';
@@ -5140,7 +5147,7 @@ Object.assign(A,{
       const urls=[];let nuevas=0;
       for(let i=0;i<AVF.fotos.length;i++){if(!AVF.fotos[i].startsWith('data:')){urls.push(AVF.fotos[i]);continue}AVF.sub=`foto ${i+1} de ${AVF.fotos.length}`;avSheet();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:AVF.fotos[i]});if(!r.url)throw new Error(r.error||'foto');urls.push(r.url);nuevas++}
       if(AVF.id){AVF.sub='guardando';avSheet();const e=await codApi({op:'av_edit',obra:o.id,cred:cr,id:AVF.id,item:{sector:AVF.sector,txt:AVF.txt.trim(),fotos:urls,resumen:AVF.resumen||'',...(AVF.fecha&&AVF.fecha!==AVF.fechaOrig?{fecha:fechaAv(AVF.fecha)}:{})}});if(!e.ok)throw new Error(e.error||'guardar');const id=AVF.id;closeSheet();AVF=null;toast('Avance actualizado');S.otab='avances';
-        if(nuevas){AVPEND.add(id);codApi({op:'av_resumen',obra:o.id,cred:cr,id}).catch(()=>{}).finally(()=>{AVPEND.delete(id);avLoad(o,true)})}
+        if(nuevas&&!e.pendiente){AVPEND.add(id);codApi({op:'av_resumen',obra:o.id,cred:cr,id}).catch(()=>{}).finally(()=>{AVPEND.delete(id);avLoad(o,true)})}
         avLoad(o,true);return}
       AVF.sub='guardando';avSheet();
       const au=ROLE()==='direccion'?'Dirección':(o.jefe||'Jefatura de obra');
@@ -5254,7 +5261,7 @@ function fusion(viejo,nuevo){
 const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]).length;
 function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',av_edit:'Avance'};
-  const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err||'el servidor lo rechazó'):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button><button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
+  const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err==='viejo'?'el servidor ya tiene una copia más nueva (este cambio es viejo)':(x.err||'el servidor lo rechazó')):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button><button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
 A.nxColaDes=ds=>{window.nxCola.descartar(ds.id).then(()=>{if(nqCola()>0)nxColaHoja();else closeSheet();indSync()})};
@@ -5418,7 +5425,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-204721';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-205623';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5598,8 +5605,9 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
     const q={id,v:2,n:0,desde:D.desde,hasta:D.hasta,cierre:D.hasta,etapa:D.etapa||etapaDe(o),av:avance(o),avPlan:avancePlan(o),trab:D.trab,lluvia:D.lluvia,dot:D.dot,fin:fmtY(finObra(o)),
       tareas:D.tareas.map(x=>({tid:x.tid,name:x.name,equipo:x.equipo,fase:x.fase,etapa:x.etapa,nivel:x.nivel,tipo:x.tipo,av:x.av,previsto:x.previsto,estado:x.estado||'',causa:x.causa,causaTxt:x.causaTxt,resp:x.causa?resp(x):'',desdeF:x.estado==='frenada'?(x.desdeF||D.desde):0,card:x.card,vinc:x.vinc,add:!!x.add,nueva:x.nueva,sd:!!x.sd})),
       ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
-    const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||''});
-    if(r.ok&&r.pendiente&&!r.informe)r.informe={...q,editado:Date.now(),pend:true};
+    const p0=o.informes.find(x=>x.id===id&&x.nube),base=p0?(+p0.editado||0):0;
+    const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||'',base});
+    if(r.ok&&r.pendiente&&!r.informe)r.informe={...q,editado:base,pend:true};
     if(!r.ok){if(r.error==='dup'){const x=o.informes.find(z=>z.nube&&hastaDe(z)===D.hasta&&z.id!==id);D.sub='';D.dup={id:(x&&x.id)||r.id,hasta:D.hasta};if(INFD===D)infRe();toast('Ya existe un informe de esa semana');return}throw new Error(r.error||'guardar')}
     const prev=o.informes.find(x=>x.id===id);
     infCrearNuevas(o,D);
@@ -5613,6 +5621,7 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
   catch(e){D.sub='';if(INFD===D)sheetInformeForm();toast('No se pudo guardar el informe: no se guardó nada. Revisá la conexión y probá de nuevo.')}
 };
 A.infBorrar=async ds=>{const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===ds.id);if(!i||!i.nube)return;const o=i.obra,cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código para borrar');return}
+  const pq=await nxQuitarPend('inf_save',o.id,i.id,b=>(b.informe||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq==='alta'){o.informes=o.informes.filter(x=>x.id!==i.id);infRenum(o);infDerivar(o);if(INFL[o.id])INFL[o.id].sig='';toast('Informe borrado');draw();return}
   try{const r=await codApi({op:'inf_del',obra:o.id,cred:cr,id:i.id});if(!r.ok)throw new Error(r.error||'borrar');o.informes=o.informes.filter(x=>x.id!==i.id);infRenum(o);infDerivar(o);if(INFL[o.id])INFL[o.id].sig='';toast('Informe borrado');avLoad(o,true);draw()}catch(e){toast('No se pudo borrar el informe')}};
 A.infEditar=ds=>{const o=OBRAS.find(x=>x.informes.some(i=>i.id===ds.id));const i=o.informes.find(x=>x.id===ds.id);nuevoInforme(o,i.desde);sheetInformeForm()};
 /* ===== lista y vista del informe ===== */
@@ -5879,7 +5888,9 @@ A.gesQuitarFoto=ds=>{const H=GF.tipo==='hecho';H?hechoLeer():gesLeer();GF[ds.k].
 A.gesNuevo=ds=>{const o=findO(ds.o);if(o)gesNuevoForm(o,null)};
 A.gesEditar=ds=>{const o=findO(ds.o),r=((GES[ds.o]||{}).items||[]).find(x=>x.id===ds.id);if(!o||!r)return;if(r.tipo==='hecho')hechoForm(o,r);else gesNuevoForm(o,r)};
 A.gesCerrar=()=>{GF=null;closeSheet()};
-A.gesBorrar=async ds=>{const o=findO(ds.o);if(!o||!confirm('¿Borrar este registro? No se puede deshacer.'))return;try{const r=await codApi({op:'ges_del',obra:o.id,cred:gesCred(),id:ds.id});if(r.error)throw new Error(r.error);toast('Registro borrado');gesLoad(o,true)}catch(e){toast('No se pudo borrar. Probá de nuevo.')}};
+A.gesBorrar=async ds=>{const o=findO(ds.o);if(!o||!confirm('¿Borrar este registro? No se puede deshacer.'))return;
+  const pq=await nxQuitarPend('ges_save',o.id,ds.id,b=>(b.registro||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq==='alta'){const a=GES[o.id];if(a)a.items=(a.items||[]).filter(z=>z.id!==ds.id);toast('Registro borrado');draw();return}
+  try{const r=await codApi({op:'ges_del',obra:o.id,cred:gesCred(),id:ds.id});if(r.error)throw new Error(r.error);toast('Registro borrado');gesLoad(o,true)}catch(e){toast('No se pudo borrar. Probá de nuevo.')}};
 CHG.gesSel=(v,el)=>{const s=GSEL[el.dataset.o]=GSEL[el.dataset.o]||{};s[el.dataset.id]=el.checked;draw()};
 A.gesSelTodos=ds=>{const L=((GES[ds.o]||{}).items||[]),s=GSEL[ds.o]=GSEL[ds.o]||{};L.forEach(r=>s[r.id]=ds.v==='1');draw()};
 SUBMIT.gestionReg=async()=>{gesLeer();const o=findO(GF.obra),cr=gesCred();if(GF.sub)return;
@@ -5891,8 +5902,8 @@ SUBMIT.gestionReg=async()=>{gesLeer();const o=findO(GF.obra),cr=gesCred();if(GF.
     const sube=async(L,k)=>{const out=[];for(let i=0;i<L.length;i++){const f=L[i];let u=f.u;if(!u){D.sub=`foto ${k} ${i+1} de ${L.length}`;sheetGestion();const F=FILES[f.id],r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:F.url});if(!r.url)throw new Error(r.error||'foto');u=r.url;f.u=u}out.push({u,f:f.f})}return out};
     const fotosIni=await sube(D.fi,'de inicio'),fotosFin=await sube(D.ff,'de fin');
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),titulo:D.titulo,tid:D.tid,tarea:D.tarea,etapa:D.etapa,resp:D.resp,personal:D.personal,posible:D.posible,inicio:D.inicio,fin:D.fin,estDias:c.est,realDias:c.real,arranqueDias:c.arr,causas:D.causas,causaTxt:D.causaTxt,evitable:D.evitable,imputable:D.imputable,detenida:D.detenida,certAfecta:D.certAfecta,personas:gesNum(D.personas,0),valor:gesNum(D.valor,0),nota:D.nota,fotosIni,fotosFin,creado:D.creado||Date.now()};
-    const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg});if(!r.ok)throw new Error(r.error||'guardar');
-    if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,pend:true}])}
+    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg,base});if(!r.ok)throw new Error(r.error||'guardar');
+    if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,editado:base,pend:true}])}
     GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetGestion()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 
@@ -5916,7 +5927,7 @@ function sheetHecho(){const o=findO(GF.obra);
 SUBMIT.gestionHecho=async()=>{hechoLeer();const o=findO(GF.obra),cr=gesCred(),D=GF;if(D.sub)return;if(!D.titulo){toast('Poné qué pasó');return}
   try{D.sub='guardando';sheetHecho();const out=[];for(let i=0;i<D.fi.length;i++){const f=D.fi[i];let u=f.u;if(!u){D.sub=`foto ${i+1} de ${D.fi.length}`;sheetHecho();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:FILES[f.id].url});if(!r.url)throw new Error(r.error||'foto');u=r.url;f.u=u}out.push({u,f:d(D.fdIni||iso(D.fecha))||D.fecha})}
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:'hecho',titulo:D.titulo,fecha:D.fecha,resp:D.resp,personal:D.personal,imputable:D.imputable,costo:gesNum(D.costo,0),desc:D.desc,fotosIni:out,fotosFin:[],creado:D.creado||Date.now()};
-    const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,pend:true}])}GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
+    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg,base});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,editado:base,pend:true}])}GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetHecho()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 /* --- salida: PDF y Excel de los registros marcados --- */
 function gesElegidos(o){const sel=GSEL[o.id]||{};return((GES[o.id]||{}).items||[]).filter(r=>sel[r.id]!==false).sort((p,q)=>(p.inicio||p.fin||p.fecha||0)-(q.inicio||q.fin||q.fecha||0))}
@@ -8256,9 +8267,9 @@ async function guardar(est,extra){const o=findO(SW.o),W=SW.W;if(!o||!W)return fa
   if(q.est!=='plan'&&!(q.prox||[]).length)q.prox=proxAuto(o,W);
   SW.sub='Guardando…';pinta();
   try{if(q.est==='cerrada'||(extra&&extra.reabrir)){try{await window.nxCola.vaciar()}catch(e){}}
-    const r=await codApi({op:'sem_save',obra:o.id,cred:cr,semana:q,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:'',...(extra||{})});SW.sub='';
+    const r=await codApi({op:'sem_save',obra:o.id,cred:cr,semana:q,base:+W.editado||0,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:'',...(extra||{})});SW.sub='';
     if(!r||!r.ok){toast(r&&(r.msg||r.error)==='dup'?'Ya hay una Semana de obra de esa semana':(r&&(r.msg||r.error))||'No se pudo guardar');pinta();return false}
-    if(r.pendiente&&!r.semana)r.semana={...JSON.parse(JSON.stringify(q)),editado:Date.now(),pend:true};
+    if(r.pendiente&&!r.semana)r.semana={...JSON.parse(JSON.stringify(q)),editado:+W.editado||0,pend:true};
     const a=K.SEM[o.id]=K.SEM[o.id]||{items:[]};a.items=[...(a.items||[]).filter(x=>x.id!==r.semana.id),r.semana].sort((x,y)=>x.desde-y.desde);a.sig='';a.t=Date.now();SW.W=JSON.parse(JSON.stringify(r.semana));SW.dirty=false;try{localStorage.removeItem(dk())}catch(e){}pinta();return true}
   catch(e){SW.sub='';toast('No se pudo guardar: revisá la conexión. Queda el borrador en este aparato.');pinta();return false}}
 const dk=()=>'nexo2_sem_borr_'+SW.o+'_'+SW.desde;
@@ -8500,6 +8511,8 @@ A.semReabrir=async()=>{const o=findO(SW.o),W=SW.W;if(!o||!W||!puedeDeshacer(o,W)
 A.semEliminar=async()=>{const o=findO(SW.o),W=SW.W;if(!o||!W||!puedeDeshacer(o,W))return;const n=K.semNum(o,W.desde),cerr=W.est==='cerrada',pos=cerr?posteriores(o,W):[];
   const msg=cerr?`Vas a eliminar el informe de la Semana N° ${n}. Se deshace lo que cargó en el conforme a obra, Avances y tarjetas; se saca de Informes y el PDF deja de estar disponible; sus días dejan de sumar en el calendario y se anulan las respuestas de los contratistas. La semana se borra entera.${pos.length?' Atención: la Semana N° '+pos.join(', ')+' ya cerró después y tocó alguna de estas tareas: en esas manda la posterior.':''} Queda en el historial de cambios.`:`Vas a descartar el plan de la Semana N° ${n}. Se borra el plan y lo cargado en el seguimiento. Queda en el historial de cambios.`;
   if(!(await nxConfirm(msg)))return;const cr=K.credSem(o);if(!cr||!cr.codigo){toast('Para eliminar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  const pq=await nxQuitarPend('sem_save',o.id,W.id,b=>(b.semana||{}).id);if(pq==='vuelo'){nxVuelo();return}
+  if(pq==='alta'){const a=K.SEM[o.id];if(a){a.items=(a.items||[]).filter(x=>x.id!==W.id);a.sig=''}try{localStorage.removeItem('nexo2_sem_borr_'+SW.o+'_'+SW.desde)}catch(e){}clearTimeout(SW.t);SW.dirty=false;toast('Plan descartado');abrir(o,SW.desde);draw();return}
   try{const r=await codApi({op:'sem_del',obra:o.id,cred:cr,id:W.id,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''});if(!r||!r.ok){toast((r&&(r.msg||r.error))||'No se pudo eliminar');return}}catch(e){toast('No se pudo eliminar: revisá la conexión.');return}
   try{localStorage.removeItem('nexo2_sem_borr_'+SW.o+'_'+SW.desde)}catch(e){}clearTimeout(SW.t);SW.dirty=false;await trasDeshacer(o);abrir(o,SW.desde);toast(cerr?'Informe eliminado: se deshizo todo lo que había cargado':'Plan descartado');draw()};
 A.semPdf=()=>{const o=findO(SW.o);if(window.semPdf)window.semPdf(o,SW.W);else toast('No se pudo armar el PDF')};
@@ -9101,7 +9114,9 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.get
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
   catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
 A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||(ROLE()!=='jefe'&&ROLE()!=='direccion'))return;const cr=cred(o);try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
-A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;try{const r=await codApi({op:'sem_rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
+A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;
+  const pq=await nxQuitarPend('sem_rego_add',o.id,ds.id,b=>(b.reg||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq){const x=RGO[o.id];if(x)x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado');return}
+  try{const r=await codApi({op:'sem_rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
 A.rgoAdic=ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r)return;const n=String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:o,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fAR(r.t),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);try{const m=ADICS();m[r.id]=1;localStorage.setItem('nx_rgo_adic',JSON.stringify(m))}catch(e){}draw();sheetAdic(a.id)};
 /* ---------- página «Registro» de la barra de abajo (Jefatura) ---------- */
 S.rgF=S.rgF||'todos';
