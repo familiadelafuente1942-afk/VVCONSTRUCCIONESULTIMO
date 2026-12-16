@@ -37,7 +37,7 @@ function ap(p){p=p||pref();if(String(p).indexOf('nivel:')===0){nivel(+String(p).
  var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='claro'?'#eceef3':'#0d0e10')}
 window.__tema=function(p){try{if(p)localStorage.setItem(K,p)}catch(e){}ap(p||pref())};window.__temaPref=pref;
 if(mq){var f=function(){if(pref()==='auto')ap('auto')};mq.addEventListener?mq.addEventListener('change',f):mq.addListener&&mq.addListener(f)}
-ap();})();</script></head><body>
+ap();})();</script></head><body><div id="nx-splash" aria-hidden="true"><img src="/nexo2/logo-192.png" alt="" width="88" height="88"></div>
 <link rel="preload" href="/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Layout: app de una columna tipo celular; barra inferior distinta por rol; hojas deslizantes para detalle y formularios */
@@ -2471,28 +2471,30 @@ function vLogin(){
 const RICON={direccion:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',jefe:'<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-5h6v5"/>',auditor:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
 function vClave(){
   const r=S.codRol||'prop';
-  const T={dir:['Dirección','Entrá como Dirección','Ingresá tu código de Dirección. Solo lo sabés vos.','Tu código','Ej.: DIR-0000'],
-   jefe:['Jefatura de Obra','Entrá a tus obras','Ingresá el código que te dio la Dirección para tu obra. Si tenés más de una, ingresá cada código una vez: solo vas a ver esas obras.','Código de tu obra','Ej.: J-LP132-0000'],
-   aud:['Auditoría','Entrá a tus obras','Ingresá el código que te dio la Dirección para la obra que auditás. Si auditás más de una, ingresá cada código una vez: solo vas a ver esas obras.','Código de la obra','Ej.: A-LP132-0000'],
+  const T={dir:['Dirección','Entrá como Dirección','Ingresá tu código de Dirección.','Tu código','Ej.: DIR-0000'],
+   jefe:['Jefatura de Obra','Entrá a tus obras','Ingresá el código que te dio la Dirección.','Código de tu obra','Ej.: J-LP132-0000'],
+   aud:['Auditoría','Entrá a tus obras','Ingresá el código que te dio la Dirección.','Código de la obra','Ej.: A-LP132-0000'],
    cons:['Constructora','Entrá a la constructora','Ingresá el código que te dio la Dirección: de Dirección, de Jefatura de obra o de Auditoría.','Tu código','Ej.: J-LP132-0000'],
-   est:['Estudio de arquitectura','Entrá a tus obras','Ingresá el código que te dio la constructora para tu obra. Si tenés más de una, ingresá cada código una vez: solo vas a ver esas obras.','Código de la obra','Ej.: E-LP132-0000'],
-   prop:['Propietario','Entrá a tu obra','El estudio o la constructora te dio una clave para tu obra. Ingresala para ver solo tu casa.','Clave de tu obra','Ej.: LP132-4827']}[r];
+   est:['Estudio de arquitectura','Entrá a tus obras','Ingresá el código que te dio la constructora.','Código de la obra','Ej.: E-LP132-0000'],
+   prop:['Propietario','Entrá a tu obra','Ingresá la clave que te dieron para tu obra.','Clave de tu obra','Ej.: LP132-4827']}[r];
   const multi=!!(S.pend&&S.pend.length&&(r==='jefe'||r==='aud'));
   const gs=r==='dir'?[]:guardadas(r).map(id=>OBRAS.find(o=>o.id===id));
   const lista=!gs.length?'':r==='prop'?`<h2>Tus obras en este dispositivo</h2><div class="sec">${gs.map(o=>`<button class="btn" data-act="entrarProp" data-o="${o.id}" style="text-align:left"><b>${esc(o.nombre)}</b> · ${esc(o.ubic)}</button>`).join('')}</div>`
    :`<h2>Tus obras en este dispositivo</h2><div class="sec">${gs.map(o=>`<div class="irow"><span><b>${esc(o.nombre)}</b><br><span class="muted small">${esc(o.ubic)}</span></span><button class="btn sm ghost" data-act="olvidarCod" data-r="${r}" data-o="${o.id}" aria-label="Quitar ${esc(o.nombre)}">Quitar</button></div>`).join('')}<button class="btn gold full" data-act="entrarCod" data-r="${r}">Entrar con ${plural(gs.length,'obra','obras')}</button></div>`;
-  return `<button class="back" data-act="${(r==='prop'||r==='est'||r==='cons')?'volver':'volverRoles'}">← ${(r==='prop'||r==='est'||r==='cons')?'Paneles':'Roles'}</button><section class="sec"><span class="eyebrow">${T[0]}</span><h1>${T[1]}</h1><p class="muted">${T[2]}</p>
-  ${multi?`<form class="sec" data-submit="clavesMulti"><p class="muted">Poné el código de cada obra. Cada una tiene su propio código.</p>${S.pend.map(id=>{const o=OBRAS.find(x=>x.id===id)||{};return `<label class="f"><b>${esc(o.nombre||id)}</b> <span class="muted small">· ${esc(o.ubic||'')}</span><input id="cl-m-${id}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T[4]}" style="letter-spacing:.08em;text-transform:uppercase"></label>`}).join('')}<button class="btn gold" type="submit">Entrar</button></form>`:`<form class="sec" data-submit="claveIn"><label class="f">${T[3]}<input id="cl-clave" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T[4]}" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Entrar</button></form>`}
+  const HERO={dir:'/nexo/img_estudio.jpg',jefe:'/nexo/img_constructora.jpg',aud:'/nexo2/etapa-3.jpg',cons:PANEL_IMG.constructora,est:PANEL_IMG.estudio,prop:PANEL_IMG.cliente}[r]||PANEL_IMG.constructora;/* pedido #45: franja con la foto del rol, una sola frase, sin micrófono ni recuadro */
+  return `<button class="back" data-act="${(r==='prop'||r==='est'||r==='cons')?'volver':'volverRoles'}">← ${(r==='prop'||r==='est'||r==='cons')?'Paneles':'Roles'}</button><div class="cl-hero" style="background-image:url('${HERO}')" role="img" aria-label="${T[0]}"></div><section class="sec"><span class="eyebrow">${T[0]}</span><h1>${T[1]}</h1><p class="muted">${T[2]}</p>
+  ${multi?`<form class="sec" data-submit="clavesMulti">${S.pend.map(id=>{const o=OBRAS.find(x=>x.id===id)||{};return `<label class="f"><b>${esc(o.nombre||id)}</b> <span class="muted small">· ${esc(o.ubic||'')}</span><input id="cl-m-${id}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T[4]}" style="letter-spacing:.08em;text-transform:uppercase"></label>`}).join('')}<button class="btn gold" type="submit">Entrar</button></form>`:`<form class="sec" data-submit="claveIn"><label class="f">${T[3]}<input id="cl-clave" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${T[4]}" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold" type="submit">Entrar</button></form>`}
   ${lista}
-  <p class="note">${r==='dir'?'El código de Dirección lo definís en Más → Códigos de acceso.':'El código es de una sola obra. Cada obra tiene un código distinto para cada rol.'}</p></section>`;
+</section>`;
 }
 function propBar(){
   const gs=propGuardadas().map(id=>OBRAS.find(o=>o.id===id)),cur=COBRA();
   return `<section class="sec"><span class="eyebrow">Tus obras en este dispositivo</span><div style="display:flex;flex-wrap:wrap;gap:8px">${gs.map(o=>`<span style="display:inline-flex;gap:2px"><button class="btn sm ${o.id===cur.id?'gold':''}" data-act="entrarProp" data-o="${o.id}">${esc(o.nombre)}</button><button class="btn sm ghost" data-act="quitarProp" data-o="${o.id}" aria-label="Quitar ${esc(o.nombre)} de este dispositivo" style="padding-inline:10px">✕</button></span>`).join('')}<button class="btn sm" data-act="otraObra">+ Agregar otra obra</button></div></section>`;
 }
 function vRoles(){
+  const RI={direccion:['/nexo/img_estudio.jpg','Decide y controla','Controla y asigna toda la obra'],jefe:['/nexo/img_constructora.jpg','Ejecuta en obra','Registra el día a día de la obra'],auditor:['/nexo2/etapa-3.jpg','Controla la calidad','Supervisa y certifica cada etapa']};
   const us=USERS.filter(u=>['direccion','jefe','auditor'].includes(u.rol));
-  return `<button class="back" data-act="volver">← Paneles</button><section class="sec"><span class="eyebrow">${ORG} · panel de la constructora</span><h1>Seleccioná tu rol en la constructora</h1><p class="muted">Cada rol ve y carga solo lo que le corresponde.</p><div class="list">${us.map(u=>`<button class="ucard" data-act="login" data-u="${u.id}"><span class="avatar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${RICON[u.rol]}</svg></span><span><b>${u.titulo}</b><br><span class="muted small">${esc(u.desc)}</span></span><span style="color:var(--gold)">→</span></button>`).join('')}</div></section>`;
+  return `<button class="back" data-act="volver">← Paneles</button><section class="sec"><span class="eyebrow">${ORG} · panel de la constructora</span><h1>Seleccioná tu rol</h1><div class="panels rolcards">${us.map(u=>`<button class="pcard" data-act="login" data-u="${u.id}" style="background-image:url('${RI[u.rol][0]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${RI[u.rol][1]}</span><span class="ptitle">${esc(u.titulo)}</span><span class="pdesc">${RI[u.rol][2]}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div></section>`;
 }
 function vSelObras(){
   const sel=S.sel,aud=S.step==='obrasAud';
@@ -3126,7 +3128,7 @@ const A={
   fontReset:()=>{try{localStorage.removeItem(FONT_LS);localStorage.setItem('nexo2_fuentes_t',String(Date.now()))}catch(e){}aplicarFuentes({});try{cfgGuardar()}catch(e){}draw()},
   scrim:(ds,el,e)=>{if(e.target===el)closeSheet()},
   close:()=>closeSheet(),
-  panel:ds=>{if(MODO_PRUEBAS&&ds.p==='contratistas'){location.href='/contratistas.html';return}if(MODO_PRUEBAS&&ds.p!=='constructora'&&ds.p!=='estudio'){openSheet(`<span class="eyebrow">Modo pruebas · Propietario</span><h2>¿Qué obra?</h2><div class="list">${OBRAS.map(o=>`<button class="ucard" data-act="entrarProp" data-o="${o.id}"><span class="avatar">🏠</span><span><b>${esc(o.nombre)}</b></span><span style="color:var(--gold)">→</span></button>`).join('')}</div>`,'Elegir obra');return}if(ds.p==='contratistas'){if(esAdmin()){A.login({u:'dir'});return}location.href='/contratistas.html';return}if(ds.p==='constructora'){/* siempre se elige el rol: Dirección, Jefatura de obra (sus obras y un código por obra) o Auditoría */S.step='roles';draw();scrollTo(0,0)}else if(ds.p==='estudio'){if(esAdmin()){S.step='cons';draw();scrollTo(0,0)}else{S.codRol='est';const g=guardadas('est');if(g.length){S.cons=(OBRAS.find(o=>o.id===g[0])||{}).constructora||ORG;S.drive={obra:null,cat:null};login('est')}else{S.step='clave';draw();scrollTo(0,0)}}}else if(esAdmin()&&OBRAS.length){S.cobra=OBRAS[0].id;S.chat=[];login('cli')}else{S.codRol='prop';S.step='clave';draw();scrollTo(0,0)}},
+  panel:ds=>{if(MODO_PRUEBAS&&ds.p==='contratistas'){location.href='/contratistas.html';return}if(MODO_PRUEBAS&&ds.p!=='constructora'&&ds.p!=='estudio'){openSheet(`<span class="eyebrow">Modo pruebas · Propietario</span><h2>¿Qué obra?</h2><div class="list">${OBRAS.map(o=>`<button class="ucard" data-act="entrarProp" data-o="${o.id}"><span class="avatar">🏠</span><span><b>${esc(o.nombre)}</b></span><span style="color:var(--gold)">→</span></button>`).join('')}</div>`,'Elegir obra');return}if(ds.p==='contratistas'){if(esAdmin()){A.login({u:'dir'});return}location.href='/contratistas.html?ingreso=1';return}if(ds.p==='constructora'){/* siempre se elige el rol: Dirección, Jefatura de obra (sus obras y un código por obra) o Auditoría */S.step='roles';draw();scrollTo(0,0)}else if(ds.p==='estudio'){if(esAdmin()){S.step='cons';draw();scrollTo(0,0)}else{S.codRol='est';const g=guardadas('est');if(g.length){S.cons=(OBRAS.find(o=>o.id===g[0])||{}).constructora||ORG;S.drive={obra:null,cat:null};login('est')}else{S.step='clave';draw();scrollTo(0,0)}}}else if(esAdmin()&&OBRAS.length){S.cobra=OBRAS[0].id;S.chat=[];login('cli')}else{S.codRol='prop';S.step='clave';draw();scrollTo(0,0)}},
   elegirCons:ds=>{S.cons=ds.c;S.drive={obra:null,cat:null};login('est')},
   cambiarCons:()=>{pedirCodSalida('cambiarConsYa')},
   cambiarConsYa:()=>{S.bloq=false;S.u=null;S.step='cons';draw();scrollTo(0,0)},
@@ -5366,7 +5368,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-132447';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-142728';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5661,7 +5663,7 @@ const CT_TIPO={material:'Falta material',definicion:'Falta definición o plano',
 const CT_EST={recibido:'Recibido',abierto:'Abierto',gestion:'En gestión',resuelto:'Resuelto',rechazado:'No corresponde',cerrado:'Cerrado'};
 const ctAbierto=r=>r.estado==='abierto'||r.estado==='gestion'||(r.tipo==='auditoria'&&r.estado==='recibido');
 const ctEsDoc=r=>(r.doc&&r.tipo!=='auditoria')||!!r.enAud; /* la auditoría de obra entra como un reclamo; los reclamos que se incluyeron en una auditoría se ven adentro de ella */
-const ctDur=ms=>{if(!(ms>=0))return'—';const h=ms/36e5;if(h<1)return Math.max(1,Math.round(ms/6e4))+' min';if(h<48)return Math.round(h)+' h';return Math.floor(h/24)+' d '+Math.round(h%24)+' h'};
+const ctDur=ms=>{if(!(ms>=0))return'—';const h=ms/36e5;if(h<1)return Math.max(1,Math.round(ms/6e4))+' min';if(h<48)return Math.round(h)+' h';const H=Math.round(h),d=Math.floor(H/24),r=H%24;return d+' d'+(r?' '+r+' h':'')};
 function ctStats(items){const L=(items||[]).filter(r=>!ctEsDoc(r)),ahora=Date.now();const sinR=L.filter(r=>ctAbierto(r)&&!r.primeraResp);
   const r48=sinR.filter(r=>ahora-r.creado>48*36e5),r24=sinR.filter(r=>ahora-r.creado>24*36e5);
   const rs=L.filter(r=>r.primeraResp).map(r=>r.primeraResp-r.creado),res=L.filter(r=>r.resuelto).map(r=>r.resuelto-r.creado);
@@ -6846,7 +6848,7 @@ function nxResolver(){const r=ROLE();if(r==='cliente')return[];/* pedido #32 · 
   if(r==='estudio'||r==='auditor'){let B=[];try{B=b3Items()}catch(e){}B.forEach(x=>{const t=txt(x);L.push({...x,og:/OBSERVADO|EN REVISIÓN|AUDITOR|SUPERVIS|CERTIFICADO/.test(t)?'Auditoría':/ADICIONAL/.test(t)?'Dirección':'Jefatura',ty:/PLANO/.test(t)?'Plano':/DEFINICIÓN/.test(t)?'Definición':/ADICIONAL/.test(t)?'Adicional':/OBSERVADO|REVISIÓN/.test(t)?'Plano':/SUPERVIS/.test(t)?'Supervisión':/CERTIFICADO/.test(t)?'Certificado':'Pedido'})})}
   if(r==='jefe'){let B=[];try{B=b3Items()}catch(e){}B.filter(x=>!(x.tags||[]).some(h=>/tg-ct/.test(h))).forEach(x=>{const t=txt(x);const tv=!/RESPUESTA|MATERIAL/.test(t);L.push({...x,og:/RESPUESTA NUEVA/.test(t)?'Estudio':tv?'Tarjeta':'Dirección',ty:/RESPUESTA/.test(t)?'Respuesta':/MATERIAL/.test(t)?'Material':'Vencida'})})}
   try{(window.__reunItems?window.__reunItems(r):[]).forEach(x=>L.push({og:r==='estudio'?'Jefatura':'Estudio',ty:/onsulta/.test(x.t)?'Consulta':'Reunión',...x}))}catch(e){}
-  if(r==='direccion'){try{const SD=window.semDir;if(SD&&SD.discusiones)SD.discusiones().filter(x=>!x.def).forEach(x=>{const CT=(window.semUI&&window.semUI.CAUSA_TXT)||{},cn=c=>CT[c]||c||'sin causa';L.push({og:'Dirección',ty:'Causa',obra:x.o.nombre,f:x.t.rta.t||0,u:1,t:'Semana N° '+window.semK.semNum(x.o,x.w.desde)+' · '+x.t.txt+': definir la causa',tags:[(x.t.ctN||'Contratista')+': '+cn(x.t.rta.causa)+' · Jefatura: '+cn(x.t.causa)],a:{act:'semdAbrir',k:x.o.id+'|'+x.w.id+'|'+x.t.id}})})}catch(e){}}
+  if(r==='direccion'){try{const SD=window.semDir;try{SD&&SD.cargar&&SD.cargar()}catch(e){}if(SD&&SD.discusiones)SD.discusiones().filter(x=>!x.def).forEach(x=>{const CT=(window.semUI&&window.semUI.CAUSA_TXT)||{},cn=c=>CT[c]||c||'sin causa';L.push({og:'Dirección',ty:'Causa',obra:x.o.nombre,f:x.t.rta.t||0,u:1,t:'Semana N° '+window.semK.semNum(x.o,x.w.desde)+' · '+x.t.txt+': definir la causa',tags:[(x.t.ctN||'Contratista')+': '+cn(x.t.rta.causa)+' · Jefatura: '+cn(x.t.causa)],a:{act:'semdAbrir',k:x.o.id+'|'+x.w.id+'|'+x.t.id}})})}catch(e){}}
   const seen=new Set();const pri=x=>(x.ty==='Consulta'||x.ty==='Reunión')?0:1;/* pedido #13: lo que pide una respuesta concreta, arriba de todo */return L.filter(x=>{const k=JSON.stringify(x.a||{})+x.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(pri(a)-pri(b))||((a.u===0?0:1)-(b.u===0?0:1))||(a.f||0)-(b.f||0))}
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
@@ -8520,9 +8522,9 @@ const DD={t:0,c:false,obras:{},per:12,abierta:''};
 const KES={p:'pendiente',z:'cotizando',o:'pedido',c:'comprado',t:'en tránsito',r:'recibido en obra'};
 const dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
 const fh=t=>new Date(t).toLocaleString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-const esDir=()=>ROLE()==='direccion'&&S.dirAuth;
+const esDir=()=>ROLE()==='direccion'&&dirAuthGet();
 async function cargar(fuerza){if(!esDir()||DD.c||(!fuerza&&Date.now()-DD.t<60000))return;DD.c=true;
-  try{const r=await codApi({op:'semd_all',cred:{rol:'dir',codigo:S.dirAuth},obras:misObras().map(o=>o.id)});if(r&&r.ok){const sg=JSON.stringify(DD.obras);DD.obras=r.obras||{};DD.t=Date.now();DD.ok=true;if(sg!==JSON.stringify(DD.obras)){if(document.getElementById('semd-in'))pintaSheet();else if(!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}else DD.t=Date.now()}catch(e){DD.t=Date.now()-45000}DD.c=false}
+  try{const r=await codApi({op:'semd_all',cred:{rol:'dir',codigo:dirAuthGet()},obras:misObras().map(o=>o.id)});if(r&&r.ok){const sg=JSON.stringify(DD.obras);DD.obras=r.obras||{};DD.t=Date.now();DD.ok=true;if(sg!==JSON.stringify(DD.obras)){if(document.getElementById('semd-in'))pintaSheet();else if(!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}else DD.t=Date.now()}catch(e){DD.t=Date.now()-45000}DD.c=false}
 /* responsable que cuenta en una tarea parcial o no cumplida: null = todavía no se sabe */
 function respDe(w,t){if(!(t.res==='par'||t.res==='no'))return{k:'ok'};if(t.final)return{k:'final',c:t.final.causa};if(t.rta&&t.rta.de==='no')return{k:'disc'};if((t.rta&&t.rta.de==='ok')||Date.now()>(w.cierre||0)+H48)return{k:'jef',c:t.causa||''};return{k:'esp'}}
 function discusiones(){const L=[],ya=new Set();misObras().forEach(o=>(DD.obras[o.id]||[]).forEach(w=>w.tareas.forEach(t=>{if(t.rta&&t.rta.de==='no'){/* pedido #31 · 3: la misma tarea de la misma semana, una sola vez */const k=o.id+'|'+w.desde+'|'+String(t.txt||'').toLowerCase().trim()+'|'+(t.ct||t.ctN||'');if(ya.has(k))return;ya.add(k);L.push({o,w,t,def:!!t.final})}})));return L.sort((a,b)=>(b.t.rta.t||0)-(a.t.rta.t||0))}
@@ -8561,9 +8563,9 @@ A.semdAbrir=ds=>{openSheet(hojaHtml(),'Causas en discusión');cargar(true);if(ds
 const busca=k=>{const[oi,wi,ti]=String(k).split('|'),o=findO(oi),w=(DD.obras[oi]||[]).find(x=>x.id===wi),t=w&&w.tareas.find(x=>x.id===ti);return o&&w&&t?{o,w,t}:null};
 A.semdFinal=async ds=>{const x=busca(ds.k);if(!x)return;const nota=((document.getElementById('sdn-'+ds.k)||{}).value||'').trim();
   if(!await nxConfirm(`¿Definís «${CTX[ds.c]||ds.c}» como responsable final de «${x.t.txt}»? Es la causa que cuenta para el desempeño.`,{ok:'Definir'}))return;
-  try{const r=await codApi({op:'semd_final',cred:{rol:'dir',codigo:S.dirAuth},obra:x.o.id,sem:x.w.id,tarea:x.t.id,causa:ds.c,txt:nota,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''});if(!r.ok)throw new Error(r.error||'error');x.t.final=r.final;try{(K.SEM[x.o.id]||{}).t=0}catch(e){}pintaSheet();toast('Responsable final definido ✓')}catch(e){toast('No se pudo guardar: '+e.message)}};
+  try{const r=await codApi({op:'semd_final',cred:{rol:'dir',codigo:dirAuthGet()},obra:x.o.id,sem:x.w.id,tarea:x.t.id,causa:ds.c,txt:nota,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''});if(!r.ok)throw new Error(r.error||'error');x.t.final=r.final;try{(K.SEM[x.o.id]||{}).t=0}catch(e){}pintaSheet();toast('Responsable final definido ✓')}catch(e){toast('No se pudo guardar: '+e.message)}};
 A.semdQuitar=async ds=>{const x=busca(ds.k);if(!x)return;if(!await nxConfirm('¿Volvés a poner esta causa en discusión? Se quita el responsable final.',{ok:'Volver a discutir'}))return;
-  try{const r=await codApi({op:'semd_final',cred:{rol:'dir',codigo:S.dirAuth},obra:x.o.id,sem:x.w.id,tarea:x.t.id,quitar:true});if(!r.ok)throw new Error(r.error||'error');delete x.t.final;pintaSheet()}catch(e){toast('No se pudo guardar: '+e.message)}};
+  try{const r=await codApi({op:'semd_final',cred:{rol:'dir',codigo:dirAuthGet()},obra:x.o.id,sem:x.w.id,tarea:x.t.id,quitar:true});if(!r.ok)throw new Error(r.error||'error');delete x.t.final;pintaSheet()}catch(e){toast('No se pudo guardar: '+e.message)}};
 /* ---- hoja de desempeño ---- */
 function desHtml(){const R=desempeno(DD.per),per=[[4,'4 semanas'],[12,'12 semanas'],[0,'Todo']];
   const fila=(x,jef)=>`<div class="sx-card"><div class="sx-row" style="justify-content:space-between"><b style="flex:1">${esc(x.nombre)}</b><span class="sx-pill ${x.pct>=80?'p-ok':x.pct>=50?'p-par':'p-no'}">${x.pct} % cumplidas</span></div><span class="sx-mut">${esc(x.obras.join(' · '))}${jef?' · '+x.sem+' '+(x.sem===1?'semana cerrada':'semanas cerradas'):''}</span>
@@ -9362,7 +9364,7 @@ setTimeout(repasar,6000);setInterval(repasar,30000);
 <script id="clave-voz">
 /* Clave por voz: un micrófono al lado de cada campo de código; se dicta letra por letra y número por número */
 (function(){try{
-const SEL='#cl-clave,[id^="cl-m-"],#to-cod,#ae-cod,#sa-cod,#mas-c,#ck-dir';
+const SEL='#to-cod,#ae-cod,#sa-cod,#mas-c,#ck-dir';/* pedido #45: sin micrófono en el ingreso (#cl-clave) */
 const N={cero:'0',uno:'1',una:'1',dos:'2',tres:'3',cuatro:'4',cinco:'5',seis:'6',siete:'7',ocho:'8',nueve:'9'};
 const Lt={a:'A',be:'B',b:'B',ce:'C',c:'C',de:'D',d:'D',e:'E',efe:'F',f:'F',ge:'G',g:'G',hache:'H',ache:'H',h:'H',i:'I',jota:'J',j:'J',ka:'K',k:'K',ele:'L',l:'L',eme:'M',m:'M',ene:'N',n:'N',o:'O',pe:'P',p:'P',cu:'Q',q:'Q',erre:'R',r:'R',ese:'S',s:'S',te:'T',t:'T',u:'U',uve:'V',ve:'V',v:'V',equis:'X',x:'X',ye:'Y',y:'Y',zeta:'Z',z:'Z'};
 function norm(t){const w=String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.,;:¿?¡!]/g,' ').split(/\s+/).filter(Boolean);let o='';
@@ -9649,4 +9651,19 @@ carrusel=window.carrusel=function(obras){if(!obras||!obras.length)return'';
   return `<section class="car car-hero" aria-label="Obras" aria-roledescription="carrusel"><div class="car-track" id="cartrack">${obras.map(sl).join('')}</div>${obras.length>1?`<div class="car-dots">${obras.map((o,i)=>`<button data-act="carGo" data-i="${i}" aria-label="Ver ${esc(o.nombre)}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</section>`};
 }catch(e){console.error('nx-hero',e)}})();
 </script>
-<script src="/app-update.js"></script></body></html>
+<script src="/app-update.js"></script><style id="ingreso-45">/* pedido #45: pantallas de ingreso iguales en todos los roles */
+.rolcards.panels{display:flex!important;flex-direction:column;gap:12px}
+.rolcards .pcard{min-height:150px!important;height:150px;flex:0 0 auto}
+.rolcards .pdesc,.rolcards .peyebrow,.rolcards .ptitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(min-width:900px){.rolcards.panels{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}.rolcards .pcard{min-height:220px!important;height:220px}}
+.cl-hero{height:92px;border-radius:18px;background-size:cover;background-position:center;margin:0 0 14px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.kp-in{font-size:16px!important;letter-spacing:.1em!important;padding:10px 14px!important;min-height:46px!important;height:46px;border-radius:12px!important}
+</style>
+<style id="splash-45">/* pedido #45 · 5: pantalla de carga fija con el logo; la app aparece ya armada (solo opacidad, sin redibujar a la vista) */
+#nx-splash{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:var(--bg,#F7F5F1);opacity:1;transition:opacity .25s ease}
+#nx-splash img{border-radius:20px}
+#nx-splash.fuera{opacity:0;pointer-events:none}
+</style>
+<script>(function(){var s=document.getElementById('nx-splash');if(!s)return;var t0=Date.now();function fin(){if(!s)return;s.classList.add('fuera');var x=s;s=null;setTimeout(function(){try{x.remove()}catch(e){}},350)}
+window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.now()-t0)))});setTimeout(fin,2500)})()</script>
+</body></html>
