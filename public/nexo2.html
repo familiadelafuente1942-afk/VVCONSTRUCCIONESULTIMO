@@ -1181,7 +1181,7 @@ input::placeholder,textarea::placeholder{color:var(--muted)!important;opacity:.8
 </style>
 <div class="app">
   <header class="top">
-    <div class="brand"><span style="display:flex;align-items:center;gap:8px"><img id="brand-icon" alt="" style="width:22px;height:22px;border-radius:5px"><b>Belfast</b></span><span class="mono">jue 15 oct 2026</span></div>
+    <div class="brand"><span style="display:flex;align-items:center;gap:8px"><img id="brand-icon" alt="" style="width:22px;height:22px;border-radius:5px"><b>Belfast</b></span><span class="nx-der"></span></div>
     <div class="who" id="who"></div>
   </header>
   <main id="view"></main>
@@ -5329,7 +5329,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261215-222254';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-002558';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Nexo · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5341,6 +5341,7 @@ setTimeout(()=>{try{const m=/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(NEXO_BUILD)
 window.nexoSubirYa=async()=>{let ok=true;for(const k of [...(sucio.size?sucio:Object.keys(MAP))]){clearTimeout(tim[k]);if(!(await subir(k)))ok=false}return ok};
 window.addEventListener('online',()=>{if(sucio.size)window.nexoSubirYa();bajar()});window.addEventListener('offline',()=>{if(sucio.size)estado('pend')});
 bajar();
+window.__nxSync={bajar:()=>bajar(),ver:()=>ver(),sucio};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')bajar();else sucio.forEach(k=>{clearTimeout(tim[k]);subir(k)})});
 /* tiempo real: cada 4 s se consulta solo la versión (liviano); si hay algo nuevo se baja enseguida */
 setInterval(async()=>{if(document.visibilityState!=='visible'||!listo)return;
@@ -9361,6 +9362,74 @@ const w=document.getElementById('who');if(w)new MutationObserver(pinta).observe(
 pinta();setInterval(pinta,3000);
 }catch(e){console.error('nx-panel-nombre',e)}})();
 </script>
+<style id="nx-enc-css">
+/* pedido #38 · encabezado único: constructora una vez, rol una vez, título de la pantalla una vez */
+#nx-panel,header.top .who{display:none!important}
+header.top .brand{align-items:center;gap:10px}
+header.top .brand b{font-family:'Playfair Display',Georgia,serif;font-weight:700}
+header.top .nx-der{display:flex;align-items:center;gap:8px;margin-left:auto;font-size:inherit;color:inherit}
+.nx-pill{display:inline-block;border-radius:999px;padding:4px 12px;font:700 12px/1.2 var(--body,system-ui,sans-serif);letter-spacing:.04em;color:#fff!important;white-space:nowrap}
+.nx-av{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card,var(--bg));color:var(--fg);font:700 12px/1 var(--body,system-ui,sans-serif);letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#nx-titulo{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:24px;line-height:1.1;color:var(--fg);letter-spacing:.01em;padding:2px 0 0}
+#nx-aviso{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);z-index:99997;background:#b3542a;color:#fff;border-radius:999px;padding:6px 14px;font:600 13px/1.2 var(--body,system-ui,sans-serif);box-shadow:0 6px 22px rgba(0,0,0,.3);cursor:pointer;max-width:92vw;display:none}
+#nx-ptr{position:fixed;left:50%;top:0;z-index:99996;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--card,#fff);color:var(--fg,#222);box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transform:translateY(-60px);opacity:0;pointer-events:none}
+#nx-ptr svg{width:20px;height:20px}
+#nx-ptr.gira svg{animation:nxptr .8s linear infinite}
+@keyframes nxptr{to{transform:rotate(360deg)}}
+body{overscroll-behavior-y:contain}
+.nx-menu .nx-fila{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+</style>
+<script id="nx-enc-unico">
+(function(){try{
+const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Mi casa','#0E9AA7']};
+const TIT={inicio:'Inicio',obras:'Obras',obra:'Obra',pedidos:'Tarjetas',registro:'Registro',mas:'Más',config:'Configuración',claves:'Claves',claude:'Nexo IA',cad:'CAD',desempeno:'Desempeño',compras:'Compras',docs:'Documentos',cliente:'Tu casa',ctadmin:'Contratistas'};
+const e=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function empresa(r){if(r==='estudio'){try{const c=CONSTRUCTORAS.find(c=>c.id===S.cons);return c?c.n:'Estudio'}catch(x){return'Estudio'}}return'Belfast'}
+function ini(n){const p=String(n||'').trim().split(/\s+/).filter(Boolean);return((p[0]||'?')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase()}
+function pinta(){try{const h=document.querySelector('header.top');if(!h)return;const br=h.querySelector('.brand');if(!br)return;
+  let d=br.querySelector('.nx-der');if(!d){br.querySelectorAll('.mono').forEach(m=>m.remove());d=document.createElement('span');d.className='nx-der';br.appendChild(d)}
+  let t=document.getElementById('nx-titulo');
+  if(!(S&&S.u)){d.innerHTML='';if(t)t.remove();return}
+  const r=ROLE(),R=ROLES[r];if(!R)return;
+  const b=br.querySelector('b');if(b&&b.textContent!==empresa(r))b.textContent=empresa(r);
+  const h2='<span class="nx-pill" style="background:'+R[1]+'">'+R[0]+'</span><button type="button" class="nx-av" data-act="nxMenu" aria-label="Cuenta" title="'+e(S.u.name)+'">'+e(ini(S.u.name))+'</button>';
+  if(d.innerHTML!==h2)d.innerHTML=h2;
+  let tx=TIT[S.tab]||'';try{if(S.tab==='obra'){const o=findO(S.obra||S.oid);tx=o&&o.nombre?o.nombre:'Obra'}}catch(x){}
+  if(!t){t=document.createElement('div');t.id='nx-titulo';br.after(t)}
+  if(t.textContent!==tx)t.textContent=tx;t.style.display=tx?'':'none'}catch(x){}}
+A.nxMenu=()=>{const r=ROLE(),R=ROLES[r]||['',''],ver=window.NEXO_BUILD_V||'';
+  const ok=window.__sync&&window.__sync.ok,nube=ok?new Date(ok).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+  openSheet(`<div class="nx-menu"><span class="eyebrow">${e(R[0])}</span><h2>${e(S.u.name)}</h2>
+  ${r==='estudio'?'<button class="btn ghost" type="button" data-act="cambiarCons">Cambiar constructora</button> ':''}
+  <button class="btn ghost" type="button" data-act="brillo">Del blanco al negro</button> ${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost" type="button" data-act="salir">Salir</button>'}
+  <h3 style="margin:16px 0 4px">Acerca de Nexo</h3>
+  <div class="nx-fila"><span>Versión</span><b>${e(ver)}</b></div>
+  <div class="nx-fila"><span>Última sincronización con la nube</span><b>${e(nube)}</b></div>
+  <button class="btn" type="button" data-act="close" style="margin-top:12px">Listo</button></div>`,'Cuenta')};
+const w=document.getElementById('who');if(w)new MutationObserver(pinta).observe(w,{childList:true,subtree:true});
+pinta();setInterval(pinta,1500);
+const av=document.createElement('div');av.id='nx-aviso';av.setAttribute('role','status');document.body.appendChild(av);
+av.onclick=()=>{try{window.nexoSubirYa&&window.nexoSubirYa()}catch(x){}};
+setInterval(()=>{try{const Sy=window.__sync||{},off=!navigator.onLine||Sy.est==='error'||Sy.fallo;
+  if(off&&S&&S.u){av.textContent=navigator.onLine?'No se guardó en la nube · tocá para reintentar':'Sin conexión · se guarda al volver';av.style.display='block'}else av.style.display='none'}catch(x){}},1500);
+const pt=document.createElement('div');pt.id='nx-ptr';pt.setAttribute('aria-hidden','true');pt.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>';document.body.appendChild(pt);
+let busy=false;
+async function actualizar(){if(busy)return;busy=true;pt.style.transition='transform .2s,opacity .2s';pt.style.opacity='1';pt.style.transform='translateY(24px)';pt.classList.add('gira');
+  try{try{const Q=window.__nxSync||{};if(Q.sucio&&Q.sucio.size&&window.nexoSubirYa)await window.nexoSubirYa()}catch(x){}
+    const Q=window.__nxSync||{};await Promise.race([Promise.allSettled([Q.bajar&&Q.bajar(),Q.ver&&Q.ver()]),new Promise(r=>setTimeout(r,9000))]);
+    const R=window.__nxRec;if(R&&R.pend){nxRecargarYa();return}
+    try{draw()}catch(x){}}catch(x){}
+  finally{pt.classList.remove('gira');pt.style.opacity='0';pt.style.transform='translateY(-60px)';busy=false;try{scrollTo({top:0,behavior:'smooth'})}catch(x){}}}
+window.nxActualizar=actualizar;
+let y0=null,dy=0;
+const libre=ev=>!busy&&(window.scrollY||0)<=0&&!document.querySelector('#layer .sheet')&&!(ev.target&&ev.target.closest&&ev.target.closest('input,textarea,select,#gwrap,[data-nx-noptr]'));
+document.addEventListener('touchstart',ev=>{y0=(ev.touches.length===1&&libre(ev))?ev.touches[0].clientY:null;dy=0},{passive:true});
+document.addEventListener('touchmove',ev=>{if(y0==null)return;dy=ev.touches[0].clientY-y0;if(dy>8&&(window.scrollY||0)<=0){pt.style.transition='none';pt.style.opacity=String(Math.min(1,dy/80));pt.style.transform='translateY('+Math.min(dy*.5,64)+'px) rotate('+(dy*3)+'deg)'}else if(dy<=8){pt.style.opacity='0'}},{passive:true});
+document.addEventListener('touchend',()=>{if(y0!=null&&dy>90)actualizar();else if(!busy){pt.style.transition='opacity .2s';pt.style.opacity='0'}y0=null;dy=0},{passive:true});
+let acc=0,tw=0;document.addEventListener('wheel',ev=>{try{if(ev.deltaY<0&&(window.scrollY||0)<=0&&!document.querySelector('#layer .sheet')){const n=Date.now();if(n-tw>700)acc=0;tw=n;acc+=ev.deltaY;if(acc<-400){acc=0;actualizar()}}else acc=0}catch(x){}},{passive:true});
+}catch(err){console.error('nx-enc-unico',err)}})();
+</script>
+
 <script id="nx-sesion-firme">
 /* Al actualizarse la app (sola o tocando "Cambios nuevos") nadie vuelve al inicio ni tiene que poner el código otra vez:
    si la sesión no se pudo recuperar al abrir porque las obras todavía no habían bajado de la nube, se reintenta sola. */
