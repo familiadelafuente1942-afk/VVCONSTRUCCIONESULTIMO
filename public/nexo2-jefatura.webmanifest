@@ -1,28 +1,28 @@
 {
- "name": "Belfast · Jefatura de Obra",
- "short_name": "Jefatura",
- "description": "Belfast Construction Management",
+ "name": "Livella · Jefatura de Obra",
+ "short_name": "Livella Jefe",
+ "description": "Livella · gestión de obra",
  "start_url": "/nexo2.html?panel=jefatura",
  "scope": "/",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#000000",
+ "background_color": "#F2EBDF",
  "theme_color": "#0d0e10",
  "icons": [
   {
-   "src": "/belfast-icon-192.png",
+   "src": "/livella/icon-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "/belfast-icon-512.png",
+   "src": "/livella/icon-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "/belfast-icon-512.png",
+   "src": "/livella/icon-maskable-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
