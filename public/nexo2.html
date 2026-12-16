@@ -4779,11 +4779,13 @@ function markAnim(){
   /* logo oficial de Nexo (estrella dorada de trazo grueso, igual al de la marca) */
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 312" width="312" height="312"><g class="mk-star"><image href="${STAR_LOGO}" width="312" height="312"/></g></svg>`;
 }
+/* pedido #44b: aviso único al llegar desde la dirección vieja (nexoentorno): los códigos y avisos son por dirección */
+const DESDE_VIEJA=(()=>{try{if(!/[?&]desde=nexoentorno(&|$)/.test(location.search))return false;if(localStorage.getItem('nx_desde_vieja_v1'))return false;localStorage.setItem('nx_desde_vieja_v1','1');return true}catch(e){return false}})();
 function vLogin(){
   const P2=[['constructora','Constructora','Ejecución y anticipación','Dirección, jefatura de obra y auditoría: cada rol con su acceso.'],['estudio','Estudio de arquitectura','Proyecto y dirección de obra','Tarjetas de cada etapa, documentación centralizada y adicionales.'],['cliente','Propietario','Seguimiento de la obra','Su casa, avance, fotos de la semana y certificados de cada etapa.'],['contratistas','Contratistas','Plomeros, herreros, pintores y otros gremios','Avisan faltantes, falta de definiciones y retrasos, y piden adicionales a la jefatura.']].filter(x=>!LOCK||x[0]===LOCK);
   return `<section class="login"><div class="lg-logo"><img src="${LOGO_T}" alt="Belfast Construction Management" width="310" height="328"></div><p class="frase">La obra que se anticipa<br>no se improvisa</p><span class="frase-rule"></span></section>
   <section class="sec"><span class="eyebrow">${LOCK?'Tu acceso':'Ingresá a tu panel'}</span><div class="panels">${P2.map(([k,t,e,dd])=>`<button class="pcard" data-act="panel" data-p="${k}" style="background-image:url('${PANEL_IMG[k]}')"><span class="pshade"></span><span class="pin"><span class="peyebrow">${e}</span><span class="ptitle">${t}</span><span class="pdesc">${dd}</span><span class="pgo">Ingresar →</span></span></button>`).join('')}</div>
-  <p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
+  ${DESDE_VIEJA?'<p class="note" style="font-weight:600">Livella cambió de dirección. Volvé a poner tu código y a activar los avisos una vez (menú de arriba › Avisos en este aparato).</p>':''}<p class="note">${LOCK?'Este enlace es una invitación: solo da acceso a este panel.':'Cada usuario entra con su invitación y ve solo lo que le corresponde. '}</p>${LOCK||!/[?&]soporte=1/.test(location.search)?'':'<button class="btn ghost sm" data-act="modoPrueba" style="margin-top:10px">Probar como usuario nuevo</button><p class="note">Borra los accesos guardados en este dispositivo para probar entrando con un código. Para volver a ser administrador, ingresá con tu código de Dirección.</p>'}</section>`;
 }
 
 /* ================= inicio ================= */
@@ -5375,7 +5377,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-182945';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-183415';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
