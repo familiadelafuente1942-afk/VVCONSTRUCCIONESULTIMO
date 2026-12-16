@@ -155,9 +155,15 @@
     var cid = (typeof body.cid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.cid)) ? body.cid : nuevoCid();
     var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid;
     var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '' };
+    var REEMP = { snap_save: 1, aud_fotos_save: 1 };
+    var previo = REEMP[b.op] ? cargar().then(function (a) {
+      /* un automático nuevo reemplaza al anterior pendiente de la misma obra */
+      return Promise.all(a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && x.body && x.body.obra === b.obra; })
+        .map(function (x) { resolver(x.id, function (w) { w.ok({ ok: true, pendiente: true, cid: x.cid }); }); return borrar(x.id); }));
+    }) : Promise.resolve();
     return new Promise(function (ok, ko) {
       waiters[cid] = { ok: ok, ko: ko, cid: cid };
-      guardar(it).then(function () { avisar(true); return vaciar(false); });
+      previo.then(function () { return guardar(it); }).then(function () { avisar(true); return vaciar(false); });
     });
   }
 

@@ -4524,8 +4524,8 @@ const acEdita=o=>ROLE()==='direccion'||puedePedir(o);
 async function adicSync(fuerza){if(!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const cr=credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
-    const ids=new Set((d.items||[]).map(x=>x.id));for(let i=ADIC.length-1;i>=0;i--)if(ADIC[i].obra===o&&ADIC[i].nube&&!ids.has(ADIC[i].id))ADIC.splice(i,1);
-    (d.items||[]).forEach(c=>{const prev=ADIC.find(x=>x.id===c.id),n=acDerivar(c,o,prev);if(prev)Object.assign(prev,n);else ADIC.unshift(n)});cambio=true}catch(e){}}));
+    const ids=new Set((d.items||[]).map(x=>x.id)),qa=new Set(((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='adic_save').map(x=>x.body&&x.body.rec&&x.body.rec.id));for(let i=ADIC.length-1;i>=0;i--)if(ADIC[i].obra===o&&ADIC[i].nube&&!ids.has(ADIC[i].id)&&!qa.has(ADIC[i].id))ADIC.splice(i,1);
+    (d.items||[]).forEach(c=>{if(qa.has(c.id))return;const prev=ADIC.find(x=>x.id===c.id),n=acDerivar(c,o,prev);if(prev)Object.assign(prev,n);else ADIC.unshift(n)});cambio=true}catch(e){}}));
   if(cambio&&!document.querySelector('.sheet'))draw()}
 A.adicCertNuevo=ds=>{const o=findO(ds.o);if(o)acForm(o,null)};
 A.adicCertEdit=ds=>{const a=ADIC.find(x=>x.id===ds.id);if(a)acForm(a.obra,a)};
@@ -5233,21 +5233,23 @@ function fusion(viejo,nuevo){
     {const dn=new Set([...(A.delN||[]),...(B.delN||[])]);B.nuevas=B.nuevas||[];(A.nuevas||[]).forEach(x=>{if(x&&x.id&&!dn.has(x.id)&&!B.nuevas.some(y=>y&&y.id===x.id)){B.nuevas.push(x);ch=true}});if(dn.size&&JSON.stringify([...dn])!==JSON.stringify(B.delN||[])){B.delN=[...dn];ch=true}}
     return ch?JSON.stringify(B):nuevo}catch(e){return nuevo}}
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
-function nxColaHoja(){try{const L=window.nxCola.lista(),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría'};
+const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
+const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]).length;
+function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría'};
   const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err||'el servidor lo rechazó'):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button><button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
-A.nxColaDes=ds=>{window.nxCola.descartar(ds.id).then(()=>{if(window.nxCola.contar()>0)nxColaHoja();else closeSheet();indSync()})};
+A.nxColaDes=ds=>{window.nxCola.descartar(ds.id).then(()=>{if(nqCola()>0)nxColaHoja();else closeSheet();indSync()})};
 function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='error'||S.fallo,pend=sucio.size>0||S.ocupado>0;let tx,c;
-  const nq=((window.nxCola&&window.nxCola.contar())||0)+((window.nubePendN&&window.nubePendN())||0);
+  const nq=nqCola()+((window.nubePendN&&window.nubePendN())||0);
   if(nq>0){tx=nq+(nq===1?' pendiente de subir':' pendientes de subir');c='#e0894f'}else if(off){tx=navigator.onLine?'Reintentando…':'Sin conexión · pendiente de sincronizar';c=navigator.onLine?'#c9a24a':'#e0894f'}else if(pend&&!S.ocupado&&S.est!=='cargando'){tx='Guardando…';c='#c9a24a'}
   else if(S.ocupado>0||S.est==='cargando'){tx='Actualizando…';c='#c9a24a'}
   else{const s=Math.max(0,Math.round((Date.now()-(S.ok||Date.now()))/1000));tx='Actualizado hace '+(s<60?s+' s':Math.floor(s/60)+' min');c='#4fa86f'}
   if(window.__nxRec&&window.__nxRec.pend&&!off&&!sucio.size){tx=window.__nxRec.ver&&!window.__nxRec.datos?'Versión nueva · se instala sola, o tocá':'Cambios nuevos · se aplican solos, o tocá';c='#c9a24a'}
   try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
-    if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(window.nxCola&&window.nxCola.contar()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
-    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';if(z.textContent!==tx)z.textContent=tx;z.style.color=c}catch(x){}
-  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(window.nxCola&&window.nxCola.contar()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
+    if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(nqCola()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
+    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';if(z.textContent!==tx)z.textContent=tx;const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
+  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
 const POSTS_T=[];
 /* ===================== FIX-01 · guardado por cambios =====================
@@ -5371,7 +5373,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-180409';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-181318';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5381,7 +5383,7 @@ async function ver(){if(document.visibilityState!=='visible')return;try{const r=
 setTimeout(ver,4000);setInterval(ver,60000);
 setTimeout(()=>{try{const m=/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(NEXO_BUILD);if(!m)return;const f=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])-108e5),z=n=>String(n).padStart(2,'0'),tx=' · v'+z(f.getUTCDate())+'/'+z(f.getUTCMonth()+1)+' '+z(f.getUTCHours())+':'+z(f.getUTCMinutes());const pinta=()=>{const ok=window.__sync&&window.__sync.ok,nb=ok?' · nube '+new Date(ok).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):' · nube —';document.querySelectorAll('.brand .mono').forEach(e=>{let x=e.querySelector('.nxv');if(!x){e.insertAdjacentHTML('beforeend','<span class="nxv" style="opacity:.65"></span>');x=e.querySelector('.nxv')}if(x.textContent!==tx+nb)x.textContent=tx+nb})};pinta();setInterval(pinta,15000)}catch(e){}},1200);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ver()})}
 window.nexoSubirYa=async()=>{let ok=true;for(const k of [...(sucio.size?sucio:Object.keys(MAP))]){clearTimeout(tim[k]);if(!(await subir(k)))ok=false}return ok};
-window.addEventListener('online',()=>{if(sucio.size)window.nexoSubirYa();bajar()});window.addEventListener('offline',()=>{if(sucio.size)estado('pend')});
+window.addEventListener('online',()=>{if(sucio.size)window.nexoSubirYa();bajar()});
 bajar();
 window.__nxSync={bajar:()=>bajar(),ver:()=>ver(),sucio};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')bajar();else sucio.forEach(k=>{clearTimeout(tim[k]);subir(k)})});
@@ -6269,7 +6271,7 @@ const cmApi=b=>codApi({...b,cred:cred()});
 
 /* --- carga y guardado --- */
 async function cmLoad(o,fuerza){const a=A_(o);if(a.cargando||(a.ok&&!fuerza))return;a.cargando=true;
- try{const r=await cmApi({op:'cmpr_get',obra:o.id});if(r.ok&&!a.sucio){if(r.doc)a.doc=r.doc;a.t=r.t||0}a.ok=true;a.err=''}catch(e){a.err='No se pudo cargar Compras. Revisá la conexión.';a.errT=Date.now()}
+ try{const r=await cmApi({op:'cmpr_get',obra:o.id});if(r.ok&&!a.sucio&&!((window.nxCola&&window.nxCola.lista())||[]).some(x=>x.op==='cmpr_set'&&x.body&&x.body.obra===o.id)){if(r.doc)a.doc=r.doc;a.t=r.t||0}a.ok=true;a.err=''}catch(e){a.err='No se pudo cargar Compras. Revisá la conexión.';a.errT=Date.now()}
  a.cargando=false;redraw()}
 function cmSave(o){const a=A_(o);a.sucio=true;clearTimeout(_sv);_sv=setTimeout(()=>cmFlush(o),700)}
 async function cmFlush(o){const a=A_(o);if(!a.sucio)return;a.sucio=false;
@@ -9556,7 +9558,7 @@ header.top #brand-icon{width:26px!important;height:26px!important}
 #nx-dd .nx-n{flex-direction:column;align-items:flex-start;gap:2px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}
 #nx-dd .nx-n b{font-size:15px}#nx-dd .nx-n small{color:var(--muted);font-size:12px}
 #nx-dd .nx-sep{height:1px;background:var(--line);margin:4px 6px}
-#nx-ind{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 50px);z-index:60;font:600 11px/1.2 var(--body,system-ui,sans-serif);padding:3px 10px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
+#nx-ind{position:fixed;right:140px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;font:700 10px/1.2 var(--body,system-ui,sans-serif);padding:2px 7px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;display:none}
 :root[data-tema=oscuro] #nx-ind{background:rgba(20,20,24,.55)}
 #nx-dd .nx-sal span{color:#d64040;font-weight:700}
 #nx-ptr{position:fixed;left:50%;top:0;z-index:99996;width:36px;height:36px;margin-left:-18px;border-radius:50%;background:var(--card,#fff);color:var(--fg,#222);box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transform:translateY(-60px);opacity:0;pointer-events:none}
