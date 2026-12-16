@@ -118,7 +118,7 @@
       "permanent": false
     },
     {
-      "source": "/:path((?!api/|mcp/|costos/|app/|obra/|ver/|belfast/|assets/|fonts/).*\\.html)",
+      "source": "/:path((?!api/|mcp/|costos/|app/|obra/|ver/|belfast/|assets/|fonts/|belfast-cotizador\\.html$).*\\.html)",
       "has": [{ "type": "host", "value": "nexoentorno\\.vercel\\.app" }],
       "destination": "https://livella-app.vercel.app/:path?desde=nexoentorno",
       "permanent": true
