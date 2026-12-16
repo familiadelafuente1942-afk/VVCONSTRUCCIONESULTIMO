@@ -94,16 +94,59 @@
       .then(function (r) { if (tm) clearTimeout(tm); return r; }, function (e) { if (tm) clearTimeout(tm); throw e; });
   }
   /* devuelve {t:'ok',j} | {t:'reintentar'} | {t:'rechazo',status,srv} */
+  function clasif(r) {
+    if (r.ok) return r.json().catch(function () { return { ok: true }; }).then(function (j) { return { t: 'ok', j: j }; });
+    var st = r.status;
+    if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar' };
+    return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; return { t: 'rechazo', status: st, srv: j && j.error }; });
+  }
+  /* 49-4 · fotos nuevas dentro de un envío: se guardan como Blob en el mismo ítem (marcador nxf:<id> en el cuerpo).
+     Al enviar, primero se suben las que no tienen url (av_foto, con la credencial del propio ítem), se anota la url en el ítem
+     (reanudable: la ya subida no se vuelve a subir) y recién después se manda la op con las urls puestas. */
+  function aData(blob) {
+    return new Promise(function (ok, ko) { var f = new FileReader(); f.onload = function () { ok(f.result); }; f.onerror = function () { ko(f.error); }; f.readAsDataURL(blob); });
+  }
+  function dBlob(d) {
+    var m = /^data:([^;,]+);base64,(.*)$/.exec(String(d || '')); if (!m) return null;
+    try { var bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: m[1] }); } catch (e) { return null; }
+  }
+  function sust(obj, mapa) {
+    return JSON.parse(JSON.stringify(obj).replace(/nxf:[A-Za-z0-9]+/g, function (m) { var u = mapa[m]; return u ? JSON.stringify(String(u)).slice(1, -1) : m; }));
+  }
+  var locales = {};
+  function urlLocal(ph) {
+    if (locales[ph]) return locales[ph];
+    for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) { try { locales[ph] = URL.createObjectURL(L[j].blob); } catch (e) {} return locales[ph] || ph; } } }
+    return ph;
+  }
+  function subirFotos(it) {
+    var L = it.fotos || [];
+    function sig() {
+      var f = null; for (var i = 0; i < L.length; i++) { if (!L[i].url) { f = L[i]; break; } }
+      if (!f) return Promise.resolve({ t: 'ok' });
+      return aData(f.blob).then(function (d) {
+        return post({ op: 'av_foto', obra: it.body.obra, cred: it.body.cred, data: d });
+      }).then(function (r) {
+        return clasif(r).then(function (c) {
+          if (c.t !== 'ok') return c;
+          if (!c.j || !c.j.url) return { t: 'reintentar' };
+          f.url = c.j.url;
+          return guardar(it).then(function () { return sig(); });
+        });
+      }, function () { return { t: 'reintentar' }; });
+    }
+    return sig();
+  }
   function intentar(it) {
     var cuerpo = it.body;
-    if (cuerpo.base > 0 && (it.intentos > 0 || Date.now() - Math.floor(it.seq / 1000) > 10000)) { cuerpo = {}; for (var k in it.body) cuerpo[k] = it.body[k]; cuerpo.chk = 1; }
     enVuelo = it.id;
-    return post(cuerpo).then(function (r) {
-      if (r.ok) return r.json().catch(function () { return { ok: true }; }).then(function (j) { return { t: 'ok', j: j }; });
-      var st = r.status;
-      if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar' };
-      return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; return { t: 'rechazo', status: st, srv: j && j.error }; });
-    }, function () { return { t: 'reintentar' }; });
+    var previo = (it.fotos && it.fotos.length) ? subirFotos(it) : Promise.resolve({ t: 'ok' });
+    return previo.then(function (c0) {
+      if (c0.t !== 'ok') return c0;
+      if (it.fotos && it.fotos.length) { var mp = {}; it.fotos.forEach(function (f) { mp[f.ph] = f.url; }); cuerpo = sust(it.body, mp); }
+      if (cuerpo.base > 0 && (it.intentos > 0 || Date.now() - Math.floor(it.seq / 1000) > 10000)) { var c2 = {}; for (var k in cuerpo) c2[k] = cuerpo[k]; c2.chk = 1; cuerpo = c2; }
+      return post(cuerpo).then(clasif, function () { return { t: 'reintentar' }; });
+    });
   }
 
   function conLock(fn) {
@@ -194,11 +237,44 @@
     });
   }
 
+  /* 49-4 · igual que enviar, pero con fotos nuevas: fotos = {nxf:<id>: dataURL}. Devuelve {ok:false,noCola:true} si no entra en el aparato
+     (sin IndexedDB o sin cuota): quien llama sigue como antes (sube las fotos y manda). */
+  function enviarF(body, fotos) {
+    body = body || {};
+    var ks = Object.keys(fotos || {});
+    if (!ks.length || esLectura(body.op, body)) return enviar(body);
+    var arr = [], tot = 0;
+    for (var i = 0; i < ks.length; i++) {
+      var bl = dBlob(fotos[ks[i]]); if (!bl || !/^nxf:[A-Za-z0-9]+$/.test(ks[i])) return Promise.resolve({ ok: false, noCola: true });
+      tot += bl.size; arr.push({ ph: ks[i], blob: bl, url: '' });
+    }
+    if (tot > 40e6) return Promise.resolve({ ok: false, noCola: true, cuota: true });
+    return abrir().then(function () {
+      if (usaMem || !db) return { ok: false, noCola: true };
+      var cid = (typeof body.cid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.cid)) ? body.cid : nuevoCid();
+      var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid;
+      if (b.base > 0) { var lk = llave(b); if (lk && bases[lk] > b.base) b.base = bases[lk]; }
+      var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '', fotos: arr };
+      /* sin respaldo en memoria: si no se puede guardar de verdad, no se encola */
+      return tx('readwrite', function (s) { return s.put(it); }).then(function () {
+        arr.forEach(function (f) { try { locales[f.ph] = URL.createObjectURL(f.blob); } catch (e) {} });
+        return new Promise(function (ok, ko) {
+          waiters[cid] = { ok: ok, ko: ko, cid: cid };
+          avisar(true); vaciar(false);
+        });
+      }, function () { return { ok: false, noCola: true, cuota: true }; });
+    });
+  }
+
   /* ---------- API ---------- */
   window.nxCola = {
     enviar: enviar,
+    enviarF: enviarF,
+    sust: sust,
+    /* copia del objeto con los marcadores nxf:<id> cambiados por la foto local (para mostrar «pendiente de subir») */
+    loc: function (o) { try { if (JSON.stringify(o).indexOf('nxf:') < 0) return o; var mp = {}; (JSON.stringify(o).match(/nxf:[A-Za-z0-9]+/g) || []).forEach(function (m) { mp[m] = urlLocal(m); }); return sust(o, mp); } catch (e) { return o; } },
     contar: function () { return cache.length; },
-    lista: function () { return cache.map(function (x) { return { id: x.id, seq: x.seq, op: x.op, cid: x.cid, estado: x.estado, intentos: x.intentos, prox: x.prox, err: x.err, body: x.body }; }); },
+    lista: function () { return cache.map(function (x) { return { id: x.id, seq: x.seq, op: x.op, cid: x.cid, estado: x.estado, intentos: x.intentos, prox: x.prox, err: x.err, body: x.body, nf: (x.fotos || []).length }; }); },
     vaciar: function () { return vaciar(true); },
     reintentar: function (id) {
       return cargar().then(function (a) {
