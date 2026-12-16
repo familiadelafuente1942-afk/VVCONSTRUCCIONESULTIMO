@@ -18,6 +18,23 @@ div.cvl-t{cursor:default}.cvl-b>.cvl-t:last-child{border-bottom:0}
 .cvl-n{font-size:14px;font-weight:600}.cvl-s{font-size:12px;font-weight:600;grid-column:2}
 .cvl-hi,.cvl-vi{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--gold);transform:rotate(45deg)}.cvl-vi{border-radius:50%;transform:none}
 .t-muted{color:var(--muted)}
+.cvl-sel{display:flex;gap:4px;padding:3px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.cvl-sel button{flex:1;padding:9px 6px;border:0;border-radius:9px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer;-webkit-appearance:none;appearance:none}
+.cvl-sel button.on{background:var(--gold);color:#1a1a1a}
+.cvs-h{position:sticky;top:var(--cvtop,0px);z-index:3;display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.cvs-h .cvs-t{flex:1;min-width:0;text-align:center;font-size:14px;font-weight:700}.cvs-h .cvs-t span{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.cvs-h button{width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:none;color:inherit;font:inherit;font-size:18px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.cvs-h button.cvs-hoy{width:auto;padding:0 10px;font-size:12px;font-weight:700;color:var(--gold)}
+.cvs-act .cvs-h{border-color:var(--gold)}
+.cvs-dias{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0}
+.cvs-dias span{display:flex;flex-direction:column;align-items:center;padding:6px 0;border:1px solid var(--line);border-radius:10px;font-size:11px;color:var(--muted)}.cvs-dias b{font-size:14px;color:inherit}
+.cvs-dias span.hoy{border-color:var(--gold);color:var(--gold)}
+.cvs-atr{display:block;width:100%;text-align:left;margin:0 0 8px;padding:11px 12px;border:1px solid var(--rojo,#c0392b);border-radius:12px;background:none;color:var(--rojo,#c0392b);font:inherit;font-size:14px;font-weight:700;cursor:pointer;-webkit-appearance:none;appearance:none}
+.cvs-lis{display:none;margin:0 0 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 12px}.cvs-lis.ab{display:block}
+.cvs-tira{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;grid-column:2;margin-top:4px}
+.cvs-tira i{display:flex;align-items:center;justify-content:center;height:18px;border-radius:5px;background:var(--line);font-style:normal;font-size:10px;color:var(--muted)}
+.cvs-tira i.on{background:var(--gold);color:#1a1a1a;font-weight:700}.cvs-tira i.on.rojo{background:var(--rojo,#c0392b);color:#fff}.cvs-tira i.on.ok{background:var(--verde,#2e8b57);color:#fff}
+.cvs-vacio{padding:18px 0;text-align:center;font-size:13px;color:var(--muted)}
 .cvl-hoy{display:flex;align-items:center;gap:8px;color:var(--gold);font-size:11px;font-weight:700;letter-spacing:.06em}.cvl-hoy:before,.cvl-hoy:after{content:"";flex:1;height:2px;background:var(--gold);border-radius:2px}
 .cvl-b .cvl-hoy{margin:6px 0}
 </style><title>Livella</title><link rel="apple-touch-icon" sizes="180x180" href="/livella/icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png"><link rel="icon" type="image/png" sizes="192x192" href="/livella/icon-192.png"><link rel="manifest" href="/nexo2.webmanifest"><script>/* Un ícono por panel: cada dirección ?panel=… recuerda su propio acceso y se instala como app aparte */
@@ -3915,6 +3932,29 @@ A.etapaTg=ds=>{S.colap=S.colap||{};S.colap[ds.k]=!S.colap[ds.k];draw()};
 S.cvLista=S.cvLista||'etapa';S.cvAb=S.cvAb||{};
 const cvMovil=()=>innerWidth<768;
 function cronoLista(o){
+  const sem=S.cvLista==='semana';
+  return `<div id="cvl-w"><div class="cvl-sel" role="group">${[['etapa','Por etapa'],['semana','Por semana']].map(([k,l])=>`<button type="button" class="${(sem?'semana':'etapa')===k?'on':''}" data-act="cvModo" data-m="${k}" data-o="${o.id}" aria-pressed="${(sem?'semana':'etapa')===k}">${l}</button>`).join('')}</div>${sem?cronoSemana(o):cronoEtapa(o)}</div>`}
+const CV_LS='nexo2_cv_lista';
+try{const v=localStorage.getItem(CV_LS);if(v==='etapa'||v==='semana')S.cvLista=v}catch(e){}
+function cronoSemana(o){
+  const hechaT=t=>!!(t.real&&(t.real.av>=100||t.real.fin)),dm=t=>fmt(t);
+  S.cvSem=S.cvSem||{};const off=S.cvSem[o.id]||0;
+  const lun0=TODAY-((wd(TODAY)+6)%7)*DAY,lun=lun0+off*7*DAY,dias=[0,1,2,3,4].map(i=>lun+i*DAY),vie=dias[4];
+  const L5=['L','M','M','J','V'];
+  const ocupa=(t,d)=>t.start<=d&&d<fEnd(t.end);
+  const est=t=>hechaT(t)?['Terminada','t-verde','ok']:fEnd(t.end)<=TODAY?['Vencida','t-rojo','rojo']:t.start<=TODAY?['En curso','t-gold','']:['Por empezar','t-muted',''];
+  const ts=o.tasks.filter(t=>t.start<=vie&&fEnd(t.end)>lun).sort((a,b)=>a.start-b.start||a.end-b.end);
+  const atr=o.tasks.filter(t=>!hechaT(t)&&fEnd(t.end)<=TODAY).sort((a,b)=>a.end-b.end);
+  const fila=t=>{const e=est(t),av=Math.round(Math.min(100,Math.max(0,(t.real&&t.real.av)||0))),ven=e[0]==='Vencida';
+    return `<button type="button" class="cvl-t" data-act="tarea" data-o="${o.id}" data-id="${t.id}"><span class="cvl-d ${ven?'t-rojo':''}"><b>${dm(t.start)}</b><span>${dm(t.end)}</span></span><span class="cvl-n">${esc(t.name)}</span><span class="cvl-s ${e[1]}">${e[0]}${av&&!hechaT(t)?' · '+av+'%':''}</span></button>`};
+  const fa=t=>{const e=est(t),av=Math.round(Math.min(100,Math.max(0,(t.real&&t.real.av)||0)));
+    return `<button type="button" class="cvl-t" data-act="tarea" data-o="${o.id}" data-id="${t.id}"><span class="cvl-d ${e[0]==='Vencida'?'t-rojo':''}"><b>${dm(t.start)}</b><span>${dm(t.end)}</span></span><span class="cvl-n">${esc(t.name)}</span><span class="cvl-s ${e[1]}">${hechaT(t)?'100%':av+'%'}</span><span class="cvs-tira">${dias.map((d,i)=>`<i class="${ocupa(t,d)?'on '+e[2]:''}">${L5[i]}</i>`).join('')}</span></button>`};
+  const key=o.id+':atr',ab=!!S.cvAb[key];
+  const banda=atr.length?`<button type="button" class="cvs-atr" data-act="cvAtr" data-k="${key}" aria-expanded="${ab}">${plural(atr.length,'tarea atrasada','tareas atrasadas')}</button><div class="cvs-lis${ab?' ab':''}" id="cvs-lis">${atr.map(fila).join('')}</div>`:'';
+  const ini=dm(lun),fin=dm(vie),rango=new Date(lun).getUTCMonth()===new Date(vie).getUTCMonth()?new Date(lun).getUTCDate()+' – '+fin:ini+' – '+fin;
+  const tit=off===0?'Esta semana':off===-1?'Semana anterior':off===1?'Semana siguiente':'Semana';
+  return `<div class="cvs${off===0?' cvs-act':''}">${banda}<div class="cvs-h"><button type="button" data-act="cvSem" data-d="-1" data-o="${o.id}" aria-label="Semana anterior">‹</button><div class="cvs-t">${tit}<span>${rango}</span></div>${off?`<button type="button" class="cvs-hoy" data-act="cvSem" data-d="0" data-o="${o.id}">Hoy</button>`:''}<button type="button" data-act="cvSem" data-d="1" data-o="${o.id}" aria-label="Semana siguiente">›</button></div><div class="cvs-dias">${dias.map((d,i)=>`<span class="${d===TODAY?'hoy':''}">${L5[i]}<b>${new Date(d).getUTCDate()}</b></span>`).join('')}</div>${ts.length?`<div class="cvl-e ab"><div class="cvl-b">${ts.map(fa).join('')}</div></div>`:'<div class="cvs-vacio">Sin tareas esta semana</div>'}</div>`}
+function cronoEtapa(o){
   const hechaT=t=>!!(t.real&&(t.real.av>=100||t.real.fin)),dm=t=>fmt(t);
   const m={};o.tasks.forEach(t=>{const k=t.etapaCod||('M:'+(t.etapa||'Otras'));(m[k]=m[k]||[]).push(t)});
   const gr=Object.entries(m).map(([k,L])=>({k,L:L.slice().sort((a,b)=>a.start-b.start||a.end-b.end),a:Math.min(...L.map(t=>t.start)),b:Math.max(...L.map(t=>t.end))})).sort((x,y)=>etOrd(x.k,o)-etOrd(y.k,o)||x.a-y.a);
@@ -3944,6 +3984,10 @@ function cronoLista(o){
     if(L.length){const key=o.id+':vis',ab=!!S.cvAb[key];
       vis=`<section class="cvl-e${ab?' ab':''}"><button type="button" class="cvl-h" data-act="cvEt" data-k="${key}" aria-expanded="${ab}"><span class="cvl-ch" aria-hidden="true"></span><span class="cvl-ht"><b>Visitas de Auditoría</b><span>${L.length}</span></span></button><div class="cvl-b">${L.map(v=>{const tag=v.c?'button':'div',at=v.c?` type="button" data-act="certVer" data-o="${o.id}" data-c="${v.c.id}"`:'';return `<${tag} class="cvl-t"${at}><span class="cvl-d"><b>${dm(v.f)}</b></span><span class="cvl-n"><i class="cvl-vi"></i>${esc(v.n)}</span><span class="cvl-s ${v.ok?'t-verde':'t-gold'}">${v.ok?'Realizada':'Programada'}</span></${tag}>`}).join('')}</div></section>`}}catch(e){}
   return `<div class="cvl" id="cvl">${et}${hit}${vis}</div>`}
+const cvRe=o=>{const w=document.getElementById('cvl-w');if(!w)return;const sc=()=>(getComputedStyle(document.body).overflowY!=='visible'&&document.body.scrollHeight>document.body.clientHeight+2)?document.body:(document.scrollingElement||document.documentElement);const e=sc(),y=e.scrollTop;w.outerHTML=cronoLista(o);const e2=sc();e2.scrollTop=y;if(e2!==e)e.scrollTop=y};
+A.cvModo=ds=>{const o=OBRAS.find(x=>x.id===ds.o);if(!o||S.cvLista===ds.m)return;S.cvLista=ds.m;try{localStorage.setItem(CV_LS,ds.m)}catch(e){}cvRe(o)};
+A.cvSem=ds=>{const o=OBRAS.find(x=>x.id===ds.o);if(!o)return;S.cvSem=S.cvSem||{};S.cvSem[o.id]=ds.d==='0'?0:(S.cvSem[o.id]||0)+(+ds.d);cvRe(o)};
+A.cvAtr=ds=>{const b=document.querySelector('.cvs-atr'),l=document.getElementById('cvs-lis');if(!b||!l)return;const ab=!l.classList.contains('ab');l.classList.toggle('ab',ab);b.setAttribute('aria-expanded',ab);S.cvAb[ds.k]=ab};
 A.cvEt=ds=>{const b=[...document.querySelectorAll('.cvl-h')].find(x=>x.dataset.k===ds.k);if(!b)return;const s=b.parentNode,ab=!s.classList.contains('ab');s.classList.toggle('ab',ab);b.setAttribute('aria-expanded',ab);S.cvAb[ds.k]=ab};
 (function(){let m=cvMovil();addEventListener('resize',()=>{const n=cvMovil();if(n!==m){m=n;if(S.u&&S.otab==='crono')draw()}});
   const top=()=>{let t=0;const hd=document.querySelector('header.top');if(hd)t=hd.getBoundingClientRect().bottom;const mb=document.getElementById('mp-banda');if(mb)t=Math.max(t,mb.getBoundingClientRect().bottom);document.documentElement.style.setProperty('--cvtop',Math.max(0,Math.round(t))+'px')};
@@ -5570,7 +5614,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-234327';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-235242';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
