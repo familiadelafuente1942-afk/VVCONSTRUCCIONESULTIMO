@@ -1809,7 +1809,7 @@ const esAdmin=()=>!!dirAuthGet();
 /* 49-1b · lo que está en la cola sin subir se muestra en las listas con pend:true («pendiente de subir»); el servidor manda en cuanto lo acepta */
 function nxQ(op,obra){try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op===op&&x.estado!=='rechazado'&&x.body&&x.body.obra===obra)}catch(e){return[]}}
 function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return r;const o=b.obra,L=r.items.slice();
-  const pon=(x,add)=>{const i=L.findIndex(z=>z.id===x.id);if(i>=0)L[i]={...L[i],...x,pend:true};else if(add)L.push({...x,pend:true})};
+  const pon=(x,add)=>{const i=L.findIndex(z=>z.id===x.id);if(i>=0)L[i]={...L[i],...nxLoc(x),pend:true};else if(add)L.push(nxLoc({...x,pend:true}))};
   if(b.op==='sem_rego_list')nxQ('sem_rego_add',o).forEach(q=>{const g=q.body.reg||{};if(g.id)pon({...g,t:g.t||Math.floor(q.seq/1000),por:'Jefatura de obra'},1)});
   else if(b.op==='ges_list')nxQ('ges_save',o).forEach(q=>{const g=q.body.registro||{};if(g.id)pon(g,1)});
   else if(b.op==='inf_list')nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});
@@ -1826,6 +1826,14 @@ const nxVuelo=()=>toast('Se está subiendo ahora. Esperá unos segundos y probá
 const nxEsPend=x=>!!(x&&x.pend);
 const pendMk=x=>x&&x.pend?'<span class="pendmk" role="status">pendiente de subir</span>':'';
 async function codApi(body){if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola){const r=await window.nxCola.enviar(body);return /_list$/.test((body||{}).op||'')?nxMezcla(body,r):r}const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
+/* 49-4 · fotos nuevas en la cola: marcador nxf:<id> en el cuerpo; la cola guarda la foto en el aparato, la sube y recién después manda la op.
+   Si no hay lugar en el aparato, sube y manda como antes (nunca se pierde nada). */
+const nxFid=()=>'nxf:'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const nxLoc=x=>{try{return window.nxCola&&window.nxCola.loc?window.nxCola.loc(x):x}catch(e){return x}};
+async function codApiF(body,fm,prog){const ks=Object.keys(fm||{});if(!ks.length)return codApi(body);
+  if(window.nxCola&&window.nxCola.enviarF&&!window.__nxBoot){const r=await window.nxCola.enviarF(body,fm);if(!(r&&r.noCola))return r;if(r.cuota)toast('Sin lugar en el aparato: las fotos se envían ahora.')}
+  const mp={};let i=0;for(const ph of ks){i++;if(prog)prog(i,ks.length);const r=await codApi({op:'av_foto',obra:body.obra,cred:body.cred,data:fm[ph]});if(!r||!r.url)throw new Error((r&&r.error)||'foto');mp[ph]=r.url}
+  return codApi(JSON.parse(JSON.stringify(body).replace(/nxf:[A-Za-z0-9]+/g,m=>mp[m]?JSON.stringify(String(mp[m])).slice(1,-1):m)))}
 async function codCargar(){
   if(window.__nxBoot)return;
   try{
@@ -5144,9 +5152,9 @@ Object.assign(A,{
     if(!AVF.txt.trim()&&!AVF.fotos.length&&!(AVF.resumen||'').trim()){toast('Cargá una foto o escribí qué se hizo');return}
     if(!cr||!cr.codigo){toast('Para cargar avances volvé a ingresar tu código (Salir y entrar de nuevo).');return}
     try{
-      const urls=[];let nuevas=0;
-      for(let i=0;i<AVF.fotos.length;i++){if(!AVF.fotos[i].startsWith('data:')){urls.push(AVF.fotos[i]);continue}AVF.sub=`foto ${i+1} de ${AVF.fotos.length}`;avSheet();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:AVF.fotos[i]});if(!r.url)throw new Error(r.error||'foto');urls.push(r.url);nuevas++}
-      if(AVF.id){AVF.sub='guardando';avSheet();const e=await codApi({op:'av_edit',obra:o.id,cred:cr,id:AVF.id,item:{sector:AVF.sector,txt:AVF.txt.trim(),fotos:urls,resumen:AVF.resumen||'',...(AVF.fecha&&AVF.fecha!==AVF.fechaOrig?{fecha:fechaAv(AVF.fecha)}:{})}});if(!e.ok)throw new Error(e.error||'guardar');const id=AVF.id;closeSheet();AVF=null;toast('Avance actualizado');S.otab='avances';
+      const urls=[],fm={};let nuevas=0;
+      for(let i=0;i<AVF.fotos.length;i++){if(!AVF.fotos[i].startsWith('data:')){urls.push(AVF.fotos[i]);continue}if(AVF.id){const u=nxFid();fm[u]=AVF.fotos[i];urls.push(u);nuevas++;continue}AVF.sub=`foto ${i+1} de ${AVF.fotos.length}`;avSheet();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:AVF.fotos[i]});if(!r.url)throw new Error(r.error||'foto');urls.push(r.url);nuevas++}
+      if(AVF.id){AVF.sub='guardando';avSheet();const e=await codApiF({op:'av_edit',obra:o.id,cred:cr,id:AVF.id,item:{sector:AVF.sector,txt:AVF.txt.trim(),fotos:urls,resumen:AVF.resumen||'',...(AVF.fecha&&AVF.fecha!==AVF.fechaOrig?{fecha:fechaAv(AVF.fecha)}:{})}},fm);if(!e.ok)throw new Error(e.error||'guardar');const id=AVF.id;closeSheet();AVF=null;toast('Avance actualizado');S.otab='avances';
         if(nuevas&&!e.pendiente){AVPEND.add(id);codApi({op:'av_resumen',obra:o.id,cred:cr,id}).catch(()=>{}).finally(()=>{AVPEND.delete(id);avLoad(o,true)})}
         avLoad(o,true);return}
       AVF.sub='guardando';avSheet();
@@ -5425,7 +5433,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-210346';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-211306';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -5595,9 +5603,9 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
   const cr=credAv(o);if(!cr||!cr.codigo){toast('Para guardar el informe volvé a ingresar tu código (Salir y entrar de nuevo).');return}
   const D=INFD;
   try{
-    const fs=[];const tot=D.fotos.length;
+    const fs=[],fm={};const tot=D.fotos.length;
     for(let k=0;k<tot;k++){const id=D.fotos[k],F=FILES[id];if(!F)continue;let u=D.fu[id]||(/^https?:/.test(F.url)?F.url:'');
-      if(!u){D.sub=`foto ${k+1} de ${tot}`;sheetInformeForm();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:F.url});if(!r.url)throw new Error(r.error||'foto');u=r.url;D.fu[id]=u}
+      if(!u){u=nxFid();fm[u]=F.url}
       fs.push({u,f:tsFoto(D.ff[id]||iso(D.hasta))})}
     D.sub='guardando';sheetInformeForm();
     const id=D.editId||'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -5606,8 +5614,8 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
       tareas:D.tareas.map(x=>({tid:x.tid,name:x.name,equipo:x.equipo,fase:x.fase,etapa:x.etapa,nivel:x.nivel,tipo:x.tipo,av:x.av,previsto:x.previsto,estado:x.estado||'',causa:x.causa,causaTxt:x.causaTxt,resp:x.causa?resp(x):'',desdeF:x.estado==='frenada'?(x.desdeF||D.desde):0,card:x.card,vinc:x.vinc,add:!!x.add,nueva:x.nueva,sd:!!x.sd})),
       ejecutados:D.ejecutados,proxima:D.proxima,obs:D.obs||'Sin observaciones.',fotos:fs,resumen:D.resumen,fecha:TODAY};
     const p0=o.informes.find(x=>x.id===id&&x.nube),base=p0?(+p0.editado||0):0;
-    const r=await codApi({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||'',base});
-    if(r.ok&&r.pendiente&&!r.informe)r.informe={...q,editado:base,pend:true};
+    const r=await codApiF({op:'inf_save',obra:o.id,cred:cr,informe:q,reemplazar:D.reemplaza||'',base},fm,(i,n)=>{D.sub=`foto ${i} de ${n}`;sheetInformeForm()});
+    if(r.ok&&r.pendiente&&!r.informe)r.informe=nxLoc({...q,editado:base,pend:true});
     if(!r.ok){if(r.error==='dup'){const x=o.informes.find(z=>z.nube&&hastaDe(z)===D.hasta&&z.id!==id);D.sub='';D.dup={id:(x&&x.id)||r.id,hasta:D.hasta};if(INFD===D)infRe();toast('Ya existe un informe de esa semana');return}throw new Error(r.error||'guardar')}
     const prev=o.informes.find(x=>x.id===id);
     infCrearNuevas(o,D);
@@ -5899,11 +5907,11 @@ SUBMIT.gestionReg=async()=>{gesLeer();const o=findO(GF.obra),cr=gesCred();if(GF.
   if(!GF.inicio&&!GF.fin&&!GF.posible){toast('Cargá al menos una fecha');return}
   const D=GF,c=gesCalc(D);
   try{D.sub='guardando';sheetGestion();
-    const sube=async(L,k)=>{const out=[];for(let i=0;i<L.length;i++){const f=L[i];let u=f.u;if(!u){D.sub=`foto ${k} ${i+1} de ${L.length}`;sheetGestion();const F=FILES[f.id],r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:F.url});if(!r.url)throw new Error(r.error||'foto');u=r.url;f.u=u}out.push({u,f:f.f})}return out};
+    const fm={};const sube=async(L,k)=>{const out=[];for(let i=0;i<L.length;i++){const f=L[i];let u=f.u;if(!u){u=nxFid();fm[u]=FILES[f.id].url}out.push({u,f:f.f})}return out};
     const fotosIni=await sube(D.fi,'de inicio'),fotosFin=await sube(D.ff,'de fin');
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),titulo:D.titulo,tid:D.tid,tarea:D.tarea,etapa:D.etapa,resp:D.resp,personal:D.personal,posible:D.posible,inicio:D.inicio,fin:D.fin,estDias:c.est,realDias:c.real,arranqueDias:c.arr,causas:D.causas,causaTxt:D.causaTxt,evitable:D.evitable,imputable:D.imputable,detenida:D.detenida,certAfecta:D.certAfecta,personas:gesNum(D.personas,0),valor:gesNum(D.valor,0),nota:D.nota,fotosIni,fotosFin,creado:D.creado||Date.now()};
-    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg,base});if(!r.ok)throw new Error(r.error||'guardar');
-    if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,editado:base,pend:true}])}
+    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApiF({op:'ges_save',obra:o.id,cred:cr,registro:reg,base},fm,(i,n)=>{D.sub=`foto ${i} de ${n}`;sheetGestion()});if(!r.ok)throw new Error(r.error||'guardar');
+    if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([nxLoc({...reg,editado:base,pend:true})])}
     GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetGestion()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 
@@ -5925,9 +5933,9 @@ function sheetHecho(){const o=findO(GF.obra);
   <div class="row2"><label class="f">Fecha de las fotos (si no, la del hecho)<input id="h-fdi" type="date" value="${esc(GF.fdIni)}"></label><label class="btn sm" for="h-fo" style="cursor:pointer;align-self:end">+ Fotos</label></div><input id="h-fo" type="file" accept="image/*" multiple data-chg="gesFoto" data-k="fi" hidden>
   <button class="btn gold full" type="submit" ${GF.sub?'disabled':''}>${GF.sub?esc(GF.sub):'Guardar registro'}</button><button class="btn full" type="button" data-act="gesCerrar">Cancelar</button></form>`,'Registros de obra')}
 SUBMIT.gestionHecho=async()=>{hechoLeer();const o=findO(GF.obra),cr=gesCred(),D=GF;if(D.sub)return;if(!D.titulo){toast('Poné qué pasó');return}
-  try{D.sub='guardando';sheetHecho();const out=[];for(let i=0;i<D.fi.length;i++){const f=D.fi[i];let u=f.u;if(!u){D.sub=`foto ${i+1} de ${D.fi.length}`;sheetHecho();const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:FILES[f.id].url});if(!r.url)throw new Error(r.error||'foto');u=r.url;f.u=u}out.push({u,f:d(D.fdIni||iso(D.fecha))||D.fecha})}
+  try{D.sub='guardando';sheetHecho();const out=[],fm={};for(let i=0;i<D.fi.length;i++){const f=D.fi[i];let u=f.u;if(!u){u=nxFid();fm[u]=FILES[f.id].url}out.push({u,f:d(D.fdIni||iso(D.fecha))||D.fecha})}
     const reg={id:D.id||'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:'hecho',titulo:D.titulo,fecha:D.fecha,resp:D.resp,personal:D.personal,imputable:D.imputable,costo:gesNum(D.costo,0),desc:D.desc,fotosIni:out,fotosFin:[],creado:D.creado||Date.now()};
-    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApi({op:'ges_save',obra:o.id,cred:cr,registro:reg,base});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([{...reg,editado:base,pend:true}])}GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
+    const g0=((GES[o.id]||{}).items||[]).find(z=>z.id===reg.id),base=g0?(+g0.editado||0):0;const r=await codApiF({op:'ges_save',obra:o.id,cred:cr,registro:reg,base},fm,(i,n)=>{D.sub=`foto ${i} de ${n}`;sheetHecho()});if(!r.ok)throw new Error(r.error||'guardar');if(r.pendiente){const a=GES[o.id]=GES[o.id]||{items:[],t:0};a.items=(a.items||[]).filter(z=>z.id!==reg.id).concat([nxLoc({...reg,editado:base,pend:true})])}GF=null;closeSheet();toast('Registro guardado');gesLoad(o,true)}
   catch(e){if(GF){GF.sub='';sheetHecho()}toast('No se pudo guardar el registro. Probá de nuevo.')}};
 /* --- salida: PDF y Excel de los registros marcados --- */
 function gesElegidos(o){const sel=GSEL[o.id]||{};return((GES[o.id]||{}).items||[]).filter(r=>sel[r.id]!==false).sort((p,q)=>(p.inicio||p.fin||p.fecha||0)-(q.inicio||q.fin||q.fecha||0))}
@@ -9104,11 +9112,11 @@ A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El r
 SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.getElementById('r-obra').value),D=S.rgD||{};if(!o)return;
   if(!String(D.txt||'').trim()){toast('Escribí qué pasó');return}const cr=cred(o);if(!cr||!cr.codigo){toast('Para guardar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
   S.rgSub=true;reabrir();
-  try{const fotos=[];for(const d of S.rgFotos){const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:d});if(!r||!r.url)throw new Error('foto');fotos.push(r.url)}
+  try{const fotos=[],fm={};for(const d of S.rgFotos){const u=nxFid();fm[u]=d;fotos.push(u)}
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
     const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,ct:c?c.id:'',ctN:c?c.nombre:''};
-    const r=await codApi({op:'sem_rego_add',obra:o.id,cred:cr,reg});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
-    if(r.pendiente&&!r.item)r.item={...reg,t:Date.now(),por:'Jefatura de obra',pend:true};
+    const r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg},fm);if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
+    if(r.pendiente&&!r.item)r.item=nxLoc({...reg,t:Date.now(),por:'Jefatura de obra',pend:true});
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
