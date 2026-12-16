@@ -2281,13 +2281,13 @@ function semCard(o){const K=window.semK;if(!K||ROLE()==='estudio')return '';
   const d=lunesDe(TODAY),a=K.SEM[o.id]||{},W=((a&&a.items)||[]).find(w=>w.desde===d),dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
   const fase=W?(W.est==='cerrada'?'Cierre':W.est==='pub'?'Seguimiento':'Plan'):'';
   const T=W?(W.tareas||[]):[];
-  const est=t=>t.res==='ok'?['Cumplida','sc-ok']:t.res==='no'||(W.est!=='cerrada'&&W.hasta<TODAY&&t.res!=='par')||(W.est==='cerrada'&&!t.res)?['Vencida','sc-no']:['En curso','sc-en'];
+  const est=t=>t.res==='ok'?['Cumplida','sc-ok']:t.res==='no'||(W.est!=='cerrada'&&W.hasta<TODAY&&t.res!=='par')||(W.est==='cerrada'&&!t.res)?['Vencida','sc-no']:t.res==='par'?['Parcial','sc-en']:['En curso','sc-en'];
   return `<button type="button" class="card semcard" data-act="otab" data-t="semana"><span class="sc-t">SEMANA DE OBRA</span><b class="sc-s">Semana ${K.semNum(o,d)} · del ${dm(d)} al ${dm(d+4*DAY)}${fase?' · '+fase:''}</b>${T.slice(0,3).map(t=>{const e=est(t);return `<span class="sc-r"><span class="sc-n">${esc(t.txt||'')}</span><i class="${e[1]}">${e[0]}</i></span>`}).join('')}${T.length>3?`<span class="sc-mas">+${T.length-3} más</span>`:''}</button>`}
 function tabTarj(o){
   const r=ROLE();if(!['activos','rojo','futuro','ok','todos','nuevos'].includes(S.filtro))S.filtro='activos';
   const cs=o.cards,vis=cs.filter(c=>fOk(c,S.filtro)),nuevos=nTar(cs.filter(cNuevos));
   const tile=(k,cls,l)=>`<button class="kpi ${cls}" data-act="filtro" data-f="${k}" aria-pressed="${S.filtro===k}"><b>${cuentaF(cs,k)}</b><span class="kl">${l}</span></button>`;
-  return `${r==='jefe'?'<div class="sec-head" style="justify-content:flex-end"><button class="btn gold sm" data-act="nuevoItem">+ Agregar ítem</button></div>':''}<div class="kpis k3 tiles tj-tiles">${tile('activos','k-rojo','pendientes')}${tile('ok','k-verde','completas')}${tile(nuevos?'nuevos':'todos',nuevos?'k-gold':'',nuevos?'con respuestas':'en total')}</div>
+  return `${r==='jefe'?'<div class="sec-head" style="justify-content:flex-end"><button class="btn gold sm" data-act="nuevoItem">+ Agregar ítem</button></div>':''}<div class="kpis k3 tiles tj-tiles">${tile('activos','k-rojo','abiertas')}${tile('ok','k-verde','completas')}${tile(nuevos?'nuevos':'todos',nuevos?'k-gold':'',nuevos?'con respuestas':'en total')}</div>
   <div class="tj-seg" role="group" aria-label="Estado">${[['activos','Abiertas'],['rojo','Vencidas'],['futuro','Próximas'],['ok','Completas']].map(([k,l])=>`<button type="button" data-act="filtro" data-f="${k}" aria-pressed="${S.filtro===k}"${k==='rojo'?' class="rojo"':''}>${l}</button>`).join('')}</div>
   <div class="list">${porTarea(vis.slice(),false)||'<p class="muted">No hay tarjetas en este estado.</p>'}</div>`}
 function vObra(){
@@ -3282,7 +3282,7 @@ const A={
   delCardOk:ds=>{const c=findC(ds.c);c.obra.cards=c.obra.cards.filter(x=>x!==c);closeSheet();toast('Tarjeta eliminada');draw()},
   impacto:ds=>{const c=findC(ds.c);c.impactoTxt=val('imp-txt')||c.impactoTxt;c.impacto=ds.v;draw();sheetCard(c.id)},
   impTxt:ds=>{const c=findC(ds.c);c.impactoTxt=val('imp-txt');toast('Contexto guardado');draw();sheetCard(c.id)},
-  nuevoItem:()=>{const obras=misObras();NI={tipo:'doc',obra:S.obraF!=='todas'?S.obraF:obras[0].id,task:null};sheetNuevoItem()},
+  nuevoItem:()=>{const obras=misObras();NI={tipo:'doc',obra:S.tab==='obra'&&S.obra&&obras.some(x=>x.id===S.obra)?S.obra:S.obraF!=='todas'?S.obraF:obras[0].id,task:null};sheetNuevoItem()},
   niTipo:ds=>{NI.tipo=ds.t;sheetNuevoItem()},
   editar:ds=>{EOID=S.obra;EMODO=ds.m==='base'&&esDir()?'base':'obra';sheetEditor()},
   emodo:ds=>{EMODO=ds.m;sheetEditor()},
@@ -5481,7 +5481,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-215147';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-215616';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
