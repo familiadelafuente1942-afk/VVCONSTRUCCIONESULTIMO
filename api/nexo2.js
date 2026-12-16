@@ -1949,6 +1949,8 @@ export default async function handler(req, res) {
         const pub = (u) => String(u || "").startsWith(NEW_PUB) ? String(u).slice(0, 600) : "";
         const fotos = []; for (const u of (Array.isArray(D.fotos) ? D.fotos : []).slice(0, 40)) { const s = String(u || ""); const r = s.startsWith(NEW_PUB) ? s : await subirB64(s, "aud"); if (!r) { res.status(400).json({ error: "Una foto no está subida: reintentá la subida antes de guardar" }); return; } fotos.push(r); }
         const adjuntos = []; for (const x of (Array.isArray(D.adjuntos) ? D.adjuntos : []).slice(0, 30)) { let u = pub(x && x.u); if (!u && x && x.data) u = await subirB64(x.data, "adj"); if (!u) { res.status(400).json({ error: "Un archivo adjunto no está subido: reintentá la subida antes de guardar" }); return; } adjuntos.push({ u, n: S(x && x.n, 120), t: S(x && x.t, 60), d: S(x && x.d, 300) }); }
+        // pedido #30 · punto 4: un resultado, una reseña y adjuntos por plano revisado
+        const docsAud = []; for (const x of (Array.isArray(D.docs) ? D.docs : []).slice(0, 30)) { const adj = []; for (const y of (Array.isArray(x && x.adj) ? x.adj : []).slice(0, 10)) { let u = pub(y && y.u); if (!u && y && y.data) u = await subirB64(y.data, "adj"); if (!u) { res.status(400).json({ error: "Un adjunto de un plano no está subido: reintentá la subida antes de guardar" }); return; } adj.push({ u, n: S(y && y.n, 120), t: S(y && y.t, 60) }); } const rr = S(x && x.res, 40); docsAud.push({ nombre: S(x.nombre, 200), rev: S(x.rev, 20), doc: S(x.doc, 40), res: ["Conforme", "Conforme con observaciones", "No conforme"].includes(rr) ? rr : "", tx: S(x.tx, 1500), adj }); }
         let firma = null; const Fm = D.firma;
         if (Fm && typeof Fm === "object") {
           let fu = pub(Fm.png); if (!fu && Fm.data) fu = await subirB64(Fm.data, "firma");
@@ -1963,7 +1965,7 @@ export default async function handler(req, res) {
           data: { periodo: S(D.periodo, 200), presentes: S(D.presentes, 200), resultado: S(D.resultado, 40), conclusion: S(D.conclusion, 1500), responsable: S(D.responsable, 200), etapa: S(D.etapa, 160), plano: S(D.plano, 80), rev: S(D.rev, 20), directiva: S(D.directiva, 1500), ejecutado: S(D.ejecutado, 80), certId: S(D.certId, 40), supId: S(D.supId, 40),
             obs: (Array.isArray(D.obs) ? D.obs : []).slice(0, 40).map((x) => ({ desc: S(x.desc, 1200), sol: S(x.sol, 1200), sector: S(x.sector, 100), crit: S(x.crit, 20) })),
             interf: (Array.isArray(D.interf) ? D.interf : []).slice(0, 20).map((x) => S(x, 600)),
-            docs: (Array.isArray(D.docs) ? D.docs : []).slice(0, 30).map((x) => ({ nombre: S(x.nombre, 200), rev: S(x.rev, 20), doc: S(x.doc, 40) })), fotos, adjuntos, firma } };
+            docs: docsAud, fotos, adjuntos, firma } };
         const items = ((v && v.items) || []).filter((x) => x.id !== id); items.push(rec);
         await escribir(H, clave, { items: items.slice(-400) });
         res.status(200).json({ ok: true, rec }); return;
