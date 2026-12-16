@@ -5481,7 +5481,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-220302';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-221701';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9883,6 +9883,19 @@ window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.
 .ot-av{position:absolute;top:6px;right:8px;font-size:10.5px;font-weight:700;max-width:90%;white-space:nowrap}
 .ot-av.t-gold{color:var(--gold)}
 .ohead h1{margin:2px 0 0}
+</style>
+<style id="nx-oscuro-bordes-63">
+/* pedido #63 · SOLO modo oscuro: bordes difusos para dar profundidad a los cuadros y borde dorado biselado en el renglón de Belfast IA. Solo box-shadow/border-color (no cambia tamaños ni espaciados). Para revertir: borrar este bloque. */
+:root[data-tema="oscuro"] .card,:root[data-tema="oscuro"] .kpi,:root[data-tema="oscuro"] .ucard,:root[data-tema="oscuro"] .entry,:root[data-tema="oscuro"] .situ,:root[data-tema="oscuro"] .aviso,:root[data-tema="oscuro"] .nov,:root[data-tema="oscuro"] .rcard,:root[data-tema="oscuro"] .selobra,:root[data-tema="oscuro"] .b3-bar,:root[data-tema="oscuro"] .casa-wrap,:root[data-tema="oscuro"] .tcard,:root[data-tema="oscuro"] .ocard,:root[data-tema="oscuro"] .otile,:root[data-tema="oscuro"] nav.bottom .in{
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.10),inset 0 -10px 18px rgba(0,0,0,.22),0 0 14px rgba(255,255,255,.06),0 12px 26px -12px rgba(0,0,0,.7)!important}
+/* la tarjeta de semáforo conserva su aro dorado y suma el resplandor */
+:root[data-tema="oscuro"] .semcard{box-shadow:inset 0 0 0 1.5px var(--gold),inset 0 1px 0 rgba(255,255,255,.14),0 0 14px rgba(255,255,255,.06),0 12px 26px -12px rgba(0,0,0,.7)!important}
+/* círculo + de la barra de abajo */
+:root[data-tema="oscuro"] nav.bottom .nx-plus .nx-plus-c{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 0 14px rgba(255,255,255,.08),0 8px 18px -4px rgba(0,0,0,.7)}
+/* renglón «Preguntale a BELFAST IA»: borde dorado fino y biselado (claro arriba, oscuro abajo) */
+:root[data-tema="oscuro"] #iarow .iarow-bar,:root[data-tema="oscuro"] #iarow .ia{
+ border:1px solid;border-color:rgba(232,200,130,.62) rgba(176,134,74,.40) rgba(96,70,30,.65) rgba(176,134,74,.40)!important;
+ box-shadow:inset 0 1px 0 rgba(255,236,190,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 0 12px rgba(201,162,75,.12),0 8px 22px -14px rgba(0,0,0,.7)!important}
 </style>
 <script>(function(){try{const d0=window.draw;if(typeof d0==='function'){window.draw=draw=function(){const r=d0.apply(this,arguments);try{window.nxFit&&window.nxFit()}catch(e){}return r}}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{document.querySelectorAll('.nx-l3[data-fit]').forEach(function(e){delete e.dataset.fit;e.style.fontSize='';e.style.lineHeight=''});window.nxFit&&window.nxFit()}catch(e){}})}catch(e){}})()</script>
