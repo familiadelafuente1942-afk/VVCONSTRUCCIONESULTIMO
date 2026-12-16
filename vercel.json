@@ -118,6 +118,30 @@
       "permanent": false
     },
     {
+      "source": "/:path((?!api/|mcp/|costos/|app/|obra/|ver/|belfast/|assets/|fonts/|belfast-cotizador\\.html$).*\\.html)",
+      "has": [{ "type": "host", "value": "nexoentorno\\.vercel\\.app" }],
+      "destination": "https://livella-app.vercel.app/:path?desde=nexoentorno",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "nexoentorno\\.vercel\\.app" }],
+      "destination": "https://livella-app.vercel.app/?desde=nexoentorno",
+      "permanent": true
+    },
+    {
+      "source": "/:app(web|milano-casa|nanina|planta)",
+      "has": [{ "type": "host", "value": "nexoentorno\\.vercel\\.app" }],
+      "destination": "https://livella-app.vercel.app/:app/?desde=nexoentorno",
+      "permanent": true
+    },
+    {
+      "source": "/:app(web|milano-casa|nanina|planta)/",
+      "has": [{ "type": "host", "value": "nexoentorno\\.vercel\\.app" }],
+      "destination": "https://livella-app.vercel.app/:app/?desde=nexoentorno",
+      "permanent": true
+    },
+    {
       "source": "/",
       "destination": "/nexo2.html",
       "permanent": false
