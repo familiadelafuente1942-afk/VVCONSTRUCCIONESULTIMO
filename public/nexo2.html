@@ -3187,9 +3187,6 @@ const A={
   filtro:ds=>{S.filtro=ds.f;draw()},
   tipoF:ds=>{S.tipoF=ds.f;draw()},
   drive:ds=>{S.drive={obra:ds.o||null,cat:ds.c||null};draw();scrollTo(0,0)},
-  regFabAbrir:()=>{S.fabTipo=S.fabTipo||'Novedad';S.regFoto=null;sheetRegFab()},
-  regFabTipo:ds=>{const t=$('#rf-txt')?.value||'';S.fabTipo=ds.t;sheetRegFab();const x=$('#rf-txt');if(x)x.value=t},
-  regFabVer:()=>{closeSheet();S.tab='registro';S.regF='Todos';draw();scrollTo(0,0)},
   regTipo:ds=>{S.regTipo=ds.t;S.regF=ds.t;const v=$('#r-txt')?.value||'';draw();const t=$('#r-txt');if(t)t.value=v},
   regF:ds=>{S.regF=ds.t;draw()},
   gal:ds=>{S.gal=+ds.i;draw()},
@@ -3279,7 +3276,6 @@ const A={
   iaSug:ds=>iaAsk(ds.q)
 };
 const SUBMIT={
-  regFab:()=>{const t=val('rf-txt');if(!t){toast('Escribí qué pasó');return}const o=findO(S.obra);if(!o)return;const h=new Date();REGISTRO.unshift({id:'r'+(++uid),obra:o,fecha:TODAY,hora:String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0'),tipo:S.fabTipo||'Novedad',txt:t,foto:S.regFoto});S.regFoto=null;closeSheet();toast('Guardado en el registro de la obra.');draw()},
   registro:()=>{const t=val('r-txt');if(!t){toast('Escribí qué pasó');return}const h=new Date();REGISTRO.unshift({id:'r'+(++uid),obra:findO(val('r-obra')),fecha:TODAY,hora:String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0'),tipo:S.regTipo,txt:t,foto:S.regFoto});S.regFoto=null;S.regF=S.regTipo;toast('Guardado. El registro queda cerrado como respaldo.');draw()},
   addItem:f=>{const c=findC(f.dataset.c),t=val('ai-txt');if(!t){toast('Escribí el ítem');return}addItem(c,{txt:t,origen:'manual'});if(c.tipo==='doc')notify('estudio',c.obra,`Nuevo ítem en ${titulo(c)}: ${t}`,{t:'card',id:c.id});toast('Ítem agregado');draw();sheetCard(c.id)},
   editItem:f=>{const c=findC(f.dataset.c),i=c.items.find(x=>x.id===f.dataset.i);const t=val('ei-txt');if(!t){toast('Escribí el ítem');return}i.txt=t;if($('#ei-resp'))i.resp=val('ei-resp');if($('#ei-tipo'))i.tipo=val('ei-tipo');if($('#ei-g'))i.g=val('ei-g');toast('Ítem actualizado');draw();sheetCard(c.id)},
@@ -3368,7 +3364,6 @@ const CHG={
   codNombre:(v,el)=>{const o=findO(el.dataset.o),r=el.dataset.r;if(!o)return;if(r==='jefe'){if(v.trim())o.jefe=v.trim()}else if(r==='aud')o.audNombre=v.trim();codGuardarLS();toast('Nombre guardado')},
   obraF:v=>{S.obraF=v;draw()},
   tipoF2:v=>{S.tipoF=v;draw()},
-  regFabFoto:async(v,el)=>{const f=el.files?.[0];if(!f)return;const r=await readFile(f);S.regFoto=r?.id||null;const l=document.getElementById('rf-fl');if(l)l.textContent=S.regFoto?'Foto: '+(f.name||''):'Adjuntar foto'},
   regFoto:async(v,el)=>{const f=el.files?.[0];if(!f)return;const t=$('#r-txt')?.value||'';const r=await readFile(f);S.regFoto=r?.id||null;draw();const x=$('#r-txt');if(x)x.value=t},
   niObra:v=>{NI.obra=v;NI.task=null;sheetNuevoItem()},
   niTask:v=>{NI.task=v;sheetNuevoItem()},
@@ -3396,7 +3391,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-submit]')
 
 /* ================= navegación ================= */
 const ICON={cad:'<path d="M4 4h11l5 5v11H4z"/><path d="M15 4v5h5"/><path d="M7 13h4M7 16h3"/><path d="M13.5 15.5l1.8 1.8 3.2-3.6"/>',inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',obras:'<path d="M4 21V9l8-5 8 5v12M9 21v-6h6v6"/>',pedidos:'<rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="13" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/>',registro:'<path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/>',mas:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',compras:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2.5l2.2 11h10.6L21 8H6.3"/>',folder:'<path d="M3 7h6l2 2h10v10H3z"/>'};
-function navItems(){const r=ROLE();return{direccion:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['desempeno','Desempeño','chart'],['mas','Más','mas']],jefe:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['mas','Más','mas']],auditor:[['inicio','Inicio','inicio'],['obras','Obras','obras']],estudio:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['docs','Documentos','folder']],cliente:[['cliente','Mi obra','inicio']]}[r]||[]}
+function navItems(){const r=ROLE();return{direccion:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['desempeno','Desempeño','chart'],['mas','Más','mas']],jefe:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['reg','Registrar','plus'],['pedidos','Tarjetas','pedidos'],['mas','Más','mas']],auditor:[['inicio','Inicio','inicio'],['obras','Obras','obras']],estudio:[['inicio','Inicio','inicio'],['obras','Obras','obras'],['pedidos','Tarjetas','pedidos'],['docs','Documentos','folder']],cliente:[['cliente','Mi obra','inicio']]}[r]||[]}
 let _snapH='',_snapT=0;
 function credAud(o){if(ROLE()==='direccion')return{rol:'dir',codigo:dirAuthGet()};if(MODO_PRUEBAS)return{rol:'dir',codigo:dirAuthGet()};if(ROLE()==='auditor'){try{return{rol:'aud',codigo:((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').aud)||{})[o.id]||''}}catch(e){}}return null}
 function audReid(a){const old=a.id,nid='ar'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),o=a.obra;o.sup.forEach(s=>{if(s.acta===old)s.acta=nid});o.cert.forEach(c=>{if(c.doc===old)c.doc=nid});DOCS.forEach(x=>{if(x.rev===old)x.rev=nid});a.id=nid;a.real=true;a.auto=false}
@@ -3500,10 +3495,9 @@ function draw(){
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<span class="rol">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</span>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
   const badge=r==='estudio'?nTar(estPend().filter(c=>color(c)==='rojo')):nTar(cardsDe(misObras()).filter(c=>color(c)==='rojo'));
-  $('#nav').innerHTML=navItems().map(([k,l,ic])=>`<button data-act="tab" data-t="${k}" ${S.tab===k||(S.tab==='obra'&&k==='obras')||(S.tab==='config'&&k==='mas')||(S.tab==='claves'&&k==='mas')||(S.tab==='ctadmin'&&k==='mas')||(S.tab==='claude'&&k==='mas')||(S.tab==='compras'&&k==='mas')||(S.tab==='cad'&&k==='mas')?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg>${l}${k==='pedidos'&&badge?`<span class="badge">${badge}</span>`:''}${k==='compras'&&window.cmBadge&&cmBadge()?`<span class="badge">${cmBadge()}</span>`:''}${(k==='inicio'||k==='cliente')&&nb?`<span class="badge gold">${nb}</span>`:''}</button>`).join('');
+  $('#nav').innerHTML=navItems().map(([k,l,ic])=>k==='reg'?'<span class="nx-plus"><button type="button" class="nx-plus-c" data-act="regPlus" aria-label="Registrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></span>':`<button data-act="tab" data-t="${k}" ${S.tab===k||(S.tab==='obra'&&k==='obras')||(S.tab==='config'&&k==='mas')||(S.tab==='claves'&&k==='mas')||(S.tab==='ctadmin'&&k==='mas')||(S.tab==='claude'&&k==='mas')||(S.tab==='compras'&&k==='mas')||(S.tab==='cad'&&k==='mas')?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[ic]}</svg>${l}${k==='pedidos'&&badge?`<span class="badge">${badge}</span>`:''}${k==='compras'&&window.cmBadge&&cmBadge()?`<span class="badge">${cmBadge()}</span>`:''}${(k==='inicio'||k==='cliente')&&nb?`<span class="badge gold">${nb}</span>`:''}</button>`).join('');
   $('#nav').parentElement.hidden=!S.u;
   const g=$('#gwrap');if(g)g.scrollLeft=+g.dataset.scroll||0;
-  try{regFabSync()}catch(e){}
 }
 
 /* ================= v6 · tarjetas por rubro, avisos, planos por rubro, registro, propietario =================
@@ -5375,7 +5369,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-190712';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-192046';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -6880,7 +6874,7 @@ const NX_ST={rojo:['Vencida','var(--rojo)'],naranja:['Urgente','var(--naranja)']
 function nxEstado(x){try{if(!x||!x.a||x.a.act!=='card')return null;const W=window.__nxCM,now=Date.now();let M=W&&now-W.t<800?W.m:null;if(!M){M=new Map();cardsDe(misObras()).forEach(c=>M.set(c.id,c));window.__nxCM={t:now,m:M}}const c=M.get(x.a.id);return c?color(c):null}catch(e){return null}}
 const nxStChip=x=>{const k=nxEstado(x);return k&&NX_ST[k]?`<span class="nx-st s-${k}">${NX_ST[k][0]}</span>`:''};
 const nxLinea=x=>{const k=nxEstado(x);if(k&&NX_ST[k])return NX_ST[k][1];if((x.tags||[]).some(h=>/tg-venc/.test(h)))return'var(--rojo)';return'#8a8f98'};
-const nxChips=x=>`<span class="nx-og" style="background:${NX_OG[x.og]||'#555'}">${x.og==='Tarjeta'?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>':''}${esc(x.og)}</span><span class="nx-ty">${esc(x.ty)}</span>${nxStChip(x)}`;
+const nxChips=x=>`<span class="nx-og" style="background:${NX_OG[x.og]||'#555'}">${x.og==='Tarjeta'?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>':''}${esc(x.og)}</span>${(()=>{const k=nxEstado(x);return k&&NX_ST[k]&&String(x.ty).toLowerCase()===NX_ST[k][0].toLowerCase()?'':`<span class="nx-ty">${esc(x.ty)}</span>`})()}${nxStChip(x)}`;
 function nxItem(x,res){const ob=x.obra||(()=>{try{return b3ObN(x)}catch(e){return ''}})(),nw=nxEs(x,res?'res':'nov');
   let est=res?((x.tags||[]).slice(0,1).map(nxPlain)[0]||''):(x.est||'');if(nxEstado(x)&&/^VENCIDA$/i.test(est))est='';
   const sub=[nxHace(x.f),est].filter(Boolean).join(' · ');
@@ -9011,7 +9005,7 @@ const items=o=>((RGO[o.id]||{}).items||[]);
 /* ---------- lista (Jefatura con acciones, Dirección solo lectura) ---------- */
 const ADICS=()=>{try{return JSON.parse(localStorage.getItem('nx_rgo_adic')||'{}')}catch(e){return{}}};
 function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'t-rojo':'';
-  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}</span>${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
+  return `<div class="entry ${r.tipo==='cambio'?'cambio':''}"><span class="meta"><b style="color:var(--fg)">${esc(o.nombre)}</b><span>${fAR(r.t)} · ${hAR(r.t)}</span><span class="${cl}">${tl(r.tipo)}${r.falta?' · '+esc(r.falta):''}</span>${r.tipo==='traba'?`<span class="${r.res?'t-verde':'t-naranja'}">${r.res?'Resuelto':'Sin resolver'}</span>`:''}${own?`<span class="iacts" style="margin-left:auto"><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`:''}</span>
   <span>${esc(r.txt)}</span>${r.quien||r.dias||r.ctN?`<span class="muted small" style="display:block">${[r.quien?'Lo provocó: '+esc(r.quien):'',r.dias?'Afecta '+r.dias+' '+(r.dias===1?'día':'días'):'',r.ctN?'Contratista: '+esc(r.ctN):''].filter(Boolean).join(' · ')}</span>`:''}
   <span class="muted small" style="display:block">Cargó: ${esc(r.por||'Jefatura')}</span>
   ${(r.fotos||[]).length?`<div class="infph">${r.fotos.map(u=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto del registro"></span></div>`).join('')}</div>`:''}
@@ -9019,13 +9013,15 @@ function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'
   ${own&&r.tipo==='cambio'&&!ADICS()[r.id]?`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`:''}</div>`}
 /* ---------- formulario (página de la barra de abajo y hoja dentro de la obra) ---------- */
 S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};
-function leerForm(){const g=id=>{const e=document.getElementById(id);return e?e.value:''};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt'),quien:g('r-quien'),dias:g('r-dias'),ct:g('r-ct')}}
+const FALTAS=['Falta plano','Falta definición','Falta material','Falta servicio','Otro gremio'];
+function leerForm(){const g=id=>{const e=document.getElementById(id);return e?e.value:''};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt'),quien:g('r-quien'),dias:g('r-dias'),ct:g('r-ct'),falta:(S.rgD||{}).falta||''}}
+A.rgoFalta=ds=>{leerForm();S.rgD.falta=S.rgD.falta===ds.t?'':ds.t;reabrir()};
 function formHTML(o,obras,sheet){const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
   return `<form class="${sheet?'frm':'sec'}" id="rgo-form" data-submit="rgoSave">
   ${sheet?`<input type="hidden" id="r-obra" value="${o.id}">`:`<label class="f">Obra<select id="r-obra" data-chg="rgoObra">${obras.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`}
   <span class="eyebrow">Tipo</span>
   <div class="tipos" role="group" aria-label="Tipo de registro">${TIPOS.map(([k,l])=>`<button type="button" class="${k==='cambio'?'tc':''}" data-act="rgoTipo" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>
-  ${t==='traba'?'<div class="infobox small">Queda en los «Pendientes de la semana» de la Semana de obra: es el mismo dato.</div>':''}${t==='cambio'?'<div class="infobox alert small">Un cambio puede iniciar un adicional desde el registro.</div>':''}
+  ${t==='traba'?`<div class="tipos falta" role="group" aria-label="Qué falta">${FALTAS.map(x=>`<button type="button" data-act="rgoFalta" data-t="${x}" aria-pressed="${D.falta===x}">${x}</button>`).join('')}</div><div class="infobox small">Queda en los «Pendientes de la semana» de la Semana de obra: es el mismo dato.</div>`:''}${t==='cambio'?'<div class="infobox alert small">Un cambio puede iniciar un adicional desde el registro.</div>':''}
   <label class="f">Qué pasó<textarea id="r-txt" rows="3" placeholder="Escribí o dictá lo que pasó">${esc(D.txt||'')}</textarea></label>
   <div class="row2"><label class="f">Quién lo provocó (opcional)<input id="r-quien" list="r-quien-l" value="${esc(D.quien||'')}" placeholder="Ej: Corralón, Estudio…"><datalist id="r-quien-l"><option>Belfast</option><option>Estudio</option><option>Propietario</option><option>Gremios</option><option>Clima</option><option>Corralón / proveedor</option></datalist></label><label class="f">Días que afecta (opcional)<input id="r-dias" type="number" min="0" inputmode="numeric" value="${esc(D.dias||'')}"></label></div>
   ${t==='traba'&&cts.length?`<label class="f">Contratista afectado (opcional)<select id="r-ct"><option value="">A la obra en general</option>${cts.map(c=>`<option value="${esc(c.id)}" ${D.ct===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
@@ -9044,7 +9040,7 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO(document.get
   S.rgSub=true;reabrir();
   try{const fotos=[];for(const d of S.rgFotos){const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:d});if(!r||!r.url)throw new Error('foto');fotos.push(r.url)}
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
-    const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,ct:c?c.id:'',ctN:c?c.nombre:''};
+    const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,ct:c?c.id:'',ctN:c?c.nombre:''};
     const r=await codApi({op:'sem_rego_add',obra:o.id,cred:cr,reg});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
@@ -9202,31 +9198,71 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 .lg-word{background:none!important;-webkit-text-fill-color:var(--fg)!important;color:var(--fg)!important}
 
 </style>
-<style>
-/* pedido #34 · etapa 1: botón «+» fijo del Registro dentro de la obra */
-#regfab{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;width:52px;height:52px;border-radius:50%;border:0;background:var(--gold);color:#17140d;font-size:30px;font-weight:600;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.4)}
-#regfab.der{left:auto;right:14px}
-#regfab[hidden]{display:none}
+<style id="nx-plus-css">
+/* pedido #61-B · botón «+» de Jefatura: círculo en el centro de la barra de abajo (reemplaza al #regfab flotante del #34) */
+nav.bottom .in{position:relative;overflow:visible}
+body.nx-tieneplus main{padding-bottom:calc(124px + env(safe-area-inset-bottom,0px))!important}
+nav.bottom .nx-plus{flex:1 1 0;min-width:64px;pointer-events:none}
+nav.bottom .nx-plus .nx-plus-c{flex:none;pointer-events:auto;position:absolute;left:50%;top:-26px;transform:translateX(-50%);width:56px;height:56px;border-radius:50%;box-sizing:border-box;background:#1f1d1a;border:3px solid var(--bg);box-shadow:0 8px 18px -4px rgba(0,0,0,.45);color:#e8cf9a;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+nav.bottom .nx-plus .nx-plus-c svg{width:26px;height:26px;stroke:#e8cf9a;stroke-width:1.4;fill:none;stroke-linecap:round}
+nav.bottom .nx-plus .nx-plus-c:active{transform:translateX(-50%) scale(.96)}
+.nxp-top{display:flex;align-items:flex-start;gap:12px;padding-right:0}
+.nxp-top>div{flex:1;min-width:0}
+.nxp-obra{display:block;background:none;border:0;padding:0;font:600 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nxp-top h2{margin:2px 0 0;font-family:'Playfair Display',Georgia,serif;font-size:26px}
+.nxp-top .x{flex:none;align-self:flex-start!important}
+.nxp-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.nxp-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:112px;border-radius:20px;border:1px solid var(--line);background:var(--raise);color:var(--fg);font:600 15px Inter,system-ui,sans-serif;cursor:pointer;padding:12px}
+.nxp-grid button .ic{width:48px;height:48px;border-radius:50%;background:#e8cf9a;color:#1f1d1a;display:flex;align-items:center;justify-content:center}
+.nxp-grid button .ic svg{width:24px;height:24px;stroke:#1f1d1a;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nxp-grid button.off{opacity:.55;cursor:default}
+.nxp-grid button small{color:var(--muted);font-weight:500;font-size:12px;margin-top:-6px}
+.nxp-dic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:999px;border:1px solid var(--line);background:#1f1d1a;color:#e8cf9a;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.nxp-dic svg{width:20px;height:20px}
+.nxp-ver{align-self:center}
+.nxp-lista{display:flex;flex-direction:column;gap:8px}
+.nxp-lista button{text-align:left;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--raise);color:var(--fg);font:600 15px Inter,system-ui,sans-serif}
+.nxp-lista button[aria-pressed=true]{border-color:var(--gold)}
+.tipos.falta button{font-size:12.5px}
 </style>
-<script id="nx-regfab">
-/* pedido #34 · etapa 1: el Registro deja de ser pestaña; se carga con un «+» flotante (Novedad · Cambio · Pendiente) */
-const FABTIPOS=['Novedad','Cambio','Pendiente'];
-function sheetRegFab(){const o=findO(S.obra);if(!o)return;const t=FABTIPOS.includes(S.fabTipo)?S.fabTipo:'Novedad';S.fabTipo=t;
-  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Cargar en el registro</h2>
-  <form class="sec" data-submit="regFab"><div class="tipos" role="group" aria-label="Tipo de hecho">${FABTIPOS.map(x=>`<button type="button" class="${x==='Cambio'?'tc':''}" data-act="regFabTipo" data-t="${x}" aria-pressed="${t===x}">${x}</button>`).join('')}</div>
-  ${t==='Cambio'?'<div class="infobox alert">Un cambio puede ser un adicional o un retrabajo. Queda marcado en rojo.</div>':''}${t==='Pendiente'?'<div class="infobox">Algo que falta o frena la obra: plano, definición, material, servicio u otro gremio. Escribilo y aclará qué falta.</div>':''}
-  <label class="f">Qué pasó<textarea id="rf-txt" rows="4" placeholder="Escribí o dictá lo que pasó hoy en obra"></textarea></label>
-  <div class="row2"><label class="btn ghost" for="rf-foto" style="cursor:pointer" id="rf-fl">Adjuntar foto</label><input id="rf-foto" type="file" accept="image/*" data-chg="regFabFoto" hidden><button class="btn gold" type="submit">Guardar</button></div>
-  <button class="btn sm ghost" type="button" data-act="regFabVer">Ver el registro de la obra</button></form>`,'Cargar en el registro')}
-function regFabSync(){let b=document.getElementById('regfab');
-  const ver=S.u&&S.tab==='obra'&&(ROLE()==='jefe'||ROLE()==='direccion')&&findO(S.obra);
-  if(!ver){if(b)b.hidden=true;return}
-  if(!b){b=document.createElement('button');b.id='regfab';b.type='button';b.setAttribute('aria-label','Cargar en el registro');b.dataset.act='regFabAbrir';b.textContent='+';document.body.appendChild(b)}
-  b.hidden=false;b.classList.remove('der');b.style.bottom='';
-  const f=document.getElementById('iafab');if(f){const hit=(r,q)=>!(q.right<r.left-8||q.left>r.right+8||q.bottom<r.top-8||q.top>r.bottom+8);const q=f.getBoundingClientRect();
-    if(hit(b.getBoundingClientRect(),q)){b.classList.add('der');if(hit(b.getBoundingClientRect(),q))b.style.bottom='calc('+Math.round(q.height+110)+'px + env(safe-area-inset-bottom,0px))'}}}
-document.addEventListener('pointerup',()=>setTimeout(()=>{try{regFabSync()}catch(e){}},300),true);
-addEventListener('resize',()=>{try{regFabSync()}catch(e){}});
+<script id="nx-plus">
+/* pedido #61-B · «+» de Jefatura. Obra: la de la pestaña abierta; en Inicio, la elegida o la primera. Novedad/Cambio/Pendiente abren el formulario de registro de siempre (rgoNuevo) con el tipo ya elegido */
+(function(){try{
+const SV=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+const IC={nov:SV('<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h6"/>'),cam:SV('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),pen:SV('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'),rem:SV('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')};
+const obraPlus=()=>{const L=(typeof misObras==='function'?misObras():[])||[];if(S.tab==='obra'&&S.obra){const o=findO(S.obra);if(o)return o}
+  return L.find(x=>x.id===S.nxpO)||L[0]||null};
+const pie=o=>{const L=misObras()||[],lib=!(S.tab==='obra'&&S.obra);
+  return`<div class="nxp-top"><div>${lib&&L.length>1?`<button type="button" class="nxp-obra" data-act="nxpObras" aria-label="Cambiar de obra">${esc(o.nombre)} ▾</button>`:`<span class="nxp-obra">${esc(o.nombre)}</span>`}<h2>Registrar</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>`};
+function abrirPlus(){const o=obraPlus();if(!o)return;
+  const el=document.getElementById('layer');
+  /* openSheet agrega su propio botón ✕; el encabezado propio lleva el suyo y se oculta el duplicado */
+  openSheet(`${pie(o)}<div class="nxp-grid">
+   <button type="button" data-act="nxpTipo" data-t="novedad"><span class="ic">${IC.nov}</span>Novedad</button>
+   <button type="button" data-act="nxpTipo" data-t="cambio"><span class="ic">${IC.cam}</span>Cambio</button>
+   <button type="button" data-act="nxpTipo" data-t="traba"><span class="ic">${IC.pen}</span>Pendiente</button>
+   <button type="button" data-act="nxpRemito"><span class="ic">${IC.rem}</span>Remito</button></div>
+   <button type="button" class="nxp-dic" data-act="nxpDictar">${ICO_MIC}Dictar</button>
+   <button type="button" class="btn sm ghost nxp-ver" data-act="regFabVer">Ver el registro de la obra</button>`,'Registrar');
+  const sh=document.querySelector('#layer .sheet>.x');if(sh)sh.remove()}
+A.regPlus=()=>{if(ROLE()!=='jefe')return;abrirPlus()};
+A.nxpObras=()=>{const L=misObras()||[],o=obraPlus();openSheet(`<div class="nxp-top"><div><span class="nxp-obra">Obra</span><h2>Registrar</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div><div class="nxp-lista">${L.map(x=>`<button type="button" data-act="nxpObra" data-id="${x.id}" aria-pressed="${o&&o.id===x.id}">${esc(x.nombre)}</button>`).join('')}</div>`,'Elegir obra');const sh=document.querySelector('#layer .sheet>.x');if(sh)sh.remove()};
+A.nxpObra=ds=>{S.nxpO=ds.id;abrirPlus()};
+A.nxpTipo=ds=>{const o=obraPlus();if(!o)return;closeSheet();S.rgT=ds.t;A.rgoNuevo({o:o.id,t:ds.t})};
+/* Remito: lo completa el pedido #51 con nxRemitoEntrada(); hasta entonces el cuadro queda atenuado */
+A.nxpRemito=()=>{if(typeof window.nxRemitoEntrada==='function'){const o=obraPlus();try{closeSheet()}catch(e){}window.nxRemitoEntrada(o)}};
+A.regFabVer=()=>{closeSheet();S.tab='registro';S.regF='Todos';draw();scrollTo(0,0)};
+A.nxpDictar=()=>{const o=obraPlus();closeSheet();if(!o)return;window.__nxpDic=o.nombre;S.tab='inicio';S.obra=null;draw();scrollTo(0,0);setTimeout(()=>{try{A.iaRowMic()}catch(e){}},150)};
+/* BELFAST IA: lo dictado desde «+» viaja con el contexto de la obra y el pedido de elegir el tipo y completarlo */
+const _ia=iaAsk;iaAsk=window.iaAsk=function(q){if(window.__nxpDic){const n=window.__nxpDic;window.__nxpDic=null;q='Registrar en la obra '+n+'. Elegí el tipo (Novedad, Cambio o Pendiente) y completá el registro con esto: '+q}return _ia.call(this,q)};
+window.nxRemitoEntrada=window.nxRemitoEntrada||null;
+/* solo Jefatura (con «+»): más espacio al final para que el círculo no tape la última tarjeta */
+const _dr61=draw;draw=window.draw=function(){const r=_dr61.apply(this,arguments);try{document.body.classList.toggle('nx-tieneplus',!!document.querySelector('nav.bottom .nx-plus'))}catch(e){}return r};
+/* el cuadro Remito queda atenuado y con «Próximamente» mientras no esté el flujo del #51 */
+const _ab=abrirPlus;
+const obs=new MutationObserver(()=>{const b=document.querySelector('#layer [data-act="nxpRemito"]');if(b&&typeof window.nxRemitoEntrada!=='function'&&!b.classList.contains('off')){b.classList.add('off');b.setAttribute('aria-disabled','true');b.insertAdjacentHTML('beforeend','<small>Próximamente</small>')}});
+obs.observe(document.getElementById('layer')||document.body,{childList:true,subtree:true});
+}catch(e){console.error('nx-plus',e)}})();
 </script>
 <style id="nx-ia-renglon-css">
 /* pedido #61 · Belfast IA como renglón en Inicio (sin burbuja flotante). Conserva lo del #48: alto máximo ~mitad de pantalla con scroll adentro, burbujas de alto contraste, sin marcos marrones */
