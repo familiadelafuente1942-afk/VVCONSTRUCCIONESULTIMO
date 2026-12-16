@@ -35,4 +35,5 @@ Los subagentes están en `.claude/agents/` (uno por archivo). Las reglas de dise
 - **Si un pedido lleva más de 50 minutos «en curso»:** retomarlo desde su rama `pedido-NN`, sin empezar de cero.
 - **Tarea horaria (:17):** es Clara corriendo este flujo; corta a los ~40 minutos de trabajo (lo que no alcanzó queda «en curso» con nota de por dónde seguir). Siempre `git pull --ff-only github main` antes de unir.
 - **Controles programados:** Sofía cada 30 minutos (:02 y :32), corto, solo ese control; Ramón una vez por día a las 6:17 (hora Argentina). Sofía y Ramón no cambian código ni tocan obras reales: usan la OBRA DE PRUEBA.
+- **Chequeo del encabezado antes de publicar:** `python3 scripts/chequeo-encabezado.py` (`HDR_URL=…` para producción).
 - **Seguridad:** ningún subagente escribe contraseñas, códigos ni claves en pantallas, archivos o commits. El código de desarrollo del buzón lo pasa Clara en el encargo.

@@ -1,0 +1,57 @@
+# Chequeo del encabezado de NEXO 2 (logo, píldora de rol, círculo, menú con Salir y Modo, render del Inicio).
+# Uso: python3 scripts/chequeo-encabezado.py   (HDR_URL=https://nexoentorno.vercel.app/nexo2.html para producción)
+# Sirve public/ del repo en el puerto 8777. Capturas en /tmp/hdr_<rol>_<ancho>.png. Exit 1 si algo falla.
+import subprocess,time,sys,os
+from playwright.sync_api import sync_playwright
+RAIZ=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public')
+os.chdir(RAIZ)
+URL=os.environ.get('HDR_URL','http://localhost:8777/nexo2.html')
+srv=None if 'HDR_URL' in os.environ else subprocess.Popen(['python3','-m','http.server','8777'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+# El propietario muestra «Mi casa» en la píldora (menú: Propietario).
+ROLES=(('dir','Dirección',"login('dir')",True),
+       ('jefe','Jefatura',"S.mias=[OBRAS[0].id];login('jefe')",True),
+       ('est','Estudio',"S.cons='Belfast';try{S.cons=CONSTRUCTORAS[0].id}catch(e){};login('est')",False),
+       ('cli','Mi casa',"S.cobra=OBRAS[0].id;login('cli')",False))
+bad=[]
+try:
+  with sync_playwright() as p:
+    b=p.chromium.launch()
+    for role,nom,js,hero in ROLES:
+      for w,h,tema in ((1300,850,'claro'),(390,800,'oscuro')):
+        pg=b.new_page(viewport={'width':w,'height':h}); errs=[]
+        pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.route('**/api/**',lambda r:r.fulfill(status=200,content_type='application/json',body='{"ok":false}'))
+        pg.add_init_script("localStorage.setItem('nexo2_dirauth','ABC123');document.cookie='nexo2_adm=ABC123;path=/'")
+        pg.goto(URL); pg.wait_for_timeout(2200)
+        try: pg.evaluate(js)
+        except Exception as ex: errs.append('login: '+str(ex)[:60])
+        pg.wait_for_timeout(1500)
+        pg.evaluate("t=>{try{window.__tema(t)}catch(e){}}",'claro' if tema=='claro' else 'oscuro'); pg.wait_for_timeout(500)
+        r=pg.evaluate("""()=>{const q=s=>document.querySelector(s);const vis=e=>{if(!e)return false;const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>0&&b.left<innerWidth};
+          const pl=q('header.top .nx-pill'),ci=q('.car-img');
+          return{logo:vis(q('header.top img'))||vis(q('header.top #brand-icon')),pill:vis(pl),pillT:pl?pl.textContent.trim():'',av:vis(q('.nx-av')),car:ci?Math.round(ci.getBoundingClientRect().height):-1,
+                 tema:document.documentElement.getAttribute('data-tema')}}""")
+        pg.click('.nx-av'); pg.wait_for_timeout(300)
+        m=pg.evaluate("()=>{const d=document.getElementById('nx-dd');return d?d.innerText:''}")
+        pg.screenshot(path='/tmp/hdr_%s_%d.png'%(role,w))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        cerro=pg.evaluate("()=>!document.getElementById('nx-dd')")
+        f=[]
+        if not r['logo']: f.append('falta logo')
+        if not r['pill']: f.append('falta píldora de rol')
+        elif r['pillT'] not in (nom,): f.append('píldora «%s» (esperaba %s)'%(r['pillT'],nom))
+        if not r['av']: f.append('falta círculo')
+        if 'Salir' not in m: f.append('menú sin Salir')
+        if 'Modo claro u oscuro' not in m: f.append('menú sin Modo claro u oscuro')
+        if not cerro: f.append('menú no cierra')
+        if hero:
+            mn=250 if w>800 else 130
+            if r['car']<mn: f.append('render finito (%s px, mín %s)'%(r['car'],mn))
+        if errs: f.append('errores JS: '+errs[0][:80])
+        print(role,w,tema,'OK' if not f else 'FALLA '+'; '.join(f),r)
+        if f: bad.append('%s %d'%(role,w))
+        pg.close()
+    b.close()
+finally:
+  srv and srv.terminate()
+print('ENCABEZADO OK' if not bad else 'ENCABEZADO ROTO en: '+', '.join(bad)); sys.exit(1 if bad else 0)
