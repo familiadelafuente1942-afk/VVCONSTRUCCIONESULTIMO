@@ -1596,10 +1596,19 @@ function tplAsegurar(T){try{if(!T||!T.tareas)return;const has=c=>T.tareas.some(x
   const pr=(c,pc,cod)=>{const t=T.tareas.find(x=>x.codigo===c);if(t&&!t.predecesoras.some(x=>x.codigo===pc))t.predecesoras.push({codigo:pc,alcance:'-',tipo:'FC',desfase_semanas:0})};
   pr('FUN02','PILOT01');pr('PIS_INT','IMP01');pr('REVB','IMP01')}catch(e){}}
 tplAsegurar(PLANTILLA_BASE);Object.keys(PLANT_REG).forEach(id=>tplAsegurar(PLANT_REG[id]));
-function plantCfg(){try{const r={};Object.keys(PLANT_REG).forEach(id=>{if(id==='base'&&JSON.stringify(PLANT_REG.base)===PLANT_BASE0)return;r[id]={nombre:PLANT_NOM[id],json:PLANT_REG[id]}});return Object.keys(r).length?r:null}catch(e){return null}}
+/* #35 · plantilla v2.1: pintura y revestimientos de baños y cocina por planta. Solo para obras NUEVAS (o las que la Dirección elija en el modelo de obra): las obras existentes siguen con la plantilla base y no se les cambia ninguna tarea */
+const PLANT_BASE21=(()=>{const J=JSON.parse(JSON.stringify(PLANTILLA_BASE));J.version='2.1';J.nombre='Plantilla base de cronograma · vivienda unifamiliar · v2.1 (todo por planta)';
+  const pp=(c,t)=>{const x=J.tareas.find(y=>y.codigo===c);if(x&&!x.predecesoras.some(y=>y.codigo===t.codigo&&y.alcance===t.alcance))x.predecesoras.push({desfase_semanas:0,tipo:'FC',...t})};
+  [['PIN01','{N} · Enduido y primeras manos de pintura (interior y exterior)',3],['PIN02','{N} · Pintura: mano final y retoques',1.5],['REVB','{N} · Revestimientos de baños y cocina',2]].forEach(([c,nom,dur])=>{const t=J.tareas.find(x=>x.codigo===c);if(!t)return;t.por_nivel=true;t.nombre=nom;t.duracion_base=dur;t.escala='nivel'});
+  pp('PIN01',{codigo:'PIN01',alcance:'N-1'});pp('PIN02',{codigo:'PIN02',alcance:'N-1'});pp('REVB',{codigo:'PIS_INT',alcance:'N'});
+  const r=J.tareas.find(x=>x.codigo==='REVB');if(r)r.predecesoras=r.predecesoras.filter(x=>!(x.codigo==='PIS_INT'&&x.alcance==='FIRST'));
+  return J})();
+const PLANT_B21_0=JSON.stringify(PLANT_BASE21);
+if(!PLANT_REG.base21){PLANT_REG.base21=PLANT_BASE21;PLANT_NOM.base21='Vivienda unifamiliar v2.1 (todo por planta)'}tplAsegurar(PLANT_REG.base21);
+function plantCfg(){try{const r={};Object.keys(PLANT_REG).forEach(id=>{if(id==='base'&&JSON.stringify(PLANT_REG.base)===PLANT_BASE0)return;if(id==='base21'&&JSON.stringify(PLANT_REG.base21)===PLANT_B21_0)return;r[id]={nombre:PLANT_NOM[id],json:PLANT_REG[id]}});return Object.keys(r).length?r:null}catch(e){return null}}
 const tplT=o=>PLANT_REG[(o&&o.mod2&&o.mod2.plantilla)||'base']||PLANT_REG.base;
 const lunesMs=t=>{const x=new Date(t),w=(x.getUTCDay()+6)%7;return t-w*864e5};
-function tplModeloDef(o){const niv=Math.max(1,Math.min(4,o.plantas||2));return{plantilla:'base',m2:o.m2||800,niveles:niv,m2Niv:null,subsuelo:!!o.subsuelo,subsueloM2:o.subM2||250,piscina:!!o.pileta,estructura:'insitu',calef:'radiante',aa:true,domotica:true,imper:!!o.nuevo,pilotes:!!o.pilotes,metalica:!!o.metalica,term:({estandar:'Estándar',alto:'Alta',premium:'Premium'})[o.nivel]||'Alta',ritmo:1,inicio:o.inicio}}
+function tplModeloDef(o){const niv=Math.max(1,Math.min(4,o.plantas||2));return{plantilla:o.nuevo?'base21':'base',m2:o.m2||800,niveles:niv,m2Niv:null,subsuelo:!!o.subsuelo,subsueloM2:o.subM2||250,piscina:!!o.pileta,estructura:'insitu',calef:'radiante',aa:true,domotica:true,imper:!!o.nuevo,pilotes:!!o.pilotes,metalica:!!o.metalica,term:({estandar:'Estándar',alto:'Alta',premium:'Premium'})[o.nivel]||'Alta',ritmo:1,inicio:o.inicio}}
 /* motor: filtra por condición, repite por nivel, escala duraciones y calcula el inicio con las predecesoras */
 const tplK=T=>{const C=T.coeficientes||{};return{exp:C.exponente==null?.75:C.exponente,min:C.factor_min==null?.15:C.factor_min,max:C.factor_max==null?2.5:C.factor_max}};
 const tplFac=(T,m2,ref)=>{const K=tplK(T);return Math.min(K.max,Math.max(K.min,Math.pow(m2/ref,K.exp)))};
@@ -3814,7 +3823,7 @@ function peRestr(r){const k=esc(r.codigo),a=f=>`data-chg="peR" data-k="${k}" dat
   <button type="button" class="btn sm red" data-act="peDelR" data-k="${k}">Quitar restricción</button></div>`}
 function sheetPlant(){const J=PE.J,ids=Object.keys(PLANT_REG);
   openSheet(`<span class="eyebrow">Dirección · Cronograma</span><h2>Plantillas de cronograma</h2>
-  <label class="f">Plantilla<select data-chg="peSel">${ids.map(id=>`<option value="${id}" ${id===PE.id?'selected':''}>${esc(PLANT_NOM[id])}${id==='base'?' (sistema)':''}</option>`).join('')}</select></label>
+  <label class="f">Plantilla<select data-chg="peSel">${ids.map(id=>`<option value="${id}" ${id===PE.id?'selected':''}>${esc(PLANT_NOM[id])}${id==='base'||id==='base21'?' (sistema)':''}</option>`).join('')}</select></label>
   <div class="row2"><button type="button" class="btn sm" data-act="peDup">Duplicar</button>${PE.id!=='base'?'<button type="button" class="btn sm red" data-act="peDel">Eliminar plantilla</button>':'<button type="button" class="btn sm" data-act="peRest">Restaurar la original</button>'}</div>
   ${PE.id!=='base'?`<label class="f">Nombre<input data-chg="peNom" value="${esc(PLANT_NOM[PE.id])}"></label>`:''}
   <p class="small muted">${J.tareas.length} tareas · ${(J.restricciones||[]).length} restricciones. Guardar la plantilla no toca las obras ya generadas: se usa en las obras nuevas y al aplicar o cambiar el modelo de una obra.</p>
@@ -3847,7 +3856,7 @@ A.peDelT=ds=>{const J=PE.J,k=ds.k;if(!confirm('¿Quitar esta tarea de la plantil
 A.peAddR=()=>{const J=PE.J;J.restricciones=J.restricciones||[];let n=1;while(J.restricciones.some(r=>r.codigo==='R'+String(n).padStart(2,'0')))n++;J.restricciones.push({codigo:'R'+String(n).padStart(2,'0'),tipo:'Definición',descripcion:'Nueva restricción',tarea_ancla:J.tareas[0].codigo,alcance_ancla:'-',apertura_semanas:6,plazo_entrega_semanas:3});PE.ab=PE.ab||{};PE.ab.__R=true;peRe()};
 A.peDelR=ds=>{PE.J.restricciones=PE.J.restricciones.filter(r=>r.codigo!==ds.k);peRe()};
 A.peDup=()=>{const id='p'+Date.now().toString(36),J=JSON.parse(JSON.stringify(PE.J));PLANT_REG[id]=J;PLANT_NOM[id]=(PLANT_NOM[PE.id]||'Plantilla')+' (copia)';PE={id,J:JSON.parse(JSON.stringify(J)),ab:{}};plantGuardar();toast('Plantilla duplicada');sheetPlant()};
-A.peDel=()=>{if(PE.id==='base')return;const usan=OBRAS.filter(o=>o.mod2&&o.mod2.plantilla===PE.id);if(usan.length){toast('La usan: '+usan.map(o=>o.nombre).join(', ')+'. Cambiales el modelo antes de eliminarla.');return}if(!confirm('¿Eliminar esta plantilla?'))return;delete PLANT_REG[PE.id];delete PLANT_NOM[PE.id];plantGuardar();PE={id:'base',J:JSON.parse(JSON.stringify(PLANT_REG.base)),ab:{}};toast('Plantilla eliminada');sheetPlant()};
+A.peDel=()=>{if(PE.id==='base'||PE.id==='base21')return;const usan=OBRAS.filter(o=>o.mod2&&o.mod2.plantilla===PE.id);if(usan.length){toast('La usan: '+usan.map(o=>o.nombre).join(', ')+'. Cambiales el modelo antes de eliminarla.');return}if(!confirm('¿Eliminar esta plantilla?'))return;delete PLANT_REG[PE.id];delete PLANT_NOM[PE.id];plantGuardar();PE={id:'base',J:JSON.parse(JSON.stringify(PLANT_REG.base)),ab:{}};toast('Plantilla eliminada');sheetPlant()};
 A.peRest=()=>{if(!confirm('¿Volver a la plantilla original del sistema? Se pierden los cambios hechos.'))return;PLANT_REG.base=JSON.parse(PLANT_BASE0);PE={id:'base',J:JSON.parse(JSON.stringify(PLANT_REG.base)),ab:{}};plantGuardar();toast('Plantilla original restaurada');sheetPlant()};
 A.peSave=()=>{const J=PE.J;const cods=new Set(J.tareas.map(t=>t.codigo));if(cods.size!==J.tareas.length){toast('Hay códigos de tarea repetidos');return}
   try{tplGenerar({m2:800,niveles:2,subsuelo:false,piscina:true,estructura:'insitu',calef:'radiante',aa:true,domotica:true,term:'Alta',ritmo:1,inicio:'2026-01-05'},J)}catch(e){toast('La plantilla no se puede generar: revisá las predecesoras');return}
@@ -5351,7 +5360,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-082412';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-112423';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -8337,6 +8346,20 @@ function crFaltan(o){const L=crNiveles(o).filter(n=>n!=='Azotea'),out=[],ya=n=>o
   o.base.forEach(b=>{if(b.hito||!['mamp','revoques','contrapisos','cielorrasos','revest','pintura','elec','sanit'].includes(b.rubro))return;const n=lvl(b);if(!n)return;const stem=b.name.replace(n,'').replace(/\s*·\s*/g,' ').replace(/\s+/g,' ').trim().toLowerCase(),k=b.rubro+'|'+stem;(fam[k]=fam[k]||{rub:b.rubro,m:{}}).m[n]=b});
   Object.values(fam).forEach(F=>{const ns=Object.keys(F.m);if(!ns.length)return;const b0=F.m[ns[0]];L.forEach(n=>{if(F.m[n])return;const nm=b0.name.replace(ns[0],n);agr({...b0,id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),cod:'',lk:'',li:-1,nivel:n,name:nm,manual:true,desdeCrono:true,start:nextWork(b0.start),end:b0.end,real:undefined})})});
   return out}
+/* pintura y revestimientos de baños/cocina por planta en obras existentes: se agregan APARTE, sin tocar la tarea única que ya está (ni su avance ni vínculos) */
+function crFaltanPB(o){if(!o.tpl)return[];const L=crNiveles(o).filter(n=>n!=='Azotea'),out=[];if(!L.length)return out;
+  [['PIN01','Enduido y primeras manos de pintura (interior y exterior)'],['PIN02','Pintura: mano final y retoques'],['REVB','Revestimientos de baños y cocina']].forEach(([cod,nom])=>{
+    const b0=o.base.find(b=>b.cod===cod&&!b.nivel);if(!b0||o.base.some(b=>b.cod===cod&&b.nivel))return;const n=L.length,s=b0.start,e=Math.max(b0.end,s),span=e-s;
+    L.forEach((nv,i)=>{const name=nv+' · '+nom;if(o.base.some(b=>String(b.name).toLowerCase()===name.toLowerCase()))return;
+      const st=nextWork(s+Math.round(span*i/n)),en=Math.max(st,s+Math.round(span*(i+1)/n));
+      out.push({...b0,id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),cod:'',lk:'',li:-1,nivel:nv,name,start:st,end:en,weeks:Math.max(.2,Math.round((en-st+DAY)/(7*DAY)*10)/10),manual:true,desdeCrono:true,real:undefined,equipo:undefined})})});
+  return out}
+const crHtmlPB=o=>{if(!esDir())return'';const F=crFaltanPB(o);return F.length?`<div class="infobox"><b>Pintura y baños por planta</b><br><span class="muted small">Esta obra tiene pintura y revestimientos de baños y cocina como una sola tarea. Se pueden agregar ${F.length} tareas por planta (${F.slice(0,3).map(t=>esc(t.name)).join(' · ')}…) <b>sin tocar</b> la tarea actual, su avance ni sus vínculos.</span><button type="button" class="btn full" data-act="crCompletarPB">Agregar pintura y baños por planta</button></div>`:''};
+A.crCompletarPB=()=>{const o=findO(EOID);if(!o||!esDir())return;const F=crFaltanPB(o);if(!F.length){toast('Ya están por planta');return}
+  if(!confirm('Se agregan '+F.length+' tareas por planta (pintura y baños/cocina) en «'+o.nombre+'». La tarea actual NO se toca. ¿Agregarlas?'))return;
+  F.forEach(t=>{const b={...t};delete b.equipo;delete b.real;o.base.push(b);o.tasks.push({...b,equipo:(EQUIPO[t.rubro]||'Cuadrilla general')+' A'})});
+  try{o.tasks.sort((a,b)=>a.start-b.start);o.base.sort((a,b)=>a.start-b.start)}catch(e){}o.cgu=Date.now();try{anotar(o,{tipo:'alta',txt:'Se agregaron '+F.length+' tareas de pintura y baños por planta (la tarea única quedó como estaba)'})}catch(e){}try{cfgGuardar()}catch(e){}
+  toast('Se agregaron '+F.length+' tareas por planta');try{draw()}catch(e){}sheetEditor()};
 const crHtml=o=>{if(!esDir())return'';const F=crFaltan(o);return F.length?`<div class="infobox"><b>Faltan ${F.length} ${F.length===1?'tarea':'tareas'} por planta</b><br><span class="muted small">${F.slice(0,6).map(t=>esc(t.name)).join(' · ')}${F.length>6?' · y '+(F.length-6)+' más':''}. Se agregan sin tocar lo ya cargado.</span><button type="button" class="btn gold full" data-act="crCompletar">Completar tareas por planta</button></div>`:''};
 A.crCompletar=()=>{const o=findO(EOID);if(!o||!esDir())return;const F=crFaltan(o);if(!F.length){toast('No faltan tareas por planta');return}
   F.forEach(t=>{const b={...t};delete b.equipo;o.base.push(b);o.tasks.push({...b,equipo:t.equipo||(EQUIPO[t.rubro]||'Cuadrilla general')+' A'})});
@@ -8370,7 +8393,7 @@ function propLeer(o,W){const t=document.getElementById('pp-txt');const P=SW.PP;
   if(t&&P){const idx=[...document.querySelectorAll('[data-pp]')].filter(x=>x.checked).map(x=>+x.dataset.pp),fb=propFallback(o,W),txt=t.value.trim()||fb.txt,ix=(idx.length?idx:fb.idx).slice(0,6),ed=txt!==(P.txt0||'').trim()||ix.join()!==(P.idx0||[]).join();
     W.prop={txt,fotos:ix.filter(i=>W.fotos[i]).map(i=>({u:W.fotos[i].u,f:W.fotos[i].f})),auto:!ed&&P.ia,...(ed?{ed:{t:Date.now(),por:(S.u&&(S.u.name||S.u.nombre))||ROL_TXT[ROLE()]||''}}:{})}}
   else if(!W.prop||!W.prop.txt){const fb=propFallback(o,W);W.prop={txt:fb.txt,fotos:fb.idx.filter(i=>W.fotos[i]).map(i=>({u:W.fotos[i].u,f:W.fotos[i].f})),auto:false}}}
-window.__cr={abrir,SW,pinta,crHtml,crFaltan,crEtapas,crNiveles,crAdivina,crearTareaCrono};
+window.__cr={abrir,SW,pinta,crHtml:o=>crHtml(o)+crHtmlPB(o),crFaltan,crEtapas,crNiveles,crAdivina,crearTareaCrono};
 A.semPub=async()=>{const W=SW.W;if(W.tareas.some(t=>!t.txt.trim())){toast('Hay una tarea sin texto');return}if(W.tareas.some(t=>!t.ct)){toast('Elegí el contratista de cada tarea');return}const era=W.est;if(await guardar('pub')){toast(era==='plan'?'Plan publicado':'Cambios del plan guardados');SW.tab=era==='plan'?'dia':SW.tab;pinta()}};
 A.semRes=ds=>{const t=SW.W.tareas[+ds.i];if(!t)return;t.res=t.res===ds.v?'':ds.v;if(t.res==='ok'){t.causa='';t.pct=(t.obj==='ter'||t.extra?100:t.obj==='av'?(t.objPct||0):10)}else if(t.res==='no'&&(t.pct==null||t.pct===100))t.pct=null;else if(t.res==='par'&&(t.pct==null||t.pct===100||t.pct===0))t.pct=null;tocar();pinta()};
 A.semHitoAdd=()=>{SW.W.hitos.push({txt:'',fecha:0,conf:false,tid:''});tocar();pinta()};
