@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261216-143155"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261216-162501"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -845,6 +845,7 @@ if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 .ctit .o{font:700 11px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:14px}
 .ctit .c{display:flex;gap:6px;align-items:center;height:20px;overflow:hidden}
 .ctit .chip{font:600 11px/1 Inter,system-ui,sans-serif;padding:3px 8px;border-radius:999px;background:rgba(128,128,128,.18);color:var(--ink);white-space:nowrap}
+.ctit.rj{border-left-color:#e2493e}
 .ctit .chip.rojo{background:rgba(226,73,62,.18);color:#e2493e}
 .ctit .chip.nu{background:var(--gold);color:#fff;display:inline-flex;align-items:center;gap:4px}
 .ctit .chip.nu::before{content:"";width:6px;height:6px;border-radius:50%;background:#fff;animation:ctlate 1.2s ease-in-out 3}
@@ -908,7 +909,7 @@ function datos(){const ob=x=>x.obraNombre||obNom(x.obra),f=x=>!FOBRA||x===FOBRA,
   if(n&&Date.now()<=w.vence)P.push({t:w.pub||w.desde||0,o:w.obraNombre||obNom(w.obra),chip:'Informe semanal',rojo:1,tit:'Contestá el informe de la semana N° '+(w.n||'')+' ('+n+' '+(n===1?'tarea':'tareas')+')',est:'Tenés hasta el '+new Date(w.vence).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}),sem:w.obra+'|'+w.id})});
  P.sort((a,b)=>b.t-a.t);N.sort((a,b)=>b.t-a.t);return {P,N}}
 function fila(x,nv){const att=x.borr?` data-ibor="${esc(x.borr)}"`:x.sem?` data-isem="${esc(x.sem)}"`:` data-iid="${esc(x.id)}"`;
- return `<div class="ctit${nv?' nuevo':''}"${att}><div class="o">${esc(x.o||'')}</div><div class="c"><span class="chip${x.rojo?' rojo':''}">${esc(x.chip)}</span>${nv?'<span class="chip nu">NUEVO</span>':''}</div><div class="t">${esc(x.tit)}</div><div class="w">${x.t?hace(x.t)+' · ':''}${esc(x.est||'')}</div></div>`}
+ return `<div class="ctit${nv?' nuevo':''}${x.rojo?' rj':''}"${att}><div class="o">${esc(x.o||'')}</div><div class="c"><span class="chip${x.rojo?' rojo':''}">${esc(x.chip)}</span>${nv?'<span class="chip nu">NUEVO</span>':''}</div><div class="t">${esc(x.tit)}</div><div class="w">${x.t?hace(x.t)+' · ':''}${esc(x.est||'')}</div></div>`}
 function hero(){const O=OBS().filter(o=>!FOBRA||o.id===FOBRA);if(!O.length)return'';const {P}=datos();
  const sl=o=>{const av=Math.max(0,Math.min(100,Math.round(+o.av||0))),n=P.filter(x=>(x.o||'')===(o.nombre||'')).length,L=[o.entrega?'Entrega '+new Date(+o.entrega).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Argentina/Buenos_Aires'}):'',n?n+' para resolver':''].filter(Boolean).join(' · ');
   return `<button type="button" class="sl" data-hobra="${esc(o.id)}" aria-label="${esc(o.nombre||'Obra')}, ${av}% de avance"${` style="background-image:url('${esc(o.foto||'/nexo/img_constructora.jpg')}')"`}><span class="sh"></span><span class="tp"><span class="n">${esc(o.nombre||'Obra')}${o.etapa?`<small> · ${esc(o.etapa)}</small>`:''}</span><span class="k">${esc(L)}</span></span><span class="pc">${av}%</span><span class="bar"><i style="width:${av}%"></i></span></button>`};
