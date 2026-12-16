@@ -5369,7 +5369,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-191517';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261216-192046';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9201,6 +9201,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <style id="nx-plus-css">
 /* pedido #61-B · botón «+» de Jefatura: círculo en el centro de la barra de abajo (reemplaza al #regfab flotante del #34) */
 nav.bottom .in{position:relative;overflow:visible}
+body.nx-tieneplus main{padding-bottom:calc(124px + env(safe-area-inset-bottom,0px))!important}
 nav.bottom .nx-plus{flex:1 1 0;min-width:64px;pointer-events:none}
 nav.bottom .nx-plus .nx-plus-c{flex:none;pointer-events:auto;position:absolute;left:50%;top:-26px;transform:translateX(-50%);width:56px;height:56px;border-radius:50%;box-sizing:border-box;background:#1f1d1a;border:3px solid var(--bg);box-shadow:0 8px 18px -4px rgba(0,0,0,.45);color:#e8cf9a;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 nav.bottom .nx-plus .nx-plus-c svg{width:26px;height:26px;stroke:#e8cf9a;stroke-width:1.4;fill:none;stroke-linecap:round}
@@ -9255,6 +9256,8 @@ A.nxpDictar=()=>{const o=obraPlus();closeSheet();if(!o)return;window.__nxpDic=o.
 /* BELFAST IA: lo dictado desde «+» viaja con el contexto de la obra y el pedido de elegir el tipo y completarlo */
 const _ia=iaAsk;iaAsk=window.iaAsk=function(q){if(window.__nxpDic){const n=window.__nxpDic;window.__nxpDic=null;q='Registrar en la obra '+n+'. Elegí el tipo (Novedad, Cambio o Pendiente) y completá el registro con esto: '+q}return _ia.call(this,q)};
 window.nxRemitoEntrada=window.nxRemitoEntrada||null;
+/* solo Jefatura (con «+»): más espacio al final para que el círculo no tape la última tarjeta */
+const _dr61=draw;draw=window.draw=function(){const r=_dr61.apply(this,arguments);try{document.body.classList.toggle('nx-tieneplus',!!document.querySelector('nav.bottom .nx-plus'))}catch(e){}return r};
 /* el cuadro Remito queda atenuado y con «Próximamente» mientras no esté el flujo del #51 */
 const _ab=abrirPlus;
 const obs=new MutationObserver(()=>{const b=document.querySelector('#layer [data-act="nxpRemito"]');if(b&&typeof window.nxRemitoEntrada!=='function'&&!b.classList.contains('off')){b.classList.add('off');b.setAttribute('aria-disabled','true');b.insertAdjacentHTML('beforeend','<small>Próximamente</small>')}});
