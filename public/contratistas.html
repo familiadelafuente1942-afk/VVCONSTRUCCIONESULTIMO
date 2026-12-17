@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261217-052526"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261217-052715"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -998,17 +998,17 @@ div:has(>#npres){align-items:stretch!important;flex-wrap:nowrap!important}
 /* pedido #27 · tarea 2: «Respuesta del contratista» conectada (ct_plan_mine / ct_plan_resp). Solo tareas propias del plan publicado; reenviable hasta el viernes */
 (function(){try{
 const SITN={pend:'Pendiente',curso:'En curso',term:'Terminado'},SITV={Pendiente:'pend','En curso':'curso',Terminado:'term'},EST2={puedo:'ok',cond:'cond',no:'no'},EST3={ok:'puedo',cond:'cond',no:'no'};
-let PM=[],ST={},K='',ERRS='',ENVIANDO=false;
+let PM=[],ST={},K='',ERRS='',ENVIANDO=false,NUEVA=false;
 const key=w=>w.obra+'|'+w.sem,dmy=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
 const ymd=t=>t?new Date(t).toISOString().slice(0,10):'';
 const abiertas=()=>PM.filter(w=>w.abierta&&(!FOBRA||w.obra===FOBRA));
-function estado0(w){const r=w.rta,rs=w.restricciones||[],s={tareas:{},gen:'',pers:r&&r.pres!=null?r.pres:0};
+function estado0(w){const r=w.rta,rs=w.restricciones||[],s={tareas:{},gen:'',pers:r&&r.pres!=null?r.pres:null};
  w.tareas.forEach(t=>{const o=r&&(r.tareas||[]).find(x=>x.id===t.id),rt=o&&o.rest?rs.find(x=>x.id===o.rest):null;
   s.tareas[t.id]=o?{v:EST2[o.estado]||'',pct:o.pct||0,sit:SITV[o.avance]||'pend',obs:o.obs||'',fotos:(o.fotos||[]).slice(),cat:rt?rt.cat||'':'',det:rt?rt.detalle||'':'',fec:rt?ymd(rt.antes):''}:{v:'',pct:0,sit:'pend',obs:'',fotos:[],cat:'',det:'',fec:''}});
  const g=rs.filter(x=>x.general);if(g.length)s.gen=(g.find(x=>/_g0$/.test(x.id))||g[0]).detalle||'';return s}
 async function cargarPlan(){if(!CT)return;try{const d=await api({op:'ct_plan_mine',cred:cred()});if(d&&d.ok){const sg=JSON.stringify(PM);PM=d.semanas||[];if(sg!==JSON.stringify(PM)&&VISTA==='lista'&&window.CTAB==='inicio'&&!document.querySelector('input:focus,textarea:focus,select:focus')){const a=document.getElementById('app');if(a)a.querySelectorAll('#ctini').forEach(e=>e.remove());draw()}}}catch(e){}}
 function filas(){return abiertas().map(w=>{const r=w.rta;return {t:r?r.ed||0:(w.desde||0),o:w.obraNombre||'',chip:'Respuesta del lunes',rojo:r?0:1,tit:'Respondé tu plan de la semana ('+w.tareas.length+(w.tareas.length===1?' tarea':' tareas')+')',est:r?'Respondida · podés corregir hasta el viernes':'Falta tu respuesta',plan:key(w)}})}
-window.__ctPlan={filas,abrir(k){if(!PM.find(w=>key(w)===k))return false;K=k;ERRS='';VISTA='srt';draw();scrollTo(0,0);return true}};
+window.__ctPlan={filas,abrir(k){if(!PM.find(w=>key(w)===k))return false;K=k;ERRS='';NUEVA=true;VISTA='srt';draw();scrollTo(0,0);return true}};
 const tpl=()=>document.getElementById('ct-semrta-tpl').content;
 function fotosPint(tar,s){const c=tar.querySelector('.srt-fotos'),add=tar.querySelector('.srt-add');c.querySelectorAll('.srt-f').forEach(e=>e.remove());
  s.fotos.forEach((u,i)=>{const f=document.createElement('div');f.className='srt-f';const im=document.createElement('img');im.src=u;im.alt='';const q=document.createElement('button');q.type='button';q.className='srt-q';q.textContent='×';q.setAttribute('aria-label','Quitar foto');q.onclick=()=>{s.fotos.splice(i,1);fotosPint(tar,s)};f.appendChild(im);f.appendChild(q);c.insertBefore(f,add)});
@@ -1024,7 +1024,7 @@ function tarea(w,t,s){const tar=tpl().querySelector('.srt-tar').cloneNode(true),
  const fi=q('.srt-file'),add=q('.srt-add');add.onclick=()=>fi.click();
  fi.onchange=async()=>{const fs=[...fi.files].slice(0,Math.max(0,10-s.fotos.length));fi.value='';if(!fs.length)return;add.disabled=true;add.textContent='…';let fallo=0;
   for(const f of fs){try{const b=await _comprime(f).catch(()=>f);s.fotos.push(await _subeBlob(b,w.obra,'foto.jpg',b.type||'image/jpeg'))}catch(e){fallo++}}
-  add.disabled=false;add.textContent='+';fotosPint(tar,s);if(fallo){ERRS=fallo===1?'No se pudo subir una foto':'No se pudieron subir '+fallo+' fotos';const e=document.querySelector('.srt-err');if(e){e.textContent=ERRS;e.hidden=false}}};
+  const vig=document.querySelector('.srt-tar[data-tid="'+CSS.escape(t.id)+'"]');if(vig){const ad=vig.querySelector('.srt-add');ad.disabled=false;ad.textContent='+';fotosPint(vig,s)}add.disabled=false;add.textContent='+';if(fallo){ERRS=fallo===1?'No se pudo subir una foto':'No se pudieron subir '+fallo+' fotos';const e=document.querySelector('.srt-err');if(e){e.textContent=ERRS;e.hidden=false}}};
  if(!ab)tar.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
  pint();fotosPint(tar,s);return tar}
 async function enviar(w,s,btn,ok,er){if(ENVIANDO)return;const falta=w.tareas.find(t=>!s.tareas[t.id].v);
@@ -1032,9 +1032,9 @@ async function enviar(w,s,btn,ok,er){if(ENVIANDO)return;const falta=w.tareas.fin
  er.hidden=true;ENVIANDO=true;btn.disabled=true;
  const tareas=w.tareas.map(t=>{const x=s.tareas[t.id],o={id:t.id,estado:EST3[x.v],pct:x.pct,avance:SITN[x.sit],obs:x.obs,fotos:x.fotos};if(x.v!=='ok'&&(x.cat||x.det||x.fec))o.rest={cat:x.cat,detalle:x.det,antes:x.fec};return o});
  const gen=String(s.gen||'').trim()?[{id:'0',txt:s.gen}]:[];
- try{const d=await api({op:'ct_plan_resp',cred:cred(),obra:w.obra,sem:w.sem,tareas,generales:gen,presentismo:s.pers,por:CT.nombre||''});
+ try{const d=await api({op:'ct_plan_resp',cred:cred(),obra:w.obra,sem:w.sem,tareas,generales:gen,presentismo:s.pers===''||s.pers==null?null:s.pers,por:CT.nombre||''});
   if(!d||!d.ok){ERRS=(d&&d.error)||'No se pudo enviar';er.textContent=ERRS;er.hidden=false}
-  else{w.rta=d.rta;w.restricciones=d.restricciones||w.restricciones;ok.hidden=false;ok.textContent='Enviado ✓';try{aviso('Respuesta enviada ✓')}catch(e){}}}
+  else{ERRS='';w.rta=d.rta;w.restricciones=d.restricciones||w.restricciones;ok.hidden=false;ok.textContent='Enviado ✓';try{aviso('Respuesta enviada ✓')}catch(e){}}}
  catch(e){ERRS='No se pudo enviar: revisá la conexión';er.textContent=ERRS;er.hidden=false}
  ENVIANDO=false;btn.disabled=false}
 function pantalla(){const a=document.getElementById('app'),w=PM.find(x=>key(x)===K);if(!w){VISTA='lista';return false}
@@ -1042,13 +1042,13 @@ function pantalla(){const a=document.getElementById('app'),w=PM.find(x=>key(x)==
  raiz.innerHTML='<div class="top"><button class="btn ghost sm" id="srt-volver">← Volver</button></div><div class="srt-tit"></div>';
  raiz.querySelector('.srt-tit').textContent=(w.obraNombre||'')+' · '+dmy(w.desde)+' al '+dmy(w.desde+4*864e5);
  w.tareas.forEach(t=>raiz.appendChild(tarea(w,t,s.tareas[t.id])));
- const g=tpl().querySelector('.srt-gen').cloneNode(true),rg=g.querySelector('.srt-rgen'),pe=g.querySelector('.srt-pers');rg.value=s.gen;rg.oninput=()=>{s.gen=rg.value};pe.value=s.pers;pe.oninput=()=>{s.pers=pe.value===''?'':Math.max(0,Math.round(+pe.value||0))};
+ const g=tpl().querySelector('.srt-gen').cloneNode(true),rg=g.querySelector('.srt-rgen'),pe=g.querySelector('.srt-pers');rg.value=s.gen;rg.oninput=()=>{s.gen=rg.value};pe.value=s.pers==null?'':s.pers;pe.oninput=()=>{s.pers=pe.value===''?null:Math.max(0,Math.round(+pe.value||0))};
  if(!w.abierta)g.querySelectorAll('textarea,input').forEach(e=>e.disabled=true);raiz.appendChild(g);
- const er=document.createElement('div');er.className='err srt-err';er.hidden=true;raiz.appendChild(er);
+ const er=document.createElement('div');er.className='err srt-err';er.textContent=ERRS;er.hidden=!ERRS;raiz.appendChild(er);
  const btn=tpl().querySelector('.srt-env').cloneNode(true),ok=document.createElement('span');ok.className='srt-ok';ok.hidden=!w.rta;ok.textContent=w.rta?'Enviado ✓':'';
  if(!w.abierta)btn.disabled=true;btn.onclick=()=>enviar(w,s,btn,ok,er);raiz.appendChild(btn);raiz.appendChild(document.createElement('br'));raiz.appendChild(ok);
  a.innerHTML='';a.appendChild(raiz);document.getElementById('srt-volver').onclick=()=>{VISTA='lista';draw();scrollTo(0,0)};return true}
-{const _d=draw;draw=function(){if(CT&&VISTA==='srt'){if(pantalla())return}return _d.apply(this,arguments)}}
+{const _d=draw;draw=function(){if(CT&&VISTA==='srt'){const a=document.getElementById('app');if(!NUEVA&&a&&a.querySelector('.srt'))return;NUEVA=false;if(pantalla())return}return _d.apply(this,arguments)}}
 {const _c=window.cargar||cargar;cargar=async function(){const r=await _c.apply(this,arguments);cargarPlan();return r}}
 setTimeout(cargarPlan,900);setInterval(()=>{if(CT&&!document.hidden)cargarPlan()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)cargarPlan()});
 }catch(e){console.error('ct-semrta',e)}})();
