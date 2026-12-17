@@ -2219,7 +2219,7 @@ window.ecoSum=ecoSum;window.ecoM=ecoM;
 function econ(obras){return obras.map(o=>{const cs=o.cards.filter(enCronograma);const ok=cs.filter(c=>cDone(c)&&!cLate(c)).length;const dia=o.dot*o.jornal*.5;
   const ahorro=ok*DIAS_EVITADOS*dia,perdida=o.cards.reduce((s,c)=>s+costoEst(c),0),riesgo=o.cards.filter(c=>['naranja','amarillo'].includes(color(c))).length*5*dia;return{o,ok,ahorro,perdida,riesgo,dia}})}
 const KPI={
-  costo:{t:'Costo de la espera',calc:()=>{const cs=cardsDe(misObras()).filter(c=>costoEst(c)>0),tot=cs.reduce((s,c)=>s+costoEst(c),0);return{v:moneyK(tot),l:'pérdida estimada por esperas hoy',s:`${plural(cs.length,'tarjeta frena','tarjetas frenan')} tareas`,c:tot?'rojo':'verde'}},
+  costo:{t:'Costo de la espera',calc:()=>{const Q=ecoSum(misObras());return Q.hay?{v:moneyK(Q.P),l:'pérdida estimada por esperas',s:'por obra y por día',c:Q.P?'rojo':'verde'}:{v:'—',l:'pérdida estimada por esperas',s:'sin datos',c:'verde'}},
     det:()=>`<p>Cada tarjeta vencida frena a la cuadrilla. Si la jefatura informó cómo está esperando, se usa ese dato; si no, se estima a media marcha.</p><p class="formula">días hábiles en rojo × personas en obra × jornal × (100% parada · 50% a medias o sin informar)</p>${listRows(cardsDe(misObras()).filter(c=>costoEst(c)>0).map(c=>[`${esc(c.obra.nombre)} · ${esc(titulo(c))}<br><span class="muted small">${diasRojo(c)} d × ${dotacion(c.obra)} personas × ${money(c.obra.jornal)} × ${c.impacto?FACT[c.impacto]*100+'%':'50% (estimado)'}</span>${c.impactoTxt?`<br><span class="small">"${esc(c.impactoTxt)}"</span>`:''}`,money(costoEst(c)),'t-rojo']))}`},
   desvio:{t:'Plazo de las obras',calc:()=>{const os=misObras().filter(o=>desvioSem(o)>0);return{v:`${os.length} de ${misObras().length}`,l:'obras que terminan después de su base',s:os.length?`hasta +${Math.max(...os.map(desvioSem))} semanas`:'todas en plazo',c:os.length?'naranja':'verde'}},
     det:()=>`<p>Compara la entrega prevista según el cronograma conforme a obra con la entrega de la base que fijó la Dirección.</p>${listRows(misObras().map(o=>[`${esc(o.nombre)}<br><span class="muted small">avance real ${avance(o)}% · según la base ${avancePlan(o)}%</span>`,desvioSem(o)>0?`+${desvioSem(o)} sem · ${fmt(finObra(o))}`:`en plazo · ${fmt(finObra(o))}`,desvioSem(o)>0?'t-naranja':'t-verde']))}`},
@@ -2384,7 +2384,7 @@ function vObra(){
   ${semCard(o)}
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div></div>`}
   const k=S.otab;
-  const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${money(econ([o])[0].perdida)}</b></div>`:''}</div>`:'';
+  const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
   const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):''}[k](o);
   return `<div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
@@ -6866,8 +6866,9 @@ A.pushPrueba=async()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent
  if(Notification.permission!=='granted'||!rolPushOn()){msg('Los avisos están apagados en este aparato');return}
  const r=ROLE();const x=r==='direccion'?{obra:(()=>{try{const o=findO(S.obra);return o&&/^[A-Za-z0-9_-]{1,40}$/.test(o.id)?o.id:''}catch(e){return ''}})(),cred:{rol:'dir',codigo:dirAuthGet()}}:(()=>{const o=misObras()[0];return o?{obra:o.id,cred:r==='estudio'?credEst(o):credAv(o)}:null})();
  if(!x||!x.cred||!x.cred.codigo){msg('Falta tu código');return}
- let j=await codApi({op:'ct_aviso_prueba',obra:x.obra,cred:x.cred});
- if(j&&j.ok&&!j.aparatos){localStorage.removeItem('nx_push_rol_v2');await pushRolSync();j=await codApi({op:'ct_aviso_prueba',obra:x.obra,cred:x.cred})}
+ const sb=await pushSub(false);const ep=sb&&sb.endpoint;if(!ep){msg('No se pudo registrar este aparato');return}
+ let j=await codApi({op:'ct_aviso_prueba',obra:x.obra,cred:x.cred,endpoint:ep});
+ if(j&&j.ok&&!j.aparatos){localStorage.removeItem('nx_push_rol_v2');await pushRolSync();j=await codApi({op:'ct_aviso_prueba',obra:x.obra,cred:x.cred,endpoint:ep})}
  if(!j||!j.ok){msg('No se pudo mandar la prueba',(j&&j.error)||'Error');return}
  if(!j.aparatos){msg('No se pudo registrar este aparato');return}
  if(!j.enviados){msg('No se pudo mandar la prueba',j.error||'Error');return}

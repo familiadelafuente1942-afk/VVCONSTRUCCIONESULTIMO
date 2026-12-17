@@ -1450,12 +1450,15 @@ async function handlerInner(req, res) {
       if (b.op === "ct_aviso_prueba") {
         if (quien !== "dir" && quien !== "jefe" && quien !== "est" && quien !== "ct") { res.status(403).json({ error: "Rol inválido" }); return; }
         const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
-        const vp = await leer(H, kp); const subs = (vp && vp.subs) || [];
+        const vp = await leer(H, kp); const todas = (vp && vp.subs) || [];
+        // Dirección: la prueba va SOLO al aparato que la pide (su endpoint); otros roles, como siempre; las demás suscripciones de la clave no se tocan
+        const ep = typeof b.endpoint === "string" ? b.endpoint : "";
+        const subs = quien !== "dir" ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
         if (!subs.length) { res.status(200).json({ ok: true, aparatos: 0, enviados: 0 }); return; }
         let vivos = [];
         try { vivos = await pushEnviar(H, subs, { title: "Aviso de prueba · Nexo", body: "Si ves esto en la barra de notificaciones, los avisos funcionan.", tag: "prueba-" + Date.now().toString(36), url: quien === "ct" ? "/contratistas.html" : "/nexo2.html" }); }
         catch (e) { res.status(200).json({ ok: true, aparatos: subs.length, enviados: 0, error: "El servicio de avisos no respondió" }); return; }
-        if (vivos.length !== subs.length) await escribir(H, kp, { subs: vivos });
+        if (vivos.length !== subs.length) await escribir(H, kp, { subs: todas.filter((x) => !subs.includes(x) || vivos.includes(x)) });
         res.status(200).json({ ok: true, aparatos: subs.length, enviados: vivos.length }); return;
       }
 
