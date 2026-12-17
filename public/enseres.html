@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Livella · Stock de enseres</title><meta name="theme-color" content="#0d0e10"><meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/livella/icon-192.png"><link rel="apple-touch-icon" href="/livella/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0e10;--card:#17181c;--line:#2a2c31;--ink:#f1ede4;--mut:#aaa7a0;--gold:#c29b63;--goldfg:#16120b;--ok:#4fa86f;--warn:#e0894f;--bad:#ef6a5f;--in:#0d0e10;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f4f1ea;--card:#fff;--line:#ddd6c8;--ink:#1c1812;--mut:#6b6458;--gold:#7a5320;--goldfg:#fff;--in:#fff;color-scheme:light}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Playfair Display',Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
+header b{font-size:18px;letter-spacing:.06em;color:var(--gold)}header span{color:var(--mut);font-size:13px}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:28px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top b{font-size:18px}.mut{color:var(--mut);font-size:13px}
+.mono{font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.btn.gold{background:var(--gold);color:var(--goldfg);border-color:var(--gold);font-weight:600}.btn.full{width:100%;min-height:48px;margin-top:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:12px 0;background:none;border:0;border-top:1px solid var(--line);cursor:pointer}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}.chip.v{color:var(--ok);border-color:var(--ok)}.chip.a{color:var(--warn);border-color:var(--warn)}.chip.r{color:var(--bad);border-color:var(--bad)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--bg);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 8px;font-size:22px}label{display:block;margin:10px 0 0;font-size:14px;color:var(--mut)}
+input,select{display:block;width:100%;margin-top:4px;background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;color:var(--ink)}
+input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;z-index:20;font-size:14px}
+</style></head><body>
+<header><b>LIVELLA</b><span id="est"></span></header>
+<main><h1>Stock de enseres</h1><div id="v"><p class="mut">Cargando…</p></div></main><div id="l"></div>
+<script>
+var Q=new URLSearchParams(location.search),TOK=(Q.get('c')||'').trim();
+try{if(TOK)localStorage.setItem('enseres_tok',TOK);else TOK=localStorage.getItem('enseres_tok')||'';if(Q.get('c'))history.replaceState(null,'',location.pathname)}catch(e){}
+var D={tipos:null,items:[]},ESTADOS=['Bueno','Regular','Malo'];
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var n0=function(x){return Number(x||0).toLocaleString('es-AR')};
+function toast(t){var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},2400)}
+async function api(b){var r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({obra:'',cred:{rol:'ens',codigo:TOK}},b))});var j={};try{j=await r.json()}catch(e){}if(r.status===403){var er=new Error('403');throw er}if(!r.ok||!j.ok)throw new Error(j.error||r.status);return j}
+function pone(d){D.tipos=d.tipos;D.items=d.items||[]}
+var tipoDe=function(id){return(D.tipos||[]).find(function(t){return t.id===id})};
+function chip(e){if(!e)return'';return '<span class="chip '+(e==='Bueno'?'v':e==='Malo'?'r':'a')+'">'+esc(e)+'</span>'}
+function ubics(){var s={};D.items.forEach(function(x){if(x.ubic)s[x.ubic]=1});s['Depósito']=1;return Object.keys(s)}
+function draw(){var v=document.getElementById('v');if(!TOK){v.innerHTML='<p class="mut">Este link no tiene código. Pedile a Dirección que te lo mande de nuevo.</p>';return}
+ if(!D.tipos){v.innerHTML='<p class="mut">'+esc(D.err||'Cargando…')+'</p>';return}
+ v.innerHTML='<button class="btn gold full" style="margin:0 0 12px" onclick="nuevoTipo()">+ Nuevo ítem</button>'+D.tipos.map(function(t){var L=D.items.filter(function(x){return x.tipo===t.id}).sort(function(a,b){return String(a.ubic).localeCompare(String(b.ubic),'es')});var tot=L.reduce(function(s,x){return s+(Number(x.cant)||0)},0);
+  return '<div class="card"><div class="top"><div><b>'+esc(t.n)+'</b><div class="mut">Total: <b class="mono">'+n0(tot)+'</b></div></div><button class="btn" onclick="hoja(\''+t.id+'\')">+ Cargar</button></div>'+
+  (L.map(function(x){return '<button class="row" onclick="hoja(\''+t.id+'\',\''+x.id+'\')"><span><b class="mono">'+n0(x.cant)+'</b> · '+esc(x.ubic)+(x.nota?'<span class="mut"> · '+esc(x.nota)+'</span>':'')+'</span>'+chip(x.estado)+'</button>'}).join('')||'<p class="mut" style="margin:8px 0 0">Sin cargas.</p>')+'</div>'}).join('')}
+async function carga(){try{pone(await api({op:'ens_get'}));D.err='';document.getElementById('est').textContent=''}catch(e){if(String(e.message)==='403'){D.err='El código de este link ya no sirve. Pedile a Dirección el link nuevo.';TOK=TOK;try{localStorage.removeItem('enseres_tok')}catch(x){}}else{D.err=D.tipos?'':'No se pudo leer el stock. Probá de nuevo.';document.getElementById('est').textContent='Sin conexión'}}
+ if(!document.querySelector('.sheet')&&!document.querySelector('input:focus'))draw()}
+function sheet(h){document.getElementById('l').innerHTML='<div class="scrim" onclick="if(event.target===this)cerrar()"><div class="sheet" role="dialog">'+h+'</div></div>'}
+function cerrar(){document.getElementById('l').innerHTML=''}
+function hoja(tid,id){var t=tipoDe(tid);if(!t)return;var x=id?D.items.find(function(z){return z.id===id}):null;x=x||{};
+ sheet('<h2>'+esc(t.n)+'</h2><form onsubmit="guarda(event,\''+t.id+'\',\''+esc(x.id||'')+'\')"><label>Cantidad<input id="c" inputmode="numeric" autocomplete="off" placeholder="0" value="'+(x.cant!=null?n0(x.cant):'')+'" oninput="this.value=this.value.replace(/\\D/g,\'\').replace(/\\B(?=(\\d{3})+(?!\\d))/g,\'.\')"></label>'+
+ '<label>Ubicación<input id="u" list="ul" autocomplete="off" placeholder="Obra o depósito" value="'+esc(x.ubic||'')+'"><datalist id="ul">'+ubics().map(function(u){return '<option value="'+esc(u)+'">'}).join('')+'</datalist></label>'+
+ (t.estado?'<label>Estado<select id="e">'+ESTADOS.map(function(e){return '<option'+(e===(x.estado||'Bueno')?' selected':'')+'>'+e+'</option>'}).join('')+'</select></label>':'')+
+ '<label>Nota<input id="n" autocomplete="off" placeholder="Opcional" value="'+esc(x.nota||'')+'"></label><button class="btn gold full" type="submit">Guardar</button>'+(x.id?'<button class="btn full" type="button" onclick="borra(\''+x.id+'\')">Borrar</button>':'')+'<button class="btn full" type="button" onclick="cerrar()">Cancelar</button></form>')}
+async function guarda(ev,tid,id){ev.preventDefault();var cant=parseInt((document.getElementById('c').value||'').replace(/\./g,''),10),ub=document.getElementById('u').value.trim();if(!(cant>=0)){toast('Poné la cantidad');return}if(!ub){toast('Poné la ubicación');return}
+ var e=document.getElementById('e');try{pone(await api({op:'ens_save',rec:{id:id||undefined,tipo:tid,cant:cant,ubic:ub,estado:e?e.value:'',nota:document.getElementById('n').value.trim()}}));cerrar();draw();toast('Guardado')}catch(x){toast('No se pudo guardar. Probá de nuevo.')}}
+async function borra(id){if(!confirm('¿Borrar esta carga?'))return;try{pone(await api({op:'ens_del',id:id}));cerrar();draw();toast('Borrado')}catch(x){toast('No se pudo borrar. Probá de nuevo.')}}
+function nuevoTipo(){sheet('<h2>Nuevo ítem</h2><form onsubmit="creaTipo(event)"><label>Nombre<input id="tn" autocomplete="off" placeholder="Ej.: Andamios"></label><label style="display:flex;align-items:center"><input id="te" type="checkbox" checked>Se carga con estado (Bueno, Regular, Malo)</label><button class="btn gold full" type="submit">Crear</button><button class="btn full" type="button" onclick="cerrar()">Cancelar</button></form>')}
+async function creaTipo(ev){ev.preventDefault();var n=document.getElementById('tn').value.trim();if(!n){toast('Poné el nombre');return}try{pone(await api({op:'ens_tipo',nombre:n,estado:document.getElementById('te').checked}));cerrar();draw();toast('Ítem creado')}catch(x){toast('No se pudo guardar. Probá de nuevo.')}}
+draw();if(TOK){carga();setInterval(function(){if(!document.hidden)carga()},20000)}
+</script></body></html>
