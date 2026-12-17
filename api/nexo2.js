@@ -1536,6 +1536,10 @@ async function handlerInner(req, res) {
         const CATP = ["Material", "Plano o definición", "Otro gremio", "Servicio", "Clima", "Otro"];
         const fechaP = (x) => { if (typeof x === "number" && x > 0 && x < 4e12) return Math.round(x); if (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)) { const f = Date.parse(x + "T12:00:00Z"); return isNaN(f) ? 0 : f; } return 0; };
         const fotosP = (a) => (Array.isArray(a) ? a : []).map((f) => (f && typeof f === "object" ? f.u : f)).filter((u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB))).map((u) => u.slice(0, 600)).slice(0, 10);
+        // v5: lo que ve el contratista de SUS restricciones: estado, a quién se pidió y cuándo, respuesta y adjuntos; nunca el texto interno ni la consulta al estudio
+        const verRestCt = (r) => ({ id: r.id, obra: r.obra, sem: r.sem, ct: r.ct, tarea: r.tarea, tareaTxt: r.tareaTxt, general: !!r.general, cat: r.cat, detalle: r.detalle, antes: r.antes, t: r.t, ed: r.ed || r.t || 0, estado: r.estado,
+          esc: r.esc ? { a: r.esc.a, t: r.esc.t } : undefined, res: r.res ? { t: r.res.t, rol: r.res.rol, txt: r.res.txt || "", fotos: (r.res.fotos || []).slice(0, 10) } : undefined,
+          hist: (r.hist || []).filter((h) => !h.interno).map((h) => ({ t: h.t, rol: h.rol, acc: h.acc, a: h.a, txt: h.acc === "resolvió" ? h.txt : undefined, fotos: h.acc === "resolvió" ? h.fotos : undefined })) });
         if (b.op === "ct_plan_resp") {
           const c = misCt.find((x) => x.obra === String(b.obra || "")); if (!c) { res.status(403).json({ error: "No tenés acceso a esa obra" }); return; }
           const sv = (await leer(H, "semanas_" + c.obra)) || { items: [] }; const w = (sv.items || []).find((x) => x.id === String(b.sem || ""));
@@ -1575,7 +1579,7 @@ async function handlerInner(req, res) {
           const doc = { id: rid, obra: c.obra, sem: w.id, ct: c.id, ctN: c.nombre, t: prev ? prev.t : ahora, ed: ahora, n: prev ? (prev.n || 1) + 1 : 1, por: cutP(b.por, 80) || c.nombre, tareas, gen, pres, obs: cutP(b.obs, 600) };
           const i0 = items.findIndex((x) => x.id === rid); if (i0 >= 0) items[i0] = doc; else items.push(doc);
           await escribir(H, kq, { items: rests.slice(-1500) }); await escribir(H, kr, { items: items.slice(-1500) });
-          res.status(200).json({ ok: true, rta: doc, restricciones: rests.filter((r) => r.sem === w.id && r.ct === c.id) }); return;
+          res.status(200).json({ ok: true, rta: doc, restricciones: rests.filter((r) => r.sem === w.id && r.ct === c.id).map(verRestCt) }); return;
         }
         const out = [];
         for (const c of (b.obra ? misCt.filter((x) => x.obra === String(b.obra)) : misCt)) {
@@ -1583,7 +1587,7 @@ async function handlerInner(req, res) {
           const rtas = (((await leer(H, "semrta_" + c.obra)) || {}).items || []).filter((x) => x.ct === c.id); const rests = (((await leer(H, "semrest_" + c.obra)) || {}).items || []).filter((x) => x.ct === c.id);
           for (const w of L) { const T = (w.tareas || []).filter((t) => miaP(c, t)); if (!T.length) continue;
             out.push({ obra: c.obra, obraNombre: c.obraNombre, sem: w.id, desde: w.desde, est: w.est, abierta: w.est === "pub" && Date.now() <= w.desde + 5 * 864e5 + 3 * 36e5, tareas: T.map((t) => ({ id: t.id, txt: t.txt, sec: t.sec, obj: t.obj, objPct: t.objPct, dias: t.dias || {} })),
-              rta: rtas.find((x) => x.sem === w.id) || null, restricciones: rests.filter((r) => r.sem === w.id).map((r) => ({ ...r, hist: (r.hist || []).filter((h) => !h.interno) })) }); }
+              rta: rtas.find((x) => x.sem === w.id) || null, restricciones: rests.filter((r) => r.sem === w.id).map(verRestCt) }); }
         }
         res.status(200).json({ ok: true, semanas: out.sort((x, y) => y.desde - x.desde) }); return;
       }
