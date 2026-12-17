@@ -10313,15 +10313,15 @@ window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.envia
 </style>
 <style id="nx-ia-renglon-css">
 /* pedido #61 · Belfast IA como renglón en Inicio (sin burbuja flotante). Conserva lo del #48: alto máximo ~mitad de pantalla con scroll adentro, burbujas de alto contraste, sin marcos marrones */
-#iarow{margin:10px 0;min-width:0}
-#iarow .iarow-bar{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 8px 0 8px;border-radius:28px;background:var(--surface,#fff);border:1px solid var(--line);box-shadow:0 8px 22px -14px rgba(0,0,0,.35)}
+#iarow{margin:12px 3px;min-width:0}
+#iarow .iarow-bar{display:flex;align-items:center;gap:12px;height:60px;box-sizing:border-box;padding:0 10px;border-radius:30px;background:linear-gradient(135deg,rgba(201,162,75,.20),rgba(201,162,75,.06)),var(--surface,#fff);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1.5px solid rgba(176,134,74,.75);box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)}
 #iarow .iarow-main{flex:1 1 auto;min-width:0;height:100%;display:flex;align-items:center;gap:12px;background:none!important;border:0!important;box-shadow:none!important;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-#iarow .iarow-ico,#iarow .ia-ico{flex:none;width:40px;height:40px;border-radius:50%!important;background:#111!important;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#iarow .iarow-ico img{width:26px;height:26px;border-radius:50%}
-#iarow .iarow-t{font-family:'Inter',system-ui,sans-serif;font-size:15px;color:var(--muted,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iarow .iarow-mic{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--raise,#f3f4f8);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#iarow .iarow-ico,#iarow .ia-ico{flex:none;width:46px;height:46px;border-radius:50%!important;background:#111!important;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 2px rgba(201,162,75,.7)}
+#iarow .iarow-ico img{width:30px;height:30px;border-radius:50%}
+#iarow .iarow-t{font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:600;color:var(--fg);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iarow .iarow-mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#8a5a22;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 /* abierto: el mismo renglón crece en el lugar */
-#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line)!important;box-shadow:0 8px 22px -14px rgba(0,0,0,.35)!important;color:var(--fg);overflow:hidden;animation:iaRowIn .22s ease-out both}
+#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1.5px solid rgba(176,134,74,.75)!important;box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)!important;color:var(--fg);overflow:hidden;animation:iaRowIn .22s ease-out both}
 @keyframes iaRowIn{from{opacity:.4;transform:scaleY(.8);transform-origin:top}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#iarow .ia{animation:none!important}}
 #iarow .ia-head{flex:0 0 auto;gap:8px;align-items:center;flex-wrap:nowrap}
@@ -10819,8 +10819,8 @@ window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.
 :root[data-tema="oscuro"] nav.bottom .nx-plus .nx-plus-c{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 0 14px rgba(255,255,255,.08),0 8px 18px -4px rgba(0,0,0,.7)}
 /* renglón «Preguntale a BELFAST IA»: borde dorado fino y biselado (claro arriba, oscuro abajo) */
 :root[data-tema="oscuro"] #iarow .iarow-bar,:root[data-tema="oscuro"] #iarow .ia{
- border:1px solid;border-color:rgba(232,200,130,.62) rgba(176,134,74,.40) rgba(96,70,30,.65) rgba(176,134,74,.40)!important;
- box-shadow:inset 0 1px 0 rgba(255,236,190,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 0 12px rgba(201,162,75,.12),0 8px 22px -14px rgba(0,0,0,.7)!important}
+ border:1.5px solid;border-color:rgba(232,200,130,.62) rgba(176,134,74,.40) rgba(96,70,30,.65) rgba(176,134,74,.40)!important;
+ box-shadow:inset 0 1px 0 rgba(255,236,190,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 0 0 3px rgba(201,162,75,.24),0 0 22px rgba(201,162,75,.28),0 10px 26px -12px rgba(0,0,0,.7)!important}
 </style>
 <script>(function(){try{const d0=window.draw;if(typeof d0==='function'){window.draw=draw=function(){const r=d0.apply(this,arguments);try{window.nxFit&&window.nxFit()}catch(e){}return r}}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{document.querySelectorAll('.nx-l3[data-fit]').forEach(function(e){delete e.dataset.fit;e.style.fontSize='';e.style.lineHeight=''});window.nxFit&&window.nxFit()}catch(e){}})}catch(e){}})()</script>
