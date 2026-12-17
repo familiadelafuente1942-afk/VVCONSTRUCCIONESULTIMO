@@ -12,6 +12,7 @@ ROLES=(('dir','Dirección',"login('dir')",True),
        ('jefe','Jefatura',"S.mias=[OBRAS[0].id];login('jefe')",True),
        ('est','Estudio',"S.cons='Belfast';try{S.cons=CONSTRUCTORAS[0].id}catch(e){};login('est')",False),
        ('est','Estudio',"S.cons='Delta';login('est')",False),
+       ('aud','Auditoría',"login('aud')",False),
        ('cli','Propietario',"S.cobra=OBRAS[0].id;login('cli')",False))
 bad=[]
 try:
@@ -31,7 +32,7 @@ try:
         r=pg.evaluate("""()=>{const q=s=>document.querySelector(s);const vis=e=>{if(!e)return false;const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>0&&b.left<innerWidth};
           const pl=q('header.top .nx-pill'),ci=q('.car-img');
           const tt=pl?pl.getBoundingClientRect():null,mk=q('header.top .brand > span:first-child'),mr=mk?mk.getBoundingClientRect().right:0;
-          return{pl_l:tt?Math.round(tt.left):0,mk_r:Math.round(mr),cen:tt?Math.abs((tt.left+tt.right)/2-innerWidth/2):99,logo:vis(q('header.top img'))||vis(q('header.top #brand-icon')),pill:vis(pl),pillT:pl?pl.textContent.trim():'',av:vis(q('.nx-av')),car:ci?Math.round(ci.getBoundingClientRect().height):-1,
+          return{pl_l:tt?Math.round(tt.left):0,mk_r:Math.round(mr),cen:tt?Math.abs((tt.left+tt.right)/2-innerWidth/2):99,logo:vis(q('header.top img'))||vis(q('header.top #brand-icon')),pill:vis(pl),pillT:pl?pl.textContent.trim():'',av:vis(q('.nx-av')),avSvg:!!q('.nx-av svg'),avTxt:(q('.nx-av')?q('.nx-av').textContent.trim():''),avW:q('.nx-av')?Math.round(q('.nx-av').getBoundingClientRect().width):0,iaCorta:(()=>{const t=q('#iarow .iarow-t');return t?t.scrollWidth>t.clientWidth+1:false})(),car:ci?Math.round(ci.getBoundingClientRect().height):-1,
                  tema:document.documentElement.getAttribute('data-tema')}}""")
         pg.click('.nx-av'); pg.wait_for_timeout(300)
         m=pg.evaluate("()=>{const d=document.getElementById('nx-dd');return d?d.innerText:''}")
@@ -43,6 +44,9 @@ try:
         if not r['pill']: f.append('falta píldora de rol')
         elif r['pillT'] not in (nom,): f.append('píldora «%s» (esperaba %s)'%(r['pillT'],nom))
         if not r['av']: f.append('falta círculo')
+        if not r['avSvg'] or r['avTxt']: f.append('el círculo debe ser un engranaje sin letra')
+        if r['avW']<32: f.append('círculo chico (%s px)'%r['avW'])
+        if r['iaCorta']: f.append('barra de IA con el texto cortado')
         if r['pl_l']<=r['mk_r']: f.append('el título se pisa con la marca (%s <= %s)'%(r['pl_l'],r['mk_r']))
         if r['cen']>2: f.append('título no centrado (%.1f px)'%r['cen'])
         if 'Salir' not in m: f.append('menú sin Salir')
