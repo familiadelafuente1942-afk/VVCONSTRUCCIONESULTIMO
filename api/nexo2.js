@@ -2248,6 +2248,25 @@ async function handlerInner(req, res) {
         return;
       }
       const cr = b.cred || {};
+      // pedido #58 vuelta 4 · informe semanal para el Estudio: solo lectura, solo con el código de Estudio de ESTA obra, y solo los campos de la lista (sin registros internos, avisos de contratistas, personal ni montos)
+      if (b.op === "sem_estudio") {
+        if (!(cr.rol === "est" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+        const sv = (await leer(H, "semanas_" + obra)) || {}; const todas = (sv.items || []).filter((x) => x && (x.est === "cerrada" || x.est === "pub")).sort((x, y) => y.desde - x.desde);
+        const w = todas.find((x) => x.est === "cerrada") || todas[0] || null;
+        const urlOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
+        const cut = (x, n) => String(x == null ? "" : x).slice(0, n);
+        const avT = (t) => t.res === "ok" ? (t.pct != null ? t.pct : t.obj === "ter" ? 100 : t.obj === "av" ? (t.objPct || 0) : 10) : t.res === "emp" ? (t.pct == null || t.pct === 0 ? 10 : t.pct) : (t.pct == null ? null : t.pct);
+        const rg = ((await leer(H, "regobra_" + obra)) || {}).items || [];
+        const espera = rg.filter((x) => x && x.tipo === "traba" && !x.res && (x.falta === "Falta plano" || x.falta === "Falta definición")).sort((x, y) => y.t - x.t).slice(0, 20).map((x) => ({ falta: x.falta, txt: cut(x.txt, 300), t: x.t }));
+        const sem = w ? {
+          id: cut(w.id, 40), n: w.n || 0, desde: w.desde, hasta: w.hasta, est: w.est, etapa: cut(w.enc && w.enc.etapa, 80),
+          tareas: (w.tareas || []).slice(0, 200).map((t) => ({ txt: cut(t.txt, 200), sec: cut(t.sec, 60), res: t.res || "", pct: avT(t), extra: !!t.extra })),
+          espera_estudio: (w.tareas || []).filter((t) => t.causa === "Estudio").slice(0, 30).map((t) => ({ txt: cut(t.txt, 200), det: cut(t.causaTxt, 300) })),
+          pasos: (w.pasos || []).slice(0, 30).map((x) => ({ txt: cut(x.txt, 300), prio: !!x.prio })),
+          fotos: (w.fotos || []).filter((f) => f && urlOk(f.u)).slice(0, 12).map((f) => ({ u: f.u, f: f.f })),
+        } : null;
+        res.status(200).json({ ok: true, semana: sem, pendientes: espera }); return;
+      }
       let quien = "";
       if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo)) quien = "jefe";
