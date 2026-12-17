@@ -1765,6 +1765,7 @@ async function handlerInner(req, res) {
         const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
         if (!it || it.tipo !== "adicional") { res.status(404).json({ error: "No existe ese adicional" }); return; }
         if (enCirc(it) && it.apr.fase !== "dir") { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
+        if (b.op === "ct_ad_resp" && b.chk && Number(b.base) > 0 && (Number(it.editado) || 0) > Number(b.base)) { res.status(409).json({ error: "viejo" }); return; } // se decidió sobre una copia vieja (envío que esperó en la cola)
         const t = Date.now(); const esDel = b.op === "ct_ad_resp_del", esEdit = b.op === "ct_ad_resp_edit";
         const hist = (x) => { it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([x]).slice(-100); };
         const rh = (x) => { it.resHist = (Array.isArray(it.resHist) ? it.resHist : []).concat([x]).slice(-60); };
