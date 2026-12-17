@@ -2492,7 +2492,7 @@ async function handlerInner(req, res) {
     }
 
     // ===== informes semanales (único punto de carga; de ahí salen los avances) =====
-    if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_") || b.op === "plan_rtas")) {
+    if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_") || b.op === "plan_rtas" || b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar")) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
@@ -2653,6 +2653,34 @@ async function handlerInner(req, res) {
         const rs = { ok: 0, cond: 0, no: 0, sinResp: 0, total: 0 };
         (w.tareas || []).forEach((t) => { rs.total++; const rt = rtas.find((x) => (x.tareas || []).some((y) => y.id === t.id)); const e = rt && rt.tareas.find((y) => y.id === t.id).estado; if (e === "puedo") rs.ok++; else if (e === "cond") rs.cond++; else if (e === "no") rs.no++; else rs.sinResp++; });
         res.status(200).json({ ok: true, sem: { id: w.id, n: w.n || 0, desde: w.desde, est: w.est }, rtas, restricciones: rests, resumen: rs }); return;
+      }
+      if (b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar") { // pedido #27 v4: la jefatura (o Dirección) resuelve o escala UNA restricción; solo toca esa fila (estado, historia agregando)
+        if (quien !== "jefe" && quien !== "dir") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const cutR = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, n);
+        const idR = cutR(b.id, 120); if (!/^[A-Za-z0-9_-]{1,120}$/.test(idR)) { res.status(400).json({ error: "Restricción inválida" }); return; }
+        const kq = "semrest_" + obra; const qv = (await leer(H, kq)) || { items: [] }; const rests = qv.items || []; const r = rests.find((x) => x.id === idR);
+        if (!r) { res.status(404).json({ error: "No existe esa restricción" }); return; }
+        if (b.chk && Number(b.base) > 0 && Number(r.ed || r.t || 0) > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "La restricción cambió mientras tanto. Revisala antes de volver a guardar.", rest: r }); return; }
+        const ahora = Date.now(), por = cutR(b.por, 80) || (quien === "dir" ? "Dirección" : "Jefatura"), rol = quien === "dir" ? "Dirección" : "Jefatura";
+        const fotosR = (Array.isArray(b.adjuntos) ? b.adjuntos : []).map((f) => (f && typeof f === "object" ? f.u : f)).filter((u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB))).map((u) => u.slice(0, 600)).slice(0, 10);
+        if (r.estado === "resuelta" || r.estado === "cerrada") { res.status(409).json({ ok: false, error: "ya_resuelta", rest: r }); return; }
+        if (b.op === "plan_rest_resolver") {
+          const txt = cutR(b.txt, 800); if (!txt && !fotosR.length) { res.status(400).json({ error: "Escribí la respuesta o adjuntá el plano" }); return; }
+          r.estado = "resuelta"; r.res = { t: ahora, por, rol, txt, fotos: fotosR }; r.ed = ahora;
+          r.hist = (r.hist || []).concat([{ t: ahora, por, rol, acc: "resolvió", txt, fotos: fotosR }]).slice(-60);
+        } else {
+          const para = b.para === "estudio" ? "estudio" : b.para === "direccion" ? "direccion" : ""; if (!para) { res.status(400).json({ error: "Elegí a quién se lo pedís" }); return; }
+          if (para === "direccion" && quien === "dir") { res.status(400).json({ error: "Ya es de Dirección" }); return; }
+          if (r.estado === "escalada" && r.esc && r.esc.a === para) { res.status(409).json({ ok: false, error: "ya_pedida", rest: r }); return; }
+          const nota = cutR(b.txt, 800), dest = para === "estudio" ? "al estudio" : "a la Dirección";
+          r.estado = "escalada"; r.esc = { a: para, t: ahora, por, rol, consulta: cutR(b.consulta, 60) || (r.esc && r.esc.consulta) || "" }; r.ed = ahora;
+          const ev = [{ t: ahora, por, rol, acc: "lo pidió " + dest, a: para }]; // el contratista ve a quién se lo pidió y cuándo; el texto y los adjuntos del pedido quedan solo para la jefatura
+          if (nota || fotosR.length) ev.push({ t: ahora, por, rol, acc: "detalle del pedido " + dest, txt: nota, fotos: fotosR, interno: true });
+          r.hist = (r.hist || []).concat(ev).slice(-60);
+        }
+        const i0 = rests.findIndex((x) => x.id === idR); rests[i0] = r;
+        await escribir(H, kq, { items: rests.slice(-1500) });
+        res.status(200).json({ ok: true, rest: r }); return;
       }
       if (b.op === "sem_list") { const v = await leer(H, claveSem); const g = await leer(H, "semcts"); res.status(200).json({ ok: true, items: (v && v.items) || [], cts: (g && g.items) || [] }); return; }
       if (b.op === "sem_ct_add") { // SEM-02 · 4: «Otro…» → nombre (y rubro) que queda para todas las obras
