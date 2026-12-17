@@ -8800,7 +8800,7 @@ window.tabSemana=tabSemana;
 window.vSemanaJ=function(){const L=misObras()||[];if(!L.length)return '<section class="sec"><h1>Semana de obra</h1></section>';
   let o=findO(S.sjO);if(!o||!L.some(x=>x.id===o.id)){o=L[0];S.sjO=o.id}
   return `<div class="ohead"><div><span class="eyebrow">${L.length>1?'Obra':esc(o.nombre)}</span><h1>Semana de obra</h1></div>${L.length>1?`<div class="tipos" role="group" aria-label="Obra">${L.map(x=>`<button type="button" data-act="semJObra" data-o="${x.id}" aria-pressed="${x.id===o.id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}</div><section class="sec">${tabSemana(o)}</section>`};
-A.semJObra=async ds=>{if(S.sjO===ds.o)return;if(SW.dirty&&SW.W&&SW.W.est!=='cerrada'){let ok=false;try{ok=await guardar()}catch(e){}if(!ok)return}S.sjO=ds.o;draw()};
+A.semJObra=async ds=>{if(S.sjO===ds.o)return;if(SW.dirty&&SW.W&&SW.W.est!=='cerrada'){clearTimeout(SW.t);let ok=false;try{ok=await guardar()}catch(e){}if(!ok)return}S.sjO=ds.o;draw()};
 /* Belfast IA ve lo mismo que la pantalla «Semana»: la semana en curso de cada obra con el estado de cada tarea del plan */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{const d=lunesDe(TODAY),w=((K.SEM[o.id]||{}).items||[]).find(x=>x.desde===d);if(r&&typeof r==='object'&&w)r.pantalla_semana_en_curso={semana:K.semNum(o,d),del:iso(d),al:iso(d+4*DAY),fase:w.est==='cerrada'?'cierre':w.est==='pub'?'seguimiento':'plan',tareas:(w.tareas||[]).map(t=>({tarea:t.txt,estado:t.res==='ok'?'cumplida':t.res==='par'?'parcial':t.res==='no'?'no hecha':'en curso'}))}}catch(e){}return r}}catch(e){}
 let PT=0;function pinta(){clearTimeout(PT);PT=setTimeout(pinta0,0)}
@@ -10841,7 +10841,7 @@ A.nxbRemDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const c
   try{const r=await codApi({op:'rem_del',obra:o.id,id:ds.id,cred:cr});if(!r||!r.ok)throw 0;quitar()}catch(e){toast((e&&e.srv)||'No se pudo eliminar. Probá de nuevo.')}};
 /* ---------- accesos: siempre al Registro de la obra ---------- */
 window.__nxbIr=(o,f)=>{try{closeSheet()}catch(e){}if(!o)return;if(f)S.nxbF=f;S.tab='obra';S.obra=o.id;S.otab=ROLE()==='direccion'?'gestion':'reg';window.__nxbInv(o);draw();try{scrollTo(0,0)}catch(e){}};
-A.regFabVer=()=>{const L=(typeof misObras==='function'?misObras():[])||[];const o=(S.tab==='obra'&&S.obra&&findO(S.obra))||L.find(x=>x.id===S.nxpO)||L[0];window.__nxbIr(o,'todo')};
+A.regFabVer=()=>{const L=(typeof misObras==='function'?misObras():[])||[];const o=(S.tab==='obra'&&S.obra&&findO(S.obra))||(S.tab==='semana'&&S.sjO&&findO(S.sjO))||L.find(x=>x.id===S.nxpO)||L[0];window.__nxbIr(o,'todo')};
 A.rgoIr=ds=>window.__nxbIr(findO(ds.o),null);
 vRegistro=window.vRegistro=function(){const L=(typeof misObras==='function'?misObras():[])||[];const o=findO(S.rgO)||L[0];if(!o)return '<section class="sec"><p class="muted">Sin obras.</p></section>';S.tab='obra';S.obra=o.id;S.otab=ROLE()==='direccion'?'gestion':'reg';return vObra()};
 /* ---------- Dirección: la sección Registro de la obra = la bitácora; se saca el registro viejo «cargado por la jefatura» y su texto explicativo ---------- */
