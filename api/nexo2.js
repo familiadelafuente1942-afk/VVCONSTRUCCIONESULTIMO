@@ -1160,7 +1160,13 @@ async function handlerInner(req, res) {
       if (!quien && typeof b.tok === "string" && b.tok && (b.op === "ens_get" || b.op === "ens_save" || b.op === "ens_del")) {
         const hT = crypto.createHash("sha256").update("u:" + b.tok.slice(0, 200)).digest("hex");
         const tkE = (await leer(H, "enstok")) || {};
-        if ((Array.isArray(tkE.items) ? tkE.items : []).some((y) => y && typeof y.h === "string" && y.h.length === hT.length && crypto.timingSafeEqual(Buffer.from(y.h), Buffer.from(hT)))) quien = "enc";
+        const tkL = Array.isArray(tkE.items) ? tkE.items : [];
+        const tkY = tkL.find((y) => y && typeof y.h === "string" && y.h.length === hT.length && crypto.timingSafeEqual(Buffer.from(y.h), Buffer.from(hT)));
+        if (tkY) {
+          quien = "enc";
+          // último uso: solo al guardar o borrar, y como mucho una vez cada 10 minutos
+          if (b.op !== "ens_get" && Date.now() - (tkY.ult || 0) > 600000) { try { tkY.ult = Date.now(); await escribir(H, "enstok", { items: tkL }); } catch (e) {} }
+        }
       }
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar el stock de enseres." }); return; }
       const TIPOS0 = [{ id: "puntales", n: "Puntales", estado: false }, { id: "fenolicos", n: "Fenólicos negros", estado: true }, { id: "peris_propios", n: "Peris propios", estado: true }, { id: "peris_alq", n: "Peris alquilados", estado: true }];

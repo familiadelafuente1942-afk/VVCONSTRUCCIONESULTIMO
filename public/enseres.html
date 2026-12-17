@@ -70,11 +70,11 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-a]
   if(a==='rec'){cargar();return}
   if(a==='ce'){cerrar();return}
   if(a==='nuevo'){abrir(tipo(b.dataset.t));return}
-  if(a==='ed'){var x=S.items.filter(function(z){return z.id===b.dataset.id})[0];if(x)abrir(tipo(x.tipo),x);return}
+  if(a==='ed'){var x=S.items.filter(function(z){return z.id===b.dataset.id})[0];if(x){if(x.por!=='enc'){toast('Cargado por la oficina');return}abrir(tipo(x.tipo),x)}return}
   if(a==='gu'){var t=tipo(b.dataset.t),cant=parseInt((document.getElementById('c').value||'').replace(/\./g,''),10),ub=document.getElementById('u').value.trim();
     if(!(cant>=0)){toast('Poné la cantidad');return}if(!ub){toast('Poné la ubicación');return}
     var e=document.getElementById('e');
-    api({op:'ens_save',rec:{id:b.dataset.id||undefined,tipo:t.id,cant:cant,ubic:ub,estado:t.estado&&e?e.value:'',nota:document.getElementById('n').value.trim()}}).then(function(d){aplicar(d);cerrar();dibujar();toast('Guardado')}).catch(function(er){toast(er.st===403?'Link no válido':'No se pudo guardar. Probá de nuevo.')});return}
+    api({op:'ens_save',rec:{id:b.dataset.id||undefined,tipo:t.id,cant:cant,ubic:ub,estado:t.estado&&e?e.value:'',nota:document.getElementById('n').value.trim()}}).then(function(d){aplicar(d);cerrar();dibujar();toast('Guardado')}).catch(function(er){toast(er.st===403?'No se pudo guardar: ese registro es de la oficina.':'No se pudo guardar. Probá de nuevo.')});return}
   if(a==='bo'){if(!confirm('¿Borrar esta carga?'))return;api({op:'ens_del',id:b.dataset.id}).then(function(d){aplicar(d);cerrar();dibujar();toast('Borrado')}).catch(function(){toast('No se pudo borrar.')})}
 });
 cargar();
