@@ -207,7 +207,10 @@
     return conLock(function () {
       var saltar = {}, bloq = {};
       /* un ítem que falla o espera no frena a los demás: solo quedan detrás los de su misma entidad (mismo orden) */
-      function ent(x) { return llave(x.body) || ((x.op || '') + '|' + ((x.body && x.body.obra) || '')); }
+      function ent(x) { /* obra + id del registro, sin la op: alta, edición y borrado del mismo registro van en orden */
+        var b = x.body || {}, o = b.semana || b.informe || b.registro || b.reg || b.d || {}, id = o.id || o.k || b.id || b.k || '';
+        return String(b.obra || '') + '|' + String(id);
+      }
       function paso() {
         return cargar().then(function (a) {
           var it = null;
