@@ -5357,15 +5357,15 @@ function avItem(x,o,borrar,cli){
   ${x.txt?`<p style="margin:6px 0">${esc(x.txt)}</p>`:''}
   ${x.resumen?`<div class="avres"><span class="eyebrow">${x.sw?'Lo que se hizo':'Análisis cargado antes (historial)'}</span>${esc(x.resumen)}</div>`:''}
   ${x.fotos&&x.fotos.length?`<div class="avgrid">${x.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Avance de obra" loading="lazy"></button>`).join('')}</div>`:''}
-  <span class="muted small">${cli?esc(x.sw?semTxtProp(x):''):esc(x.autor||'')+(x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':' · cargado antes (historial)')}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`${x.inf?'':`<button class="btn sm ghost" data-act="avEditar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Editar</button>`}<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
+  <span class="muted small">${cli?esc(x.sw?semTxtProp(x):''):esc(x.autor||'')+(x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':x.man?' · cargado en la visita a obra':' · cargado antes (historial)')}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button>`:borrar?`${x.inf?'':`<button class="btn sm ghost" data-act="avEditar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Editar</button>`}<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
 }
 function tabAvances(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
   const items=((a&&a.items)||[]).slice().sort((p,q)=>q.fecha-p.fecha);
   const w=puedeAv(o);
-  return `${w?``:''}
+  return `${w?`<button class="btn gold full" data-act="avNuevo" data-o="${o.id}" style="margin-bottom:10px">+ Cargar avance</button>`:''}
   ${a&&a.error?`<div class="infobox">${esc(a.error)}</div>`:''}
-  <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.${w?' Aparecen cuando se cierra una Semana de obra.':''}</p>`}</div>`;
+  <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.</p>`}</div>`;
 }
 function secAvCliente(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
@@ -5717,7 +5717,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-175905';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-214649';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
