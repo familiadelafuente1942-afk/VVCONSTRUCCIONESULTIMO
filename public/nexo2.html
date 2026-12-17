@@ -2304,7 +2304,7 @@ function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
   if(k==='reg'&&r==='direccion')k='gestion';else if(k==='gestion'&&r!=='direccion')k=r==='jefe'?'reg':'crono';
   if(L.includes(k))return k;
-  if(k==='semana'&&r!=='estudio')return k;
+  if(k==='semana')return k;
   if(k==='reclamos'&&(r==='direccion'||r==='jefe'))return k;
   return 'home'}
 function osecAviso(o,k){const r=ROLE();
@@ -2316,7 +2316,35 @@ function osecAviso(o,k){const r=ROLE();
   if(k==='acert'){const c=o.cert.filter(x=>certEstado(x)==='pendiente').sort((a,b)=>certFecha(a)-certFecha(b))[0];return c?[fmt(certFecha(c)),'t-rosa']:null}
   return null}
 /* tarjeta «Semana de obra»: solo lo que ya está cargado, sin inventar */
-function semCard(o){const K=window.semK;if(!K||ROLE()==='estudio')return '';
+/* pedido #58 v4 · informe semanal del Estudio (solo lectura): lo arma el servidor con SOLO los campos permitidos (op sem_estudio) */
+const INFE={};
+async function infeLoad(o,fuerza){const a=INFE[o.id]=INFE[o.id]||{t:0,c:false,d:null,sig:''};if(a.c||(!fuerza&&Date.now()-a.t<30000))return a;const cr=credEst(o);if(!cr||!cr.codigo){a.t=Date.now();return a}a.c=true;
+  try{const r=await codApi({op:'sem_estudio',obra:o.id,cred:cr});if(r&&r.ok){const sig=JSON.stringify([r.semana&&r.semana.id,r.semana&&r.semana.est,(r.semana&&r.semana.tareas||[]).map(t=>t.txt+t.res+t.pct).join('|'),(r.semana&&r.semana.fotos||[]).length,(r.pendientes||[]).length]);a.d=r;if(sig!==a.sig){a.sig=sig;if(!document.querySelector('.sheet form,input:focus,textarea:focus,select:focus')&&(S.otab==='home'||S.otab==='semana')&&S.obra===o.id)draw()}}}catch(e){}
+  a.t=Date.now();a.c=false;return a}
+const INFE_ST=t=>t.res==='ok'?['Cumplida','sc-ok']:t.res==='par'?['Parcial'+(t.pct!=null?' '+Math.round(t.pct)+'%':''),'sc-en']:t.res==='no'?['No hecha','sc-no']:t.res==='emp'?['Iniciada'+(t.pct!=null?' '+Math.round(t.pct)+'%':''),'sc-en']:['En curso','sc-en'];
+const infeDm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
+function semCardEst(o){infeLoad(o);const d=(INFE[o.id]||{}).d,W=d&&d.semana;if(!W)return '';
+  const T=W.tareas||[];
+  return `<button type="button" class="card semcard" data-act="otab" data-t="semana"><span class="sc-t">SEMANA DE OBRA</span><b class="sc-s">Semana ${W.n||''} · del ${infeDm(W.desde)} al ${infeDm(W.desde+4*DAY)}${W.est==='cerrada'?' · Cierre':' · Seguimiento'}</b>${T.slice(0,3).map(t=>{const e=INFE_ST(t);return `<span class="sc-r"><span class="sc-n">${esc(t.txt||'')}</span><i class="${e[1]}">${e[0]}</i></span>`}).join('')}${T.length>3?`<span class="sc-mas">+${T.length-3} más</span>`:''}</button>`}
+function tabInfEst(o){infeLoad(o);const A=INFE[o.id]||{},d=A.d,W=d&&d.semana;
+  if(!d)return `<p class="muted">${A.c?'Cargando…':'Sin informe.'}</p>`;
+  if(!W)return '<p class="muted">Todavía no hay un informe semanal.</p>';
+  const T=W.tareas||[],hechas=T.filter(t=>t.res&&t.res!=='no'),no=T.filter(t=>t.res==='no'),cur=T.filter(t=>!t.res);
+  const fila=t=>{const e=INFE_ST(t);return `<div class="sc-r" style="padding:6px 0"><span style="min-width:0">${esc(t.txt||'')}${t.sec?`<span class="muted small"> · ${esc(t.sec)}</span>`:''}</span><i class="${e[1]}" style="font-style:normal;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;flex:none">${e[0]}</i></div>`};
+  const blk=(tt,L,f)=>L.length?`<div class="card"><h3>${tt}</h3>${L.map(f||fila).join('')}</div>`:'';
+  const esp=[];
+  (d.pendientes||[]).forEach(x=>esp.push([x.falta,x.txt,x.t]));
+  (W.espera_estudio||[]).forEach(x=>esp.push(['Definición',x.txt+(x.det?' · '+x.det:''),0]));
+  o.cards.filter(c=>c.tipo==='doc').forEach(c=>itemsEstudio(c).filter(i=>!iDone(i)).forEach(i=>esp.push([c.task.name,i.txt+(i.estado==='recibido'?' (enviado, la obra lo está verificando)':''),timing(c).limit])));
+  const fotos=W.fotos||[];
+  return `<div class="card semcard" style="cursor:default"><span class="sc-t">SEMANA ${W.n||''}</span><b class="sc-s">Del ${infeDm(W.desde)} al ${infeDm(W.desde+4*DAY)}${W.etapa?' · '+esc(W.etapa):''}</b><span class="muted small">${W.est==='cerrada'?'Cierre':'Seguimiento'} · ${plural(T.length,'tarea','tareas')}</span></div>
+  ${blk('Avance por tarea',T)}
+  ${blk('Hecho',hechas.filter(t=>t.res==='ok'),t=>`<div class="sc-r" style="padding:4px 0">${esc(t.txt||'')}</div>`)}
+  ${blk('No hecho',no,t=>`<div class="sc-r" style="padding:4px 0">${esc(t.txt||'')}</div>`)}
+  ${(W.pasos||[]).length?`<div class="card"><h3>Próximos pasos</h3>${W.pasos.map(x=>`<div style="padding:4px 0">${x.prio?'<b>':''}${esc(x.txt)}${x.prio?'</b>':''}</div>`).join('')}</div>`:''}
+  ${esp.length?`<div class="card"><h3>Lo que se espera del Estudio</h3>${esp.map(x=>`<div style="padding:5px 0"><b>${esc(x[0])}</b><div>${esc(x[1])}</div>${x[2]?`<span class="muted small">${fmt(x[2])}</span>`:''}</div>`).join('')}</div>`:''}
+  ${fotos.length?`<div class="card"><h3>Fotos</h3><div class="avgrid">${fotos.map(f=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(f.u)}" aria-label="Ver foto"><img src="${esc(f.u)}" alt="Foto de la semana" loading="lazy"></button>`).join('')}</div></div>`:''}`}
+function semCard(o){const K=window.semK;if(ROLE()==='estudio')return semCardEst(o);if(!K)return '';
   try{K.semLoad(o)}catch(e){}
   const d=lunesDe(TODAY),a=K.SEM[o.id]||{},W=((a&&a.items)||[]).find(w=>w.desde===d),dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
   const fase=W?(W.est==='cerrada'?'Cierre':W.est==='pub'?'Seguimiento':'Plan'):'';
@@ -2343,7 +2371,7 @@ function vObra(){
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div></div>`}
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${money(econ([o])[0].perdida)}</b></div>`:''}</div>`:'';
-  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>window.tabSemana?tabSemana(o):''}[k](o);
+  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):''}[k](o);
   return `<div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
@@ -4809,7 +4837,7 @@ function snapRol(){const r=ROLE(),os=misObras();
   const audInfo=o=>({proximas_supervisiones:o.sup.filter(s=>s.estado==='programada').slice(0,3).map(s=>iso(s.fecha)),certificados_pendientes:o.cert.filter(c=>certEstado(c)!=='certificada').map(c=>({etapa:c.etapa,fecha:iso(certFecha(c))})),actas_recientes:AUD.filter(a=>a.obra===o).sort((a,b)=>b.fecha-a.fecha).slice(0,5).map(a=>({tipo:AUD_TIPO[a.tipo].corto,numero:a.num,fecha:iso(a.fecha),resultado:a.resultado,observaciones:(a.data.obs||[]).map(x=>x.desc)}))});
   const planos=o=>({faltan:o.planos.filter(s=>slotEstado(s)==='falta').map(s=>FN(o,s.folder)+': '+s.nombre).slice(0,40),subidos_en_revision:o.planos.filter(s=>slotEstado(s)==='subido').map(s=>s.nombre),observados:o.planos.filter(s=>slotEstado(s)==='con observaciones').map(s=>s.nombre),vigentes:o.planos.filter(s=>slotEstado(s)==='vigente').length,total:o.planos.length,renders:DOCS.filter(x=>x.obra===o&&x.cat==='ren').length});
   if(r==='auditor')return{agenda_30_dias:agendaAud(os,30).map(a=>({fecha:iso(a.f),tipo:ATIPO[a.tipo][0],obra:a.o.nombre,motivo:a.motivo})),obras:os.map(o=>({...base(o),entrega_prevista:iso(finObra(o)),tarea_actual:actual(o).name,planos_para_revisar:DOCS.filter(x=>x.obra===o&&docRevisa(x)).map(x=>x.nombre+' rev '+x.ver),...audInfo(o)}))};
-  if(r==='estudio')return{constructora:CONSTRUCTORAS.find(c=>c.id===S.cons).n,obras:os.map(o=>({...base(o),entrega_contractual:iso(finContractual(o)),entregas_pendientes:o.cards.filter(c=>c.tipo==='doc'&&color(c)!=='futuro').map(c=>({tarea:c.task.name,semaforo:NOMBRE[color(c)],fecha_limite:iso(timing(c).limit),pendientes:itemsEstudio(c).filter(i=>!iDone(i)).map(i=>i.txt+(i.estado==='recibido'?' (enviado, la obra lo está verificando)':''))})).filter(x=>x.pendientes.length),planos:planos(o),adicionales_para_autorizar:ADIC.filter(a=>a.obra===o&&adicEstado(a)[0]==='Espera autorización').map(a=>({numero:a.n,detalle:a.txt}))}))};
+  if(r==='estudio')return{constructora:CONSTRUCTORAS.find(c=>c.id===S.cons).n,obras:os.map(o=>({...base(o),entrega_contractual:iso(finContractual(o)),entregas_pendientes:o.cards.filter(c=>c.tipo==='doc'&&color(c)!=='futuro').map(c=>({tarea:c.task.name,semaforo:NOMBRE[color(c)],fecha_limite:iso(timing(c).limit),pendientes:itemsEstudio(c).filter(i=>!iDone(i)).map(i=>i.txt+(i.estado==='recibido'?' (enviado, la obra lo está verificando)':''))})).filter(x=>x.pendientes.length),planos:planos(o),adicionales_para_autorizar:ADIC.filter(a=>a.obra===o&&adicEstado(a)[0]==='Espera autorización').map(a=>({numero:a.n,detalle:a.txt})),informe_semanal:(()=>{try{infeLoad(o)}catch(e){}const d=(INFE[o.id]||{}).d,W=d&&d.semana;if(!W)return null;return{semana:W.n,desde:iso(W.desde),hasta:iso(W.desde+4*DAY),etapa:W.etapa,estado:W.est==='cerrada'?'cierre':'seguimiento',tareas:W.tareas.map(t=>({tarea:t.txt,resultado:INFE_ST(t)[0]})),proximos_pasos:W.pasos.map(x=>x.txt),fotos:W.fotos.length,espera_del_estudio:[...(d.pendientes||[]).map(x=>x.falta+': '+x.txt),...(W.espera_estudio||[]).map(x=>x.txt+(x.det?' · '+x.det:''))]}})()}))};
   const full=r==='direccion';
   return{obras:os.map(o=>({...base(o),modelo:modeloFull(o),...(full?{jefatura:o.jefe}:{}),estudio:o.estudio,entrega_prevista:iso(finObra(o)),entrega_base:iso(finBase(o)),
     tareas:o.tasks.map(t=>({tarea:t.name,inicio:iso(t.start),fin:iso(t.end),estado:estTarea(t),...(t.real?{avance:t.real.av+'%',...(t.real.causa?{causa_atraso:t.real.causa}:{})}:{}),...(desvioTarea(o,t)?{desvio_dias_vs_base:desvioTarea(o,t)}:{})})),
@@ -5614,7 +5642,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261216-235837';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-000952';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
