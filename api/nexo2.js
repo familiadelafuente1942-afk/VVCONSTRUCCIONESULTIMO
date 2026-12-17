@@ -2602,7 +2602,7 @@ async function handlerInner(req, res) {
           ct: sStr(t.ct, 60), ctN: sStr(t.ctN, 80), obj: ["emp", "av", "ter"].includes(t.obj) ? t.obj : "av", objPct: sNum(t.objPct, 0, 100), extra: !!t.extra, dias: dias(t.dias),
           res: ["ok", "par", "no", "emp"].includes(t.res) ? t.res : "", pct: t.pct === null || t.pct === undefined || t.pct === "" ? null : sNum(t.pct, 0, 100),
           est2: ["frenada", "reanudada", "adelantada"].includes(t.est2) ? t.est2 : "", fCausa: sStr(t.fCausa, 120), fResp: sStr(t.fResp, 40), fDesde: sNum(t.fDesde, 0, 4e12),
-          causa: CAUSAS_SEM.includes(t.causa) ? t.causa : "", causaTxt: sStr(t.causaTxt, 300), contra: t.contra && typeof t.contra === "object" ? { id: sStr(t.contra.id, 60), txt: sStr(t.contra.txt, 200), t: sNum(t.contra.t, 0, 4e12), visto: sNum(t.contra.visto, 0, 4e12) } : undefined,
+          causa: CAUSAS_SEM.includes(t.causa) ? t.causa : "", causaTxt: sStr(t.causaTxt, 300), causaMot: sStr(t.causaMot, 300) || undefined, causaPre: t.causaPre && typeof t.causaPre === "object" && CAUSAS_SEM.includes(t.causaPre.causa) ? { cat: sStr(t.causaPre.cat, 40), rid: sStr(t.causaPre.rid, 120), causa: t.causaPre.causa } : undefined, contra: t.contra && typeof t.contra === "object" ? { id: sStr(t.contra.id, 60), txt: sStr(t.contra.txt, 200), t: sNum(t.contra.t, 0, 4e12), visto: sNum(t.contra.visto, 0, 4e12) } : undefined,
           fin: sNum(t.fin, 0, 4e12), ini: sNum(t.ini, 0, 4e12), tarde: sNum(t.tarde, 0, 4e12) || undefined,
           // respuesta del contratista y causa final de Dirección: no las pisa la jefatura
           // (si la jefatura cambia el resultado o la causa después de reabrir, la respuesta vieja ya no vale)
