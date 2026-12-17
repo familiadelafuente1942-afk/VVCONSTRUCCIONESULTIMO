@@ -5044,7 +5044,7 @@ function iaDatosObra(o){
   const sn=snapRol();let d=null;
   if(sn&&sn.obras)d=sn.obras.find(x=>x.obra===o.nombre)||null;
   if(!d)d={obra:o.nombre,etapa:etapaDe(o),avance:avance(o)+'%'};
-  return{...d,ubicacion:o.ubic,estudio:o.estudio,fotos_de_obra_disponibles:iaFotosObra(o).length,renders_disponibles:iaRendersObra(o).length,hoy:iso(TODAY),...(iaCtOk()?{contratistas:iaCt(o)}:{}),...(ROLE()==='direccion'&&window.iaCm?{compras:iaCm(o)}:{}),...(window.iaAdic?{adicionales:iaAdic(o)}:{}),checklist_de_obra:iaCkl(o)};
+  return{...d,ubicacion:o.ubic,estudio:o.estudio,fotos_de_obra_disponibles:iaFotosObra(o).length,renders_disponibles:iaRendersObra(o).length,hoy:iso(TODAY),...(iaCtOk()?{contratistas:iaCt(o)}:{}),...(ROLE()==='direccion'&&window.iaCm?{compras:iaCm(o)}:{}),...(window.iaAdic&&['direccion','jefe','estudio'].includes(ROLE())?{adicionales:iaAdic(o)}:{}),checklist_de_obra:iaCkl(o)};
 }
 function iaDocEstado(o){
   const r=ROLE(),full=r==='direccion',hoy=fmtLargo(TODAY)+' de 2026';
@@ -9874,7 +9874,7 @@ function adicUni(o){
     else if(r.estado==='rechazado'){b='desestimado';lbl='Desestimado'}
     else lbl=CT_EST[r.estado]||'Pendiente';
     const monto=res&&res.acc==='otro'?(Number(res.monto)||0):(Number(r.monto)||0);
-    L.push({kind:'ct',id:r.id,o,n:r.num||'',tit:corto(r.titulo||r.desc),monto,b,lbl,cls:b==='pendiente'&&(lbl==='Observado'||mia)?'t-rojo':CLS[b],pdf:r.pdf||'',r})});
+    L.push({kind:'ct',id:r.id,o,n:r.num||'',tit:corto(r.titulo||r.desc),monto,b,lbl,cls:b==='pendiente'&&(lbl==='Observado'||mia)?'t-rojo':CLS[b],pdf:r.pdf||'',pdfSM:!!r.pdfSM,r})});
   ADIC.filter(x=>x.obra===o).forEach(a=>{const rc=a.cert&&a.cert.ctRec;if(rc&&ids.has(String(rc)))return;L.push(entAd(a,o))});
   return L.sort((p,q)=>(numDe(p.n)-numDe(q.n))||(p.kind<q.kind?-1:1))}
 function totAdic(o){if(!verCostos())return null;const L=adicUni(o),t={n:L.length,total:0,aprobado:0,pendiente:0,desestimado:0};
@@ -9888,22 +9888,22 @@ function adicMini(o,x,conObra){
   return `<div class="card adm"><button class="adm-b" type="button" data-act="admOpen" data-k="${x.kind}" data-id="${esc(x.id)}" data-o="${x.o.id}"><span class="adm-t"><b>${ob}${nn}</b> ${esc(x.tit)}</span>${m}</button>${pill}</div>`}
 window.adicUni=adicUni;window.totAdic=totAdic;window.adicMini=adicMini;
 window.adicLista=function(o){const L=adicUni(o);
-  return `${adicBox(o)}<div class="list">${L.map(x=>adicMini(o,x)).join('')||'<p class="muted">Sin adicionales.</p>'}</div>`};
+  return `${acEdita(o)?`<button class="btn gold full" data-act="adicCertNuevo" data-o="${o.id}">+ Nuevo certificado de tarea adicional</button>`:''}${adicBox(o)}<div class="list">${L.map(x=>adicMini(o,x)).join('')||'<p class="muted">Sin adicionales.</p>'}</div>${puedePedir(o)?'<p class="note">Se inicia desde un hecho tipo "Cambio" del Registro.</p>':''}`};
 /* las listas de Inicio (planilla) usan la misma tarjeta resumida */
 adicCard=window.adicCard=function(x){return adicMini(x.obra,entAd(x,x.obra),true)};
 /* abrir el PDF directo */
 function abrirUrl(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 const hallar=ds=>{const o=findO(ds.o);if(!o)return null;let x=adicUni(o).find(y=>y.kind===ds.k&&String(y.id)===String(ds.id));if(!x&&ds.k==='ad'){const a=ADIC.find(y=>y.id===ds.id);if(a)x=entAd(a,o)}return{o,x}};
 A.admDet=ds=>{const h=hallar(ds);if(!h||!h.x)return;const{o,x}=h;
-  if(x.kind==='ct'){openSheet(`<span class="eyebrow">${esc(o.nombre)}</span>${ROLE()==='direccion'?ctCard(o,x.r):cardLectura(o,x.r)}`,'Adicional');return}
+  if(x.kind==='ct'){openSheet(`<span class="eyebrow">${esc(o.nombre)}</span>${ROLE()==='direccion'?ctCard(o,x.r):cardLectura(o,(()=>{const{monto,montoOrig,pdfDir,pdf,res,...q}=x.r;return{...q,res:res?{...res,monto:undefined,montoPedido:undefined}:res}})())}`,'Adicional');return}
   if(x.bloq){const a=x.a,R=reqs(a),jf=ROLE()==='jefe';
     openSheet(`<span class="eyebrow">${esc(o.nombre)} · N° ${esc(a.n)}</span><h2>${esc(corto(a.txt))}</h2><div class="req">${R.map(([t,ok],i)=>jf&&i===2?`<div><span class="y">·</span><span>Cotiza Dirección</span></div>`:`<div><span class="${ok?'y':'n'}">${ok?'✓':'✗'}</span><span>${t}</span></div>`).join('')}</div><button class="btn full" data-act="admDet2" data-id="${esc(a.id)}">Ver detalle</button>`,'Qué falta');return}
   sheetAdic(x.a.id)};
 A.admDet2=ds=>sheetAdic(ds.id);
 A.admOpen=ds=>{const h=hallar(ds);if(!h||!h.x)return;const{o,x}=h;
-  if(x.kind==='ct'){if(x.pdf)abrirUrl(x.pdf);else A.admDet(ds);return}
+  if(x.kind==='ct'){const jf=ROLE()==='jefe';if(x.pdf&&(!jf||x.pdfSM))abrirUrl(x.pdf);else A.admDet(ds);return}
   const a=x.a;/* Jefatura: el certificado de la planilla solo si no lleva monto */
-  if(ROLE()==='jefe'&&a.total&&!a.sinMonto){sheetAdic(a.id);return}
+  if(ROLE()==='jefe'){const cz=(a.cert&&a.cert.cotiz)||{};if(Object.values(cz).some(c=>c&&Number(c.punit)>0)||(!a.cert&&Number(a.total)>0)){sheetAdic(a.id);return}}
   acVer(a.id)};
 A.adic=ds=>{const a=ADIC.find(y=>y.id===ds.id);if(!a)return;A.admOpen({k:'ad',id:ds.id,o:a.obra.id})};
 A.adicObra=ds=>{S.obra=ds.o;S.tab='obra';S.otab='adic';draw();scrollTo(0,0)};
