@@ -187,7 +187,7 @@ export default async function handler(req, res) {
           const nom = str(nx.nombre, 80); if (!nom) continue;
           agregadas.push(nx.id);
           if (obras.some((o) => o.nexo === nx.id || nrm(o.nombre) === nrm(nom))) continue;
-          obras.push({ id: "nx" + nx.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 30), nombre: nom, orden: obras.length, nota: "", etapa: "", nexo: nx.id, capataz: "", por: "NEXO 2", creado: Date.now(), editado: Date.now() });
+          obras.push({ id: "nx" + nx.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 30), nombre: nom, orden: obras.length, nota: "", etapa: "", nexo: nx.id, capataz: "", por: "Livella", creado: Date.now(), editado: Date.now() });
           cambio = true;
         }
         if (cambio) await escribir(H, "seg_obras", { items: obras });
@@ -306,7 +306,7 @@ export default async function handler(req, res) {
           const desc = esH ? (r.desc || "") : [r.causaTxt, r.nota, r.detenida ? "Tarea detenida: " + r.detenida : "", r.certAfecta ? "Esto atrasó el cobro de: " + r.certAfecta : ""].filter(Boolean).join("\n");
           const fotos = [...(r.fotosIni || []), ...(r.fotosFin || [])].map((f) => ({ u: f.u, f: f.f || 0 }));
           const nuevo = COLS.registros({ obra: ob.id, tipo: esH ? "hecho" : "retraso", titulo, fecha: r.fecha || r.inicio || r.fin || r.creado || 0, resp: r.resp, personal: r.personal, imputable: r.imputable, costo: monto, desc, tarea: r.tarea, desde: r.posible || r.inicio || 0, hasta: r.fin || 0, causa: causas, evitable: r.evitable, dias, etapa: r.etapa, detenida: r.detenida, certAfecta: r.certAfecta, origen: "nexo", nexoId: ident(r.id), nexoEd: r.editado || 1, fotos });
-          const it = { ...nuevo, id, por: "NEXO 2", creado: (prev && prev.creado) || r.creado || Date.now(), editado: Date.now(), editor: "NEXO 2" };
+          const it = { ...nuevo, id, por: "Livella", creado: (prev && prev.creado) || r.creado || Date.now(), editado: Date.now(), editor: "Livella" };
           regs = regs.filter((x) => x.id !== id); regs.push(it);
           prev ? actualizados++ : nuevos++;
         }
@@ -326,9 +326,9 @@ export default async function handler(req, res) {
             if (prev && prev.estado === "cobrado" && est === "aprobado") est = "cobrado";
             const f = Date.parse(String(c.fecha || "") + "T12:00:00-03:00");
             const titulo = ("Adicional N° " + (c.adicionalNro || "s/n") + (c.ubicacion ? " · " + c.ubicacion : "") + " — " + (c.descripcionTecnica || "")).slice(0, 160);
-            const nota = ["Certificado cargado en NEXO 2", c.solicitadoPor ? "Pidió: " + c.solicitadoPor + " (" + (c.medioPedido || "") + ")" : "", "Resolución: " + (res || "En revisión") + (c.autorizadoPor ? " · " + c.autorizadoPor : ""), c.incidenciaPlazo === "dias" ? "Suma " + (c.diasIncidencia || "?") + " días de plazo" : ""].filter(Boolean).join(" · ");
+            const nota = ["Certificado cargado en Livella", c.solicitadoPor ? "Pidió: " + c.solicitadoPor + " (" + (c.medioPedido || "") + ")" : "", "Resolución: " + (res || "En revisión") + (c.autorizadoPor ? " · " + c.autorizadoPor : ""), c.incidenciaPlazo === "dias" ? "Suma " + (c.diasIncidencia || "?") + " días de plazo" : ""].filter(Boolean).join(" · ");
             const nuevo = COLS.adicionales({ obra: ob.id, fecha: isNaN(f) ? (c.editado || Date.now()) : f, titulo, monto: tot, estado: est, nota });
-            const it = { ...nuevo, id, por: "NEXO 2", nexoEd: c.editado || 0, creado: (prev && prev.creado) || Date.now(), editado: Date.now(), editor: "NEXO 2" };
+            const it = { ...nuevo, id, por: "Livella", nexoEd: c.editado || 0, creado: (prev && prev.creado) || Date.now(), editado: Date.now(), editor: "Livella" };
             adics = adics.filter((x) => x.id !== id); adics.push(it); adCambio = true;
           }
           const n0 = adics.length;
@@ -383,7 +383,7 @@ export default async function handler(req, res) {
             actualizadas++; return;
           }
           const cuerpo = COLS.tareas({ ambito: amb, titulo: t.n, nota: "", inicio: t.s, fin: t.f, inicioReal: 0, finReal: 0, estado: av >= 100 ? "hecha" : av > 0 ? "curso" : "pend", resp: t.eq || "", prio: "normal", orden: i, origen: "nexo", etapa: t.e || "", av, nexoEd: cr.t || 1, baseIni: t.bs, baseFin: t.bf, hito: t.h, na: t.na, tj });
-          const it = { ...cuerpo, id, por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" };
+          const it = { ...cuerpo, id, por: "Livella", creado: Date.now(), editado: Date.now(), editor: "Livella" };
           tareas.push(it);
           nuevas++;
         });
@@ -418,10 +418,10 @@ export default async function handler(req, res) {
       L.forEach((t, i) => {
         const nom = String(t.e || "Sin rubro").trim().slice(0, 120) || "Sin rubro";
         let r = rubros.find((x) => x.obra === ob.id && nrm(x.nombre) === nrm(nom));
-        if (!r) { r = { ...COLS.rubros({ obra: ob.id, nombre: nom, ejecutor: "V+V", orden: delObra.length + nr }), id: rid(), por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" }; rubros.push(r); nr++; }
+        if (!r) { r = { ...COLS.rubros({ obra: ob.id, nombre: nom, ejecutor: "V+V", orden: delObra.length + nr }), id: rid(), por: "Livella", creado: Date.now(), editado: Date.now(), editor: "Livella" }; rubros.push(r); nr++; }
         if (!t.n || !t.s || !t.f || yaTit.has(nrm(t.n))) return;
         yaTit.add(nrm(t.n));
-        tareas.push({ ...COLS.tareas({ ambito: amb, titulo: t.n, inicio: t.s, fin: t.f, estado: "pend", resp: t.eq || "", orden: i, rubroId: r.id }), id: rid(), por: "NEXO 2", creado: Date.now(), editado: Date.now(), editor: "NEXO 2" });
+        tareas.push({ ...COLS.tareas({ ambito: amb, titulo: t.n, inicio: t.s, fin: t.f, estado: "pend", resp: t.eq || "", orden: i, rubroId: r.id }), id: rid(), por: "Livella", creado: Date.now(), editado: Date.now(), editor: "Livella" });
         nt++;
       });
       if (nr) await escribir(H, "seg_rubros", { items: rubros.slice(-1500) });

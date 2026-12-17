@@ -1187,7 +1187,7 @@ input::placeholder,textarea::placeholder{color:var(--muted)!important;opacity:.8
 .kp button{background-size:220% 100%,100% 100%;background-repeat:no-repeat}
 .kp button:active{animation:kpShine .5s ease-out;background:var(--glint),linear-gradient(160deg,rgba(255,255,255,.5),rgba(255,255,255,.12))}
 @media (max-width:520px){.kp-d{grid-template-columns:repeat(3,68px);gap:12px}.kp-l{grid-template-columns:repeat(9,32px);gap:6px}.kp-l button{font-size:13px}}
-</style><style>/* ===== Seguimiento V+V: complementos sobre el estilo de NEXO 2 ===== */
+</style><style>/* ===== Seguimiento V+V: complementos sobre el estilo de Livella ===== */
 nav.bottom button{font-size:11px;padding:10px 2px 12px}
 .tcard{width:100%;text-align:left;cursor:pointer}
 .seg2{display:flex;gap:6px;flex-wrap:wrap}
@@ -1815,7 +1815,7 @@ const enCurso=o=>tareasDe('obra:'+o.id).filter(t=>t.estado==='curso');
 const etapaDe=o=>o.etapa||enCurso(o).map(t=>t.titulo).slice(0,2).join(' · ')||'';
 function proxima(o){const L=tareasDe('obra:'+o.id).filter(t=>t.estado==='pend'&&t.inicio).sort((a,b)=>a.inicio-b.inicio);return L.find(t=>t.inicio>=TODAY)||L[0]||null}
 function nxDe(o){return S.NX[o.id]||null}
-/* las tarjetas vencidas de NEXO 2 (Belfast) ya no se muestran acá: Seguimiento lleva solo sus propias tarjetas */
+/* las tarjetas vencidas de Livella (Belfast) ya no se muestran acá: Seguimiento lleva solo sus propias tarjetas */
 const nxPend=o=>0;
 
 let _Q=Promise.resolve(),_pend=0;
@@ -1829,12 +1829,12 @@ async function cargar(silencioso){
 let _impB=0;
 async function importarBitacora(manual){try{const j=await api({op:'importar_bitacora'});_impB=Date.now();if(j.nuevos){await cargar(true)}if(manual)toast(j.nuevos?`Traídas ${j.nuevos} bitácoras de la app anterior${j.sinObra&&j.sinObra.length?'. Sin obra equivalente: '+j.sinObra.join(', '):''}`:(j.total?`Ya estaban todas (${j.total} en la app anterior)${j.sinObra&&j.sinObra.length?'. Sin obra equivalente: '+j.sinObra.join(', '):''}`:'No encontré bitácoras en la app anterior'),!j.nuevos&&!j.total)}catch(e){if(manual)toast('No se pudo leer la app anterior',true)}}
 let _imp=0;
-async function importarNexo(manual){try{const j=await api({op:'importar_nexo'});_imp=Date.now();if(j.nuevos||j.actualizados||j.quitados||j.obrasNuevas||j.adicionales){await cargar(true);if(manual)toast(`Traídos de Livella: ${j.nuevos} nuevos, ${j.actualizados} actualizados`)}else if(manual)toast('Ya está todo al día con NEXO 2')}catch(e){if(manual)toast('No se pudo traer de NEXO 2',true)}}
+async function importarNexo(manual){try{const j=await api({op:'importar_nexo'});_imp=Date.now();if(j.nuevos||j.actualizados||j.quitados||j.obrasNuevas||j.adicionales){await cargar(true);if(manual)toast(`Traídos de Livella: ${j.nuevos} nuevos, ${j.actualizados} actualizados`)}else if(manual)toast('Ya está todo al día con Livella')}catch(e){if(manual)toast('No se pudo traer de Livella',true)}}
 let _rendOk=0;
 async function cargarRenders(){if(_rendOk&&Date.now()-_rendOk<600000)return;try{const j=await api({op:'renders_obras'});_rendOk=Date.now();S.REND=j.renders||{};redraw(true)}catch(e){}}
 async function cargarAudOld(){try{const j=await api({op:'aud_old'});S.AUDV=j.por||{};S.AUDI={leidas:j.leidas,sin:j.sinObra||[],error:j.error||'',forma:j.forma||''};redraw(true)}catch(e){}}
 let _impC=0;
-async function importarCrono(manual){if(!col('obras').some(o=>o.cronoNexo&&!o.cronoCopiado)){return}try{_impC=Date.now();const j=await api({op:'importar_crono'});if(j.nuevas||j.actualizadas||j.quitadas){await cargar(true);if(manual)toast(`Cronograma de NEXO 2: ${j.nuevas} nuevas, ${j.actualizadas} actualizadas`)}else if(manual)toast((j.obras||[]).some(x=>x.estado==='sin_publicar')?'NEXO 2 todavía no publicó el cronograma':'El cronograma ya está al día con NEXO 2')}catch(e){if(manual)toast('No se pudo traer el cronograma de NEXO 2',true)}}
+async function importarCrono(manual){if(!col('obras').some(o=>o.cronoNexo&&!o.cronoCopiado)){return}try{_impC=Date.now();const j=await api({op:'importar_crono'});if(j.nuevas||j.actualizadas||j.quitadas){await cargar(true);if(manual)toast(`Cronograma de Livella: ${j.nuevas} nuevas, ${j.actualizadas} actualizadas`)}else if(manual)toast((j.obras||[]).some(x=>x.estado==='sin_publicar')?'Livella todavía no publicó el cronograma':'El cronograma ya está al día con Livella')}catch(e){if(manual)toast('No se pudo traer el cronograma de Livella',true)}}
 async function cargarNexo(){cargarRenders();cargarAudOld();if(Date.now()-_impC>120000)importarCrono(false);if(Date.now()-_imp>120000)importarNexo(false);if(!_impB)importarBitacora(false);try{const j=await api({op:'nexo'});S.NX=j.nexo||{};redraw(true)}catch(e){}}
 function redraw(soft){if(document.querySelector('#layer .scrim'))return;if(S.gfull){if(!soft||!document.querySelector('#gfull input:focus,#gfull select:focus'))gfRender()}else draw()}
 async function guardar(c,item,quiet){
@@ -1892,7 +1892,7 @@ const svg=(k,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="n
 const BACK='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
 
 function nav(){
-  const T=[['inicio','Inicio','inicio'],['obras','Obras','obras'],['agenda','Agenda','agenda'],['tareas','Tareas','tareas'],['gente','Personal','gente'],['nexo','Nexo','nexo'],['gastos','Gastos','gastos']];
+  const T=[['inicio','Inicio','inicio'],['obras','Obras','obras'],['agenda','Agenda','agenda'],['tareas','Tareas','tareas'],['gente','Personal','gente'],['nexo','Livella','nexo'],['gastos','Gastos','gastos']];
   const nP=pendGen().length;
   return T.map(([k,l,ic])=>`<button data-act="tab" data-k="${k}" ${S.tab===k?'aria-current="page"':''}>${svg(ic)}${l}${k==='tareas'&&nP?`<span class="badge">${nP}</span>`:''}</button>`).join('');
 }
@@ -1903,7 +1903,7 @@ function tcardT(t,opts={}){
   const dias=t.estado!=='hecha'&&t.fin?(t.fin<TODAY?`<b class="t-rojo">${Math.round((TODAY-t.fin)/DAY)} d</b><span class="muted">de atraso</span>`:`<b>${Math.round((t.fin-TODAY)/DAY)} d</b><span class="muted">para el fin</span>`):'';
   return `<div class="tcard" role="button" tabindex="0" data-act="editT" data-id="${t.id}"><span class="stripe c-${e.c}"></span><span class="tc-ico t-${e.c==='futuro'?'ok':e.c}" data-act="ciclo" data-id="${t.id}" title="Tocá para cambiar el estado">${svg(e.ic,18)}</span><span class="txt"><span class="tag t-${e.c==='futuro'?'ok':e.c}">${e.tag}${t.prio==='alta'&&t.estado!=='hecha'?' · prioridad alta':''}</span><span class="t1">${esc(t.titulo)}</span><span class="t2">${[opts.ctx,f,t.resp,real,esNx(t)&&t.etapa?t.etapa:'',esNx(t)&&t.av?'avance '+t.av+'%':'',esNx(t)&&t.na?'no aplica en esta obra':'',tjRes(t)].filter(Boolean).map(esc).join(' · ')}</span>${t.nota?`<span class="t2">${esc(t.nota.slice(0,110))}${t.nota.length>110?'…':''}</span>`:''}</span><span class="when">${dias}</span><button class="delx" data-act="del" data-c="tareas" data-id="${t.id}" aria-label="Borrar" title="Borrar">✕</button></div>`;
 }
-function ctxT(t){if(t.ambito==='general')return 'General';if(t.ambito==='nexo')return 'Nexo entorno app';if(t.ambito.startsWith('obra:'))return nombreObra(t.ambito.slice(5));return ''}
+function ctxT(t){if(t.ambito==='general')return 'General';if(t.ambito==='nexo')return 'Livella';if(t.ambito.startsWith('obra:'))return nombreObra(t.ambito.slice(5));return ''}
 
 /* ---------- login ---------- */
 function vLogin(){return `<div class="loginbox"><span class="eyebrow">V+V Construcciones · privado</span><h1>Seguimiento</h1><p class="muted">¿Quién sos?</p><div style="display:flex;flex-direction:column;gap:10px"><button class="btn gold full" data-act="soy" data-q="Sebastián">Sebastián</button><button class="btn gold full" data-act="soy" data-q="Nicolás">Nicolás</button></div><p class="muted small">Se acuerda de vos en este aparato.</p></div>`}
@@ -1928,8 +1928,8 @@ function filaObraRes(o){const T=tareasDe('obra:'+o.id),h=T.filter(t=>t.estado===
   const dots=I&&I.dots?[['rojo','vencidas'],['naranja','urgentes'],['amarillo','pedir ya'],['verde','ventana abierta'],['ok','completas']].map(([k,l])=>I.dots[k]?`<span class="chip" title="${l}">${k==='ok'?'<b class="t-verde">✓</b>':`<span class="dot c-${k}"></span>`}${I.dots[k]}</span>`:'').join(''):'';
   const g=I?`<span><span>Entrega prevista</span><b class="${I.desvio>0?'t-naranja':''}">${fmt(I.entrega)}${I.desvio>0?' (+'+I.desvio+' sem)':''}</b></span><span><span>Vencidas</span><b class="${I.vencidas?'t-rojo':''}">${plural(I.vencidas,'tarjeta','tarjetas')}</b></span><span><span>Definiciones</span><b>${I.defsOk} de ${I.defsTot} tareas</b></span>`
    :`<span><span>Etapa</span><b>${esc(etapaDe(o)||'Sin definir')}</b></span><span><span>Próxima tarea</span><b>${p?esc(p.titulo)+' · '+fmt(p.inicio):'—'}</b></span><span><span>Atrasadas</span><b class="${at?'t-rojo':''}">${plural(at,'tarea','tareas')}</b></span>`;
-  const sinF=!foto?`<span class="muted small" style="font-style:italic">${!I?'Sin render: no encontré esta obra en NEXO 2 con el mismo nombre.':I.fotosLoc>0?'NEXO 2 tiene '+plural(I.fotosLoc,'render guardado','renders guardados')+' solo en el aparato, sin subir a la nube.':'NEXO 2 no tiene renders cargados para esta obra.'}</span>`:'';
-  return `<button class="orow2" data-act="obra" data-id="${o.id}"><span class="o2-img${foto?'':' sinfoto'}" ${foto?`style="background-image:url('${foto}')"`:''}><span class="o2-pct">${pct}%</span></span><span class="info"><span class="ohd"><b>${esc(o.nombre)}</b>${at?`<span class="chip" style="color:var(--rojo)">${at} atras.</span>`:''}${nxPend(o)?`<span class="chip gold">${nxPend(o)} en NEXO</span>`:''}</span>${I?`<span class="capdots"><span class="capline">Capataz de obra: <b>${o.capataz?esc(o.capataz):'—'}</b></span>${dots?`<span class="ddots">${dots}</span>`:''}</span><span class="muted small">${esc(I.modelo)}</span><span class="muted small">Jefatura: ${esc(I.jefe)} · Estudio: ${esc(I.estudio)}</span>`:`<span class="capdots"><span class="capline">Capataz de obra: <b>${o.capataz?esc(o.capataz):'—'}</b></span><span class="muted small">· ${plural(n,'obrero','obreros')}</span></span>`}<span class="ogrid">${g}</span>${sinF}</span></button>`}
+  const sinF=!foto?`<span class="muted small" style="font-style:italic">${!I?'Sin render: no encontré esta obra en Livella con el mismo nombre.':I.fotosLoc>0?'Livella tiene '+plural(I.fotosLoc,'render guardado','renders guardados')+' solo en el aparato, sin subir a la nube.':'Livella no tiene renders cargados para esta obra.'}</span>`:'';
+  return `<button class="orow2" data-act="obra" data-id="${o.id}"><span class="o2-img${foto?'':' sinfoto'}" ${foto?`style="background-image:url('${foto}')"`:''}><span class="o2-pct">${pct}%</span></span><span class="info"><span class="ohd"><b>${esc(o.nombre)}</b>${at?`<span class="chip" style="color:var(--rojo)">${at} atras.</span>`:''}${nxPend(o)?`<span class="chip gold">${nxPend(o)} en Livella</span>`:''}</span>${I?`<span class="capdots"><span class="capline">Capataz de obra: <b>${o.capataz?esc(o.capataz):'—'}</b></span>${dots?`<span class="ddots">${dots}</span>`:''}</span><span class="muted small">${esc(I.modelo)}</span><span class="muted small">Jefatura: ${esc(I.jefe)} · Estudio: ${esc(I.estudio)}</span>`:`<span class="capdots"><span class="capline">Capataz de obra: <b>${o.capataz?esc(o.capataz):'—'}</b></span><span class="muted small">· ${plural(n,'obrero','obreros')}</span></span>`}<span class="ogrid">${g}</span>${sinF}</span></button>`}
 function miniNx(o,c){const k=c.color==='rojo'?'rojo':c.color==='naranja'?'naranja':'amarillo',rs=[...new Set(c.pend.map(i=>i.resp).filter(Boolean))].join(', ');
   return `<button class="mini" data-act="irNx" data-id="${o.id}"><i class="dot2 c-${k}"></i><span class="m1"><b>${esc(o.nombre)}</b> · ${esc(c.tarea)}</span><span class="m2">${c.tipo==='mat'?'Materiales':'Documentación'}${rs?' · debe '+esc(rs):''}</span><span class="m3">${c.limite?fmt(c.limite):''}</span></button>`}
 function miniHito(h){const e=hitoEst(h),pv=h.prevista||h.fecha,falta=Math.round((pv-TODAY)/DAY),k=e.c==='futuro'?'verde':e.c;
@@ -1943,7 +1943,7 @@ function vInicio(){
   const pg=pendGen().length,at=atrasadasTodas().length,ob=col('obras').reduce((a,o)=>a+obreros(o.id).length,0);
   const prox=col('tareas').filter(t=>t.estado!=='hecha'&&(atrasada(t)||t.ambito==='general')).sort((a,b)=>(a.fin||a.inicio||9e12)-(b.fin||b.inicio||9e12)).slice(0,6);
   const sueldo=col('sueldos').find(s=>s.mes===MES_HOY),gMes=col('gastos').filter(g=>mesDe(g.fecha)===MES_HOY).reduce((a,g)=>a+g.monto,0);
-  const todas=[];/* sin tarjetas de NEXO 2 (Belfast) en Inicio */
+  const todas=[];/* sin tarjetas de Livella (Belfast) en Inicio */
   const venc=todas.filter(x=>x.c.color==='rojo').sort((a,b)=>a.c.limite-b.c.limite),porv=todas.filter(x=>x.c.color==='naranja'||x.c.color==='amarillo').sort((a,b)=>a.c.limite-b.c.limite);
   const deuda=col('sueldos').filter(s=>!s.pagado).reduce((a,s)=>a+s.monto,0)+col('adicionales').filter(x=>false).length;
   const nxCargado=col('obras').some(o=>nxDe(o)&&nxDe(o).snapT);
@@ -1954,7 +1954,7 @@ function vInicio(){
   return `<div><span class="eyebrow">${esc(S.quien)}</span><h1>Inicio</h1></div>
   <div class="cA" id="cA1">
   ${tjInicio()}
-  ${venc.length?`<div class="g-venc card"><span class="eyebrow">Tarjetas vencidas · nos deben (NEXO 2)</span><div class="minis">${venc.map(x=>miniNx(x.o,x.c)).join('')}</div></div>`:''}
+  ${venc.length?`<div class="g-venc card"><span class="eyebrow">Tarjetas vencidas · nos deben (Livella)</span><div class="minis">${venc.map(x=>miniNx(x.o,x.c)).join('')}</div></div>`:''}
   ${porv.length?`<div class="g-porv card"><span class="eyebrow">Tarjetas por vencer</span><div class="minis">${porv.map(x=>miniNx(x.o,x.c)).join('')}</div></div>`:''}
   </div>
   <div class="colwrap" id="cB">
@@ -1976,7 +1976,7 @@ function tcardNx(o,c){const col2=c.color==='rojo'?'rojo':c.color==='naranja'?'na
   return `<div class="tcard" role="button" tabindex="0" data-act="irNx" data-id="${o.id}"><span class="stripe c-${col2}"></span><span class="tc-ico t-${col2}">${svg(c.tipo==='mat'?'mat':'doc',18)}</span><span class="txt"><span class="tag t-${col2}">${NXTIPO[c.tipo]||'Pendiente'} · ${esc(o.nombre)}</span><span class="t1">${esc(c.tarea)}</span><span class="t2">${plural(c.pend.length,'ítem pendiente','ítems pendientes')}${rs?' · debe: '+esc(rs):''}${c.limite?' · arranca '+fmt(c.limite):''}</span></span><span class="when"></span></div>`}
 
 /* ---------- Gantt ---------- */
-/* ---------- etapas plegables (igual que el cronograma de NEXO 2) ---------- */
+/* ---------- etapas plegables (igual que el cronograma de Livella) ---------- */
 const FASES_ET=[[1,'Fase 1 · Estructura',['preliminares','movimiento de suelos','fundaciones','piscina','columnas','losas']],[2,'Fase 2 · Obra gruesa e instalaciones',['techos','mamposter','instalacion sanitaria','calefaccion','instalacion electrica','climatizacion','revoques','cielorrasos','exteriores · obra gruesa']],[3,'Fase 3 · Terminaciones y entrega',['pintura','aberturas','pisos','marmoleria','instalaciones finales','exteriores · terminaciones','cierre']]];
 const nrm0=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 function faseDeEt(n){const q=nrm0(n);for(const [f,,L] of FASES_ET)if(L.some(k=>q.startsWith(k)))return f;return 2}
@@ -2148,14 +2148,14 @@ function vObras(){
   :`<div class="list obras-l">${col('obras').map(filaObraRes).join('')}</div><button class="btn full ghost" data-act="nuevaObra">+ Agregar obra</button>`}`;
 }
 function cronoNxAviso(o,T){const N=T.filter(esNx);
-  return N.length?`<p class="muted small" style="margin:0">Cronograma copiado de NEXO 2 el ${fmt(o.cronoCopiado||0)}. Desde ahí es propio de Seguimiento: podés cambiar fechas, estados, sumar o borrar tareas y tildar las tarjetas de cada una (pestaña Tarjetas).</p>`
-   :`<div class="card muted">Esta obra va a copiar su cronograma de NEXO 2, pero NEXO 2 todavía no lo publicó. Se publica solo la próxima vez que Dirección o la Jefatura abran NEXO 2. <button class="btn sm" data-act="traerCrono" style="margin-left:6px">Volver a buscar</button></div>`}
+  return N.length?`<p class="muted small" style="margin:0">Cronograma copiado de Livella el ${fmt(o.cronoCopiado||0)}. Desde ahí es propio de Seguimiento: podés cambiar fechas, estados, sumar o borrar tareas y tildar las tarjetas de cada una (pestaña Tarjetas).</p>`
+   :`<div class="card muted">Esta obra va a copiar su cronograma de Livella, pero Livella todavía no lo publicó. Se publica solo la próxima vez que Dirección o la Jefatura abran Livella. <button class="btn sm" data-act="traerCrono" style="margin-left:6px">Volver a buscar</button></div>`}
 function listaNx(T,o){const N=T.filter(esNx),P=T.filter(t=>!esNx(t)&&!t.rubroId),RU=rubrosVis(o);let h='';
   gruposEt(N).forEach(([k,L])=>{const ab=etAbierta(o,k);h+=`<button class="btn sm ${ab?'gold':''}" data-act="etapaTg" data-k="${esc(k)}" style="margin-top:8px;justify-content:space-between;width:100%"><span>${ab?'▾':'▸'} ${esc(k)}</span><span class="muted small">${plural(L.length,'tarea','tareas')} · ${L.filter(t=>t.estado==='hecha').length} hechas · ${avEt(L)} %</span></button>`;if(ab)h+=L.map(t=>tcardT(t)).join('')});
   if(P.length)h+=`<span class="eyebrow" style="margin-top:8px">${rubrosDe(o.id).length?'Sin rubro':'Tareas propias del Seguimiento'}</span>`+P.map(t=>tcardT(t)).join('');
   RU.forEach(r=>{const L=T.filter(t=>t.rubroId===r.id).sort((a,b)=>(a.inicio||0)-(b.inicio||0));h+=`<div style="display:flex;gap:6px;margin-top:8px;--rc:${rcol(r)}"><button class="btn sm ${plg(r)?'':'gold'}" data-act="rubroTg" data-id="${r.id}" style="flex:1;display:flex;justify-content:space-between;gap:10px;text-align:left;border-left:5px solid var(--rc)"><span>${plg(r)?'▸':'▾'} ${esc(r.nombre)}${esVV(r.ejecutor)?'':' · '+esc(r.ejecutor)}</span><span class="muted small">${plural(L.length,'tarea','tareas')}</span></button><button class="btn sm" data-act="rubroEd" data-id="${r.id}" aria-label="Editar rubro">✎</button><button class="btn sm" data-act="rubroTarea" data-id="${r.id}" aria-label="Agregar tarea">＋</button></div>`+(r.plegado?'':L.map(t=>tcardT(t)).join(''))});
   return h}
-/* ---------- tarjetas por tarea (copiadas de NEXO 2 al arrancar; después son propias de Seguimiento) ---------- */
+/* ---------- tarjetas por tarea (copiadas de Livella al arrancar; después son propias de Seguimiento) ---------- */
 const TJN={doc:'Planos y definiciones',mat:'Materiales y recursos',ope:'Condiciones operativas y servicios',ser:'Condiciones operativas y servicios'};
 const TJE={doc:[['falta','Falta'],['recibido','Recibido'],['ok','Definido'],['na','N/A']],mat:[['falta','Falta'],['pedido','Pedido'],['ok','En obra'],['na','N/A']],ope:[['falta','Falta'],['ok','Listo'],['na','N/A']]};TJE.ser=TJE.ope;
 const TJC={rojo:'Vencida',naranja:'Urgente',amarillo:'Urgente',verde:'Ventana abierta',futuro:'Todavía no abre',ok:'Completa'};
@@ -2176,7 +2176,7 @@ function tjCard(r){const {t,c,ci,col:cl,k}=r,key=t.id+'|'+ci,ab=(S.tjO||{})[key]
 function vTarj(o){const f=S.tjF||'pend',tk=S.tjTask||'',todas=tjTodas(o,tk);
   const F={pend:['Pendientes',x=>x.col!=='ok'],venc:['Vencidas y urgentes',x=>['rojo','naranja','amarillo'].includes(x.col)],ok:['Completas',x=>x.col==='ok'],todas:['Todas',()=>true]};
   const L=todas.filter((F[f]||F.pend)[1]);const tt=tk?byId('tareas',tk):null;
-  return `<p class="muted small" style="margin:0">Cada tarea trae sus tarjetas, igual que en NEXO 2: lo que hay que tener listo antes de que arranque. Tildá cada ítem a medida que se cumple.</p>
+  return `<p class="muted small" style="margin:0">Cada tarea trae sus tarjetas, igual que en Livella: lo que hay que tener listo antes de que arranque. Tildá cada ítem a medida que se cumple.</p>
   <div style="display:flex;gap:6px;flex-wrap:wrap">${Object.entries(F).map(([k,v])=>`<button class="btn sm ${f===k?'gold':''}" data-act="tjFiltro" data-k="${k}">${v[0]} (${todas.filter(v[1]).length})</button>`).join('')}${tt?`<button class="btn sm" data-act="tjTodasT">Tarea: ${esc(tt.titulo.slice(0,30))} ✕</button>`:''}</div>
   <div style="display:flex;flex-direction:column;gap:8px">${L.length?L.map(tjCard).join(''):'<div class="card muted">No hay tarjetas en esta vista.</div>'}</div>`}
 async function tjGuardar(t,tj){const u={...t,tj};const i=col('tareas').findIndex(x=>x.id===t.id);if(i>=0)col('tareas')[i]=u;draw();if(S.tjS&&S.tjS.id===t.id)tjAbrir(t.id,S.tjS.ci);
@@ -2191,7 +2191,7 @@ function vObra(){
   const o=byId('obras',S.obra);if(!o){S.obra=null;return vObras()}
   const T=tareasDe('obra:'+o.id).sort(ordenT),at=T.filter(atrasada).length,gente=obreros(o.id),p=proxima(o),nx=nxDe(o),h=hitosDe(o.id);
   const tabs=[['crono','Cronograma'],['avan','Avances con fotos ('+col('registros').filter(x=>x.obra===o.id&&esAv(x)).length+')'],['hitos','Fechas clave'],['regs','Registros ('+col('registros').filter(x=>x.obra===o.id&&!esAv(x)).length+')'],['adic','Adicionales ('+col('adicionales').filter(x=>x.obra===o.id).length+')'],['gente','Personal ('+gente.length+')'],['aud','Auditoría']];if(T.some(t=>(t.tj||[]).length))tabs.splice(1,0,['tarj','Tarjetas'+(tjPend(o)?' ('+tjPend(o)+')':'')]);
-  const body=S.otab==='crono'?`<div class="sub-h"><button class="btn sm gold" data-act="nuevoReg" data-o="${o.id}" data-t="avance">📷 Avance con fotos</button><button class="btn sm gold" data-act="nuevaT" data-amb="obra:${o.id}">+ Tarea</button><button class="btn sm" data-act="nuevoR" data-o="${o.id}">+ Rubro</button><button class="btn sm ghost" data-act="traerRubros" data-o="${o.id}">Traer rubros del cronograma de Nexo</button><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ${S.gmov?'gold':''}" data-act="gmov" aria-pressed="${!!S.gmov}">↔ Mover fechas de las tareas</button>${zoomBtns()}<button class="btn sm" data-act="crPdf" data-o="${o.id}">Descargar PDF</button><button class="btn sm" data-act="gfull" data-o="${o.id}">Pantalla completa</button></span></div>${o.cronoNexo?cronoNxAviso(o,T)+gCapas()+gVista(o):''}${rubrosBar(o)}${ganttHTML(o)}
+  const body=S.otab==='crono'?`<div class="sub-h"><button class="btn sm gold" data-act="nuevoReg" data-o="${o.id}" data-t="avance">📷 Avance con fotos</button><button class="btn sm gold" data-act="nuevaT" data-amb="obra:${o.id}">+ Tarea</button><button class="btn sm" data-act="nuevoR" data-o="${o.id}">+ Rubro</button><button class="btn sm ghost" data-act="traerRubros" data-o="${o.id}">Traer rubros del cronograma de Livella</button><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ${S.gmov?'gold':''}" data-act="gmov" aria-pressed="${!!S.gmov}">↔ Mover fechas de las tareas</button>${zoomBtns()}<button class="btn sm" data-act="crPdf" data-o="${o.id}">Descargar PDF</button><button class="btn sm" data-act="gfull" data-o="${o.id}">Pantalla completa</button></span></div>${o.cronoNexo?cronoNxAviso(o,T)+gCapas()+gVista(o):''}${rubrosBar(o)}${ganttHTML(o)}
    <div style="display:flex;flex-direction:column;gap:8px">${T.length?listaNx(T,o):'<div class="card muted">Todavía no hay tareas. Agregá la primera con inicio y fin.</div>'}</div>`
   :S.otab==='hitos'?`<button class="btn sm gold" data-act="nuevoH" data-o="${o.id}" style="align-self:flex-start">+ Fecha clave</button><p class="muted small">Hormigonadas, cierres de etapa, entregas: aparecen como rombos en el Gantt.</p>
    <div style="display:flex;flex-direction:column;gap:8px">${h.length?h.map(x=>hitoCard(x,'')).join(''):'<div class="card muted">Todavía no hay fechas clave.</div>'}</div>`
@@ -2206,12 +2206,12 @@ function vObra(){
   return `<div class="ohead"><button class="back" data-act="volver">${BACK} Obras</button>${heroDosS(o)}<div class="sub-h" style="margin-top:8px;align-items:flex-end"><div><span class="eyebrow">${esc((I&&I.ubic)||'Obra')}</span><h1>${esc(o.nombre)}</h1></div><span class="bigpct">${pct}%</span></div>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm ghost" data-act="editObra" data-id="${o.id}">Editar</button><button class="capchip" data-act="editCap" data-id="${o.id}"><span>Capataz de obra</span><b>${o.capataz?esc(o.capataz):'Asignar'}</b></button></div>
   ${I?`<div class="bar"><i style="width:${I.avance}%"></i><s style="left:${I.plan||0}%"></s></div><span class="muted small">Avance real ${I.avance}% · según la base debería ir ${I.plan||0}% · etapa: ${esc(etapaDe(o)||I.etapa||'Sin definir')}</span><div class="dots">${I.ubic?`<span class="chip">${esc(I.ubic)}</span>`:''}<span class="chip gold">${esc(I.modelo)}</span><span class="chip">Jefatura: ${esc(I.jefe)}</span><span class="chip">Estudio: ${esc(I.estudio)}</span></div>`:''}</div>
-  <div class="facts"><div class="fact"><span>Ahora · etapa</span><b>${esc(etapaDe(o)||'Sin definir')}</b></div><div class="fact"><span>Próxima tarea a arrancar</span><b>${p?esc(p.titulo)+' · '+fmt(p.inicio):'—'}</b></div><div class="fact"><span>Obreros</span><b>${gente.length}</b></div><div class="fact"><span>Pendiente en NEXO 2</span><b class="${nxPend(o)?'t-rojo':''}">${nx?nxPend(o):'—'}</b></div></div>
+  <div class="facts"><div class="fact"><span>Ahora · etapa</span><b>${esc(etapaDe(o)||'Sin definir')}</b></div><div class="fact"><span>Próxima tarea a arrancar</span><b>${p?esc(p.titulo)+' · '+fmt(p.inicio):'—'}</b></div><div class="fact"><span>Obreros</span><b>${gente.length}</b></div><div class="fact"><span>Pendiente en Livella</span><b class="${nxPend(o)?'t-rojo':''}">${nx?nxPend(o):'—'}</b></div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="otab" data-k="${k}" aria-selected="${S.otab===k}">${l}${k==='crono'&&at?` <span class="badge" style="position:static;background:var(--rojo);color:#fff;border-radius:999px;font-size:10px;padding:0 5px">${at}</span>`:''}</button>`).join('')}</div>${body}`;
 }
 const X2=(c,i)=>`<button class="delx" data-act="del" data-c="${c}" data-id="${i}" aria-label="Borrar" title="Borrar">✕</button>`;
 
-/* ---------- Registros (igual que NEXO 2: retrasos y otros hechos, con fotos, PDF y Excel) ---------- */
+/* ---------- Registros (igual que Livella: retrasos y otros hechos, con fotos, PDF y Excel) ---------- */
 const CAUSAS=['Lluvia o clima','Falta de materiales','Falta de información o planos','Falta de personal','Demora del cliente o estudio','Cambio de diseño','Falta de equipos o herramientas','Otra'];
 const fD=t=>t?(()=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+'/'+x.getUTCFullYear()})():'—';
 function dhab(a,b){if(!a||!b||b<a)return 0;let n=0;for(let d=a;d<=b;d+=DAY){const w=new Date(d).getUTCDay();if(w>0&&w<6)n++}return n}
@@ -2230,7 +2230,7 @@ function vAvan(o){
 function vRegs(o){
   const L=col('registros').filter(x=>x.obra===o.id&&!esAv(x)).sort((a,b)=>(b.fecha||0)-(a.fecha||0)),n=L.filter(r=>rsel(r.id)).length;
   return `<p class="muted small">Para dejar asentado lo que pasa en la obra: retrasos con su causa y cualquier otro hecho. Con fotos. Pueden cargar Sebastián y Nicolás.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm gold" data-act="nuevoReg" data-o="${o.id}" data-t="retraso">+ Registrar un retraso</button><button class="btn sm" data-act="nuevoReg" data-o="${o.id}" data-t="hecho">+ Otro hecho</button><button class="btn sm ghost" data-act="traerNexo">↻ Traer de NEXO 2</button><button class="btn sm ghost" data-act="traerBit">↻ Traer bitácoras de la app anterior</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm gold" data-act="nuevoReg" data-o="${o.id}" data-t="retraso">+ Registrar un retraso</button><button class="btn sm" data-act="nuevoReg" data-o="${o.id}" data-t="hecho">+ Otro hecho</button><button class="btn sm ghost" data-act="traerNexo">↻ Traer de Livella</button><button class="btn sm ghost" data-act="traerBit">↻ Traer bitácoras de la app anterior</button></div>
   ${L.length?`<div class="sub-h"><span class="muted small">${n} de ${L.length} marcados para el PDF</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-act="regMarcar" data-o="${o.id}" data-v="1">Todos</button><button class="btn sm ghost" data-act="regMarcar" data-o="${o.id}" data-v="0">Ninguno</button></span></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm gold" data-act="regPdf" data-o="${o.id}">PDF de los marcados</button><button class="btn sm" data-act="regCsv" data-o="${o.id}">Excel (CSV)</button></div>`:''}
   <div style="display:flex;flex-direction:column;gap:8px">${L.length?L.map(r=>{const d=regDias(r);return `<div class="card" style="position:relative"><div class="sub-h"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-chg="regSel" data-id="${r.id}" ${rsel(r.id)?'checked':''} style="width:20px;height:20px"><span><span class="eyebrow">${r.tipo==='retraso'?'Retraso':'Hecho'} · ${fD(r.fecha||r.desde)}</span><br><b>${esc(regTit(r))}</b></span></label></div>
@@ -2298,9 +2298,9 @@ function adDoc(o,a){const doc={titulo:'Adicional de obra',sub:'Constancia del ad
   doc.firmas=[['Dirección',o?o.nombre:''],['','Constructora']];return doc}
 function vNexoObra(o){
   const n=nxDe(o);
-  if(!n)return '<div class="card muted">Esta obra no está conectada con NEXO 2 (se conecta desde "Editar").</div>';
+  if(!n)return '<div class="card muted">Esta obra no está conectada con Livella (se conecta desde "Editar").</div>';
   const fr=n.frenadas;
-  return `<p class="muted small">Datos de NEXO 2, solo lectura. ${n.snapT?'Tarjetas actualizadas '+ago(n.snapT)+'.':'NEXO 2 todavía no publicó las tarjetas: se actualizan cuando Dirección abre NEXO 2.'}${n.informeHasta?' Último informe: semana al '+fmt(n.informeHasta)+'.':''}</p>
+  return `<p class="muted small">Datos de Livella, solo lectura. ${n.snapT?'Tarjetas actualizadas '+ago(n.snapT)+'.':'Livella todavía no publicó las tarjetas: se actualizan cuando Dirección abre Livella.'}${n.informeHasta?' Último informe: semana al '+fmt(n.informeHasta)+'.':''}</p>
   <span class="eyebrow">Nos deben información, materiales o documentación (${n.cards.length})</span>
   ${n.cards.length?n.cards.map(c=>`<div class="card"><div class="sub-h"><b>${esc(c.tarea)}</b><span class="chip ${c.color==='rojo'?'':'gold'}" style="${c.color==='rojo'?'color:var(--rojo);border-color:var(--rojo)':''}">${NXTIPO[c.tipo]||''}</span></div><span class="muted small">${c.limite?'Arranca '+fmt(c.limite)+' · ':''}${c.color==='rojo'?'<b class="t-rojo">vencida</b>':c.color==='naranja'?'<b class="t-naranja">urgente</b>':c.color==='amarillo'?'pedir ya':'ventana abierta'}</span>
    ${c.pend.map(i=>`<div class="nxrow small">${esc(i.txt)}${i.resp?` <span class="muted">· ${esc(i.resp)}</span>`:''}</div>`).join('')}</div>`).join(''):'<div class="card muted">Nada pendiente en las tarjetas.</div>'}
@@ -2335,7 +2335,7 @@ function vGente(){
 }
 function vNexo(){
   const T=tareasDe('nexo').sort(ordenT),h=T.filter(t=>t.estado==='hecha').length;
-  return `<div><span class="eyebrow">Proyecto</span><h1>Nexo entorno app</h1></div>
+  return `<div><span class="eyebrow">Proyecto</span><h1>Livella</h1></div>
   <div class="card"><span class="muted small">Desarrollo y etapas del proyecto</span><div class="bar" style="margin:10px 0 6px"><i style="width:${T.length?Math.round(h*100/T.length):0}%"></i></div><span class="small">${T.length?`${h} de ${T.length} etapas listas (${Math.round(h*100/T.length)}%)`:'Sin etapas cargadas'}</span></div>
   <button class="btn gold" data-act="nuevaT" data-amb="nexo" style="align-self:flex-start">+ Agregar etapa o tarea</button>
   <div style="display:flex;flex-direction:column;gap:8px">${T.length?T.map(t=>tcardT(t)).join(''):'<div class="card muted">Cargá las etapas del proyecto: diseño, desarrollo, pruebas, lanzamiento…</div>'}</div>`;
@@ -2489,9 +2489,9 @@ function formObra(o){
   openSheet(`<span class="eyebrow">Obras</span><h2>${o.id?'Editar obra':'Agregar obra'}</h2><form class="frm" data-submit="obra"><input type="hidden" id="f-id" value="${o.id||''}">
   <label class="f">Nombre<input id="f-nom" value="${esc(o.nombre||'')}"></label>
   <label class="f">Etapa actual de la obra<input id="f-etapa" value="${esc(o.etapa||'')}" placeholder="Ej: Estructura · platea" list="etapa-l"><datalist id="etapa-l"><option>Preliminares</option><option>Movimiento de suelo</option><option>Fundaciones</option><option>Estructura</option><option>Mampostería</option><option>Losa</option><option>Revoques</option><option>Pisos</option></datalist></label>
-  <label class="f">Código de la obra en NEXO 2 (para traer lo que nos deben)<input id="f-nexo" value="${esc(o.nexo||'')}" placeholder="Ej: o1 (vacío si no está en NEXO 2)"></label>
+  <label class="f">Código de la obra en Livella (para traer lo que nos deben)<input id="f-nexo" value="${esc(o.nexo||'')}" placeholder="Ej: o1 (vacío si no está en Livella)"></label>
   <label class="f">Capataz de obra<input id="f-cap" value="${esc(o.capataz||'')}" placeholder="Ej: Humberto" autocomplete="off"></label>
-  <label class="chk2"><input type="checkbox" id="f-crono" ${o.cronoNexo?'checked':''}> Copiar el cronograma de NEXO 2 tal cual está (se mantiene al día solo)</label>
+  <label class="chk2"><input type="checkbox" id="f-crono" ${o.cronoNexo?'checked':''}> Copiar el cronograma de Livella tal cual está (se mantiene al día solo)</label>
   <label class="f">Nota (opcional)<input id="f-nota" value="${esc(o.nota||'')}"></label>${btns(o.id,'delO','Eliminar obra')}</form>`,'Obra');
 }
 function formAgenda(a,f){
@@ -2543,7 +2543,7 @@ const AUDC={sup:['Supervisión de obra','a-sup'],rev:['Revisión de documentaci�
 function audLista(o){const A=audDe(o),nx=nxDe(o),v=(S.AUDV&&S.AUDV[o.id])||[];return [...((nx&&nx.audReg)||(A&&A.l)||[]),...v].sort((x,y)=>(y.fecha||0)-(x.fecha||0))}
 function audDe(o){const n=nxDe(o);return n&&n.info&&n.info.aud||null}
 function vAudObra(o){const A=audDe(o),LL=audLista(o);
-  if(!A&&!LL.length){const I=S.AUDI||{};const dx=!S.AUDI?'Buscando en la app anterior…':I.error?'No pude leer la app anterior ('+I.error+').':I.leidas===0?'En la app anterior no encontré auditorías guardadas'+(I.forma?' ('+I.forma+')':'')+'.':'En la app anterior leí '+I.leidas+' auditorías'+((I.sin||[]).length?'; ninguna coincide con esta obra. Obras sin equivalente: '+I.sin.join(', ')+'.':', pero ninguna es de esta obra.');return `<div class="card muted">Todavía no hay auditoría publicada de NEXO 2 para esta obra (aparece cuando la Dirección abre NEXO 2).<br><span class="small">${esc(dx)}</span></div>`}
+  if(!A&&!LL.length){const I=S.AUDI||{};const dx=!S.AUDI?'Buscando en la app anterior…':I.error?'No pude leer la app anterior ('+I.error+').':I.leidas===0?'En la app anterior no encontré auditorías guardadas'+(I.forma?' ('+I.forma+')':'')+'.':'En la app anterior leí '+I.leidas+' auditorías'+((I.sin||[]).length?'; ninguna coincide con esta obra. Obras sin equivalente: '+I.sin.join(', ')+'.':', pero ninguna es de esta obra.');return `<div class="card muted">Todavía no hay auditoría publicada de Livella para esta obra (aparece cuando la Dirección abre Livella).<br><span class="small">${esc(dx)}</span></div>`}
   const K=(A&&A.k)||{},L=LL;
   return `${A?`<div class="kpis audk"><div class="kpi"><b>${K.prox?fmt(K.prox):'—'}</b><span class="kl">próxima supervisión</span></div><div class="kpi"><b>${K.rev||0}</b><span class="kl">planos en revisión</span></div><div class="kpi"><b>${K.cert?fmt(K.cert):'—'}</b><span class="kl">próximo certificado de etapa</span></div></div>`:''}
   <div class="card"><div class="top"><h3>Documentos de la auditoría</h3><span class="muted small">${L.length} en total</span></div>${L.length?L.map(a=>`<div class="docrow"><span class="dl"><span class="dn"><i class="adot ${(AUDC[a.tipo]||AUDC.sup)[1]}"></i>${esc((AUDC[a.tipo]||AUDC.sup)[0])} · ${esc(a.num)}${a.viejo?' <span class="chip" style="font-size:10px">App anterior</span>':''}</span><span class="dm">${fmt(a.fecha)} · ${esc(audResumen(a))}</span></span><button class="btn sm" data-act="verAud" data-o="${o.id}" data-id="${esc(a.id)}">Ver</button></div>`).join(''):'<span class="muted small">Sin documentos todavía.</span>'}</div>`}
@@ -2601,7 +2601,7 @@ const A={
   capaTodo:()=>{const id=S.obra||S.gfull;capaGet(id).off=[];capaSave(id);rubroRedraw()},
   capaVV:()=>{const id=S.obra||S.gfull;capaGet(id).off=rubrosDe(id).filter(r=>!esVV(r.ejecutor)).map(r=>r.id);capaSave(id);rubroRedraw()},
   faseSel:ds=>{const id=S.obra||S.gfull;capaGet(id).fase=ds.k;capaSave(id);if(ds.k==='todas'){if(S.gwPrev==null)S.gwPrev=S.gw;S.gw=34}else if(S.gwPrev!=null){S.gw=S.gwPrev;S.gwPrev=null}S.gReset=1;if(S.gfull)gfRender(true);else draw()},
-  traerRubros:async ds=>{try{const j=await api({op:'traer_rubros',obra:ds.o});if(j.estado==='ok'){toast(j.rubros||j.tareas?'Se trajeron '+plural(j.rubros,'rubro','rubros')+' y '+plural(j.tareas,'tarea','tareas'):'No había nada nuevo para traer');await cargar(true)}else toast(j.estado==='sin_publicar'?'Todavía no hay cronograma publicado en Nexo 2 para esta obra.':'Esta obra no está vinculada a Nexo 2',true)}catch(e){toast('No se pudo traer el cronograma',true)}},
+  traerRubros:async ds=>{try{const j=await api({op:'traer_rubros',obra:ds.o});if(j.estado==='ok'){toast(j.rubros||j.tareas?'Se trajeron '+plural(j.rubros,'rubro','rubros')+' y '+plural(j.tareas,'tarea','tareas'):'No había nada nuevo para traer');await cargar(true)}else toast(j.estado==='sin_publicar'?'Todavía no hay cronograma publicado en Livella para esta obra.':'Esta obra no está vinculada a Livella',true)}catch(e){toast('No se pudo traer el cronograma',true)}},
   nuevaT:ds=>formTarea(null,ds.amb),editT:ds=>{S.tjS=null;const t=byId('tareas',ds.id);if(t)formTarea(t)},
   nuevoH:ds=>formHito(null,ds.o),editH:ds=>{const h=byId('hitos',ds.id);if(h)formHito(h)},
   hechoH:ds=>{const h=byId('hitos',ds.id);if(h)guardar('hitos',{...h,hecho:!h.hecho})},
@@ -2634,7 +2634,7 @@ tjX:ds=>{S.tjX=S.tjX||{};S.tjX[ds.id]=!S.tjX[ds.id];redraw()},gmov:()=>{S.gmov=!
   actualizar:()=>{toast('Actualizando…');const u=new URL(location.href);u.searchParams.set('v',Date.now());setTimeout(()=>location.replace(u.toString()),150)},
   brillo:()=>openSheet(`<span class="eyebrow">Aspecto</span><h2>Del blanco al negro</h2><p class="muted small" style="margin:6px 0 2px">Deslizá el cursor para elegir cuánta luz querés. Queda guardado en este aparato.</p>${nivelSlider()}<div class="seg2" style="margin:10px 0"><button class="btn" data-act="tema" data-k="claro">Claro</button><button class="btn" data-act="tema" data-k="oscuro">Oscuro</button><button class="btn" data-act="tema" data-k="auto">Automático</button></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><button class="btn full" data-act="globo" style="margin-bottom:8px">Activar globo rojo en el ícono</button><button class="btn full ghost" data-act="globoEstado" style="margin-bottom:8px">Ver estado del globo</button><button class="btn full ghost" data-act="globoProbar" style="margin-bottom:8px">Probar globo (poner un 7)</button><button class="btn full ghost" data-act="asistente" style="margin-bottom:8px">Enlace de auditorías para mi asistente</button><button class="btn full" data-act="salir">Cambiar de persona (soy ${S.quien==="Nicolás"?"Sebastián":"Nicolás"})</button>`,'Aspecto'),
   tema:ds=>{try{window.__tema(ds.k)}catch(e){}closeSheet()},
-  asistente:async(ds)=>{const c=prompt('Código de Dirección de NEXO (el mismo de NEXO 2):');if(!c)return;try{const r=await fetch('/api/auditoria',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:ds&&ds.rotar?'rotar':'link',cod:c})});const j=await r.json();if(!r.ok)throw new Error(j.error||'error');window.__enl=j.enlace;let ok=false;try{await navigator.clipboard.writeText(j.enlace);ok=true}catch(e){}
+  asistente:async(ds)=>{const c=prompt('Código de Dirección de Livella (el mismo código):');if(!c)return;try{const r=await fetch('/api/auditoria',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:ds&&ds.rotar?'rotar':'link',cod:c})});const j=await r.json();if(!r.ok)throw new Error(j.error||'error');window.__enl=j.enlace;let ok=false;try{await navigator.clipboard.writeText(j.enlace);ok=true}catch(e){}
     openSheet(`<span class="eyebrow">Para tu asistente</span><h2>Enlace de auditorías</h2><p class="muted small">${ok?'Ya quedó copiado. ':''}Pegáselo a tu asistente: con ese enlace ve las últimas auditorías de cada obra y puede bajar el PDF de la que pidas (agregando <b>&amp;obra=puentes246</b>). Es privado: quien lo tenga puede leerlas.</p><textarea readonly rows="4" style="width:100%;font-size:12px" onfocus="this.select()">${esc(j.enlace)}</textarea><button class="btn full ghost" data-act="asistenteRotar" style="margin-top:8px">Anular este enlace y crear uno nuevo</button>`,'Asistente')}catch(e){toast('No se pudo: '+e.message,true)}},
   asistenteRotar:()=>{if(confirm('El enlace anterior deja de funcionar. ¿Crear uno nuevo?'))A.asistente({rotar:1})},
   cambiarCod:()=>{const c=prompt('Código nuevo (mínimo 4 letras o números). Los otros aparatos van a pedirlo de nuevo.');if(!c)return;closeSheet();api({op:'cambiar_codigo',codigo:c}).then(()=>toast('Código cambiado')).catch(e=>toast('No se pudo cambiar: '+e.message,true))},
