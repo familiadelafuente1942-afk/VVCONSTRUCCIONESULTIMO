@@ -2735,7 +2735,7 @@ async function handlerInner(req, res) {
           if (!w.tareas.length) falta.push("al menos una tarea");
           if (falta.length) { res.status(400).json({ ok: false, error: "Falta " + falta.join(", ") + "." }); return; }
           w.cierre = { t: Date.now(), por: quienTxt }; if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
-          const cronoV = await leer(H, "crono_" + obra).catch(() => null); const infW = informeDeSemana(w, cronoV && Array.isArray(cronoV.tasks) ? cronoV.tasks : []); await ponerInforme(infW);
+          const cronoV = await leer(H, "crono_" + obra).catch(() => null); const infW = informeDeSemana(w, cronoV && (Array.isArray(cronoV.tasks) ? cronoV.tasks : Array.isArray(cronoV.tareas) ? cronoV.tareas : [])); await ponerInforme(infW);
           // registro de lo que este cierre aplicó, para poder deshacerlo exacto (SEM-02 · 6)
           w.cierre.ap = { informe: infW.id, avances: Object.keys(infW.fotos.reduce((g, f) => { g[dia(f.f)] = 1; return g; }, {})).length, tareas: infW.tareas.map((x) => ({ tid: x.tid, av: x.av, fin: x.fin || 0 })), lluvia: infW.lluvia, trab: infW.trab };
           reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "cerrar semana", antes: "abierta", despues: "cerrada" });
