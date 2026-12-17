@@ -1070,6 +1070,14 @@ main:has(.login) .note{font-size:11.5px;padding:6px 10px}
 .vozstop{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:10px;padding:12px 20px;border-radius:999px;border:1px solid var(--gold);background:#1a1710;color:#f3e3bf;font:600 15px var(--body);box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:pointer}
 .vozstop .vs-ico{width:12px;height:12px;background:var(--gold);border-radius:2px;display:block}
 
+#avvisor{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.97);display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+#avvisor img{max-width:100%;max-height:100%;object-fit:contain;display:block;cursor:pointer;user-select:none;-webkit-user-select:none}
+#avvisor button{position:absolute;border:0;color:#fff;background:rgba(255,255,255,.16);width:48px;height:48px;border-radius:50%;font-size:28px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+#avvisor button:hover{background:rgba(255,255,255,.3)}
+#avvisor .avv-x{top:max(14px,env(safe-area-inset-top));right:14px;font-size:20px}
+#avvisor .avv-p{left:12px;top:50%;transform:translateY(-50%)}
+#avvisor .avv-s{right:12px;top:50%;transform:translateY(-50%)}
+#avvisor .avv-c{position:absolute;top:max(24px,calc(env(safe-area-inset-top) + 10px));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:999px}
 .avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin:8px 0}
 .avph{padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000;aspect-ratio:1;cursor:pointer}
 .avph img{width:100%;height:100%;object-fit:cover;display:block}
@@ -5373,6 +5381,23 @@ function secAvCliente(o){
   if(a&&a.items&&!items.length)return '';
   return `<section class="sec"><div class="sec-head"><h2>Avances de tu obra</h2><span class="muted small">fotos y novedades</span></div><div class="list">${a&&a.items?items.map(x=>avItem(x,o,false,true)).join(''):'<p class="muted">Cargando avances…</p>'}</div></section>`;
 }
+/* visor de fotos de avance: pasa de foto en foto con flechas, teclado o deslizando */
+function avVisor(L,i){
+  const prev=document.getElementById('avvisor');if(prev)prev.remove();
+  const v=document.createElement('div');v.id='avvisor';v.setAttribute('role','dialog');v.setAttribute('aria-label','Fotos del avance');
+  const n=L.length;
+  v.innerHTML=`<button type="button" class="avv-x" aria-label="Cerrar">✕</button><span class="avv-c"></span>${n>1?'<button type="button" class="avv-n avv-p" aria-label="Foto anterior">‹</button><button type="button" class="avv-n avv-s" aria-label="Foto siguiente">›</button>':''}<img alt="Foto de avance de obra">`;
+  document.body.appendChild(v);
+  const im=v.querySelector('img'),c=v.querySelector('.avv-c');
+  const ir=k=>{i=(k+n)%n;im.src=L[i];c.textContent=n>1?(i+1)+' de '+n:''};
+  const cerrar=()=>{document.removeEventListener('keydown',kd,true);v.remove()};
+  const kd=e=>{if(e.key==='Escape'){e.stopPropagation();cerrar()}else if(n>1&&e.key==='ArrowLeft'){e.preventDefault();ir(i-1)}else if(n>1&&e.key==='ArrowRight'){e.preventDefault();ir(i+1)}};
+  document.addEventListener('keydown',kd,true);
+  v.addEventListener('click',e=>{const t=e.target;if(t.closest('.avv-x')||t===v){cerrar();return}if(t.closest('.avv-p')){ir(i-1);return}if(t.closest('.avv-s')){ir(i+1);return}if(t===im&&n>1){const r=im.getBoundingClientRect();ir(e.clientX<r.left+r.width/2?i-1:i+1)}});
+  let x0=null;v.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+  v.addEventListener('touchend',e=>{if(x0===null||n<2)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)ir(dx<0?i+1:i-1)},{passive:true});
+  ir(i);v.querySelector('.avv-x').focus();
+}
 let AVF=null,AVIMP=[];
 function avSheet(){
   const o=findO(AVF.obra);const tareas=[...new Set((o.tasks||[]).map(t=>t.name))];
@@ -5414,7 +5439,7 @@ Object.assign(A,{
     try{const e=await codApi({op:'av_edit',obra:o.id,cred:cr,id:x.id,item:{sector:x.sector||'',txt:x.txt||'',fotos:x.fotos||[],resumen:c.texto}});if(!e.ok)throw new Error(e.error||'guardar');delete AVCMP[ds.id];toast('Análisis guardado en el avance');avLoad(o,true)}catch(e){toast('No se pudo guardar el análisis. Probá de nuevo.')}},
   avDescartarSug:ds=>{delete AVCMP[ds.id];draw()},
   avQuitarFoto:ds=>{avLeer();AVF.fotos.splice(+ds.i,1);avSheet()},
-  verFotoAv:ds=>{const f=addFile('Foto de avance','image/jpeg',ds.u);sheetArchivo({f:f.id})},
+  verFotoAv:ds=>{const L=[...document.querySelectorAll('.avph[data-u]')].map(b=>b.dataset.u);let i=L.indexOf(ds.u);if(i<0){L.length=0;L.push(ds.u);i=0}avVisor(L,i)},
   avVerInf:ds=>{const o=findO(ds.o),i=o.informes.find(x=>x.id===ds.id);if(i)sheetInformeVer(i.id);else toast('Ese informe ya no está')},
   avBorrar:async ds=>{const o=findO(ds.o),cr=credAv(o);if(!cr)return;if(!confirm('¿Borrar este avance?'))return;try{await codApi({op:'av_del',obra:o.id,cred:cr,id:ds.id});toast('Avance borrado');avLoad(o,true)}catch(e){toast('No se pudo borrar. Volvé a ingresar tu código.')}},
   avGuardar:async()=>{
@@ -5717,7 +5742,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-220027';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-221244';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
