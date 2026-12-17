@@ -1264,6 +1264,59 @@ async function handlerInner(req, res) {
         const ids = await leerIdx(r.obra); await escribir(H, "remitos_" + r.obra, { ids: ids.filter((x) => x !== id) });
         res.status(200).json({ ok: true }); return;
       }
+      // ---- pedido #51 V3b: revisión de Dirección. Solo toca estado, etapa, obra y el precio de cada renglón del MISMO remito; nunca borra renglones ni fotos. ----
+      const nrmR = (t) => String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+      const keyP = (g) => (nrmR(g.material) + "|" + nrmR(g.unidad)).slice(0, 160);
+      const precioN = (v) => { const n = Math.round(Number(v)); return isFinite(n) && n > 0 ? Math.min(1e12, n) : 0; };
+      if (b.op === "rem_precios") { // precios de la última vez, por obra, en clave propia remprecios_<obra>
+        if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección." }); return; }
+        const obras = OKR(b.obra) ? [String(b.obra)] : Object.keys(cods.obras || {}).filter(OKR).slice(0, 80);
+        const out = {};
+        for (const o of obras) { const v = await leer(H, "remprecios_" + o); if (v && v.p && typeof v.p === "object") out[o] = v.p; }
+        res.status(200).json({ ok: true, precios: out }); return;
+      }
+      if (b.op === "rem_rev") {
+        if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección." }); return; }
+        const id = String(b.id || "");
+        if (!OKR(id)) { res.status(400).json({ error: "Remito inválido" }); return; }
+        const r = await leer(H, "remito_" + id);
+        if (!r) { res.status(404).json({ error: "No encontrado" }); return; }
+        if (r.estado !== "enviado") { res.status(409).json({ error: "Este remito ya fue revisado.", rec: r }); return; }
+        const acc = String(b.accion || "guardar");
+        if (!["guardar", "aprobar", "devolver"].includes(acc)) { res.status(400).json({ error: "Acción inválida" }); return; }
+        const obraAnt = String(r.obra || "");
+        let obraNva = obraAnt;
+        if (b.obraNueva != null && String(b.obraNueva) !== obraAnt) {
+          if (!OKR(b.obraNueva) || !cods.obras[String(b.obraNueva)]) { res.status(400).json({ error: "Obra inválida" }); return; }
+          obraNva = String(b.obraNueva);
+        }
+        const rec = { ...r, obra: obraNva };
+        if (b.etapa != null) rec.etapa = rStr(b.etapa, 120);
+        const pr = b.precios && typeof b.precios === "object" ? b.precios : {};
+        const rec_ = new Set(Array.isArray(b.recordar) ? b.recordar.map(String) : []);
+        const memo = {};
+        rec.renglones = (Array.isArray(r.renglones) ? r.renglones : []).map((g) => {
+          const n = precioN(pr[g.id]);
+          if (!n || g.estado === "faltó") return g;
+          const g2 = { ...g, precio: n };
+          if (rec_.has(String(g.id)) && g.estado !== "faltó") { const k = keyP(g); if (k.length > 1) memo[k] = n; }
+          return g2;
+        });
+        if (acc === "aprobar") { rec.estado = "aprobado"; rec.revT = Date.now(); rec.revPor = "dir"; }
+        else if (acc === "devolver") { rec.estado = "devuelto"; rec.devT = Date.now(); rec.revPor = "dir"; }
+        await escribir(H, "remito_" + id, rec);
+        if (obraNva !== obraAnt) {
+          for (let k = 0; k < 4; k++) { const ids = await leerIdx(obraNva); if (!ids.includes(id)) await escribir(H, "remitos_" + obraNva, { ids: [...ids, id].slice(-500) }); if ((await leerIdx(obraNva)).includes(id)) break; }
+          const ant = await leerIdx(obraAnt); if (ant.includes(id)) await escribir(H, "remitos_" + obraAnt, { ids: ant.filter((x) => x !== id) });
+        }
+        if (Object.keys(memo).length) { // se suma a lo guardado, sin pisar los demás precios
+          const v = await leer(H, "remprecios_" + obraNva); const p = v && v.p && typeof v.p === "object" ? { ...v.p } : {};
+          Object.assign(p, memo);
+          const ks = Object.keys(p); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach((k) => delete p[k]);
+          await escribir(H, "remprecios_" + obraNva, { p, t: Date.now() });
+        }
+        res.status(200).json({ ok: true, rec }); return;
+      }
       res.status(400).json({ error: "Operación desconocida" }); return;
     }
 
