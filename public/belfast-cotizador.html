@@ -1931,4 +1931,5 @@ $('#who').innerHTML=`<span><b></b><span class="rol" id="estado" data-act="nube" 
 draw();
 if(COD)bajar().then(()=>{marcar('En la nube ✓');draw();modeloSiFalta()}).catch(e=>{marcar(/Failed|fetch|network|load/i.test(e.message||'')?'Sin conexión: guardado en este aparato':'No entró a la nube ('+(e.message||'error')+') · tocá para reconectar')});else modeloSiFalta();
 </script><script>(function(){function hh(){var h=document.querySelector('header.top');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')}
-hh();addEventListener('resize',hh);addEventListener('load',hh);setTimeout(hh,300);setTimeout(hh,1200);if(window.ResizeObserver){var h=document.querySelector('header.top');if(h)new ResizeObserver(hh).observe(h)}})();</script><script src="/app-update.js"></script></body></html>
+hh();addEventListener('resize',hh);addEventListener('load',hh);setTimeout(hh,300);setTimeout(hh,1200);if(window.ResizeObserver){var h=document.querySelector('header.top');if(h)new ResizeObserver(hh).observe(h)}})();</script><script src="/app-update.js"></script><script src="/nx-teclado.js"></script>
+</body></html>
