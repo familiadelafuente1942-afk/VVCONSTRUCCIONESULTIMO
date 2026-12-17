@@ -1834,6 +1834,7 @@ const USERS=[
 ];
 const ROL_TXT={direccion:'Dirección',jefe:'Jefatura de Obra',auditor:'Auditoría',estudio:'Estudio',cliente:'Propietario'};
 const S={u:null,step:'panels',tab:'inicio',obra:null,otab:'crono',filtro:'activos',tipoF:'Todas',obraF:'todas',chat:[],ver:'obra',capas:{hitos:true,pedidos:false,base:false,audit:false},audTab:'sup',regTipo:'Novedad',regF:'Todos',gal:0,regFoto:null,mias:[],audObras:[],sel:[],cons:ORG,drive:{obra:null,cat:null}};
+window.__nxS=S;
 const ROLE=()=>S.u?.rol;
 /* claves de propietario: cada obra tiene la suya; el estudio o la constructora se la entrega al propietario */
 OBRAS.forEach(o=>{o.clave=''});
@@ -3657,7 +3658,9 @@ function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
   const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
-  {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=(r==='direccion'&&typeof view==='string')?view.replace(/data-t="mas">← (Volver a )?Más/g,'data-t="inicio">← Volver'):view;formRestaurar(kf);tabsAnclar(tbx)}
+  /* sin sesión: si el ingreso ya está armado y el HTML es idéntico, no reescribir #view (los botones de rol no se rearman) */
+  const _sinCambio=!S.u&&typeof view==='string'&&view===window.__nxIngH&&!!$('#view').firstElementChild;window.__nxIngH=!S.u&&typeof view==='string'?view:null;
+  if(!_sinCambio)  {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=(r==='direccion'&&typeof view==='string')?view.replace(/data-t="mas">← (Volver a )?Más/g,'data-t="inicio">← Volver'):view;formRestaurar(kf);tabsAnclar(tbx)}
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<span class="rol">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</span>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
   const badge=r==='estudio'?nTar(estPend().filter(c=>color(c)==='rojo')):nTar(cardsDe(misObras()).filter(c=>color(c)==='rojo'));
@@ -5549,10 +5552,10 @@ function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='err
   if(window.__nxRec&&window.__nxRec.pend&&!off&&!sucio.size){tx=window.__nxRec.ver&&!window.__nxRec.datos?'Versión nueva · se instala sola, o tocá':'Cambios nuevos · se aplican solos, o tocá';c='#c9a24a'}
   try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
     if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(nqCola()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
-    z.style.display=(ver||!(S&&S.u)&&0)?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
+    z.style.display=(ver||!(window.__nxS&&window.__nxS.u))?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
     try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill');if(bn&&pl){const L=bn.getBoundingClientRect().right+8,R=pl.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
 const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
-  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}if(i.textContent!==tx)i.textContent=tx;i.style.color=c})}catch(x){}}
+  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}const tn=(window.__nxS&&window.__nxS.u)?tx:'';if(i.textContent!==tn)i.textContent=tn;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
 const POSTS_T=[];
 /* ===================== FIX-01 · guardado por cambios =====================
