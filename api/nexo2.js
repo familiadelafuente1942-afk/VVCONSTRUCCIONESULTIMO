@@ -1198,6 +1198,7 @@ async function handlerInner(req, res) {
         const raw = JSON.stringify(b.rec || {});
         if (raw.length > 20000) { res.status(400).json({ error: "El certificado es demasiado largo" }); return; }
         const rec = { ...JSON.parse(raw), id, obra, editado: Date.now(), por: quien };
+        if (Array.isArray(rec.fotos)) rec.fotos = rec.fotos.filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).slice(0, 20); // pedido #94: fotos del adicional
         const v = await leer(H, clave);
         const prevA = ((v && v.items) || []).find((x) => x.id === id);
         if (prevA) ["ctRec", "ctNum", "fotos"].forEach((k) => { if (prevA[k] != null && rec[k] == null) rec[k] = prevA[k]; });
