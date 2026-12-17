@@ -9866,14 +9866,15 @@ function entAd(a,o){const rs=(a.cert&&a.cert.resolucion)||'',[e,c]=adicEstado(a)
 function adicUni(o){
   const cts=((CTR[o.id]||{}).items||[]).filter(esAdC),ids=new Set(cts.map(r=>String(r.id))),L=[],rol=ROLE();
   cts.forEach(r=>{const res=r.res,fase=r.apr&&r.apr.fase;let b='pendiente',lbl,mia=false;
-    if(res&&(res.acc==='conf'||res.acc==='otro')){b='aprobado';lbl='Aprobado'}
+    if(res&&res.acc==='des'){b='desestimado';lbl='Desestimado'}
+    else if(res&&(res.acc==='ok'||res.acc==='conf'||res.acc==='otro')){b='aprobado';lbl='Aprobado'}
     else if(res&&res.acc==='obs'){lbl='Observado'}
     else if(fase==='jefe'){lbl=rol==='jefe'?'Para aprobar':'Espera jefatura';mia=rol==='jefe'}
     else if(fase==='obs'){lbl='Observado'}
     else if(fase==='dir'){lbl=rol==='direccion'?'Para responder':'Espera Dirección';mia=rol==='direccion'}
     else if(r.estado==='rechazado'){b='desestimado';lbl='Desestimado'}
     else lbl=CT_EST[r.estado]||'Pendiente';
-    const monto=res&&res.acc==='otro'?(Number(res.monto)||0):(Number(r.monto)||0);
+    const monto=res&&res.monto>0?(Number(res.monto)||0):(Number(r.monto)||0);
     L.push({kind:'ct',id:r.id,o,n:r.num||'',tit:corto(r.titulo||r.desc),monto,b,lbl,cls:b==='pendiente'&&(lbl==='Observado'||mia)?'t-rojo':CLS[b],pdf:r.pdf||'',pdfSM:!!r.pdfSM,r})});
   ADIC.filter(x=>x.obra===o).forEach(a=>{const rc=a.cert&&a.cert.ctRec;if(rc&&ids.has(String(rc)))return;L.push(entAd(a,o))});
   return L.sort((p,q)=>(numDe(p.n)-numDe(q.n))||(p.kind<q.kind?-1:1))}
@@ -9913,7 +9914,7 @@ A.adicObra=ds=>{S.obra=ds.o;S.tab='obra';S.otab='adic';draw();scrollTo(0,0)};
 /* Nexo IA: total y estado de los adicionales de la obra (monto solo si es Dirección) */
 window.iaAdic=function(o){try{const L=adicUni(o),dir=verCostos(),t=totAdic(o);
   return{cantidad:L.length,...(dir&&t?{total_pesos:Math.round(t.total),aprobado_pesos:Math.round(t.aprobado),pendiente_pesos:Math.round(t.pendiente),desestimado_pesos:Math.round(t.desestimado)}:{}),
-    detalle:L.map(x=>({numero:x.n||'',titulo:x.tit,estado:x.lbl,situacion:({aprobado:'aprobado',pendiente:'pendiente',desestimado:'desestimado'})[x.b],...(dir?{monto_pesos:Math.round(x.monto)}:{})}))}}catch(e){return{}}};
+    detalle:L.map(x=>({numero:x.n||'',titulo:x.tit,estado:x.lbl,situacion:({aprobado:'aprobado',pendiente:'pendiente',desestimado:'desestimado'})[x.b],...(x.r&&x.r.res?{decision_direccion:({ok:'aprobado',conf:'aprobado',otro:'aprobado',obs:'observado',des:'desestimado'})[x.r.res.acc]||'',observacion_direccion:String(x.r.res.cmt||'').slice(0,300),respondio:x.r.res.nom||'Dirección',fecha_respuesta:iso(x.r.res.t),respuesta_editada:!!x.r.res.editado}:{}),...(dir?{monto_pesos:Math.round(x.monto)}:{})}))}}catch(e){return{}}};
 const st=document.createElement('style');st.id='nx78-css';st.textContent=`
 .adbox{gap:6px;padding:10px 14px}.adbox-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.adbox-t span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.adbox-t b{font-size:22px}
 .adbox-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.adbox-g span{display:flex;flex-direction:column;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}.adbox-g b{font-size:13px;color:var(--text,inherit);letter-spacing:0;text-transform:none;font-weight:600}
@@ -9945,18 +9946,19 @@ function uno(h){if(typeof h!=='string')return h;
 (function(){try{
 const pes=n=>'$ '+Number(n||0).toLocaleString('es-AR');
 const put=(o,rec)=>{const a=CTR[o.id];if(a&&a.items){const k=a.items.findIndex(x=>x.id===rec.id);if(k>=0)a.items[k]=rec;else a.items.push(rec)}try{CTALL.t=0}catch(e){}};
-async function mandar(o,body,ok){try{const r=await codApi(body);if(!r||!r.ok)throw new Error((r&&r.error)||'error');ok(r)}catch(e){toast(/Escrib|Poné|Explic|Elegí|Todav|Ya |Solo|Está|Falta/.test(e.message||'')?e.message:'No se pudo guardar. Probá de nuevo.')}}
+async function mandar(o,body,ok){try{const r=await codApi(body);if(!r||!r.ok)throw new Error((r&&r.error)||'error');ok(r)}catch(e){toast(/Escrib|Poné|Explic|Elegí|Todav|Ya |Solo|Está|Falta|No hay/.test(e.message||'')?e.message:'No se pudo guardar. Probá de nuevo.')}}
 const nomYo=o=>(S.u&&S.u.name)||(o&&o.jefe)||'';
+const decAd=a=>a==='obs'?{l:'Observado',c:'#d9605a'}:a==='des'?{l:'Desestimado',c:'#8a8f98'}:{l:'Aprobado',c:'#3fa66b'};
 window.aprBloque=function(o,r){if(!r||!r.apr||!r.apr.fase)return '';const a=r.apr,esJ=ROLE()==='jefe',esD=ROLE()==='direccion',res=r.res,qn=r.tipo==='noconv'?'constancia':'adicional';
   let h=`<div class="infobox" style="margin:6px 0;display:flex;flex-direction:column;gap:4px;border-color:${a.fase==='obs'?'#d9605a':a.fase==='jefe'?'#e0894f':'#3fa66b'}">`;
   if(a.fase==='jefe'){h+=`<b>⏳ Esperando la aprobación de la jefatura</b><span class="small muted">${esJ?'El monto no se muestra: lo ve la Dirección cuando lo aprobás.':'Todavía no le llegó a la Dirección.'}</span>`;
     if(esJ)h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm gold" data-act="apOk" data-o="${o.id}" data-id="${r.id}">✔ Aprobar</button><button class="btn sm" data-act="apObs" data-o="${o.id}" data-id="${r.id}">✎ Observar</button></div>`}
   else if(a.fase==='obs')h+=`<b style="color:#d9605a">Observado por la jefatura${a.nom?' ('+esc(a.nom)+')':''} · ${fAR(a.t)} ${hAR(a.t)}</b><span class="small">${esc(a.cmt||'')}</span><span class="small muted">Vuelve al contratista; cuando lo corrija te llega de nuevo.</span>`;
   else{h+=`<b style="color:#3fa66b">✔ Aprobado por la jefatura${a.nom?' ('+esc(a.nom)+')':''} · ${fAR(a.t)} ${hAR(a.t)}</b>${a.cmt?`<span class="small">${esc(a.cmt)}</span>`:''}`;
-    if(esD&&r.tipo==='adicional'){h+=`<span class="small"><b>Monto pedido por el contratista:</b> ${pes(res&&res.acc==='otro'?res.montoPedido:r.monto)}</span>`;
-      if(res)h+=res.acc==='obs'?`<span class="small" style="color:#d9605a">Observado por ${esc(res.nom||'Dirección')} · ${fAR(res.t)}: ${esc(res.cmt||'')}</span>`:`<span class="small" style="color:#3fa66b">${res.acc==='otro'?'Conforme con otro valor: <b>'+pes(res.monto)+'</b>':'Conforme'} · ${esc(res.nom||'')} · ${fAR(res.t)}${res.cmt?' — '+esc(res.cmt):''}</span>`;
-      h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm gold" data-act="adResp" data-acc="conf" data-o="${o.id}" data-id="${r.id}">Conforme</button><button class="btn sm" data-act="adResp" data-acc="otro" data-o="${o.id}" data-id="${r.id}">Conforme con otro valor</button><button class="btn sm" data-act="adResp" data-acc="obs" data-o="${o.id}" data-id="${r.id}">Observado</button></div>`}
-    else if(r.tipo==='adicional'&&res&&!esD)h+=`<span class="small" style="color:${res.acc==='obs'?'#d9605a':'#3fa66b'}">${res.acc==='obs'?'Observado por la Dirección':res.acc==='otro'?'Conforme con otro valor (Dirección)':'Conforme (Dirección)'}${res.cmt?': '+esc(res.cmt):''}</span>`}
+    if(esD&&r.tipo==='adicional'){h+=`<span class="small"><b>Monto pedido por el contratista:</b> ${pes(res&&res.montoPedido!=null?res.montoPedido:r.monto)}</span>`;
+      if(res){const k=decAd(res.acc);h+=`<div class="adres" style="border-left:3px solid ${k.c};padding:2px 0 2px 8px;display:flex;flex-direction:column;gap:2px"><span class="small"><b style="color:${k.c}">${k.l}</b>${res.monto>0?' · <b>'+pes(res.monto)+'</b>':''} · ${esc(res.nom||'Dirección')} · ${fAR(res.t)} ${hAR(res.t)}${res.editado?' · <i>editado</i>':''}</span>${res.cmt?`<span class="small">${esc(res.cmt)}</span>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button class="btn sm" data-act="adRespEd" data-o="${o.id}" data-id="${r.id}">Editar</button><button class="btn sm ghost" data-act="adRespDel" data-o="${o.id}" data-id="${r.id}">Borrar</button></div></div>`}
+      else h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm gold" data-act="adResp" data-acc="ok" data-o="${o.id}" data-id="${r.id}">Aprobar</button><button class="btn sm" data-act="adResp" data-acc="obs" data-o="${o.id}" data-id="${r.id}">Observar</button><button class="btn sm" data-act="adResp" data-acc="des" data-o="${o.id}" data-id="${r.id}">Desestimar</button></div>`}
+    else if(r.tipo==='adicional'&&res&&!esD){const k=decAd(res.acc);h+=`<span class="small" style="color:${k.c}">${k.l} (Dirección)${res.cmt?': '+esc(res.cmt):''}${res.editado?' · editado':''}</span>`}}
   if(!esD&&r.pdf&&r.tipo==='adicional')h+=`<a class="btn sm ghost" style="align-self:flex-start" href="${esc(r.pdf)}" target="_blank" rel="noopener">📄 Ver PDF</a>`;
   return h+'</div>'};
 /* Dirección: la tarjeta de aviso suma el paso de la jefatura y la conformidad del adicional */
@@ -9966,14 +9968,22 @@ A.apObs=ds=>{const o=findO(ds.o);openSheet(`<span class="eyebrow">${esc(o.nombre
 SUBMIT.apAcc=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,txt=(val('ap-txt')||'').trim(),nom=(val('ap-nom')||'').trim();
   if(acc==='ok'&&!nom){toast('Poné tu nombre');return}if(acc==='obs'&&!txt){toast('Escribí qué observás');return}
   closeSheet();mandar(o,{op:'ct_apr',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,txt,nom},r=>{put(o,r.rec);toast(acc==='ok'?'Aprobado ✓ Le llegó a la Dirección':'Observación enviada al contratista');draw()})};
-A.adResp=ds=>{const o=findO(ds.o),r=((CTR[o.id]||{}).items||[]).find(x=>x.id===ds.id);if(!r)return;const acc=ds.acc,yo=(S.u&&S.u.name)||'';
-  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Adicional N° ${esc(r.num||'')}</span><h2>${acc==='conf'?'Conforme':acc==='otro'?'Conforme con otro valor':'Observado'}</h2><p class="muted small">${esc(r.titulo||'')} · pedido: ${pes(r.monto)}</p>
-  <form class="sec" data-submit="adResp" data-o="${o.id}" data-id="${r.id}" data-acc="${acc}">${acc!=='obs'?`<label class="f">Nombre de quien da la conformidad<input id="ad-nom" value="${esc(yo)}" required></label>`:''}
-  ${acc==='otro'?`<label class="f">Valor que aceptás ($)<input id="ad-mon" inputmode="numeric" placeholder="Ej: 4.500.000" required></label>`:''}
-  <label class="f">${acc==='obs'?'Qué se observa (obligatorio)':'Comentario (opcional)'}<textarea id="ad-cmt" rows="3"></textarea></label><button class="btn gold full" type="submit">Guardar</button></form>`)};
-SUBMIT.adResp=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,body={op:'ct_ad_resp',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,nombre:val('ad-nom')||'',cmt:val('ad-cmt')||'',monto:String(val('ad-mon')||'').replace(/\D/g,'')};
-  if(acc!=='obs'&&!body.nombre.trim()){toast('Escribí el nombre de quien da la conformidad');return}if(acc==='obs'&&!body.cmt.trim()){toast('Explicá qué se observa');return}if(acc==='otro'&&!body.monto){toast('Poné el valor que aceptás');return}
-  closeSheet();mandar(o,body,r=>{put(o,r.rec);toast(acc==='obs'?'Observación enviada al contratista':'Conformidad registrada ✓');draw()})};
+function adSheet(ds,ed){const o=findO(ds.o),r=((CTR[o.id]||{}).items||[]).find(x=>x.id===ds.id);if(!r)return;const p=ed?r.res:null,acc=ed?(p.acc==='obs'||p.acc==='des'?p.acc:'ok'):ds.acc;
+  const T={ok:'Aprobar',obs:'Observar',des:'Desestimar'}[acc];
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Adicional N° ${esc(r.num||'')}</span><h2>${ed?'Editar · ':''}${T}</h2><p class="muted small">${esc(r.titulo||'')} · pedido: ${pes(ed&&p.montoPedido!=null?p.montoPedido:r.monto)}</p>
+  <form class="sec" data-submit="adResp" data-o="${o.id}" data-id="${r.id}" data-acc="${acc}"${ed?' data-ed="1"':''}>
+  ${ed?`<div class="chips" style="margin:0 0 6px">${[['ok','Aprobar'],['obs','Observar'],['des','Desestimar']].map(([k,l])=>`<button type="button" class="chip${k===acc?' on':''}" data-act="adRespAcc" data-acc="${k}">${l}</button>`).join('')}</div>`:''}
+  <label class="f"><span id="ad-lbl">${acc==='ok'?'Observación (opcional)':'Observación (obligatoria)'}</span><textarea id="ad-cmt" rows="3">${ed?esc(p.cmt||''):''}</textarea></label>
+  <label class="f" id="ad-mw"${acc==='ok'?'':' style="display:none"'}>Aprobar con otro monto (opcional)<input id="ad-mon" inputmode="numeric" autocomplete="off" data-miles="$ " placeholder="$ " value="${ed&&p.monto>0?'$ '+Number(p.monto).toLocaleString('es-AR'):''}"></label>
+  <button class="btn gold full" type="submit">Guardar</button></form>`)}
+A.adResp=ds=>adSheet(ds,false);
+A.adRespEd=ds=>adSheet(ds,true);
+A.adRespAcc=ds=>{const f=document.querySelector('form[data-submit="adResp"]');if(!f)return;f.dataset.acc=ds.acc;f.querySelectorAll('[data-act="adRespAcc"]').forEach(b=>b.classList.toggle('on',b.dataset.acc===ds.acc));const l=document.getElementById('ad-lbl'),m=document.getElementById('ad-mw');if(l)l.textContent=ds.acc==='ok'?'Observación (opcional)':'Observación (obligatoria)';if(m)m.style.display=ds.acc==='ok'?'':'none'};
+A.adRespDel=async ds=>{const o=findO(ds.o);if(!o)return;if(!(await nxConfirm('¿Borrar tu respuesta a este adicional? El adicional queda para responder de nuevo.',{titulo:'Borrar respuesta',si:'Borrar',no:'Cancelar',peligro:true})))return;
+  mandar(o,{op:'ct_ad_resp_del',obra:o.id,cred:credAv(o),id:ds.id},r=>{put(o,r.rec);toast('Respuesta borrada');draw()})};
+SUBMIT.adResp=f=>{const o=findO(f.dataset.o),acc=f.dataset.acc,ed=!!f.dataset.ed,body={op:ed?'ct_ad_resp_edit':'ct_ad_resp',obra:o.id,cred:credAv(o),id:f.dataset.id,acc,nombre:(S.u&&S.u.name)||'',cmt:val('ad-cmt')||'',monto:acc==='ok'?String(val('ad-mon')||'').replace(/\D/g,''):''};
+  if(acc!=='ok'&&!body.cmt.trim()){toast(acc==='obs'?'Escribí qué se observa':'Escribí por qué se desestima');return}
+  closeSheet();mandar(o,body,r=>{put(o,r.rec);toast(acc==='obs'?'Observación enviada al contratista':acc==='des'?'Adicional desestimado':'Adicional aprobado');draw()})};
 }catch(e){console.error('nx-p8',e)}})();
 </script>
 <style id="plano-liso">
