@@ -809,7 +809,7 @@ const _d=draw;draw=function(){
   nav();return}
  const r=_d.apply(this,arguments);nav();return r};
 const _d2=draw;draw=function(){const r=_d2.apply(this,arguments);try{cabecera()}catch(e){}return r};
-function ctSalirHoja(){if(document.getElementById('ctsh'))return;const o=document.createElement('div');o.id='ctsh';o.innerHTML='<div class="ctsh-bg"></div><div class="ctsh-hoja" role="dialog" aria-modal="true"><span class="eyebrow">Salir de este panel</span><h2>¿Salir de la app?</h2><p>Después vas a tener que volver a poner tu código.</p><div class="ctsh-bt"><button type="button" class="btn" id="ctsh-no">Cancelar</button><button type="button" class="btn ctsh-si" id="ctsh-si">Salir</button></div></div>';document.body.appendChild(o);const c=()=>o.remove();o.querySelector('.ctsh-bg').onclick=c;o.querySelector('#ctsh-no').onclick=c;o.querySelector('#ctsh-si').onclick=()=>{c();salir()}}
+function ctSalirHoja(){if(document.getElementById('ctsh'))return;const o=document.createElement('div');o.id='ctsh';o.innerHTML='<div class="ctsh-bg"></div><div class="ctsh-hoja" role="dialog" aria-modal="true"><span class="eyebrow">SALIR</span><h2>Cambiar de panel</h2><div class="ctsh-bt"><button type="button" class="btn" id="ctsh-no">Cancelar</button><button type="button" class="btn ctsh-si" id="ctsh-si">Salir</button></div></div>';document.body.appendChild(o);const c=()=>o.remove();o.querySelector('.ctsh-bg').onclick=c;o.querySelector('#ctsh-no').onclick=c;o.querySelector('#ctsh-si').onclick=()=>{c();salir()}}
 function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remove();return}
  let on=false;try{on=!!__ctx.pushOn()}catch(e){}
  const claro=document.documentElement.getAttribute('data-tema')==='claro';
