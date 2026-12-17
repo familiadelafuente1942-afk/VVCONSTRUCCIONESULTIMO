@@ -5693,7 +5693,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-032809';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-032910';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -9388,6 +9388,20 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO((document.qu
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
     S.rgD={};S.rgFotos=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
   catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
+const rgBTipo=b=>b.tipo==='pendiente'?'traba':b.tipo;
+A.iaRegOk=async()=>{const b=S.rgBorrador,o=b&&findO(b.obra);if(!o||ROLE()!=='jefe'||S.rgSub)return;
+  const cr=cred(o);if(!cr||!cr.codigo){toast('Para guardar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  const tp=rgBTipo(b);S.rgSub=true;
+  try{const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:tp,falta:tp==='traba'?(b.falta||''):'',txt:String(b.texto||'').trim(),quien:'',dias:0,fotos:[],ct:'',ctN:''};
+    const r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg},{});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
+    if(r.pendiente&&!r.item)r.item=nxLoc({...reg,t:Date.now(),por:'Jefatura de obra',pend:true});
+    const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
+    try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(tp)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
+    S.rgBorrador=null;S.rgSub=false;toast('Registro guardado. Dirección ya recibió el aviso.');repinta();iaRender()}
+  catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.')}};
+A.iaRegCorregir=()=>{const b=S.rgBorrador,o=b&&findO(b.obra);if(!o||ROLE()!=='jefe')return;
+  S.rgBorrador=null;S.rgD={txt:b.texto||'',quien:'',dias:'',ct:'',falta:b.falta||''};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgEdit=null;
+  A.rgoNuevo({o:o.id,t:rgBTipo(b),keep:1});iaRender()};
 /* pedido #64 B · editar un registro ya subido (o que todavía espera en la cola): texto, tipo, qué falta, fotos (quitar y sumar) */
 A.rgoEdit=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const r=items(o).find(z=>z.id===ds.id);if(!r)return;
   const addQ=nxQ('sem_rego_add',o.id).find(x=>(x.body.reg||{}).id===r.id),edQ=nxQ('sem_rego_edit',o.id).find(x=>(x.body.reg||{}).id===r.id);
