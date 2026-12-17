@@ -1304,6 +1304,9 @@ async function handlerInner(req, res) {
         });
         if (acc === "aprobar") { rec.estado = "aprobado"; rec.revT = Date.now(); rec.revPor = "dir"; }
         else if (acc === "devolver") { rec.estado = "devuelto"; rec.devT = Date.now(); rec.revPor = "dir"; }
+        const r2 = await leer(H, "remito_" + id); // si lo borraron mientras tanto, no se recrea
+        if (!r2) { res.status(404).json({ error: "No encontrado" }); return; }
+        if (r2.estado !== "enviado") { res.status(409).json({ error: "Este remito ya fue revisado.", rec: r2 }); return; }
         await escribir(H, "remito_" + id, rec);
         if (obraNva !== obraAnt) {
           for (let k = 0; k < 4; k++) { const ids = await leerIdx(obraNva); if (!ids.includes(id)) await escribir(H, "remitos_" + obraNva, { ids: [...ids, id].slice(-500) }); if ((await leerIdx(obraNva)).includes(id)) break; }
