@@ -5371,7 +5371,7 @@ function tabAvances(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
   const items=((a&&a.items)||[]).slice().sort((p,q)=>q.fecha-p.fecha);
   const w=puedeAv(o);
-  return `${w?`<button class="btn gold full" data-act="avNuevo" data-o="${o.id}" style="margin-bottom:10px">+ Cargar avance</button>`:''}
+  return `${w&&ROLE()==='jefe'?`<button class="btn gold full" data-act="avNuevo" data-o="${o.id}" style="margin-bottom:10px">+ Cargar avance</button>`:''}
   ${a&&a.error?`<div class="infobox">${esc(a.error)}</div>`:''}
   <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.</p>`}</div>`;
 }
@@ -5742,7 +5742,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-221904';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-222730';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
