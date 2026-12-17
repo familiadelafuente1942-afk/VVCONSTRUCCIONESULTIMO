@@ -2496,7 +2496,7 @@ async function handlerInner(req, res) {
     }
 
     // ===== informes semanales (único punto de carga; de ahí salen los avances) =====
-    if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_") || b.op === "plan_rtas" || b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar")) {
+    if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_") || b.op === "plan_rtas" || b.op === "plan_metricas" || b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar")) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
@@ -2659,6 +2659,12 @@ async function handlerInner(req, res) {
         const rs = { ok: 0, cond: 0, no: 0, sinResp: 0, total: 0 };
         (w.tareas || []).forEach((t) => { rs.total++; const rt = rtas.find((x) => (x.tareas || []).some((y) => y.id === t.id)); const e = rt && rt.tareas.find((y) => y.id === t.id).estado; if (e === "puedo") rs.ok++; else if (e === "cond") rs.cond++; else if (e === "no") rs.no++; else rs.sinResp++; });
         res.status(200).json({ ok: true, sem: { id: w.id, n: w.n || 0, desde: w.desde, est: w.est }, rtas, restricciones: rests, resumen: rs }); return;
+      }
+      if (b.op === "plan_metricas") { // pedido #27 v8: solo lectura, solo Dirección. Todas las restricciones de la obra (todas las semanas) con la historia mínima para las métricas
+        if (quien !== "dir") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const sv = (await leer(H, claveSem)) || { items: [] }; const dsd = {}; (sv.items || []).forEach((w) => { dsd[w.id] = w.desde; });
+        const rests = (((await leer(H, "semrest_" + obra)) || {}).items || []).map((r) => ({ id: r.id, sem: r.sem || "", desde: dsd[r.sem] || 0, t: r.t || 0, antes: r.antes || 0, estado: r.estado || "avisada", res: r.res && r.res.t ? { t: r.res.t } : null, esc: r.esc ? { a: r.esc.a, t: r.esc.t } : null, ctN: r.ctN || "", cat: r.cat || "", general: !!r.general, quien: (r.hist && r.hist[0] && r.hist[0].por) || r.ctN || "" }));
+        res.status(200).json({ ok: true, restricciones: rests }); return;
       }
       if (b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar") { // pedido #27 v4: la jefatura (o Dirección) resuelve o escala UNA restricción; solo toca esa fila (estado, historia agregando)
         if (quien !== "jefe" && quien !== "dir") { res.status(403).json({ error: "Sin permiso" }); return; }
