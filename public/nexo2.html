@@ -1813,7 +1813,11 @@ OBRAS.forEach(o=>o.planos.forEach(s=>{if(slotDocs(s).length)return;const its=slo
 /* (los de ejemplo se sacaron: los adicionales reales están en la nube) */
 [].filter(a=>!(OBRAS.find(o=>o.id===a.obra)||{}).cero).forEach(a=>ADIC.push({id:'a'+(++uid),...a,obra:OBRAS.find(o=>o.id===a.obra)}));
 function reqs(a){return[['Pedido por escrito',a.escrito],['Plano de definición o modificación adjunto',a.plano],['Cotización mayor a $0',a.total>0],['Incidencia en plazo acordada',a.plazo!==null],['Autorización con nombre y fecha',!!a.autorizo]]}
-function adicEstado(a){const f=reqs(a).filter(r=>!r[1]).length;if(!f)return['Autorizado','t-verde'];if(f===1&&!a.autorizo)return['Espera autorización','t-amarillo'];return['Bloqueado · faltan '+f,'t-rojo']}
+const REQ_CORTO=['pedido','plano','cotización','plazo','autorización'];
+function adicEstado(a){const R=reqs(a),jf=ROLE()==='jefe',falta=[];R.forEach((r,i)=>{if(!r[1])falta.push(i)});const f=falta.length;if(!f)return['Autorizado','t-verde'];if(f===1&&!a.autorizo)return['Espera autorización','t-amarillo'];
+  /* Jefatura no ve montos: la cotización no es algo que le falte a ella, la hace la Dirección */
+  const nom=falta.filter(i=>!(jf&&i===2)).map(i=>REQ_CORTO[i]),ver=nom.slice(0,2).join(', ')+(nom.length>2?' +'+(nom.length-2):'');
+  return[(nom.length?'Falta: '+ver:'')+(jf&&falta.includes(2)?(nom.length?' · ':'')+'Cotiza Dirección':''),'t-rojo']}
 
 /* registro diario: no se edita ni se borra */
 [{obra:'o1',fecha:d('2026-10-14'),tipo:'Cambio',txt:'El estudio indicó mover la ventana del baño de PA 40 cm hacia la izquierda. Ya estaba hecho el vano.'},
@@ -2442,7 +2446,7 @@ function tabInformes(o){
 function adicCard(x){const[e,c]=adicEstado(x);return `<button class="card" data-act="adic" data-id="${x.id}"><span class="top"><b>${esc(x.obra.nombre)} · Adicional N° ${x.n}</b><span class="status ${c}">${e}</span></span><span class="muted small">${esc(x.sector)} · ${esc(x.txt)}</span>${verCostos()||ROLE()==='estudio'?`<span class="mono">${x.total?money(x.total):'Sin cotizar'}</span>`:''}</button>`}
 /* adicionales siempre en orden: por obra y del N° 001 en adelante */
 function adicSort(){try{const oi=o=>{const i=OBRAS.indexOf(o);return i<0?999:i};ADIC.sort((a,b)=>(oi(a.obra)-oi(b.obra))||((parseInt(a.n,10)||9999)-(parseInt(b.n,10)||9999))||String(a.id).localeCompare(String(b.id)))}catch(e){}}
-function tabAdic(o){adicSort();const ad=ADIC.filter(x=>x.obra===o);return `${acEdita(o)?`<button class="btn gold full" data-act="adicCertNuevo" data-o="${o.id}">+ Nuevo certificado de tarea adicional</button>`:''}<div class="list">${ad.map(adicCard).join('')||'<p class="muted">Sin adicionales.</p>'}</div><p class="note">Mientras falte un requisito, el adicional queda bloqueado. ${puedePedir(o)?'Se inicia desde un hecho tipo "Cambio" del Registro.':''}</p>`}
+function tabAdic(o){adicSort();return window.adicLista?window.adicLista(o):''}
 
 /* --- auditoría: resumen para jefatura, dirección y estudio --- */
 const CAMPO=['Frente de trabajo liberado','Replanteo ejecutado y verificado','Niveles de referencia materializados','Estructura receptora finalizada'];
@@ -2911,9 +2915,9 @@ const keepUp=()=>{if(!UP)return;UP.cat=val('up-cat')||UP.cat;UP.name=val('up-nam
 function sheetAdic(id){
   const a=ADIC.find(x=>x.id===id);if(!a)return;const[e,c]=adicEstado(a),r=reqs(a),solo=r.filter(x=>!x[1]).length===1&&!a.autorizo,own=puedePedir(a.obra),est=ROLE()==='estudio';
   openSheet(`<span class="status ${c}" style="align-self:flex-start">${e}</span><h2>Adicional N° ${a.n} · ${esc(a.obra.nombre)}</h2><span class="muted">${esc(a.sector)} · pidió ${esc(a.origen)}</span><p>${esc(a.txt)}</p>
-  <div class="facts">${verCostos()||est||own?`<div class="fact"><span>Cotización</span><b>${a.total?money(a.total):'Sin cotizar'}</b></div>`:''}<div class="fact"><span>Incidencia en plazo</span><b>${a.plazo===null?'Sin acordar':a.plazo?a.plazo+' días hábiles':'Sin incidencia'}</b></div></div>
+  <div class="facts">${verCostos()||est?`<div class="fact"><span>Cotización</span><b>${a.total?money(a.total):'Sin cotizar'}</b></div>`:''}<div class="fact"><span>Incidencia en plazo</span><b>${a.plazo===null?'Sin acordar':a.plazo?a.plazo+' días hábiles':'Sin incidencia'}</b></div></div>
   <span class="eyebrow">Requisitos · los verifica la app</span><div class="req">${r.map(([t,ok])=>`<div><span class="${ok?'y':'n'}">${ok?'✓':'✗'}</span><span>${t}</span></div>`).join('')}</div>
-  ${verCostos()||est||acEdita(a.obra)?`<button class="btn full" data-act="adicCertPdf" data-id="${a.id}">Ver certificado · PDF</button>`:''}${acEdita(a.obra)?`<button class="btn full" data-act="adicCertEdit" data-id="${a.id}">Completar / editar certificado</button>`:''}
+  ${acEdita(a.obra)?`<button class="btn full" data-act="adicCertEdit" data-id="${a.id}">Completar / editar certificado</button>`:''}
   ${est?(solo?`<button class="btn gold full" data-act="autorizar" data-id="${a.id}">Autorizar adicional</button>`:a.autorizo?`<p class="muted small">Autorizado por ${esc(a.autorizo)}.</p>`:'<p class="muted small">Falta completar requisitos.</p>'):''}
   ${own?`<form class="sec boxed" data-submit="adicDatos" data-id="${a.id}"><span class="eyebrow">Completar requisitos</span>${!a.escrito?`<label class="chk2"><input type="checkbox" id="ad-esc"> Hay pedido por escrito</label>`:''}${!a.plano?`<label class="chk2"><input type="checkbox" id="ad-pl"> Se adjuntó el plano de la modificación</label>`:''}${!a.total?`<label class="f">Cotización ($)<input id="ad-tot" type="number" min="0"></label>`:''}${a.plazo===null?`<label class="f">Incidencia en plazo (días hábiles)<input id="ad-pz" type="number" min="0"></label>`:''}<button class="btn gold" type="submit">Guardar</button></form>`:''}`,'Adicional');
 }
@@ -4751,8 +4755,8 @@ function acHtml(a){const c=acCert(a),_e=s=>String(s==null?'':s).replace(/&/g,'&a
   <div class="foot">Documento de gestión de obra — Solicitud / Autorización de adicional. Conservar copia firmada y planos adjuntos como respaldo contractual.</div></div></body></html>`}
 function acVer(id){const a=ADIC.find(x=>x.id===id);if(!a)return;closeSheet();document.getElementById('ac-pdf')?.remove();const d=document.createElement('div');d.id='ac-pdf';d.style.cssText='position:fixed;inset:0;z-index:9999;background:#1a2433;display:flex;flex-direction:column';
   d.innerHTML='<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:#0F1B2D"><button id="ac-x" style="white-space:nowrap;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:9px 12px;font-weight:700">‹ Volver</button><span style="color:#fff;font-size:12px;font-weight:700">Certificado de tarea adicional</span><button id="ac-p" style="white-space:nowrap;background:#B0894F;border:0;color:#fff;border-radius:8px;padding:9px 13px;font-weight:700">Guardar / Imprimir</button></div><iframe id="ac-if" style="flex:1;border:0;background:#fff"></iframe>';
-  document.body.appendChild(d);$('#ac-if').srcdoc=acHtml(a);$('#ac-x').onclick=()=>{d.remove();sheetAdic(id)};$('#ac-p').onclick=()=>{const w=$('#ac-if').contentWindow;w.focus();w.print()}}
-const acEdita=o=>ROLE()==='direccion'||puedePedir(o);
+  document.body.appendChild(d);$('#ac-if').srcdoc=acHtml(a);$('#ac-x').onclick=()=>{d.remove()};$('#ac-p').onclick=()=>{const w=$('#ac-if').contentWindow;w.focus();w.print()}}
+const acEdita=o=>puedePedir(o);/* Dirección no crea ni edita adicionales (#78) */
 async function adicSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
   const vis=ROLE()==='direccion'?OBRAS:misObras();
   await Promise.all(vis.map(async o=>{try{const cr=credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
@@ -5040,7 +5044,7 @@ function iaDatosObra(o){
   const sn=snapRol();let d=null;
   if(sn&&sn.obras)d=sn.obras.find(x=>x.obra===o.nombre)||null;
   if(!d)d={obra:o.nombre,etapa:etapaDe(o),avance:avance(o)+'%'};
-  return{...d,ubicacion:o.ubic,estudio:o.estudio,fotos_de_obra_disponibles:iaFotosObra(o).length,renders_disponibles:iaRendersObra(o).length,hoy:iso(TODAY),...(iaCtOk()?{contratistas:iaCt(o)}:{}),...(ROLE()==='direccion'&&window.iaCm?{compras:iaCm(o)}:{}),checklist_de_obra:iaCkl(o)};
+  return{...d,ubicacion:o.ubic,estudio:o.estudio,fotos_de_obra_disponibles:iaFotosObra(o).length,renders_disponibles:iaRendersObra(o).length,hoy:iso(TODAY),...(iaCtOk()?{contratistas:iaCt(o)}:{}),...(ROLE()==='direccion'&&window.iaCm?{compras:iaCm(o)}:{}),...(window.iaAdic?{adicionales:iaAdic(o)}:{}),checklist_de_obra:iaCkl(o)};
 }
 function iaDocEstado(o){
   const r=ROLE(),full=r==='direccion',hoy=fmtLargo(TODAY)+' de 2026';
@@ -9819,6 +9823,7 @@ const esAdC=r=>r&&r.tipo==='adicional',esNCr=r=>r&&r.tipo==='noconv';
 S.adF=S.adF||'todos';
 A.adFiltro=ds=>{S.adF=ds.f;draw()};
 const sinBotonesNc=h=>h.replace(/<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn sm ghost" type="button" data-act="ncPdf"[\s\S]*?<\/div>/,'');
+window.cardLectura=cardLectura;
 function cardLectura(o,r){const nc=esNCr(r);
   return `<div class="card"><div class="row" style="justify-content:space-between;gap:8px"><b>${nc?'Tarea no convencional':'Adicional del contratista'} · ${esc(r.ctNombre||'')}${r.rubro?' ('+esc(r.rubro)+')':''}</b><span class="tag">${nc?esc(NC.estado(r)):esc(CT_EST[r.estado]||r.estado)}</span></div>
   <h3 style="margin:6px 0">${r.num?`<span style="color:var(--gold,#b8915a)">N° ${esc(r.num)} · </span>`:''}${esc(r.titulo||'')}</h3>${r.desc?`<p class="small">${esc(r.desc)}</p>`:''}
@@ -9827,11 +9832,11 @@ function cardLectura(o,r){const nc=esNCr(r);
 {const f=tabAdic;tabAdic=window.tabAdic=function(o){const h=f.apply(this,arguments);try{
   const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000){try{ctLoad(o)}catch(e){}}
   const dir=ROLE()==='direccion',I=(a&&a.items)||[],cA=I.filter(esAdC).sort((p,q)=>(q.creado||0)-(p.creado||0)),cN=I.filter(esNCr).sort((p,q)=>(q.creado||0)-(p.creado||0));
-  if(!cA.length&&!cN.length)return h;
-  const F=S.adF||'todos',nA=cA.length+ADIC.filter(x=>x.obra===o).length,card=r=>dir?ctCard(o,r):cardLectura(o,r);
+  if(!cN.length)return h;
+  const F=S.adF||'todos',nA=(window.adicUni?adicUni(o).length:0),card=r=>dir?ctCard(o,r):cardLectura(o,r);
   const chips=`<div class="chips" style="margin:6px 0">${[['todos','Todos'],['adic','Adicionales ('+nA+')'],['nc','Tareas no convencionales ('+cN.length+')']].map(([k,l])=>`<button class="chip${F===k?' on':''}" data-act="adFiltro" data-f="${k}">${l}</button>`).join('')}</div>`;
   const sec=(t,L)=>L.length?`<span class="eyebrow">${t}</span><div class="list">${L.map(card).join('')}</div>`:'';
-  return chips+(F==='nc'?'':h)+(F==='nc'?'':sec('Adicionales cargados por contratistas',cA))+(F==='adic'?'':sec('Tareas no convencionales',cN))}catch(e){return h}}}
+  return chips+(F==='nc'?'':h)+(F==='adic'?'':sec('Tareas no convencionales',cN))}catch(e){return h}}}
 /* punto 5 · «Cómo venís respondiendo» (métricas de respuesta de la jefatura a los contratistas) pasa a Desempeño */
 {const f=vDesempeno;vDesempeno=window.vDesempeno=function(){let h=f.apply(this,arguments);try{
   if(!CTALL.t||Date.now()-CTALL.t>15000)ctLoadAll();
@@ -9844,6 +9849,79 @@ function cardLectura(o,r){const nc=esNCr(r);
   if(ROLE()==='direccion'){S.obra=ds.o;S.tab='obra';S.otab='reclamos';S.ctFoco=ds.id||'';draw();scrollTo(0,0);if(ds.id)ctIrFoco(ds.id,0);return}
   S.obra=ds.o;S.tab='obra';S.otab='adic';draw();scrollTo(0,0)}}
 }catch(e){console.error('nx-01c',e)}})();
+</script>
+<script id="nx-78a">
+/* #78 · tanda 1: total de adicionales por obra, tarjetas resumidas que abren el PDF, estado «falta» legible.
+   Un adicional del contratista aprobado por la jefatura se copia a la planilla (adic_<obra>, id ct<id>, cert.ctRec):
+   se cuenta UNA sola vez (si el aviso del contratista está cargado, la copia se descarta). */
+(function(){try{
+const esAdC=r=>r&&r.tipo==='adicional';
+const verM=a=>verCostos()||(a&&a.kind==='ad'&&ROLE()==='estudio');
+const corto=t=>{const s=String(t||'').split(/\n/)[0].trim();return s.length>60?s.slice(0,57).trim()+'…':s};
+const numDe=n=>{const m=String(n==null?'':n).match(/\d+/);return m?parseInt(m[0],10):9999};
+const CLS={aprobado:'t-verde',pendiente:'t-amarillo',desestimado:'t-ok'};
+function entAd(a,o){const rs=(a.cert&&a.cert.resolucion)||'',[e,c]=adicEstado(a);let b='pendiente',lbl=e;
+  if(/Rechaz/i.test(rs)){b='desestimado';lbl='Desestimado'}else if(e==='Autorizado'||a.autorizo){b='aprobado';lbl='Aprobado'}
+  return{kind:'ad',id:a.id,o,n:a.n,tit:corto(a.txt),monto:Number(a.total)||0,b,lbl,cls:b==='pendiente'?c:CLS[b],bloq:b==='pendiente'&&c==='t-rojo',a}}
+function adicUni(o){
+  const cts=((CTR[o.id]||{}).items||[]).filter(esAdC),ids=new Set(cts.map(r=>String(r.id))),L=[],rol=ROLE();
+  cts.forEach(r=>{const res=r.res,fase=r.apr&&r.apr.fase;let b='pendiente',lbl,mia=false;
+    if(res&&(res.acc==='conf'||res.acc==='otro')){b='aprobado';lbl='Aprobado'}
+    else if(res&&res.acc==='obs'){lbl='Observado'}
+    else if(fase==='jefe'){lbl=rol==='jefe'?'Para aprobar':'Espera jefatura';mia=rol==='jefe'}
+    else if(fase==='obs'){lbl='Observado'}
+    else if(fase==='dir'){lbl=rol==='direccion'?'Para responder':'Espera Dirección';mia=rol==='direccion'}
+    else if(r.estado==='rechazado'){b='desestimado';lbl='Desestimado'}
+    else lbl=CT_EST[r.estado]||'Pendiente';
+    const monto=res&&res.acc==='otro'?(Number(res.monto)||0):(Number(r.monto)||0);
+    L.push({kind:'ct',id:r.id,o,n:r.num||'',tit:corto(r.titulo||r.desc),monto,b,lbl,cls:b==='pendiente'&&(lbl==='Observado'||mia)?'t-rojo':CLS[b],pdf:r.pdf||'',r})});
+  ADIC.filter(x=>x.obra===o).forEach(a=>{const rc=a.cert&&a.cert.ctRec;if(rc&&ids.has(String(rc)))return;L.push(entAd(a,o))});
+  return L.sort((p,q)=>(numDe(p.n)-numDe(q.n))||(p.kind<q.kind?-1:1))}
+function totAdic(o){if(!verCostos())return null;const L=adicUni(o),t={n:L.length,total:0,aprobado:0,pendiente:0,desestimado:0};
+  L.forEach(x=>{t[x.b]+=x.monto;t.total+=x.monto});return t}
+const m0=n=>'$'+Math.round(Number(n)||0).toLocaleString('es-AR');
+function adicBox(o){const t=totAdic(o);if(!t||!t.n)return '';
+  return `<div class="card adbox"><div class="adbox-t"><span>Total de adicionales</span><b class="mono">${m0(t.total)}</b></div><div class="adbox-g"><span class="t-verde">Aprobado<b class="mono">${m0(t.aprobado)}</b></span><span class="t-amarillo">Pendiente<b class="mono">${m0(t.pendiente)}</b></span><span class="t-ok">Desestimado<b class="mono">${m0(t.desestimado)}</b></span></div></div>`}
+function adicMini(o,x,conObra){
+  const nn=x.n?'N° '+esc(x.n):'',ob=conObra?esc(x.o.nombre)+' · ':'',m=verM(x)&&x.monto?`<span class="adm-m mono">${m0(x.monto)}</span>`:'';
+  const pill=`<button class="status ${x.cls} adm-s" type="button" data-act="admDet" data-k="${x.kind}" data-id="${esc(x.id)}" data-o="${x.o.id}">${esc(x.lbl)}</button>`;
+  return `<div class="card adm"><button class="adm-b" type="button" data-act="admOpen" data-k="${x.kind}" data-id="${esc(x.id)}" data-o="${x.o.id}"><span class="adm-t"><b>${ob}${nn}</b> ${esc(x.tit)}</span>${m}</button>${pill}</div>`}
+window.adicUni=adicUni;window.totAdic=totAdic;window.adicMini=adicMini;
+window.adicLista=function(o){const L=adicUni(o);
+  return `${adicBox(o)}<div class="list">${L.map(x=>adicMini(o,x)).join('')||'<p class="muted">Sin adicionales.</p>'}</div>`};
+/* las listas de Inicio (planilla) usan la misma tarjeta resumida */
+adicCard=window.adicCard=function(x){return adicMini(x.obra,entAd(x,x.obra),true)};
+/* abrir el PDF directo */
+function abrirUrl(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
+const hallar=ds=>{const o=findO(ds.o);if(!o)return null;let x=adicUni(o).find(y=>y.kind===ds.k&&String(y.id)===String(ds.id));if(!x&&ds.k==='ad'){const a=ADIC.find(y=>y.id===ds.id);if(a)x=entAd(a,o)}return{o,x}};
+A.admDet=ds=>{const h=hallar(ds);if(!h||!h.x)return;const{o,x}=h;
+  if(x.kind==='ct'){openSheet(`<span class="eyebrow">${esc(o.nombre)}</span>${ROLE()==='direccion'?ctCard(o,x.r):cardLectura(o,x.r)}`,'Adicional');return}
+  if(x.bloq){const a=x.a,R=reqs(a),jf=ROLE()==='jefe';
+    openSheet(`<span class="eyebrow">${esc(o.nombre)} · N° ${esc(a.n)}</span><h2>${esc(corto(a.txt))}</h2><div class="req">${R.map(([t,ok],i)=>jf&&i===2?`<div><span class="y">·</span><span>Cotiza Dirección</span></div>`:`<div><span class="${ok?'y':'n'}">${ok?'✓':'✗'}</span><span>${t}</span></div>`).join('')}</div><button class="btn full" data-act="admDet2" data-id="${esc(a.id)}">Ver detalle</button>`,'Qué falta');return}
+  sheetAdic(x.a.id)};
+A.admDet2=ds=>sheetAdic(ds.id);
+A.admOpen=ds=>{const h=hallar(ds);if(!h||!h.x)return;const{o,x}=h;
+  if(x.kind==='ct'){if(x.pdf)abrirUrl(x.pdf);else A.admDet(ds);return}
+  const a=x.a;/* Jefatura: el certificado de la planilla solo si no lleva monto */
+  if(ROLE()==='jefe'&&a.total&&!a.sinMonto){sheetAdic(a.id);return}
+  acVer(a.id)};
+A.adic=ds=>{const a=ADIC.find(y=>y.id===ds.id);if(!a)return;A.admOpen({k:'ad',id:ds.id,o:a.obra.id})};
+A.adicObra=ds=>{S.obra=ds.o;S.tab='obra';S.otab='adic';draw();scrollTo(0,0)};
+/* Dirección › Obras: total de adicionales de cada obra */
+{const f=orow;orow=window.orow=function(o){let h=f.apply(this,arguments);try{if(!verCostos()||(h.indexOf('class="orow2 locked"')>=0))return h;const t=totAdic(o);if(!t||!t.n)return h;
+  const k=h.lastIndexOf('</span></button>');if(k<0)return h;return h.slice(0,k)+`<span class="adtot" role="button" data-act="adicObra" data-o="${o.id}">Adicionales: <b class="mono">${m0(t.total)}</b></span>`+h.slice(k)}catch(e){return h}}}
+/* Nexo IA: total y estado de los adicionales de la obra (monto solo si es Dirección) */
+window.iaAdic=function(o){try{const L=adicUni(o),dir=verCostos(),t=totAdic(o);
+  return{cantidad:L.length,...(dir&&t?{total_pesos:Math.round(t.total),aprobado_pesos:Math.round(t.aprobado),pendiente_pesos:Math.round(t.pendiente),desestimado_pesos:Math.round(t.desestimado)}:{}),
+    detalle:L.map(x=>({numero:x.n||'',titulo:x.tit,estado:x.lbl,situacion:({aprobado:'aprobado',pendiente:'pendiente',desestimado:'desestimado'})[x.b],...(dir?{monto_pesos:Math.round(x.monto)}:{})}))}}catch(e){return{}}};
+const st=document.createElement('style');st.id='nx78-css';st.textContent=`
+.adbox{gap:6px;padding:10px 14px}.adbox-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.adbox-t span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.adbox-t b{font-size:22px}
+.adbox-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.adbox-g span{display:flex;flex-direction:column;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}.adbox-g b{font-size:13px;color:var(--text,inherit);letter-spacing:0;text-transform:none;font-weight:600}
+.card.adm{flex-direction:row;align-items:center;gap:8px;padding:8px 12px}.adm-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.adm-t{font-size:14px;line-height:1.25;overflow-wrap:anywhere}.adm-m{font-size:13px;color:var(--muted)}.adm-s{white-space:normal!important;overflow-wrap:anywhere;min-width:0;text-align:center;max-width:44%;cursor:pointer;font-size:10px;line-height:1.2;flex:none}
+.adtot{display:block;margin-top:2px;font-size:12px;color:var(--muted);cursor:pointer}.adtot b{color:var(--gold,inherit);font-weight:700}`;
+document.head.appendChild(st);
+}catch(e){console.error('nx-78a',e)}})();
 </script>
 <script id="nx-01d">
 /* NX-01 · detalles 09/12 (pedido 2): un solo «Ver PDF» y un solo «Mandar por WhatsApp» por constancia;
