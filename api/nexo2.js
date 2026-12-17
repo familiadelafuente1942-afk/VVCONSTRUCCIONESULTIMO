@@ -1254,6 +1254,43 @@ async function handlerInner(req, res) {
         await avisarRol(H, "dir", obra, { title: "Remito recibido · " + (rec.proveedor || "sin proveedor") + " · " + nomObra, body: (renglones.length || 0) + (renglones.length === 1 ? " renglón" : " renglones") + (renglones.some((g) => g.estado === "faltó") ? " · con faltantes" : ""), tag: "rem-" + id });
         res.status(200).json({ ok: true, rec: salida(rec) }); return;
       }
+      if (b.op === "rem_edit") { // pedido #83: la jefatura corrige su propio remito mientras siga "enviado"; no toca precios ni estado
+        if (quien !== "jefe") { res.status(403).json({ error: "Solo la jefatura de obra edita sus remitos." }); return; }
+        const R = b.rec && typeof b.rec === "object" ? b.rec : {};
+        const id = String(b.id || R.id || "");
+        if (!OKR(id)) { res.status(400).json({ error: "Remito inválido" }); return; }
+        if (JSON.stringify(R).length > 400000) { res.status(400).json({ error: "El remito es demasiado largo" }); return; }
+        const r = await leer(H, "remito_" + id);
+        if (!r) { res.status(404).json({ error: "No encontrado" }); return; }
+        if (r.obra !== String(b.obra) || r.por !== "jefe" || r.estado !== "enviado") { res.status(403).json({ error: "Este remito ya no se puede editar." }); return; }
+        const cidE = typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid) ? b.cid : "";
+        if (cidE && r.ecid === cidE) { res.status(200).json({ ok: true, dup: true, rec: salida(r) }); return; }
+        const exEd = Number(r.editado && r.editado.t) || Number(r.t) || 0;
+        if (b.chk && Number(b.base) > 0 && exEd > Number(b.base)) { res.status(409).json({ error: "El servidor ya tiene una copia más nueva.", rec: salida(r) }); return; }
+        const ESTE = ["llegó", "faltó"];
+        const prev = {}; (Array.isArray(r.renglones) ? r.renglones : []).forEach((g) => { if (g && g.id != null) prev[String(g.id)] = g; });
+        const renglones = (Array.isArray(R.renglones) ? R.renglones : []).slice(0, 200).map((g, i) => {
+          g = g || {}; const cant = Math.max(0, Math.min(1e9, Number(String(g.cant == null ? "" : g.cant).replace(",", ".")) || 0));
+          const gid = OKR(g.id) ? String(g.id) : "r" + (i + 1);
+          const o = { id: gid, material: rStr(g.material, 120), cant: Math.round(cant * 100) / 100, unidad: rStr(g.unidad, 20), estado: ESTE.includes(g.estado) ? g.estado : "llegó" };
+          const pv = prev[gid]; if (pv && pv.precio != null && pv.precio !== "") o.precio = pv.precio;
+          return o;
+        }).filter((g) => g.material);
+        const quitar = new Set((Array.isArray(b.quitar) ? b.quitar : []).filter((f) => typeof f === "string").map((f) => f.slice(0, 600)));
+        const keep = (Array.isArray(r.fotos) ? r.fotos : []).filter((f) => !quitar.has(f));
+        const nuevas = (Array.isArray(R.fotos) ? R.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB) && !keep.includes(u)).map((u) => u.slice(0, 600));
+        const rec = { ...r, renglones, fotos: [...new Set([...keep, ...nuevas])].slice(0, 10), editado: { t: Date.now(), por: "Jefatura de obra" } };
+        if (R.proveedor != null) rec.proveedor = rStr(R.proveedor, 120);
+        if (R.nro != null) rec.nro = rStr(R.nro, 40);
+        if (R.etapa != null) rec.etapa = rStr(R.etapa, 120);
+        if (R.fecha != null) rec.fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(R.fecha)) ? String(R.fecha) : (r.fecha || "");
+        if (cidE) rec.ecid = cidE;
+        const r2 = await leer(H, "remito_" + id); // si lo revisaron o borraron mientras tanto, no se pisa
+        if (!r2) { res.status(404).json({ error: "No encontrado" }); return; }
+        if (r2.estado !== "enviado") { res.status(403).json({ error: "Este remito ya no se puede editar." }); return; }
+        await escribir(H, "remito_" + id, rec);
+        res.status(200).json({ ok: true, rec: salida(rec) }); return;
+      }
       if (b.op === "rem_del") { // solo el propio remito, todavía no aprobado
         const id = String(b.id || (b.rec && b.rec.id) || "");
         if (!OKR(id)) { res.status(400).json({ error: "Remito inválido" }); return; }
@@ -1282,6 +1319,7 @@ async function handlerInner(req, res) {
         const r = await leer(H, "remito_" + id);
         if (!r) { res.status(404).json({ error: "No encontrado" }); return; }
         if (r.estado !== "enviado") { res.status(409).json({ error: "Este remito ya fue revisado.", rec: r }); return; }
+        if (b.baseEd != null && Number(r.editado && r.editado.t) > Number(b.baseEd) && Number(b.baseEd) >= 0) { res.status(409).json({ error: "El jefe de obra editó este remito. Revisalo de nuevo.", rec: r }); return; }
         const acc = String(b.accion || "guardar");
         if (!["guardar", "aprobar", "devolver"].includes(acc)) { res.status(400).json({ error: "Acción inválida" }); return; }
         const obraAnt = String(r.obra || "");
@@ -1307,6 +1345,7 @@ async function handlerInner(req, res) {
         const r2 = await leer(H, "remito_" + id); // si lo borraron mientras tanto, no se recrea
         if (!r2) { res.status(404).json({ error: "No encontrado" }); return; }
         if (r2.estado !== "enviado") { res.status(409).json({ error: "Este remito ya fue revisado.", rec: r2 }); return; }
+        if (b.baseEd != null && Number(r2.editado && r2.editado.t) > Number(b.baseEd)) { res.status(409).json({ error: "El jefe de obra editó este remito. Revisalo de nuevo.", rec: r2 }); return; }
         await escribir(H, "remito_" + id, rec);
         if (obraNva !== obraAnt) {
           for (let k = 0; k < 4; k++) { const ids = await leerIdx(obraNva); if (!ids.includes(id)) await escribir(H, "remitos_" + obraNva, { ids: [...ids, id].slice(-500) }); if ((await leerIdx(obraNva)).includes(id)) break; }
