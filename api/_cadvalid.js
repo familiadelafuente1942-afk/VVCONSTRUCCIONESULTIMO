@@ -12,7 +12,8 @@ const nrm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u03
 
 // número en formato argentino, solo si TODO el texto es un número (con unidad opcional)
 export function numAR(s) {
-  const t = String(s || "").trim().replace(/\s*(m2|m²|mts?2?|m)\.?$/i, "").replace(/\s/g, ""); if (!t) return NaN;
+  s = String(s || ""); if (s.length > 40) return NaN;
+  const t = s.trim().replace(/\s*(m2|m²|mts?2?|m)\.?$/i, "").replace(/\s/g, ""); if (!t) return NaN;
   if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
   if (/^\d+,\d+$/.test(t)) return Number(t.replace(",", "."));
   if (/^\d+\.\d{1,2}$/.test(t)) return Number(t);
@@ -58,9 +59,15 @@ export function valSuperficies(tx, hoja) {
 
 // ===== 2) Escala declarada contra las cotas leídas (solo con el texto: la cota mayor tiene que entrar en la hoja a esa escala) =====
 export function valEscala(tx, W, H, hoja) {
-  const esc = []; tx.forEach((t) => { const m = /(?:^|\s)1\s*[:/]\s*(\d{2,4})(?!\d)/.exec(t.t); if (m) esc.push(Number(m[1])); });
+  // escala: «1:50», «Esc./Escala 1/100»; «1/100» suelto solo si no es parte de una fecha (1/12/2024, 1/12/24) ni de «hoja/lámina/plano n/N»
+  const esc = []; tx.forEach((t) => { const s = String(t.t || ""); if (s.length > 80) return; const m = /(?:^|\s)1\s*:\s*(\d{2,4})(?!\d)/.exec(s);
+    if (m) { esc.push(Number(m[1])); return; }
+    const m2 = /(?:esc(?:ala)?\.?)\s*:?\s*1\s*\/\s*(\d{2,4})(?!\d)/i.exec(s); if (m2) { esc.push(Number(m2[1])); return; }
+    const m3 = /^\s*1\s*\/\s*(\d{2,4})\s*$/.exec(s); if (m3 && !/\b\d{1,2}\s*[\/.-]\s*\d{1,2}\s*[\/.-]\s*\d{2,4}\b/.test(s)) esc.push(Number(m3[1])); });
+  // celdas del cuadro de superficies: no son cotas
+  const hdS = tx.find((t) => RE_SUP.test(t.t)); const enCuadro = (t) => !!hdS && t.y > hdS.y + 2 && t.y < hdS.y + 450 && t.x >= hdS.x - 60 && t.x <= hdS.x + 600;
   if (!esc.length || !(W > 0) || !(H > 0)) return [];
-  const cot = tx.map((t) => (/^\d{1,3}[.,]\d{2}$/.test(t.t.trim()) ? { t: t.t.trim(), v: numAR(t.t) } : null)).filter((c) => c && c.v >= 0.5 && c.v <= 150);
+  const cot = tx.map((t) => (!enCuadro(t) && /^\d{1,3}[.,]\d{2}$/.test(t.t.trim()) ? { t: t.t.trim(), v: numAR(t.t) } : null)).filter((c) => c && c.v >= 0.5 && c.v <= 150);
   const E = "1:" + Math.max(...esc);
   if (cot.length < 3) return [V("escala", "no_verificable", `Escala ${E}: hay muy pocas cotas legibles para compararla`, [{ hoja, valor: `${cot.length} cotas` }])];
   const mx = cot.reduce((a, c) => (c.v > a.v ? c : a)); const N = Math.max(...esc);
@@ -127,7 +134,8 @@ export function validarPlano(info, total) {
   // «hoja n de N» contra las hojas del PDF
   const NN = I.filter((x) => x.d.nh).map((x) => x.d.nh[1]); if (NN.length) { const cuenta = {}; NN.forEach((n) => (cuenta[n] = (cuenta[n] || 0) + 1)); const N = Number(Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0][0]);
     const x0 = I.find((x) => x.d.nh && x.d.nh[1] === N);
-    out.push(V("hojas_n", N === total ? "ok" : "alerta", N === total ? `El rótulo declara ${N} hoja${N === 1 ? "" : "s"} y el PDF las tiene` : `El rótulo declara ${N} hoja${N === 1 ? "" : "s"} y el PDF tiene ${total}`, [{ hoja: x0.h + 1, valor: `Hoja ${x0.d.nh[0]} de ${N}` }, { hoja: "PDF", valor: `${total} hoja${total === 1 ? "" : "s"}` }])); }
+    const nv = N !== total && total < N && x0.d.nh[0] > 1; // el PDF puede ser una lámina suelta de un juego mayor
+    out.push(V("hojas_n", N === total ? "ok" : nv ? "no_verificable" : "alerta", N === total ? `El rótulo declara ${N} hoja${N === 1 ? "" : "s"} y el PDF las tiene` : `El rótulo declara ${N} hoja${N === 1 ? "" : "s"} y el PDF tiene ${total}`, [{ hoja: x0.h + 1, valor: `Hoja ${x0.d.nh[0]} de ${N}` }, { hoja: "PDF", valor: `${total} hoja${total === 1 ? "" : "s"}` }])); }
   // índice de planos
   const ix = I.find((x) => x.d.idx && x.d.idx.length >= 2);
   if (!ix) out.push(V("indice", "no_verificable", "No hay índice de planos legible para comparar con las hojas", []));

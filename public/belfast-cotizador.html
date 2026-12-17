@@ -1515,6 +1515,12 @@ const IMG='/belfast/pits/';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nf=(v,d=0)=>Number(v||0).toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* copia de api/_cadregla.js (cómputo con evidencia): misma regla de decimales y textos que el panel de Nexo 2, Nexo IA y el MCP */
+const cxNumCant=n=>{const x=Number(n)||0,d=Math.abs(x)<10?2:Math.abs(x)<100?1:0;return x.toLocaleString('es-AR',{maximumFractionDigits:d})};
+const cxConEvid=x=>!!(x&&x.ev&&x.ev.hoja&&x.ev.valor);
+const cxTextoEvid=x=>cxConEvid(x)?(x.ev.plano?x.ev.plano+' · ':'')+'hoja '+x.ev.hoja+': «'+x.ev.valor+'»':'sin evidencia';
+const cxLineaComputo=x=>`${x.item}: ${x.rev?'a revisar'+(x.crudo?' ('+x.crudo+')':''):cxNumCant(x.cantidad)} ${x.unidad} · ${cxTextoEvid(x)}`;
+function cxTotalComputo(L){const por={};let sin=0;(Array.isArray(L)?L:[]).forEach(x=>{if(!x||typeof x!=='object')return;if(!cxConEvid(x)){sin++;return}if(x.rev||!(Number(x.cantidad)>0))return;const u=x.unidad||'';por[u]=(por[u]||0)+Number(x.cantidad)});return {por,sinEvid:sin}}
 const $$=v=>'$'+nf(v);
 const mM=v=>'$'+nf(v);
 const num=s=>{if(typeof s==='number')return s;s=String(s||'').replace(/[^\d,.-]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');return parseFloat(s)||0};
@@ -1830,7 +1836,7 @@ function vCadC(){
   x+=`<div class="card"><span class="eyebrow">Observaciones de CAD Check (${nf(pend.length)})</span><div class="filters">${[['todas','Todas'],['FRENA','Frenan obra'],['IMPORTANTE','Importantes'],['MENOR','Menores']].map(([k,l])=>`<button data-act="ccF" data-k="${k}" aria-pressed="${CC.f===k}">${l}</button>`).join('')}</div><div style="display:flex;flex-direction:column;gap:8px">${M.map(o=>ccFila(o)).join('')}</div>${F.length>M.length?`<button class="btn" data-act="ccMas">Ver las ${nf(F.length-M.length)} restantes</button>`:''}</div>`}
  const fl=(cr.legajo||[]).filter(z=>z.estado!=='RECIBIDO');
  if(fl.length)x+=`<div class="card"><span class="eyebrow">Documentación que falta (${nf(fl.length)})</span>${fl.map(z=>`<div class="irow"><span>${esc(z.documento)}${z.detalle?`<br><span class="muted small">${esc(z.detalle)}</span>`:''}</span><span class="chip">${z.estado==='FALTA'?'Falta':'Incompleto'}</span></div>`).join('')}</div>`;
- if((cr.computo||[]).length)x+=`<div class="card"><span class="eyebrow">Cómputo preliminar desde los planos</span>${cr.computo.map(z=>{const ev=!!(z.ev&&z.ev.hoja&&z.ev.valor);return `<div class="irow"><span>${esc(z.item)}<br><span class="muted small">${ev?esc((z.ev.plano?z.ev.plano+' · ':'')+'hoja '+z.ev.hoja+': «'+z.ev.valor+'»'):'sin evidencia'}</span></span><b style="white-space:nowrap${ev?'':';opacity:.55'}">${nf(z.cantidad)} ${esc(z.unidad)}</b></div>`}).join('')}${(()=>{const por={};cr.computo.forEach(z=>{if(z&&z.ev&&z.ev.hoja&&z.ev.valor&&!z.rev&&z.cantidad>0)por[z.unidad||'']=(por[z.unidad||'']||0)+Number(z.cantidad)});return Object.entries(por).map(([u,n])=>`<div class="irow"><span><b>Total con evidencia</b></span><b style="white-space:nowrap">${nf(n)} ${esc(u)}</b></div>`).join('')})()}</div>`;
+ if((cr.computo||[]).length)x+=`<div class="card"><span class="eyebrow">Cómputo preliminar desde los planos</span>${cr.computo.map(z=>{const ev=cxConEvid(z);return `<div class="irow"><span>${esc(z.item)}<br><span class="muted small">${esc(cxTextoEvid(z))}</span></span><b style="white-space:nowrap${ev?'':';opacity:.55'}">${z.rev?'a revisar'+(z.crudo?' ('+esc(z.crudo)+')':''):cxNumCant(z.cantidad)} ${esc(z.unidad)}</b></div>`}).join('')}${Object.entries(cxTotalComputo(cr.computo).por).map(([u,n])=>`<div class="irow"><span><b>Total con evidencia</b></span><b style="white-space:nowrap">${cxNumCant(n)} ${esc(u)}</b></div>`).join('')}</div>`;
  return x}
 async function ccExt(){CC.busy='Comparando los dos checks… tarda 1 o 2 minutos.';draw();try{const j=await cadApi({op:'cad_externo',pid:S.cadPid,de:'Check interno Claude + ChatGPT (cotizador)',internos:OBS.map(o=>({t:o[1],d:o[2]})),cotizador:S.items.filter(i=>i.g).map(i=>({r:i.r,i:i.i,u:i.u,q:i.q}))});CC.P=j.p}catch(e){alert0(e.message)}CC.busy='';draw()}
 function alert0(m){const e=$('#estado');if(e)e.textContent=m}
