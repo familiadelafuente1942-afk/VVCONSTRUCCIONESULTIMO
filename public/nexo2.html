@@ -5264,7 +5264,7 @@ async function visEnviar(o,extra,apply){const cred=visCred(o);if(!cred||!cred.co
   const nueva=base.map(v=>({...v}));if(!apply(nueva)){return false}
   nueva.sort((a,b)=>a.fecha-b.fecha);VIS.nube[o.id]={t:Date.now(),visitas:nueva};visGuardar();closeSheet();draw();toast('Visita guardada');
   try{const body={op:'vis_save',obra:o.id,cred,...extra};if(!pub)body.visitas=base;const r=await codApi(body);
-    if(r&&r.sinlista){delete VIS.nube[o.id];visGuardar();draw();toast('Todavía no hay visitas publicadas: pedile a Dirección que las publique');return true}
+    if(r&&r.sinlista){delete VIS.nube[o.id];visGuardar();draw();toast('Todavía no hay visitas publicadas');return true}
     if(r&&r.ok&&Array.isArray(r.visitas)&&r.visitas.length&&!visEnCola(o)){VIS.nube[o.id]={t:r.t,visitas:r.visitas};visGuardar();if(!document.querySelector('.scrim .sheet'))draw()}}
   catch(e){const m=e&&e.srv;if(e&&(e.status===403||e.status===404||e.status===400)){delete VIS.nube[o.id];visGuardar();toast(m||'No se pudo guardar la visita');draw()}}
   return true}
