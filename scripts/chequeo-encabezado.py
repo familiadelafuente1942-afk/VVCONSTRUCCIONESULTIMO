@@ -7,11 +7,11 @@ RAIZ=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public')
 os.chdir(RAIZ)
 URL=os.environ.get('HDR_URL','http://localhost:8777/nexo2.html')
 srv=None if 'HDR_URL' in os.environ else subprocess.Popen(['python3','-m','http.server','8777'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
-# El propietario muestra «Mi casa» en la píldora (menú: Propietario).
+# El nombre del panel va grande y centrado (pedido #87): el cliente es «Propietario».
 ROLES=(('dir','Dirección',"login('dir')",True),
        ('jefe','Jefatura',"S.mias=[OBRAS[0].id];login('jefe')",True),
        ('est','Estudio',"S.cons='Belfast';try{S.cons=CONSTRUCTORAS[0].id}catch(e){};login('est')",False),
-       ('cli','Mi casa',"S.cobra=OBRAS[0].id;login('cli')",False))
+       ('cli','Propietario',"S.cobra=OBRAS[0].id;login('cli')",False))
 bad=[]
 try:
   with sync_playwright() as p:

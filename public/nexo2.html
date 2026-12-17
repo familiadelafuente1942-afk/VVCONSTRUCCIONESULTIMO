@@ -5566,7 +5566,7 @@ function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='err
   try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
     if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(nqVer()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
     z.style.display=(ver||!(window.__nxS&&window.__nxS.u))?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
-    try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill');if(bn&&pl){const L=bn.getBoundingClientRect().right+8,R=pl.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
+    try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill'),av=document.querySelector('.nx-av');if(bn&&pl&&av){const L=Math.max(bn.getBoundingClientRect().right+8,pl.getBoundingClientRect().right+6),R=av.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
 const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
   document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}const tn=(window.__nxS&&window.__nxS.u)?tx:'';if(i.textContent!==tn)i.textContent=tn;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
@@ -10600,6 +10600,13 @@ header.top .brand b{font-size:15px!important;letter-spacing:.18em}
 header.top #brand-icon{width:26px!important;height:26px!important}
 .nx-av{width:32px;height:32px}
 .nx-pill{padding:3px 10px;font-size:11.5px}
+
+/* pedido #87 · nombre del panel grande y centrado en el encabezado (centro real de la pantalla) */
+header.top .brand{position:relative}
+header.top .nx-der .nx-pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 190px);overflow:hidden;text-overflow:ellipsis;background:none!important;color:var(--fg)!important;padding:0;border-radius:0;font:700 22px/1.1 'Playfair Display',Georgia,serif;letter-spacing:.01em;text-align:center;pointer-events:none}
+@media(min-width:900px){header.top .nx-der .nx-pill{font-size:27px;max-width:calc(100% - 360px)}}
+@media(max-width:420px){header.top .nx-der .nx-pill{font-size:20px}header.top .brand b{letter-spacing:.12em!important}}
+header.top{padding-left:max(16px,env(safe-area-inset-left,0px))!important;padding-right:max(16px,env(safe-area-inset-right,0px))!important}
 #nx-dd{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:56px;z-index:99998;min-width:268px;max-width:min(340px,92vw);background:var(--card,var(--bg));color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:6px;font:14px/1.3 var(--body,system-ui,sans-serif)}
 #nx-dd .nx-r{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;background:none;border:0;color:inherit;text-align:left;padding:11px 12px;border-radius:9px;font:inherit;cursor:pointer;min-height:44px}
 #nx-dd .nx-r:hover,#nx-dd .nx-r:focus-visible{background:var(--line)}
@@ -10621,7 +10628,7 @@ body{overscroll-behavior-y:contain}
 </style>
 <script id="nx-enc-unico">
 (function(){try{
-const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Mi casa','#0E9AA7']};
+const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Propietario','#0E9AA7']};
 const TIT={inicio:'Inicio',obras:'Obras',obra:'Obra',pedidos:'Tarjetas',registro:'Registro',mas:'Más',config:'Configuración',claves:'Claves',claude:'Belfast IA',cad:'CAD',desempeno:'Desempeño',compras:'Compras',docs:'Documentos',cliente:'Tu casa',ctadmin:'Contratistas'};
 const e=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function empresa(r){if(r==='estudio'){try{const c=CONSTRUCTORAS.find(c=>c.id===S.cons);return c?c.n:'Estudio'}catch(x){return'Estudio'}}return'Belfast'}
