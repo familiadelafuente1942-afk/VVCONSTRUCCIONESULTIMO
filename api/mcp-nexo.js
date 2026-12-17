@@ -3,6 +3,7 @@
 // actas de auditoría, reclamos y auditorías de contratistas. Misma base que NEXO 2 (nexo2_estado).
 // Acceso: el link lleva una clave; acá solo se guarda su huella (SHA-256).
 import crypto from "crypto";
+import { resumenObs, numCant } from "./_cadregla.js";
 import { leerCfg, cfgDeFilas } from "./_cfg.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
@@ -107,9 +108,9 @@ async function ejecutar(name, a, H) {
     const v = await leer(H, "cad_" + p.id); if (v) { const pd = {}; for (const d of (v.docs || [])) { const r = await leer(H, "cadr_" + p.id + "_" + d.id); if (r) pd[d.id] = r; } if (Object.keys(pd).length || v.rev) v.rev = { ...(v.rev || {}), porDoc: pd }; } const rv = v && v.rev;
     if (!rv) return `${p.nombre} tiene ${((v && v.docs) || []).length} planos cargados en CAD Check pero todavía no se revisaron.`;
     const cr = rv.cruce || {}; const docs = (v.docs || []);
-    const obs = [...docs.flatMap((d) => (((rv.porDoc || {})[d.id] || {}).obs || []).map((o) => ({ ...o, plano: d.n }))), ...((cr.obs || []).map((o) => ({ ...o, plano: "Entre planos: " + (o.planos || []).join(", ") })))];
-    const pend = obs.filter((o) => o.e === "p");
-    return JSON.stringify({ obra: v.nombre, fecha: cr.t ? fl(cr.t) : "", planos: docs.map((d) => d.n + " (" + d.disc + ")"), resumen: cr.resumen || "", pendientes: pend.length, frenan_la_obra: pend.filter((o) => o.grav === "FRENA").length, observaciones: pend.slice(0, 120).map((o) => `[${o.grav.toLowerCase()} · ${o.tipo.toLowerCase()}] ${o.plano}${o.ubic ? " · " + o.ubic : ""}: ${o.txt}${o.pedir ? " → pedir: " + o.pedir : ""}`), documentacion_que_falta: (cr.legajo || []).filter((x) => x.estado !== "RECIBIDO").map((x) => x.documento + " (" + x.estado.toLowerCase() + ")"), computo_preliminar: (cr.computo || []).map((x) => x.item + ": " + Math.round(x.cantidad).toLocaleString("es-AR") + " " + x.unidad) });
+    // MISMA regla y mismos números que el panel de CAD Check (api/_cadregla.js): solo cuentan las verificadas; las dudosas y sin verificar van aparte; las descartadas no
+    const R = resumenObs(v); const linea = (o) => `[${String(o.grav || "").toLowerCase()} · ${String(o.tipo || "").toLowerCase()}] ${o.plano === "Entre planos" ? "Entre planos: " + (o.planos || []).join(", ") : o.plano}${o.ubic ? " · " + o.ubic : ""}: ${o.txt}${o.pedir ? " → pedir: " + o.pedir : ""}`;
+    return JSON.stringify({ obra: v.nombre, fecha: cr.t ? fl(cr.t) : "", planos: docs.map((d) => d.n + " (" + d.disc + ")"), resumen: cr.resumen || "", pendientes: R.pendientes, frenan_la_obra: R.frenan, para_mirar_a_mano: R.dudosas.length, sin_verificar: R.sinVerificar.length, descartadas_por_la_verificacion: R.descartadas, observaciones: R.validas.slice(0, 120).map(linea), observaciones_dudosas_o_sin_verificar: [...R.dudosas.map((o) => "(dudosa) " + linea(o)), ...R.sinVerificar.map((o) => "(sin verificar) " + linea(o))].slice(0, 40), documentacion_que_falta: (cr.legajo || []).filter((x) => x.estado !== "RECIBIDO").map((x) => x.documento + " (" + String(x.estado).toLowerCase() + ")"), computo_preliminar: (cr.computo || []).map((x) => x.item + ": " + (x.rev ? "a revisar" + (x.crudo ? " (" + x.crudo + ")" : "") : numCant(x.cantidad)) + " " + x.unidad) });
   }
   throw new Error("Herramienta desconocida: " + name);
 }

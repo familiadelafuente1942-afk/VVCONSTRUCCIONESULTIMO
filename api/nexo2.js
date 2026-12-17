@@ -375,7 +375,7 @@ async function handlerInner(req, res) {
       // copia completa diaria de la base (todas las filas de nexo2_estado), guardada 30 días. La llama el cron de Vercel.
       const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
       if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10).replace(/-/g, "");
@@ -879,7 +879,7 @@ async function handlerInner(req, res) {
       // respaldo con nombre (no lo borra la limpieza de 30 días): todas las filas, incluidos cfg, auditorías, registro y obras
       const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { res.status(403).json({ error: "Solo Dirección" }); return; }
       const nom = "bk_" + String(b.nombre || "manual").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40) + "_" + new Date(Date.now() - 108e5).toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       await escribir(H, nom, { t: Date.now(), n: filas.length, filas });
