@@ -1268,18 +1268,19 @@ async function handlerInner(req, res) {
         const exEd = Number(r.editado && r.editado.t) || Number(r.t) || 0;
         if (b.chk && Number(b.base) > 0 && exEd > Number(b.base)) { res.status(409).json({ error: "El servidor ya tiene una copia más nueva.", rec: salida(r) }); return; }
         const ESTE = ["llegó", "faltó"];
+        const nm = (t) => String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
         const prev = {}; (Array.isArray(r.renglones) ? r.renglones : []).forEach((g) => { if (g && g.id != null) prev[String(g.id)] = g; });
         const renglones = (Array.isArray(R.renglones) ? R.renglones : []).slice(0, 200).map((g, i) => {
           g = g || {}; const cant = Math.max(0, Math.min(1e9, Number(String(g.cant == null ? "" : g.cant).replace(",", ".")) || 0));
           const gid = OKR(g.id) ? String(g.id) : "r" + (i + 1);
           const o = { id: gid, material: rStr(g.material, 120), cant: Math.round(cant * 100) / 100, unidad: rStr(g.unidad, 20), estado: ESTE.includes(g.estado) ? g.estado : "llegó" };
-          const pv = prev[gid]; if (pv && pv.precio != null && pv.precio !== "") o.precio = pv.precio;
+          const pv = prev[gid]; if (pv && pv.precio != null && pv.precio !== "" && nm(pv.material) === nm(o.material)) o.precio = pv.precio;
           return o;
         }).filter((g) => g.material);
-        const quitar = new Set((Array.isArray(b.quitar) ? b.quitar : []).filter((f) => typeof f === "string").map((f) => f.slice(0, 600)));
-        const keep = (Array.isArray(r.fotos) ? r.fotos : []).filter((f) => !quitar.has(f));
-        const nuevas = (Array.isArray(R.fotos) ? R.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB) && !keep.includes(u)).map((u) => u.slice(0, 600));
-        const rec = { ...r, renglones, fotos: [...new Set([...keep, ...nuevas])].slice(0, 10), editado: { t: Date.now(), por: "Jefatura de obra" } };
+        if (!renglones.length) { res.status(400).json({ error: "El remito tiene que tener al menos un renglón." }); return; }
+        const keep = Array.isArray(r.fotos) ? r.fotos : []; // las fotos existentes se conservan siempre completas
+        const nuevas = (Array.isArray(R.fotos) ? R.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).map((u) => u.slice(0, 600)).filter((u, i, a) => !keep.includes(u) && a.indexOf(u) === i).slice(0, Math.max(0, 10 - keep.length));
+        const rec = { ...r, renglones, fotos: [...keep, ...nuevas], editado: { t: Date.now(), por: "Jefatura de obra" } };
         if (R.proveedor != null) rec.proveedor = rStr(R.proveedor, 120);
         if (R.nro != null) rec.nro = rStr(R.nro, 40);
         if (R.etapa != null) rec.etapa = rStr(R.etapa, 120);
