@@ -9106,6 +9106,9 @@ A.plResumen=ds=>{const o=OBRAS.find(x=>x.id===ds.o);if(!o)return;const a=PL.d[o.
   ${(a.rtas||[]).map(x=>`<span class="sx-lab">${esc(x.ctN||'Contratista')}${x.pres!=null?' · '+x.pres+' personas':''}</span>${(x.tareas||[]).map(fila).join('')}${x.obs?`<span class="sx-mut">${esc(x.obs)}</span>`:''}`).join('')}</div>`,'Respuestas del lunes')};
 const upl=async(o,files)=>{const cr=K.credSem(o),out=[];for(const f of [...(files||[])].slice(0,10)){try{const dat=/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')?await new Promise(ok=>{const rd=new FileReader();rd.onerror=()=>ok(null);rd.onload=()=>ok(rd.result);rd.readAsDataURL(f)}):await reducir(f);if(!dat)continue;const x=await codApi({op:'av_foto',obra:o.id,cred:cr,data:dat});if(x&&x.url)out.push(x.url)}catch(e){}}return out};
 const adj=a=>(a||[]).slice(0,10).map(u=>/\.pdf(\?|$)/i.test(u)?`<a class="btn sm ghost" href="${esc(u)}" target="_blank" rel="noopener">PDF</a>`:fotos([u])).join('');
+const ERR_R={ya_resuelta:'Ya está resuelta',ya_pedida:'Ya lo pediste',viejo:'La restricción cambió mientras tanto. Revisala antes de volver a guardar.'};
+const plCid=r=>(r.esc&&r.esc.consulta)||('q'+String(r.id).replace(/[^A-Za-z0-9_-]/g,'').slice(0,50));
+const plTieneCons=(o,r)=>(o.cons||[]).some(q=>q.rest===r.id||q.id===plCid(r));
 A.plRest=ds=>{const o=OBRAS.find(x=>x.id===ds.o),a=o&&PL.d[o.id];if(!a)return;const r=(a.rests||[]).find(x=>x.id===ds.id);if(!r)return;
   const h=(r.hist||[]).map(x=>`<span class="sx-mut">${esc(fh(x.t))} · ${esc(x.por||'')} ${esc(x.acc||'')}${x.txt?': '+esc(x.txt):''}</span>${(x.fotos||[]).length?`<div class="sx-row">${adj(x.fotos)}</div>`:''}`).join('');
   const k=r.esc&&r.esc.consulta?((OBRAS.find(x=>x.id===o.id)||{}).cons||[]).find(q=>q.id===r.esc.consulta):null;
@@ -9114,23 +9117,28 @@ A.plRest=ds=>{const o=OBRAS.find(x=>x.id===ds.o),a=o&&PL.d[o.id];if(!a)return;co
   <div class="sx-card" style="margin:0">${r.detalle?`<b>${esc(r.detalle)}</b>`:''}<span class="sx-mut">${r.antes?'Lo necesita antes del '+dm(r.antes):'Sin fecha'}</span>${r.estado==='escalada'&&r.esc?`<span class="sx-mut">Pedida ${DEST_R[r.esc.a]} el ${dm(r.esc.t)}</span>`:''}${r.estado==='resuelta'&&r.res?`<span class="sx-mut">Resuelta el ${dm(r.res.t)}${r.res.txt?': '+esc(r.res.txt):''}</span>${(r.res.fotos||[]).length?`<div class="sx-row">${adj(r.res.fotos)}</div>`:''}`:''}${k&&k.r?`<span class="sx-mut"><b>Respondió el estudio (${esc(fh(k.r.t))}):</b> ${esc(k.r.txt)}</span>${(k.r.fotos||[]).length?`<div class="sx-row">${adj(k.r.fotos)}</div>`:''}`:''}</div>
   ${ab?`<label class="f">Respuesta<textarea id="pr-t" rows="3" maxlength="800"></textarea></label><label class="f">Plano o foto (hasta 10)<input id="pr-f" type="file" accept="image/*,application/pdf" multiple></label>
   <button class="btn gold full" data-act="plResolver" data-o="${o.id}" data-id="${esc(r.id)}">Resolver</button>
-  ${r.esc&&r.esc.a==='estudio'?'':`<button class="btn ghost full" data-act="plEscalar" data-o="${o.id}" data-id="${esc(r.id)}" data-a="estudio">Pedir al estudio</button>`}${r.esc&&r.esc.a==='direccion'?'':`<button class="btn ghost full" data-act="plEscalar" data-o="${o.id}" data-id="${esc(r.id)}" data-a="direccion">Pedir a la Dirección</button>`}`:''}
+  ${r.estado==='escalada'&&r.esc&&r.esc.a==='estudio'&&plTieneCons(o,r)?'':`<button class="btn ghost full" data-act="plEscalar" data-o="${o.id}" data-id="${esc(r.id)}" data-a="estudio">Pedir al estudio</button>`}${(r.estado==='escalada'&&r.esc&&r.esc.a==='direccion')||ROLE()==='direccion'?'':`<button class="btn ghost full" data-act="plEscalar" data-o="${o.id}" data-id="${esc(r.id)}" data-a="direccion">Pedir a la Dirección</button>`}`:''}
   <span class="sx-lab">Historia</span>${h}</div>`,'Restricción')};
 async function plGuardar(ds,op,extra){const o=OBRAS.find(x=>x.id===ds.o),a=o&&PL.d[o.id],r=a&&(a.rests||[]).find(x=>x.id===ds.id);if(!r)return;
   const bs=[...document.querySelectorAll('.sheet [data-act^="pl"]')];bs.forEach(b=>b.disabled=true);
   const txt=((document.getElementById('pr-t')||{}).value||'').trim(),fs=(document.getElementById('pr-f')||{}).files;
+  let nueva=false;const quitar=()=>{if(nueva)o.cons=(o.cons||[]).filter(q=>q.id!==plCid(r))};
   try{const ad=await upl(o,fs);if(op==='plan_rest_resolver'&&!txt&&!ad.length){toast('Escribí la respuesta o adjuntá el plano');bs.forEach(b=>b.disabled=false);return}
     const body={op,obra:o.id,cred:K.credSem(o),id:r.id,txt,adjuntos:ad,base:r.ed||r.t||0,chk:true,por:(S.u&&(S.u.name||S.u.nombre))||'',...(extra||{})};
-    if(op==='plan_rest_escalar'&&extra&&extra.para==='estudio'){const cid='q'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);body.consulta=cid;o.cons=(o.cons||[]).concat([{id:cid,ck:'',ik:'',txt:txt||r.detalle||'Restricción del contratista',tema:r.detalle||r.cat||'Restricción',tarea:r.general?'General de la obra':(r.tareaTxt||''),fotos:ad,lim:r.antes||Date.now()+2*864e5,t:Date.now(),por:(S.u&&(S.u.name||S.u.nombre))||'Jefatura',rest:r.id}])}
+    if(op==='plan_rest_escalar'&&extra&&extra.para==='estudio'){const cid=plCid(r);body.consulta=cid;if(!plTieneCons(o,r)){nueva=true;o.cons=(o.cons||[]).concat([{id:cid,ck:'',ik:'',txt:txt||r.detalle||'Restricción del contratista',tema:r.detalle||r.cat||'Restricción',tarea:r.general?'General de la obra':(r.tareaTxt||''),fotos:ad,lim:r.antes||Date.now()+2*864e5,t:Date.now(),por:(S.u&&(S.u.name||S.u.nombre))||'Jefatura',rest:r.id}])}}
     const x=await codApi(body);
     if(x&&x.ok&&x.rest){const i=a.rests.findIndex(q=>q.id===r.id);if(i>=0)a.rests[i]=x.rest;a.sig='';
-      if(body.consulta){try{cfgGuardar()}catch(e){}}
+      if(body.consulta){let ok=true;try{cfgGuardar()}catch(e){ok=false}if(!ok||!(o.cons||[]).some(q=>q.id===body.consulta)){quitar();closeSheet();draw();toast('No se guardó la consulta. Probá de nuevo');return}}
       try{const para=extra&&extra.para;if(para){const cr=K.credSem(o),m=para==='estudio'?'est':'dir',tt='Restricción de '+(r.ctN||'un contratista')+' en '+o.nombre+': '+(r.detalle||r.cat||'').slice(0,80);try{notify(para==='estudio'?'estudio':'direccion',o,tt,{act:'obra',id:o.id})}catch(e){}if(cr&&cr.codigo)codApi({op:'ct_aviso',obra:o.id,cred:cr,para:m,titulo:'Livella · '+o.nombre,txt:tt,tag:'n'+Date.now().toString(36)}).catch(()=>{})}}catch(e){}
       closeSheet();draw();toast(op==='plan_rest_resolver'?'Resuelta':'Pedida '+DEST_R[extra.para]);return}
-    if(body.consulta)o.cons=(o.cons||[]).filter(q=>q.id!==body.consulta);
+    quitar();
     if(x&&x.rest){const i=a.rests.findIndex(q=>q.id===r.id);if(i>=0)a.rests[i]=x.rest}
-    toast((x&&(x.msg||x.error))||'No se pudo guardar');if(x&&x.rest){closeSheet();draw()}else bs.forEach(b=>b.disabled=false)
-  }catch(e){if(extra&&extra.para==='estudio')o.cons=(o.cons||[]).filter(q=>!q.rest||q.rest!==r.id||q.t<Date.now()-6e4);toast('No se pudo guardar');bs.forEach(b=>b.disabled=false)}}
+    {const e=x&&x.error;toast(ERR_R[e]||(e&&!/^[a-z_]+$/.test(e)?e:'')||'No se pudo guardar')}if(x&&x.rest){closeSheet();draw()}else bs.forEach(b=>b.disabled=false)
+  }catch(e){const c=e&&e.srv;/* el servidor contesta 409 con un código interno: se traduce acá, nunca se muestra crudo */
+    if(c==='ya_pedida'&&extra&&extra.para==='estudio'&&nueva){/* el estudio ya estaba pedido: solo faltaba la consulta (misma id, no se duplica) */
+      let ok=true;try{cfgGuardar()}catch(x){ok=false}if(!ok||!(o.cons||[]).some(q=>q.id===plCid(r))){quitar();toast('No se guardó la consulta. Probá de nuevo')}else toast('Pedida al estudio');try{a.t=0;window.planCargar()}catch(x){}closeSheet();draw();return}
+    quitar();if(c&&ERR_R[c]){toast(ERR_R[c]);try{a.t=0;window.planCargar()}catch(x){}closeSheet();draw();return}
+    toast(c&&!/^[a-z_]+$/.test(c)?c:'No se pudo guardar');bs.forEach(b=>b.disabled=false)}}
 A.plResolver=ds=>plGuardar(ds,'plan_rest_resolver');
 A.plEscalar=ds=>plGuardar(ds,'plan_rest_escalar',{para:ds.a});
 const fh=t=>{const x=new Date(t-108e5);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
