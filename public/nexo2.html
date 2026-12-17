@@ -378,6 +378,15 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 .ia-sug button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:12.5px;text-align:left}
 .ia-form{display:flex;gap:8px}
 .ia-form input{flex:1;min-width:0}
+.ia-rg{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;background:var(--surface);color:var(--fg);min-width:0}
+.ia-rg-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ia-rg-o{font-family:var(--tech);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);min-width:0;overflow-wrap:anywhere}
+.ia-rg-t{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--gold-soft);color:var(--gold);border:1px solid var(--gold)}
+.ia-rg-x{font-size:14px;line-height:1.4;color:var(--fg);overflow-wrap:anywhere;white-space:pre-wrap}
+.ia-rg-f{font-size:12.5px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.ia-rg-f b{color:var(--fg);font-weight:600}
+.ia-rg-b{display:flex;gap:8px;margin-top:4px}
+.ia-rg-b .btn{flex:1;padding:8px 12px}
 
 /* propietario */
 .gallery{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
@@ -4890,6 +4899,7 @@ function vIA(){
   const n=misChats().length;
   return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b></div><div class="ia-tools"><button class="btn sm ghost" data-act="iaHist" aria-label="Historial de chats">Historial${n?` · ${n}`:''}</button>${S.chat.length?'<button class="btn sm ghost" data-act="iaNuevo">Nuevo chat</button>':''}</div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}><div class="mtx">${m.role==='user'?esc(m.text):iaFormat(m.text)}</div>${iaAdj(m,i)}${m.note?`<span class="ia-note">${m.note}</span>`:''}${m.pending?'':`<span class="macts"><button data-act="iaCopy" data-i="${i}" aria-label="Copiar mensaje">${ICO_COPY}<span>Copiar</span></button>${m.role==='assistant'?`<button data-act="iaSpeak" data-i="${i}" aria-label="Escuchar respuesta">${ICO_SPK}<span>Escuchar</span></button>`:''}</span>`}</div>`).join('')}</div>
+  ${(()=>{const b=S.rgBorrador;if(!b)return'';const tp=b.tipo==='traba'||b.tipo==='pendiente'?'Pendiente':b.tipo==='cambio'?'Cambio':'Novedad';return `<div class="ia-rg" role="group" aria-label="Confirmar registro"><div class="ia-rg-h"><span class="ia-rg-o">${esc(b.obra||'')}</span><span class="ia-rg-t">${tp}</span></div><div class="ia-rg-x">${esc(b.texto||'')}</div>${tp==='Pendiente'&&b.falta?`<div class="ia-rg-f"><b>Qué falta:</b> ${esc(b.falta)}</div>`:''}<div class="ia-rg-b"><button type="button" class="btn gold" onclick="A.iaRegOk()">Guardar</button><button type="button" class="btn ghost" onclick="A.iaRegCorregir()">Corregir</button></div></div>`})()}
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
   <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
