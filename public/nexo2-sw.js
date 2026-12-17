@@ -1,5 +1,5 @@
 /* Service worker de Livella: permite instalar la app y recibir avisos aunque esté cerrada (cotizaciones, reclamos, trabas) con el globito en el ícono. Además deja abrir NEXO 2 sin señal: red primero (siempre la versión nueva) y, si la red falla, la copia de la última carga buena. Nunca guarda /api/. */
-const AK='nx-app-v1';
+const AK='nx-app-v2';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil((async()=>{try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.indexOf('nx-app-')===0&&k!==AK).map(k=>caches.delete(k)))}catch(x){}await self.clients.claim()})()));
 /* Red primero con cache:'no-store' (nunca se queda con versión vieja); se guarda solo lo bueno y la clave ignora ?v=… */
@@ -22,4 +22,4 @@ self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x)
   e.waitUntil((async()=>{const n=(await nGet())+1;await globito(n);
     await self.registration.showNotification(d.title||'Livella',{body:d.body||'',tag:d.tag||'nexo',icon:'/livella/icon-192.png',badge:'/livella/icon-192.png',data:{url:d.url||'/nexo2.html'}})})())});
 self.addEventListener('notificationclick',e=>{e.notification.close();const url=(e.notification.data&&e.notification.data.url)||'/nexo2.html';
-  const base=url.split('?')[0].split('#')[0];e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url.indexOf(base)>-1&&'focus' in c)return c.focus()}return self.clients.openWindow(url)}))});
+  const base=url.split('?')[0].split('#')[0];e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if(c.url.indexOf(base)>-1&&'focus' in c){const m=url.match(/[?&]adic=([^&#]*)/);if(m){try{c.postMessage({tipo:'abrirAdic',id:decodeURIComponent(m[1])})}catch(x){}}return c.focus()}}return self.clients.openWindow(url)}))});

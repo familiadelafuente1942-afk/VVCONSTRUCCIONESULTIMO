@@ -1796,7 +1796,7 @@ async function handlerInner(req, res) {
         hist({ t, por: "dir", nom, estado: it.estado, conMonto: otro, txJefe: (esEdit ? "Respuesta corregida: " : "") + L + (cmt ? ": " + cmt : ""), tx: (esEdit ? "Respuesta corregida: " : "") + L + (otro ? " con otro monto: $ " + mo.toLocaleString("es-AR") + " (pedido $ " + base.toLocaleString("es-AR") + ")" : "") + (cmt ? ": " + cmt : "") });
         it.editado = t; it.adicId = (await ctAdicSync(H, it)) || it.adicId;
         await escribir(H, clave, { ...(v || {}), items });
-        await avisarRol(H, "ct", obra, { title: (esEdit ? "Dirección corrigió su respuesta: " : "Dirección: ") + ({ ok: "adicional aprobado", obs: "adicional observado", des: "adicional desestimado" })[acc], body: String(it.titulo || "").slice(0, 100), url: "/contratistas.html", tag: "adres-" + it.id }, it.ctId);
+        await avisarRol(H, "ct", obra, { title: (esEdit ? "Dirección corrigió su respuesta: " : "Dirección: ") + ({ ok: "adicional aprobado", obs: "adicional observado", des: "adicional desestimado" })[acc], body: String(it.titulo || "").slice(0, 100), url: "/contratistas.html?adic=" + encodeURIComponent(it.id), tag: "adres-" + it.id }, it.ctId);
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_cert_set") {
