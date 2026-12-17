@@ -2140,9 +2140,61 @@ async function handlerInner(req, res) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const cr = b.cred || {};
-      const ok = (cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "jefe" && norm(cr.codigo) && norm(((cods.obras || {})[obra] || {}).j) === norm(cr.codigo));
-      if (!ok) { await pausa(600); res.status(403).json({ error: "Solo Dirección o la jefatura de la obra" }); return; }
+      const esDir = cr.rol === "dir" && dirOk(cr.codigo);
+      const esJefe = cr.rol === "jefe" && norm(cr.codigo) && norm(((cods.obras || {})[obra] || {}).j) === norm(cr.codigo);
+      const esAud = cr.rol === "aud" && norm(cr.codigo) && norm(((cods.obras || {})[obra] || {}).a) === norm(cr.codigo);
+      // Auditoría de esa obra: solo puede mover o agregar UNA visita (b.mover / b.agregar); nunca publicar ni reemplazar la lista entera
+      const cambio = b.mover || b.agregar;
+      if (!(esDir || esJefe || (esAud && cambio)) || (esJefe && b.agregar)) { await pausa(600); res.status(403).json({ error: esJefe ? "La jefatura solo puede mover una visita" : "Solo Dirección, la jefatura o la auditoría de la obra" }); return; }
       const prev = await leer(H, "vis_" + obra);
+      const limpia = (arr) => {
+        const seen = new Set();
+        return (Array.isArray(arr) ? arr : []).slice(0, 200).map((v) => {
+          const f = Number(v && v.fecha), tipo = ["sup", "prev", "hito", "cert"].includes(v && v.tipo) ? v.tipo : "";
+          const id = String((v && v.id) || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+          if (!id || !tipo || !(f > 9e11 && f < 4.2e12) || seen.has(id)) return null;
+          seen.add(id);
+          const o = { id, fecha: Math.round(f), tipo, motivo: String((v && v.motivo) || "").slice(0, 120) };
+          const og = Number(v && v.orig); if (og > 9e11 && og < 4.2e12) o.orig = Math.round(og);
+          if (["dir", "jefe", "aud"].includes(v && v.por)) o.por = v.por;
+          return o;
+        }).filter(Boolean).sort((x, y) => x.fecha - y.fecha);
+      };
+      if (cambio) {
+        // mover/agregar UNA visita sobre la lista publicada; nunca borra las demás. Auditoría SÍ puede mover/agregar (lo pidió Nico).
+        // Sin lista publicada: Auditoría no puede inventarla (se ignora b.visitas y no se publica nada: {ok:false,sinlista:true});
+        // Dirección/Jefatura la siembran con la del aparato con escribirSiNo y, si otro publicó antes, se relee y se aplica sobre esa.
+        // Limitación aceptada: leer-modificar-escribir sin candado; dos cambios simultáneos sobre una lista ya publicada, gana el último.
+        const quien = esDir ? "dir" : esJefe ? "jefe" : "aud";
+        const ahora = Date.now();
+        for (let intento = 0; intento < 2; intento++) {
+          const pv = intento ? await leer(H, "vis_" + obra) : prev;
+          const hay = !!(pv && Array.isArray(pv.visitas));
+          if (!hay && esAud) { res.status(200).json({ ok: false, sinlista: true }); return; }
+          let lista = hay ? limpia(pv.visitas) : limpia(b.visitas);
+          if (b.mover) {
+            const id = String(b.mover.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), f = Number(b.mover.fecha);
+            if (!(f > 9e11 && f < 4.2e12) || f < ahora - 2 * 864e5) { res.status(400).json({ error: "Fecha inválida" }); return; }
+            const v = lista.find((x) => x.id === id);
+            if (!v) { res.status(404).json({ error: "No está esa visita" }); return; }
+            if (!v.orig) v.orig = v.fecha;
+            v.fecha = Math.round(f); v.por = quien;
+          } else {
+            const f = Number(b.agregar.fecha), tipo = ["sup", "prev", "hito", "cert"].includes(b.agregar.tipo) ? b.agregar.tipo : "sup";
+            if (!(f > 9e11 && f < 4.2e12) || f < ahora - 2 * 864e5) { res.status(400).json({ error: "Fecha inválida" }); return; }
+            if (lista.length >= 200) { res.status(400).json({ error: "Demasiadas visitas" }); return; }
+            let id = String(b.agregar.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "add-" + ahora.toString(36);
+            if (lista.some((x) => x.id === id)) { res.status(200).json({ ok: true, ya: true, t: (pv || {}).t, visitas: lista }); return; }
+            lista.push({ id, fecha: Math.round(f), tipo, motivo: String(b.agregar.motivo || "Visita de Auditoría").slice(0, 120), por: quien });
+          }
+          lista = limpia(lista);
+          const val2 = { t: ahora, por: quien, visitas: lista };
+          if (hay) await escribir(H, "vis_" + obra, val2);
+          else if (!(await escribirSiNo(H, "vis_" + obra, val2))) continue; // otro publicó justo antes: releer y aplicar sobre su lista
+          res.status(200).json({ ok: true, t: val2.t, visitas: lista }); return;
+        }
+        res.status(409).json({ error: "Se publicó otra lista a la vez, probá de nuevo" }); return;
+      }
       if (prev && Array.isArray(prev.visitas) && !b.reemplazar) { res.status(200).json({ ok: true, ya: true, t: prev.t, visitas: prev.visitas }); return; }
       const seen = new Set();
       const visitas = (Array.isArray(b.visitas) ? b.visitas : []).slice(0, 200).map((v) => {
