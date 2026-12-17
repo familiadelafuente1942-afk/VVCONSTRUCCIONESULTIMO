@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Livella · Stock de enseres</title><meta name="theme-color" content="#0d0e10"><meta name="robots" content="noindex,nofollow">
+<title>Livella · Stock de enseres</title><meta name="theme-color" content="#0d0e10"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Enseres"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/livella/icon-192.png"><link rel="apple-touch-icon" href="/livella/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,7 @@ input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}
 <main><h1>Stock de enseres</h1><div id="v"><p class="mut">Cargando…</p></div></main><div id="l"></div>
 <script>
 var Q=new URLSearchParams(location.search),TOK=(Q.get('c')||'').trim();
-try{if(TOK)localStorage.setItem('enseres_tok',TOK);else TOK=localStorage.getItem('enseres_tok')||'';if(Q.get('c'))history.replaceState(null,'',location.pathname)}catch(e){}
+try{if(TOK)localStorage.setItem('enseres_tok',TOK);else TOK=localStorage.getItem('enseres_tok')||''}catch(e){}/* el código queda dentro del link a propósito: así, al anclarla al inicio, la página sigue abriendo sin pedir nada */
 var D={tipos:null,items:[]},ESTADOS=['Bueno','Regular','Malo'];
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
 var n0=function(x){return Number(x||0).toLocaleString('es-AR')};
