@@ -1182,6 +1182,84 @@ async function handlerInner(req, res) {
       res.status(400).json({ error: "Operación desconocida" }); return;
     }
 
+    // ===== Remitos (pedido #51 V1): los carga la jefatura de la obra; Dirección los lee todos. Claves propias remito_<id> + índice remitos_<obra>. =====
+    // La jefatura NUNCA guarda ni recibe precios o montos (se arma el registro solo con campos conocidos y, al devolver, paraJefeRem quita todo lo de precio).
+    if (typeof b.op === "string" && b.op.startsWith("rem_")) {
+      const OKR = (x) => /^[A-Za-z0-9_-]{1,40}$/.test(String(x || ""));
+      const cr = b.cred || {};
+      const esDir = cr.rol === "dir" && dirOk(cr.codigo);
+      const quien = esDir ? "dir" : (cr.rol === "jefe" && norm(cr.codigo) && OKR(b.obra) && norm((cods.obras[String(b.obra)] || {}).j) === norm(cr.codigo) ? "jefe" : "");
+      if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o guardar remitos." }); return; }
+      const paraJefeRem = (x) => {
+        if (!x || typeof x !== "object") return x;
+        const { precio, monto, total, subtotal, importe, ...r } = x;
+        r.renglones = (Array.isArray(x.renglones) ? x.renglones : []).map((g) => { const { precio: p1, punit, subtotal: s1, monto: m1, importe: i1, total: t1, ...rr } = g || {}; return rr; });
+        return r;
+      };
+      const salida = (x) => (quien === "jefe" ? paraJefeRem(x) : x);
+      const rStr = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+      const leerIdx = async (o) => { const v = await leer(H, "remitos_" + o); return Array.isArray(v && v.ids) ? v.ids.map(String) : []; };
+      if (b.op === "rem_list") {
+        const obras = quien === "jefe" ? [String(b.obra)] : (OKR(b.obra) ? [String(b.obra)] : Object.keys(cods.obras || {}).filter(OKR).slice(0, 80));
+        const out = [];
+        for (const o of obras) {
+          const ids = (await leerIdx(o)).filter(OKR).slice(-200);
+          const rs = await Promise.all(ids.map((i) => leer(H, "remito_" + i).catch(() => null)));
+          rs.forEach((r) => { if (r && r.obra === o) out.push(salida(r)); });
+        }
+        out.sort((a, c) => (c.t || 0) - (a.t || 0));
+        res.status(200).json({ ok: true, items: out.slice(0, 300) }); return;
+      }
+      if (b.op === "rem_get") {
+        const id = String(b.id || (b.rec && b.rec.id) || "");
+        if (!OKR(id)) { res.status(400).json({ error: "Remito inválido" }); return; }
+        const r = await leer(H, "remito_" + id);
+        if (!r || (quien === "jefe" && r.obra !== String(b.obra))) { res.status(404).json({ error: "No encontrado" }); return; }
+        res.status(200).json({ ok: true, rec: salida(r) }); return;
+      }
+      if (b.op === "rem_save") {
+        const R = b.rec && typeof b.rec === "object" ? b.rec : {};
+        const id = String(R.id || b.id || "");
+        const obra = String(b.obra || R.obra || "");
+        if (!OKR(id) || id.length < 8 || !OKR(obra) || !cods.obras[obra]) { res.status(400).json({ error: "Remito inválido" }); return; }
+        if (quien === "jefe" && R.obra && String(R.obra) !== obra) { res.status(403).json({ error: "Ese remito es de otra obra." }); return; }
+        if (JSON.stringify(R).length > 400000) { res.status(400).json({ error: "El remito es demasiado largo" }); return; }
+        const previo = await leer(H, "remito_" + id);
+        if (previo) { // reenvío o id ya usado: nunca se pisa
+          if (previo.obra !== obra) { res.status(403).json({ error: "Ese remito es de otra obra." }); return; }
+          res.status(200).json({ ok: true, dup: true, rec: salida(previo) }); return;
+        }
+        const ESTR = ["llegó", "faltó"];
+        const renglones = (Array.isArray(R.renglones) ? R.renglones : []).slice(0, 200).map((g, i) => {
+          g = g || {}; const cant = Math.max(0, Math.min(1e9, Number(String(g.cant == null ? "" : g.cant).replace(",", ".")) || 0));
+          const o = { id: OKR(g.id) ? String(g.id) : "r" + (i + 1), material: rStr(g.material, 120), cant: Math.round(cant * 100) / 100, unidad: rStr(g.unidad, 20), estado: ESTR.includes(g.estado) ? g.estado : "llegó" };
+          if (quien === "dir" && g.precio != null && g.precio !== "") o.precio = Math.max(0, Math.min(1e12, Math.round(Number(g.precio) || 0)));
+          return o;
+        }).filter((g) => g.material);
+        const fotos = (Array.isArray(R.fotos) ? R.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).slice(0, 10).map((u) => u.slice(0, 600));
+        const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(R.fecha || "")) ? String(R.fecha) : "";
+        const rec = { id, obra, etapa: rStr(R.etapa, 120), proveedor: rStr(R.proveedor, 120), nro: rStr(R.nro, 40), fecha, estado: "enviado", por: quien, t: Date.now(), renglones, fotos };
+        if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid)) rec.cid = b.cid;
+        if (!(await escribirSiNo(H, "remito_" + id, rec))) { const p2 = await leer(H, "remito_" + id); if (p2 && p2.obra === obra) { res.status(200).json({ ok: true, dup: true, rec: salida(p2) }); return; } res.status(403).json({ error: "Ese remito es de otra obra." }); return; }
+        // índice de la obra: se agrega el id y se verifica (si dos remitos entran a la vez, se reintenta para no perder ninguno)
+        for (let k = 0; k < 4; k++) { const ids = await leerIdx(obra); if (!ids.includes(id)) await escribir(H, "remitos_" + obra, { ids: [...ids, id].slice(-500) }); if ((await leerIdx(obra)).includes(id)) break; }
+        const nomObra = rStr(b.obraNombre, 60) || obra;
+        await avisarRol(H, "dir", obra, { title: "Remito recibido · " + (rec.proveedor || "sin proveedor") + " · " + nomObra, body: (renglones.length || 0) + (renglones.length === 1 ? " renglón" : " renglones") + (renglones.some((g) => g.estado === "faltó") ? " · con faltantes" : ""), tag: "rem-" + id });
+        res.status(200).json({ ok: true, rec: salida(rec) }); return;
+      }
+      if (b.op === "rem_del") { // solo el propio remito, todavía no aprobado
+        const id = String(b.id || (b.rec && b.rec.id) || "");
+        if (!OKR(id)) { res.status(400).json({ error: "Remito inválido" }); return; }
+        const r = await leer(H, "remito_" + id);
+        if (!r) { res.status(200).json({ ok: true, ya: true }); return; }
+        if (r.obra !== String(b.obra || r.obra) || (quien === "jefe" && r.obra !== String(b.obra)) || r.por !== quien || r.estado !== "enviado") { res.status(403).json({ error: "Este remito ya no se puede borrar." }); return; }
+        await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent("remito_" + id)}`, { method: "DELETE", headers: H });
+        const ids = await leerIdx(r.obra); await escribir(H, "remitos_" + r.obra, { ids: ids.filter((x) => x !== id) });
+        res.status(200).json({ ok: true }); return;
+      }
+      res.status(400).json({ error: "Operación desconocida" }); return;
+    }
+
     // ===== Compras (solo Dirección): ítems, pedidos de cotización y presupuestos de cada obra =====
     if (typeof b.op === "string" && b.op.startsWith("cmpr_")) {
       const cr = b.cred || {};
@@ -2615,13 +2693,14 @@ async function handlerInner(req, res) {
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para cargar avances." }); return; }
 
       if (b.op === "av_foto") {
-        const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(b.data || ""));
-        if (!m || m[2].length > 4_000_000) { res.status(400).json({ error: "Foto inválida o muy pesada" }); return; }
-        const buf = Buffer.from(m[2], "base64");
-        const ext = m[1] === "jpeg" ? "jpg" : m[1];
+        const m = /^data:(?:image\/(jpeg|png|webp)|application\/(pdf));base64,(.+)$/.exec(String(b.data || "")); // pedido #51: el remito puede venir en PDF
+        if (!m || m[3].length > 4_000_000) { res.status(400).json({ error: "Foto inválida o muy pesada" }); return; }
+        const buf = Buffer.from(m[3], "base64");
+        const esPdf = !!m[2], mime = esPdf ? "application/pdf" : "image/" + m[1];
+        const ext = esPdf ? "pdf" : m[1] === "jpeg" ? "jpg" : m[1];
         const path = `${obra}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const subir = () => fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, {
-          method: "POST", headers: { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "image/" + m[1], "x-upsert": "true" }, body: buf,
+          method: "POST", headers: { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": mime, "x-upsert": "true" }, body: buf,
         });
         let r = await subir();
         if (!r.ok) {
