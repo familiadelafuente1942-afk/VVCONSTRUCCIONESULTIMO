@@ -1169,7 +1169,7 @@ async function handlerInner(req, res) {
         const cant = Math.round(Number(r.cant)); if (!(cant >= 0) || cant > 1000000) { res.status(400).json({ error: "Cantidad inválida" }); return; }
         const ubic = txt(r.ubic, 80); if (!ubic) { res.status(400).json({ error: "Falta la ubicación" }); return; }
         const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(r.id || "")) ? String(r.id) : "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        const rec = { id, tipo: tipo.id, cant, ubic, estado: tipo.estado ? txt(r.estado, 40) : "", nota: txt(r.nota, 200), editado: Date.now(), por: quien };
+        const rec = { id, tipo: tipo.id, cant, ubic, estado: tipo.estado ? txt(r.estado, 40) : "", nota: txt(r.nota, 200), destino: txt(r.destino, 80), cuando: /^\d{4}-\d{2}-\d{2}$/.test(String(r.cuando || "")) ? String(r.cuando) : "", editado: Date.now(), por: quien };
         items = items.filter((x) => x.id !== id).concat([rec]).slice(-2000);
         await escribir(H, "enseres", { tipos, items, tok: v.tok }); res.status(200).json({ ok: true, rec, tipos, items }); return;
       }
