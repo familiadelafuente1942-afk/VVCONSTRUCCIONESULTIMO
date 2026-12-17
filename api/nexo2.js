@@ -2626,8 +2626,10 @@ async function handlerInner(req, res) {
       };
       const quienTxt = quien === "dir" ? "Dirección" : "Jefatura de obra";
       // el cierre arma el informe (v3) que ya leen el conforme a obra, Avances, el propietario y los PDF
-      const informeDeSemana = (w) => {
-        const hasta = w.hasta, T = w.tareas.filter((t) => t.res);
+      const informeDeSemana = (w, cronoT) => {
+        // pedido #70: una tarea sin nombre toma el del cronograma (por tid) o «Tarea sin nombre»; no se guarda vacío
+        const nomDe = (t) => String(t.txt || "").trim() || String(((cronoT || []).find((c) => c && c.id === t.tid) || {}).n || "").trim() || "Tarea sin nombre";
+        const hasta = w.hasta, T = w.tareas.filter((t) => t.res).map((t) => ({ ...t, txt: nomDe(t) }));
         // cumplida: si el objetivo era terminar, 100 %; si era avanzar hasta X %, X; si era empezar, 10 % (salvo que la jefatura ponga otro %)
         const avDe = (t) => t.res === "ok" ? (t.pct != null ? t.pct : t.obj === "ter" ? 100 : t.obj === "av" ? (t.objPct || 0) : 10) : t.res === "no" ? (t.pct == null ? null : t.pct) : t.res === "emp" ? (t.pct == null || t.pct === 0 ? 10 : t.pct) : t.pct;
         const hito = (t) => (w.hitos || []).find((h) => h.tid && h.tid === t.tid && h.fecha);
@@ -2733,7 +2735,7 @@ async function handlerInner(req, res) {
           if (!w.tareas.length) falta.push("al menos una tarea");
           if (falta.length) { res.status(400).json({ ok: false, error: "Falta " + falta.join(", ") + "." }); return; }
           w.cierre = { t: Date.now(), por: quienTxt }; if (!w.pub) w.pub = { t: Date.now(), por: quienTxt };
-          const infW = informeDeSemana(w); await ponerInforme(infW);
+          const cronoV = await leer(H, "crono_" + obra).catch(() => null); const infW = informeDeSemana(w, cronoV && Array.isArray(cronoV.tasks) ? cronoV.tasks : []); await ponerInforme(infW);
           // registro de lo que este cierre aplicó, para poder deshacerlo exacto (SEM-02 · 6)
           w.cierre.ap = { informe: infW.id, avances: Object.keys(infW.fotos.reduce((g, f) => { g[dia(f.f)] = 1; return g; }, {})).length, tareas: infW.tareas.map((x) => ({ tid: x.tid, av: x.av, fin: x.fin || 0 })), lluvia: infW.lluvia, trab: infW.trab };
           reg.push({ obra, campos: ["Semana de obra N° " + (w.n || "")], res: "ok", accion: "cerrar semana", antes: "abierta", despues: "cerrada" });
@@ -2785,7 +2787,7 @@ async function handlerInner(req, res) {
           dot: num(q.dot, 0, 9999), fin: str(q.fin, 40),
           v: num(q.v, 0, 9), cierre: num(q.cierre, 0, 4e12),
           tareas: (Array.isArray(q.tareas) ? q.tareas : []).slice(0, 150).map((t) => ({
-            tid: str(t.tid, 60), name: str(t.name, 120), equipo: str(t.equipo, 80), fase: num(t.fase, 0, 9), etapa: str(t.etapa, 80), nivel: str(t.nivel, 40), tipo: str(t.tipo, 20),
+            tid: str(t.tid, 60), name: str(t.name, 120).trim() || "Tarea sin nombre", equipo: str(t.equipo, 80), fase: num(t.fase, 0, 9), etapa: str(t.etapa, 80), nivel: str(t.nivel, 40), tipo: str(t.tipo, 20),
             av: (t.av === null || t.av === undefined || t.av === "") ? null : num(t.av, 0, 100), previsto: num(t.previsto, 0, 100),
             estado: str(t.estado, 20), causa: str(t.causa, 120), causaTxt: str(t.causaTxt, 200), resp: str(t.resp, 40), desdeF: num(t.desdeF, 0, 4e12), card: str(t.card, 200),
             vinc: (Array.isArray(t.vinc) ? t.vinc : []).slice(0, 12).map((x) => str(x, 60)), add: !!t.add,

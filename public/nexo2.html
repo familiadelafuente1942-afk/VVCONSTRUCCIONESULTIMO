@@ -5737,6 +5737,8 @@ const hastaDe=i=>i.hasta||(i.desde+4*DAY);
 const calInf=(o,i)=>{let ll=+i.lluvia||0,fer=0;try{const K=window.semK;if(K&&o){const lu=i.desde;fer=[0,1,2,3,4].filter(k=>K.esFer(o,lu+k*DAY)).length;const w=((K.SEM[o.id]||{}).items||[]).find(w=>w.desde===lu&&w.est==='cerrada');if(w)ll=K.lluviaDe(w)}}catch(e){}return{ll,fer}};
 const calInfTxt=(o,i)=>{const c=calInf(o,i);return c.ll+' de lluvia'+(c.fer?' · '+c.fer+(c.fer===1?' feriado':' feriados'):'')};
 const tidDe=(o,x)=>x.tid||((o.tasks.find(t=>t.name===x.name)||{}).id)||'';
+/* pedido #70: nombre de tarea con respaldo (informes viejos con name vacío) */
+const nomTarea=(o,x)=>(x&&String(x.name||'').trim())||((o&&o.tasks&&x&&x.tid&&(o.tasks.find(t=>t.id===x.tid)||{}).name)||'')||'Tarea sin nombre';
 const avOk=x=>x.av!=null&&x.av!==''&&!isNaN(+x.av);
 const infAv=(i,x)=>avOk(x)&&(i.v>=2||+x.av>0)?+x.av:null;
 const causaTxtDe=x=>x.causa==='Otra'?('Otra'+(x.causaTxt?': '+x.causaTxt:'')):(x.causa||'');
@@ -5918,7 +5920,7 @@ function informeDoc(i){
   const o=i.obra,R=infRepro(i);
   return{titulo:'Informe semanal de obra',sub:'Jefatura de Obra · '+ORG,obra:o.nombre,num:`INF-${String(i.n).padStart(2,'0')}`,fecha:`${fmtN(i.desde)} al ${fmtN(hastaDe(i))}`,
     campos:[['Etapa',i.etapa],['Avance real / plan',`${i.av}% / ${i.avPlan}%`],['Días trabajados',`${i.trab} de 5`],['Días de lluvia',String(calInf(i.obra&&i.obra.id?i.obra:(typeof findO==='function'&&findO(i.obra))||null,i).ll)],['Feriados',String(calInf(i.obra&&i.obra.id?i.obra:(typeof findO==='function'&&findO(i.obra))||null,i).fer)],['Dotación promedio',`${i.dot} personas`],['Fin de obra estimado',i.fin]],
-    secciones:[{h:'Avance por tarea',tabla:{cols:['Tarea','Avance','Previsto','Estado'],w:[.46,.14,.14,.26],rows:(i.tareas||[]).map(t=>{const av=infAv(i,t);return[t.name,av==null?'sin dato':av+'%',t.previsto!=null&&t.v!==0&&i.v===2?t.previsto+'%':'',({frenada:'Frenada',reanudada:'Reanudada',adelantada:'Adelantada'})[t.estado]||(t.estado==='Atrasada'?'Atrasada':av!=null&&t.previsto!=null&&i.v===2&&av<t.previsto?'Atrasada':'En plazo')+(t.causa?' · '+causaTxtDe(t):'')]})}},
+    secciones:[{h:'Avance por tarea',tabla:{cols:['Tarea','Avance','Previsto','Estado'],w:[.46,.14,.14,.26],rows:(i.tareas||[]).map(t=>{const av=infAv(i,t);return[nomTarea(o,t),av==null?'sin dato':av+'%',t.previsto!=null&&t.v!==0&&i.v===2?t.previsto+'%':'',({frenada:'Frenada',reanudada:'Reanudada',adelantada:'Adelantada'})[t.estado]||(t.estado==='Atrasada'?'Atrasada':av!=null&&t.previsto!=null&&i.v===2&&av<t.previsto?'Atrasada':'En plazo')+(t.causa?' · '+causaTxtDe(t):'')]})}},
       ...(R.rows.length?[{h:'Reprogramaciones de la semana',tabla:{cols:['Tarea','Situación','Causa','Responsable','Días / vínculo'],w:[.28,.2,.22,.16,.14],rows:R.rows}}]:[]),
       {h:'Trabajos ejecutados',texto:i.ejecutados},{h:'Próxima semana',texto:i.proxima},{h:'Observaciones y riesgos',texto:i.obs},{h:'Registro visual',fotos:i.fotos}],
     firmas:[['Jefatura de Obra',o.nombre],['','Dirección']]};
@@ -5932,7 +5934,7 @@ function sheetInformeVer(id,modo){
 /* ===== Dirección: frenos y reprogramaciones ===== */
 function infEpisodios(o){const eps=[],ab={};
   o.informes.filter(i=>i.nube&&i.tareas).forEach(i=>i.tareas.forEach(x=>{const k=tidDe(o,x)||x.name;
-    if(x.estado==='frenada'){if(!ab[k]){const e={k,name:x.name,causa:causaTxtDe(x),resp:x.resp||respDe(x.causa),desde:x.desdeF||i.desde,hasta:null};ab[k]=e;eps.push(e)}}
+    if(x.estado==='frenada'){if(!ab[k]){const e={k,name:nomTarea(o,x),causa:causaTxtDe(x),resp:x.resp||respDe(x.causa),desde:x.desdeF||i.desde,hasta:null};ab[k]=e;eps.push(e)}}
     else if(x.estado==='reanudada'&&ab[k]){ab[k].hasta=i.desde;delete ab[k]}}));
   eps.forEach(e=>{const ro=o.reanud&&o.reanud[e.k];if(!e.hasta&&ro&&ro>=e.desde)e.hasta=ro;e.dias=workBetween(e.desde-DAY,e.hasta||TODAY)});return eps}
 function infResumen(o){const E=infEpisodios(o),suma=(f)=>{const m={};E.forEach(e=>{m[f(e)]=(m[f(e)]||0)+e.dias});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
@@ -8674,7 +8676,7 @@ function contradice(o,W,t){if(!(t.res==='par'||t.res==='no')||t.causa!=='Contrat
 const avCierre=t=>t.res==='ok'?(t.pct!=null&&t.pct!==''?+t.pct:t.obj==='ter'?100:t.obj==='av'?(+t.objPct||0):10):t.res==='par'?(+t.pct||0):(t.pct!=null&&t.pct!==''?+t.pct:null);
 function resumenCierre(o,W){const T=W.tareas,term=T.filter(t=>t.tid&&t.res&&avCierre(t)>=100),curso=T.filter(t=>t.tid&&t.res&&avCierre(t)!=null&&avCierre(t)<100&&avCierre(t)>0),sin=T.filter(t=>!t.tid),hit=(W.hitos||[]).filter(h=>h.txt);
   return{term,curso,sin,hit}}
-function faltaPara(o,W){const f=[];if(!W.tareas.length)f.push('al menos una tarea');if(W.tareas.some(t=>!t.res))f.push('el estado de cada tarea');if(W.tareas.some(t=>(t.res==='par'||t.res==='no')&&!t.causa))f.push('la causa de las parciales o no cumplidas');if(W.tareas.some(t=>t.res==='par'&&(t.pct==null||t.pct===''||t.pct<1||t.pct>99)))f.push('el % de las parciales (entre 1 y 99)');{const sv=W.tareas.filter(t=>!t.tid).length;if(sv)f.push('vincular con el cronograma '+(sv===1?'la tarea suelta':'las '+sv+' tareas sueltas')+' (elegila o creala con «Crear en el cronograma»)')}/* pedido #31 · 9: ninguna tarea suelta cierra sin tarea del cronograma */if(!W.fotos.length)f.push('al menos una foto');if(!W.pasos.filter(p=>p.txt).length)f.push('al menos un próximo paso');return f}
+function faltaPara(o,W){const f=[];if(!W.tareas.length)f.push('al menos una tarea');if(W.tareas.some(t=>!String(t.txt||'').trim()))f.push('Poné nombre a la tarea');if(W.tareas.some(t=>!t.res))f.push('el estado de cada tarea');if(W.tareas.some(t=>(t.res==='par'||t.res==='no')&&!t.causa))f.push('la causa de las parciales o no cumplidas');if(W.tareas.some(t=>t.res==='par'&&(t.pct==null||t.pct===''||t.pct<1||t.pct>99)))f.push('el % de las parciales (entre 1 y 99)');{const sv=W.tareas.filter(t=>!t.tid).length;if(sv)f.push('vincular con el cronograma '+(sv===1?'la tarea suelta':'las '+sv+' tareas sueltas')+' (elegila o creala con «Crear en el cronograma»)')}/* pedido #31 · 9: ninguna tarea suelta cierra sin tarea del cronograma */if(!W.fotos.length)f.push('al menos una foto');if(!W.pasos.filter(p=>p.txt).length)f.push('al menos un próximo paso');return f}
 const textoSimple=(o,W)=>{const R=resumenCierre(o,W),llu=K.lluviaDe(W);return `Esta semana ${R.term.length?'terminamos '+R.term.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):'seguimos avanzando'}${R.curso.length?' y avanzamos con '+R.curso.map(t=>t.txt.toLowerCase()).slice(0,3).join(', '):''}.${llu?' La lluvia nos frenó '+(llu===1?'un día':llu+' días')+'.':''}${(W.prox||[]).length?' La semana próxima seguimos con '+W.prox.map(x=>x.txt.toLowerCase()).slice(0,3).join(', ')+'.':''}`};
 
 /* ---------- guardar ---------- */
