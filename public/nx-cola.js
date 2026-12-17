@@ -116,7 +116,7 @@
   function clasif(r) {
     if (r.ok) return r.json().catch(function () { return { ok: true }; }).then(function (j) { return { t: 'ok', j: j }; });
     var st = r.status;
-    if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar' };
+    if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar', srv: 1 };
     return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; return { t: 'rechazo', status: st, srv: j && j.error }; });
   }
   /* 49-4 · fotos nuevas dentro de un envío: se guardan como Blob en el mismo ítem (marcador nxf:<id> en el cuerpo).
@@ -153,12 +153,12 @@
         return post({ op: 'av_foto', obra: it.body.obra, cred: cr, data: d, cid: ('f' + L.indexOf(f) + String(it.cid)).slice(0, 64) });
       }).then(function (r) {
         return Promise.resolve(clasif(r)).then(function (c) {
-          if (c.t !== 'ok') return c;
-          if (!c.j || !c.j.url) return { t: 'reintentar' };
+          if (c.t !== 'ok') { if (c.t === 'reintentar') c.foto = 1; return c; }
+          if (!c.j || !c.j.url) return { t: 'reintentar', srv: 1, foto: 1 };
           f.url = c.j.url;
           return guardar(it).then(function () { return sig(); });
         });
-      }, function () { return { t: 'reintentar' }; });
+      }, function () { return { t: 'reintentar', foto: 1 }; });
     }
     return sig();
   }
@@ -205,36 +205,43 @@
     if (corriendo) { otra = true; return Promise.resolve(); }
     corriendo = true; otra = false;
     return conLock(function () {
-      var saltar = {};
+      var saltar = {}, bloq = {};
+      /* un ítem que falla o espera no frena a los demás: solo quedan detrás los de su misma entidad (mismo orden) */
+      function ent(x) { return llave(x.body) || ((x.op || '') + '|' + ((x.body && x.body.obra) || '')); }
       function paso() {
         return cargar().then(function (a) {
           var it = null;
-          for (var i = 0; i < a.length; i++) { if (a[i].estado === 'pendiente' && !saltar[a[i].id]) { it = a[i]; break; } }
+          for (var i = 0; i < a.length; i++) { if (a[i].estado === 'pendiente' && !saltar[a[i].id] && !bloq[ent(a[i])]) { it = a[i]; break; } }
           if (!it) return;
           if (descartados[it.id]) { soltar(it); return borrar(it.id).then(function () { return paso(); }); }
-          if (!forzar && it.prox && it.prox > Date.now()) return;
+          if (!forzar && it.prox && it.prox > Date.now()) { saltar[it.id] = 1; bloq[ent(it)] = 1; return paso(); }
           return intentar(it).then(function (r) {
             enVuelo = '';
             if (r.t === 'espera') { /* sin sesión para firmar: no se envía ni se cuenta como intento */
-              saltar[it.id] = 1; resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
+              saltar[it.id] = 1; bloq[ent(it)] = 1; it.motivo = 'sesion'; it.rolSes = it.credRol || '';
+              guardar(it); resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
               return paso();
             }
             if (r.t === 'ok') {
-              subio(it, r.j); soltar(it);
+              subio(it, r.j); soltar(it); it.motivo = '';
               okOyentes.forEach(function (f) { try { f(it, r.j); } catch (e) {} });
               return borrar(it.id).then(function () { resolver(it.id, function (w) { w.ok(r.j); }); avisar(true); return paso(); });
             }
             if (r.t === 'rechazo') {
-              it.estado = 'rechazado'; it.err = r.srv || String(r.status); it.status = r.status;
+              it.estado = 'rechazado'; it.motivo = ''; it.err = r.srv || String(r.status); it.status = r.status;
               if (it.body && it.body.cred) { sinCred(it.body, it); }
               return guardar(it).then(function () { resolver(it.id, function (w) { w.ko(mkErr(r.status, r.srv)); }); avisar(true); return paso(); });
             }
             it.intentos = (it.intentos || 0) + 1;
-            it.prox = Date.now() + BACKOFF[Math.min(it.intentos - 1, BACKOFF.length - 1)] * 1000;
+            var seg = BACKOFF[Math.min(it.intentos - 1, BACKOFF.length - 1)];
+            if (r.foto && r.srv) seg = Math.max(seg, 30 * Math.min(it.intentos, 4)); /* av_foto con error 5xx: espera larga entre reintentos */
+            it.prox = Date.now() + seg * 1000; it.motivo = r.srv ? 'servidor' : 'senal';
+            saltar[it.id] = 1; bloq[ent(it)] = 1;
             return guardar(it).then(function () {
               resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
               avisar(true);
-            }); /* se corta: se conserva el orden */
+              return paso(); /* sigue con los demás */
+            });
           });
         });
       }
@@ -318,7 +325,7 @@
     /* copia del objeto con los marcadores nxf:<id> cambiados por la foto local (para mostrar «pendiente de subir») */
     loc: function (o) { try { if (JSON.stringify(o).indexOf('nxf:') < 0) return o; var mp = {}; (JSON.stringify(o).match(/nxf:[A-Za-z0-9]+/g) || []).forEach(function (m) { mp[m] = urlLocal(m); }); return sust(o, mp); } catch (e) { return o; } },
     contar: function () { return cache.length; },
-    lista: function () { return cache.map(function (x) { return { id: x.id, seq: x.seq, op: x.op, cid: x.cid, estado: x.estado, intentos: x.intentos, prox: x.prox, err: x.err, body: x.body, nf: (x.fotos || []).length }; }); },
+    lista: function () { return cache.map(function (x) { return { id: x.id, seq: x.seq, op: x.op, cid: x.cid, estado: x.estado, intentos: x.intentos, prox: x.prox, err: x.err, motivo: x.motivo || '', rolSes: x.rolSes || x.credRol || '', body: x.body, nf: (x.fotos || []).length }; }); },
     vaciar: function () { return vaciar(true); },
     reintentar: function (id) {
       return cargar().then(function (a) {
@@ -327,6 +334,16 @@
         it.estado = 'pendiente'; it.prox = 0; it.err = '';
         return guardar(it).then(function () { avisar(true); return vaciar(true); });
       });
+    },
+    /* pasa todo lo rechazado (salvo «viejo») a pendiente y manda ya, sin esperar */
+    reintentarTodo: function () {
+      return cargar().then(function (a) {
+        return Promise.all(a.map(function (it) {
+          if (it.estado === 'rechazado' && it.err !== 'viejo') { it.estado = 'pendiente'; it.err = ''; }
+          if (it.estado !== 'pendiente') return null;
+          it.prox = 0; return guardar(it);
+        }));
+      }).then(function () { avisar(true); return vaciar(true); });
     },
     enVuelo: function (id) { return enVuelo === id; },
     /* quita un envío de la cola sin mandarlo (false si justo se está enviando) */
