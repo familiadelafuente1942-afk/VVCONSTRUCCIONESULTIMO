@@ -4,7 +4,8 @@
 //   cad_<pid>               { nombre, obra, docs:[{id,n,u,disc,kb,t}], an:{t,modelo,docs,r}, prev:[…] }
 import crypto from "crypto";
 import { esDir } from "./nexo2.js";
-import { resumenObs, estadoV, esValida, numCant } from "./_cadregla.js";
+import { resumenObs, estadoV, esValida, numCant, listaVal, lineaComputo } from "./_cadregla.js";
+import { validarHoja, validarPlano, datosHoja } from "./_cadvalid.js";
 import { abrir, paginas, prepararHoja, recorte, marcar, difTextos, textosHoja, vistaHoja, esRender, renderJpg, tipoHoja, tituloHoja } from "./_cadmotor.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
@@ -52,25 +53,6 @@ async function mutar(K, f, def) {
 }
 const resumenAn = (an) => (an && an.r ? { t: an.t, legajoFalta: (an.r.legajo || []).filter((x) => x.estado !== "RECIBIDO").length, planosConFaltas: (an.r.planos || []).filter((x) => (x.faltan || []).length).length, hallazgos: (an.r.hallazgos || []).length, computo: (an.r.computo || []).length } : null);
 
-const SISTEMA = `Sos un técnico de obra de una constructora argentina (V+V Construcciones, trabaja con Belfast). Recibís el primer juego de planos de una obra y tenés que decir qué documentación falta para poder construir, qué les falta a los planos recibidos y hacer un cómputo preliminar.
-
-Revisá:
-1) LEGAJO: qué documentación está y cuál falta o está incompleta. Considerá: plantas de arquitectura de cada nivel, cortes, vistas/fachadas, planta de techos, planta de replanteo con ejes, niveles (NPT/NPC, nivel ±0,00 de referencia), estructura (fundaciones, plantas de encofrado, armaduras/planillas de doblado, cálculo), estudio de suelos, instalación sanitaria (agua fría/caliente, cloacal, pluvial), eléctrica, gas, climatización, incendio si corresponde, planilla de carpinterías, planilla de locales/terminaciones, detalles constructivos (escaleras, baños, cocina, aislaciones, encuentros), memoria descriptiva o pliego de especificaciones.
-2) PLANOS: en cada plano o lámina recibida, qué le falta: cotas (parciales y totales), ejes, niveles, escala, rótulo (fecha, revisión, firma, profesional), norte, referencias de cortes, medidas de vanos, espesores de muros, pendientes, designación de locales, especificación de materiales.
-3) HALLAZGOS: inconsistencias entre planos (por ejemplo, medidas o niveles que no coinciden entre planta y corte, estructura que no coincide con arquitectura, interferencias con instalaciones) y riesgos constructivos.
-4) CÓMPUTO preliminar: solo con datos que surjan de los planos (superficie cubierta, semicubierta, superficie de losas, m3 de hormigón si hay datos, m2 de mampostería por tipo, m2 de contrapiso y carpeta, m2 de pisos, ml de zócalos, cantidad de aberturas, etc.). Si no hay datos suficientes para un ítem, no lo pongas.
-5) PEDIDO: la lista concreta de lo que hay que pedirle al estudio de arquitectura, redactada para mandarla tal cual.
-
-Reglas: no inventes nada que no esté en los documentos; si algo no se puede leer, decilo. Escribí en español rioplatense, claro y corto. Usá los nombres de archivo exactos.
-Devolvé SOLO un JSON válido, sin texto antes ni después, con este formato:
-{"resumen":"2 o 3 oraciones",
- "legajo":[{"documento":"…","disciplina":"…","estado":"RECIBIDO"|"INCOMPLETO"|"FALTA","detalle":"…"}],
- "planos":[{"plano":"nombre del archivo y lámina","faltan":["cotas","ejes","niveles",…],"detalle":"…"}],
- "hallazgos":[{"gravedad":"ALTA"|"MEDIA"|"BAJA","titulo":"…","detalle":"…","planos":["…"]}],
- "computo":[{"item":"…","unidad":"m2"|"m3"|"ml"|"un"|"kg","cantidad":número,"base":"de dónde sale el dato","confianza":0-100}],
- "pedido":["…"]}
-Máximo 25 ítems de legajo, 20 planos, 15 hallazgos, 25 ítems de cómputo y 20 de pedido.`;
-
 // ===== Revisor de planos: cada observación es algo que hay que pedirle o corregirle al estudio =====
 const TIPOS_OBS = ["COTA", "NIVEL", "MURO", "EJE", "ABERTURA", "ESTRUCTURA", "INSTALACION", "DETALLE", "ESPECIFICACION", "INCONSISTENCIA", "DIBUJO", "ROTULO", "OTRO"];
 const CHECK = `Revisá el plano como lo revisaría un jefe de obra con experiencia antes de empezar a construir. Recorré TODO el plano, local por local, eje por eje y tramo por tramo, y anotá CADA problema por separado, con su ubicación exacta. No agrupes ni resumas: si faltan cotas en tres tramos distintos, son tres observaciones. Controlá:
@@ -87,10 +69,6 @@ const CHECK = `Revisá el plano como lo revisaría un jefe de obra con experienc
 - DIBUJO: errores de dibujo, superposiciones, elementos cortados, textos ilegibles.
 - ROTULO: escala, fecha, revisión, profesional, firma, norte, referencias.
 Reglas: no inventes nada; si no estás seguro, decilo en la observación ("verificar"). Cada observación dice qué hay que pedirle o corregirle al estudio, redactado para mandarlo tal cual. Gravedad: FRENA (no se puede construir sin eso), IMPORTANTE (hay que resolverlo antes de llegar a esa tarea), MENOR (prolijidad o aclaración). Español rioplatense, corto y claro.`;
-const SIS_PLANO = `Sos un revisor técnico de planos de obra de una constructora argentina (V+V Construcciones con Belfast). ${CHECK}
-Devolvé SOLO un JSON válido, sin texto antes ni después:
-{"lamina":"nombre o número de la lámina y qué muestra","escala":"…","obs":[{"tipo":"${TIPOS_OBS.join('"|"')}","grav":"FRENA"|"IMPORTANTE"|"MENOR","ubic":"dónde: local, eje, tramo, nivel","txt":"qué está mal o qué falta","pedir":"qué hay que pedirle o corregirle al estudio"}]}
-Hasta 120 observaciones, de las más graves a las menores.`;
 const SIS_CRUCE = `Sos un revisor técnico de planos de obra de una constructora argentina (V+V Construcciones con Belfast). Tenés TODOS los planos de la obra juntos. Ahora no revises cada plano por separado (eso ya se hizo): buscá lo que solo aparece al compararlos entre sí, y lo que falta en el legajo.
 1) CRUCE: medidas, niveles y alturas que no coinciden entre plantas, cortes y vistas; estructura que no coincide con arquitectura (columnas, vigas, losas, huecos); instalaciones que chocan con estructura o aberturas; aberturas que no coinciden con la planilla de carpinterías; locales o nombres distintos entre planos; cortes indicados que no están dibujados. Cada caso por separado, con los planos involucrados.
 2) LEGAJO: qué documentación falta o está incompleta para construir: plantas de cada nivel, cortes, vistas, planta de techos, replanteo con ejes, niveles, estructura (fundaciones, encofrados, armaduras, planillas, cálculo), estudio de suelos, sanitaria (agua, cloaca, pluvial), eléctrica, gas, climatización, incendio, planilla de carpinterías, planilla de locales y terminaciones, detalles constructivos, memoria o pliego.
@@ -100,8 +78,8 @@ Devolvé SOLO un JSON válido:
 {"resumen":"3 o 4 oraciones: cómo está la documentación y qué es lo más grave",
  "obs":[{"tipo":"INCONSISTENCIA"|"ESTRUCTURA"|"INSTALACION"|"ABERTURA"|"NIVEL"|"COTA"|"OTRO","grav":"FRENA"|"IMPORTANTE"|"MENOR","planos":["…"],"ubic":"…","txt":"…","pedir":"…"}],
  "legajo":[{"documento":"…","disciplina":"…","estado":"RECIBIDO"|"INCOMPLETO"|"FALTA","detalle":"…"}],
- "computo":[{"item":"…","unidad":"m2"|"m3"|"ml"|"un"|"kg","cantidad":número,"base":"de dónde sale","confianza":0-100}]}
-Hasta 80 observaciones de cruce, 30 de legajo y 30 de cómputo.`;
+ "computo":[{"item":"…","unidad":"m2"|"m3"|"ml"|"un"|"kg","cantidad":número,"base":"de dónde sale","evidencia":{"plano":"nombre de archivo exacto","hoja":número de hoja (1 es la primera),"valor":"el texto o la cota exacta que leíste en esa hoja"},"confianza":0-100}]}
+Hasta 80 observaciones de cruce, 30 de legajo y 30 de cómputo. Cada cantidad del cómputo lleva su evidencia (hoja y valor leído); si no podés citarla, no pongas el ítem.`;
 const gravOk = (x) => (["FRENA", "IMPORTANTE", "MENOR"].includes(x) ? x : x === "ALTA" ? "FRENA" : x === "BAJA" ? "MENOR" : "IMPORTANTE");
 const limpiarObs = (L, pref, n) => (Array.isArray(L) ? L : []).slice(0, n).map((o, i) => (!o || typeof o !== "object") ? null : ({ id: pref + "-" + (i + 1), tipo: TIPOS_OBS.includes(o.tipo) ? o.tipo : "OTRO", grav: gravOk(o.grav), ubic: S(o.ubic, 200), txt: S(o.txt, 700), pedir: S(o.pedir, 500), planos: (Array.isArray(o.planos) ? o.planos : []).slice(0, 6).map((x) => S(x, 160)), e: "p" })).filter((o) => o && o.txt);
 // tiempo de la función (maxDuration 300 s): el total de llamadas a la IA no pasa de ~280 s medidos desde el inicio del handler
@@ -208,7 +186,7 @@ function limpiarR(r) {
     legajo: arr(r.legajo, 30).map((x) => ({ documento: S(x.documento, 160), disciplina: S(x.disciplina, 60), estado: e(x.estado), detalle: S(x.detalle, 500) })),
     planos: arr(r.planos, 25).map((x) => ({ plano: S(x.plano, 200), faltan: arr(x.faltan, 15).map((f) => S(f, 60)), detalle: S(x.detalle, 600) })),
     hallazgos: arr(r.hallazgos, 20).map((x) => ({ gravedad: g(x.gravedad), titulo: S(x.titulo, 160), detalle: S(x.detalle, 800), planos: arr(x.planos, 6).map((p) => S(p, 160)) })),
-    computo: arr(r.computo, 30).filter((x) => x && typeof x === "object").map((x) => { const q = parseCant(x.cantidad); const ok = q.c != null && q.c > 0; const o = { item: S(x.item, 160), unidad: UNID(x.unidad) || q.u || S(x.unidad, 8), cantidad: ok ? Math.round(q.c * 100) / 100 : 0, base: S(x.base, 300), confianza: Math.max(0, Math.min(100, Math.round(Number(x.confianza) || 0))) }; if (q.rev || (!ok && (q.c != null || q.crudo))) { o.rev = 1; if (!ok) o.crudo = q.crudo != null ? q.crudo : S(x.cantidad, 40); } return o; }).filter((x) => x.cantidad > 0 || x.rev),
+    computo: arr(r.computo, 30).filter((x) => x && typeof x === "object").map((x) => { const q = parseCant(x.cantidad); const ok = q.c != null && q.c > 0; const o = { item: S(x.item, 160), unidad: UNID(x.unidad) || q.u || S(x.unidad, 8), cantidad: ok ? Math.round(q.c * 100) / 100 : 0, base: S(x.base, 300), confianza: Math.max(0, Math.min(100, Math.round(Number(x.confianza) || 0))) }; const e0 = x.evidencia && typeof x.evidencia === "object" ? x.evidencia : null; const hj = e0 ? Math.round(Number(e0.hoja)) : 0; if (e0 && hj >= 1 && hj <= 999 && S(e0.valor, 160).trim()) o.ev = { plano: S(e0.plano, 160), hoja: hj, valor: S(e0.valor, 160).trim() }; if (q.rev || (!ok && (q.c != null || q.crudo))) { o.rev = 1; if (!ok) o.crudo = q.crudo != null ? q.crudo : S(x.cantidad, 40); } return o; }).filter((x) => x.cantidad > 0 || x.rev),
     pedido: arr(r.pedido, 25).map((x) => S(x, 400)),
   };
 }
@@ -270,7 +248,7 @@ export default async function handler(req, res) {
     };
     if (b.op === "cad_list") {
       await reparar();
-      const filas = await Promise.all(L.map(async (p) => { const v = await conRev(p.id, await leer("cad_" + p.id)); const R = resumenObs(v); return { ...p, docs: ((v && v.docs) || []).length, an: resumenAn(v && v.an), rev: v && v.rev ? { t: v.rev.t || 0, pendientes: R.pendientes, frenan: R.frenan, dudosas: R.dudosas.length, sinVerificar: R.sinVerificar.length } : null }; }));
+      const filas = await Promise.all(L.map(async (p) => { const v = await conRev(p.id, await leer("cad_" + p.id)); const R = resumenObs(v); return { ...p, docs: ((v && v.docs) || []).length, an: resumenAn(v && v.an), rev: v && v.rev ? { t: v.rev.t || 0, pendientes: R.pendientes, frenan: R.frenan, dudosas: R.dudosas.length, sinVerificar: R.sinVerificar.length, alertasVal: listaVal(v).alertas.length } : null }; }));
       res.status(200).json({ ok: true, items: filas, disc: DISC }); return;
     }
     if (b.op === "cad_new") {
@@ -478,7 +456,7 @@ export default async function handler(req, res) {
       const cr = rev.cruce || {};
       const txt = "INTERNO:\n" + int.join("\n") + "\n\nCAD — observaciones:\n" + obs.slice(0, 450).map((o) => [o.id, o.grav, o.tipo, S(o.txt, 240), "pedir: " + S(o.pedir, 160), o.pl].join(" | ")).join("\n")
         + "\n\nCAD — legajo que falta:\n" + (cr.legajo || []).filter((x) => x.estado !== "RECIBIDO").map((x) => x.documento + " (" + x.estado + ")").join("\n")
-        + "\n\nCAD — cómputo preliminar:\n" + (cr.computo || []).map((x) => x.item + ": " + x.cantidad + " " + x.unidad + " (" + S(x.base, 120) + ")").join("\n")
+        + "\n\nCAD — cómputo preliminar:\n" + (cr.computo || []).map((x) => lineaComputo(x)).join("\n")
         + "\n\nCOTIZADOR:\n" + cot.join("\n");
       const R = await claudeJSON(SIS_EXT, [{ type: "text", text: txt }], 12000);
       const ids = new Set(obs.map((o) => o.id));
@@ -508,7 +486,7 @@ export default async function handler(req, res) {
         lote.forEach((o, k) => { content.push({ type: "text", text: `Observación ${k + 1} [${o.tipo} · ${o.grav}] ${o.ubic ? "(" + o.ubic + ") " : ""}${o.txt}${o.pedir ? " · Pedido: " + o.pedir : ""}\nVersión ANTERIOR:` }); content.push({ type: "image", source: { type: "url", url: o.imgAnt } }); content.push({ type: "text", text: "Versión NUEVA:" }); content.push({ type: "image", source: { type: "url", url: o.imgNueva } }); });
         try { const R = await claudeJSON(SIS_COMP, content, 3000); (R.res || []).forEach((x) => { const o = lote[Number(x.k) - 1]; if (o) { o.cmp = ["CORREGIDA", "SIGUE", "DUDA"].includes(x.v) ? x.v : "DUDA"; o.cmpM = S(x.motivo, 300); } }); } catch (e) { lote.forEach((o) => { o.cmp = "DUDA"; o.cmpM = "No se pudo comparar: " + S(e.message, 100); }); }
       }));
-      pend.forEach((o) => { if (!o.cmp) { o.cmp = "DUDA"; o.cmpM = "Sin respuesta"; } o.cmpU = d.u; o.cmpT = Date.now(); if (o.cmp === "CORREGIDA") { o.e = "r"; o.et = Date.now(); o.vm = "Corregida en la versión nueva (comparada)"; } if (o.imgNueva) o.img = o.imgNueva; });
+      pend.forEach((o) => { if (!o.cmp) { o.cmp = "DUDA"; o.cmpM = "Sin respuesta"; } o.cmpU = d.u; o.cmpT = Date.now(); if (o.imgNueva) o.img = o.imgNueva; }); // «corregida» queda a confirmar: la persona la marca resuelta (no se cambia e/et sola)
       const faltan = (r.obs || []).filter((o) => o.e === "p" && o.v !== "DESCARTADA" && o.cmpU !== d.u).length;
       // cambios que hizo el estudio (una sola vez por versión)
       let cambios = (r.comp && r.comp.u === d.u) ? r.comp.cambios : null;
@@ -542,7 +520,11 @@ export default async function handler(req, res) {
         let pr = await leer(KP); if (!pr || pr.u !== d.u) { pr = { u: d.u, n, hojas: {} }; await escribir(KP, pr); }
         const total = paginas(doc);
         let r = await leer(KR); if (!r || r.u !== d.u || r.motor !== 2) { r = { t: Date.now(), u: d.u, n: d.n, motor: 2, hojas: {}, obs: [], tot: total, lim: n }; await escribir(KR, r); }
-        else if (r.tot !== total || r.lim !== n) { r.tot = total; r.lim = n; await escribir(KR, r); } // hojas del plano y cuántas se revisan (tope 40)
+        else if (r.tot !== total || r.lim !== n) { r.tot = total; r.lim = n; } // hojas del plano y cuántas se revisan (tope 40)
+        // validaciones sin IA del plano entero (índice contra hojas, rótulo): salen del texto del PDF de todas las hojas
+        try { const t0 = Date.now(); const info = []; for (let i = 0; i < n && Date.now() - t0 < 20000; i++) { let d0 = null; try { d0 = datosHoja(textosHoja(doc, i)); } catch (e) {} info.push({ h: i, d: d0 }); }
+          r.val = { t: Date.now(), l: info.length === n ? validarPlano(info, total) : [{ k: "plano", est: "no_verificable", txt: "El PDF es muy grande: no se alcanzaron a leer todas las hojas para validar el plano", ev: [] }] }; } catch (e) {}
+        await escribir(KR, r);
         // hojas que son renders (no planos): el cotizador las saltea en la revisión
         let saltar = Array.isArray(d.rp) ? d.rp : null; if (!saltar && b.renders) { saltar = []; for (let i = 0; i < n; i++) { try { if (esRender(doc, i)) saltar.push(i); } catch (e) {} } }
         res.status(200).json({ ok: true, hojas: n, total: paginas(doc), saltar: saltar || [] }); return;
@@ -556,25 +538,34 @@ export default async function handler(req, res) {
           const P = prepararHoja(doc, hn); const base = `cad/${pid}/h/${d.id}-${Date.now().toString(36)}-${hn}`;
           const ov = await subirJpg(base + "-ov.jpg", P.ov.buf);
           const tiles = await Promise.all(P.tiles.map(async (t, i) => ({ u: await subirJpg(`${base}-t${i}.jpg`, t.buf), zona: t.zona })));
-          hj = { W: Math.round(P.W), H: Math.round(P.H), dpi: P.s, esc: P.escaneado, ov, tiles, tx: P.tx.slice(0, 2500) };
+          hj = { W: Math.round(P.W), H: Math.round(P.H), dpi: P.s, esc: P.escaneado, ov, tiles, tx: P.tx.slice(0, 2500), trunc: Math.max(0, P.tx.length - 2500), val: validarHoja(P.tx, { W: P.W, H: P.H, hoja: hn + 1 }) };
           const pr2 = (await leer(KP)) || pr; pr2.hojas = pr2.hojas || {}; pr2.hojas[hn] = hj; await escribir(KP, pr2);
         }
         // 2) buscar todo lo que falta o está mal
         const sumas = sumasACtrl(hj.tx);
+        // validaciones sin IA de la hoja (cuadro de superficies, escala): se calculan con el texto completo al preparar la hoja y se guardan aunque la IA falle
+        const trunc = hj.trunc != null ? hj.trunc : hj.tx.length >= 2500 ? 1 : 0;
+        const val = hj.val || validarHoja(hj.tx, { W: hj.W, H: hj.H, hoja: hn + 1, trunc });
         const content = [{ type: "text", text: `Obra: "${v.nombre}". Plano: "${d.n}" (${d.disc}), hoja ${hn + 1}.${hj.esc ? " ATENCIÓN: la hoja no tiene capa de texto (es una imagen escaneada): leé todo del dibujo y marcá DUDOSA cualquier lectura que no sea clara." : ""}\n(1) Hoja completa:` }, { type: "image", source: { type: "url", url: hj.ov } }, { type: "text", text: `(2) Recortes en alta resolución (${hj.tiles.length}):` }];
         hj.tiles.forEach((t, i) => { content.push({ type: "text", text: `Recorte ${i + 1} · zona x ${t.zona[0]}-${t.zona[2]}, y ${t.zona[1]}-${t.zona[3]}` }); content.push({ type: "image", source: { type: "url", url: t.u } }); });
-        content.push({ type: "text", text: `(3) Capa de texto del PDF (texto @x,y en 0-1000):\n${txCompacto(hj.tx, 1800) || "(sin texto)"}\n\n(4) Sumas de cotas que no cierran según el sistema:\n${sumas.join("\n") || "(ninguna detectada)"}\n\nRevisá la hoja completa y devolvé el JSON.` });
+        const TANDA = 1800; for (let a = 0; a < Math.max(1, hj.tx.length); a += TANDA) content.push({ type: "text", text: `(3) Capa de texto del PDF${hj.tx.length > TANDA ? ` (parte ${Math.floor(a / TANDA) + 1} de ${Math.ceil(hj.tx.length / TANDA)})` : ""} (texto @x,y en 0-1000):\n${txCompacto(hj.tx.slice(a, a + TANDA), TANDA) || "(sin texto)"}${trunc && a + TANDA >= hj.tx.length ? `\nATENCIÓN: el texto de esta hoja está truncado, faltan ${trunc > 1 || hj.trunc != null ? trunc : "algunas"} líneas: no concluyas que algo falta solo porque no figura en el texto.` : ""}` });
+        content.push({ type: "text", text: `(4) Sumas de cotas que no cierran según el sistema:\n${sumas.join("\n") || "(ninguna detectada)"}\n\nRevisá la hoja completa y devolvé el JSON.` });
         let R; try { R = await claudeJSON(SIS_HOJA, content, 16000, { reint: 1 }); } catch (e) {
           // la hoja queda marcada con error (y se puede reintentar) y el resto del plano sigue
-          const msg = S(e && e.message, 160); const r = (await leer(KR)) || { u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] }; r.hojas = r.hojas || {}; r.hojas[hn] = { err: msg, n: 0, t: Date.now() }; await escribir(KR, r);
+          const msg = S(e && e.message, 160); const r = (await leer(KR)) || { u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] }; r.hojas = r.hojas || {}; r.hojas[hn] = { err: msg, n: 0, t: Date.now(), val, ...(trunc ? { trunc } : {}) }; await escribir(KR, r);
           res.status(200).json({ ok: true, n: 0, err: msg, p: await conRev(pid, (await leer(K)) || v) }); return;
         }
         const raw = Array.isArray(R.obs) ? R.obs : [];
         // cada observación se alinea con SU zona y SU evidencia por el número original (aunque otra venga vacía); sin verificar hasta que la controle el segundo revisor
-        const obs = limpiarObs(raw, d.id + "-h" + (hn + 1), 150).map((o) => { const src = raw[Number(String(o.id).split("-").pop()) - 1] || {}; return { ...o, hoja: hn, planos: [d.n], v: "SIN_VERIFICAR", zona: (Array.isArray(src.zona) ? src.zona : [0, 0, 1000, 1000]).slice(0, 4).map((x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)))), evid: S(src.evidencia, 500) }; });
         const r = (await leer(KR)) || { u: d.u, n: d.n, motor: 2, hojas: {}, obs: [] };
-        r.hojas = r.hojas || {}; r.hojas[hn] = { lamina: S(R.lamina, 200), escala: S(R.escala, 40), esc: hj.esc, n: obs.length, t: Date.now(), ...(R._trunc ? { inc: 1 } : {}) };
-        r.obs = (r.obs || []).filter((o) => o && (o.hoja !== hn || (o.e === "r" && o.cmp === "CORREGIDA"))).concat(obs); r.t = Date.now(); r.lamina = Object.values(r.hojas).map((x) => x.lamina).filter(Boolean).join(" · ").slice(0, 300);
+        // lo que Dirección marcó a mano en esta hoja (resuelta, no corresponde, confirmada, descartada) NO se borra al volver a correrla: se conserva y no se repite
+        const kk = (o) => String(o.tipo + "|" + o.txt).toLowerCase().normalize("NFD").replace(/[^a-z0-9|]/g, "").slice(0, 90);
+        const manual = (r.obs || []).filter((o) => o && o.hoja === hn && o.et); const yaK = new Set(manual.map(kk));
+        const usados = new Set((r.obs || []).filter((o) => o).map((o) => o.id)); let nid = 0;
+        const obs = limpiarObs(raw, d.id + "-h" + (hn + 1), 150).filter((o) => !yaK.has(kk(o))).map((o) => { const src = raw[Number(String(o.id).split("-").pop()) - 1] || {}; return { ...o, hoja: hn, planos: [d.n], v: "SIN_VERIFICAR", zona: (Array.isArray(src.zona) ? src.zona : [0, 0, 1000, 1000]).slice(0, 4).map((x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)))), evid: S(src.evidencia, 500) }; });
+        const prefix = d.id + "-h" + (hn + 1) + "-"; obs.forEach((o) => { while (usados.has(prefix + (++nid))); o.id = prefix + nid; usados.add(o.id); });
+        r.hojas = r.hojas || {}; r.hojas[hn] = { lamina: S(R.lamina, 200), escala: S(R.escala, 40), esc: hj.esc, n: obs.length, t: Date.now(), val, ...(trunc ? { trunc } : {}), ...(R._trunc ? { inc: 1 } : {}) };
+        r.obs = (r.obs || []).filter((o) => o && (o.hoja !== hn || o.et || (o.e === "r" && o.cmp === "CORREGIDA"))).concat(obs); r.t = Date.now(); r.lamina = Object.values(r.hojas).map((x) => x.lamina).filter(Boolean).join(" · ").slice(0, 300);
         await escribir(KR, r);
         res.status(200).json({ ok: true, n: obs.length, inc: !!R._trunc, p: await conRev(pid, (await leer(K)) || v) }); return;
       }
@@ -597,13 +588,6 @@ export default async function handler(req, res) {
       const r2 = (await leer(KR)) || r; const M = new Map(L.map((o) => [o.id, o])); r2.obs = (r2.obs || []).map((o) => M.get(o.id) || o); await escribir(KR, r2);
       res.status(200).json({ ok: true, n: L.length, sin: L.filter((o) => o.v === "SIN_VERIFICAR").length, conf: L.filter((o) => o.v === "CONFIRMADA").length, desc: L.filter((o) => o.v === "DESCARTADA").length, p: await conRev(pid, (await leer(K)) || v) }); return;
     }
-    if (b.op === "cad_rev_doc") {
-      const d = v.docs.find((x) => x.id === idOk(b.id)); if (!d) { res.status(404).json({ error: "No existe ese plano" }); return; }
-      const R = await claudeJSON(SIS_PLANO, [{ type: "document", source: { type: "url", url: d.u }, title: d.n }, { type: "text", text: `Obra: "${v.nombre}". Plano: "${d.n}" (disciplina: ${d.disc}). Revisalo completo y devolvé el JSON.` }], 16000);
-      const obs = limpiarObs(R.obs, d.id, 150).map((o) => ({ ...o, planos: [d.n] }));
-      await escribir("cadr_" + pid + "_" + d.id, { t: Date.now(), u: d.u, n: d.n, lamina: S(R.lamina, 200), escala: S(R.escala, 40), obs });
-      res.status(200).json({ ok: true, p: await conRev(pid, (await leer(K)) || v), n: obs.length }); return;
-    }
     if (b.op === "cad_rev_cruce") {
       const docs = v.docs.slice(0, 12);
       if (!docs.length) { res.status(400).json({ error: "Subí al menos un plano en PDF" }); return; }
@@ -615,6 +599,11 @@ export default async function handler(req, res) {
       if (hechos.length) content.push({ type: "text", text: "Datos exactos de la capa de texto de cada hoja (para comparar niveles y escalas entre planos):\n" + hechos.join("\n").slice(0, 20000) });
       const R = await claudeJSON(SIS_CRUCE, content, 16000);
       const L = limpiarR({ legajo: R.legajo, computo: R.computo });
+      // la evidencia tiene que citar una hoja que exista en ese plano; si no, el ítem queda «sin evidencia»
+      const nn = (x) => String(x || "").toLowerCase().replace(/\.pdf$/, "").replace(/\s+/g, " ").trim(); const tots = {};
+      for (const d of docs) { const rr = await leer("cadr_" + pid + "_" + d.id); tots[d.id] = (rr && rr.tot) || 0; }
+      L.computo.forEach((c) => { if (!c.ev) return; const d = docs.find((q) => c.ev.plano && (nn(q.n) === nn(c.ev.plano) || nn(q.n).includes(nn(c.ev.plano)) || nn(c.ev.plano).includes(nn(q.n))));
+        if (d && tots[d.id] && c.ev.hoja > tots[d.id]) delete c.ev; else if (d) c.ev.plano = d.n; });
       const obs = limpiarObs(R.obs, "x", 100).map((o) => ({ ...o, v: "DUDOSA", vm: "Comparación entre planos: confirmala mirando los planos involucrados" }));
       // lo que Dirección marcó a mano (resuelta / no corresponde / confirmada) se conserva; solo se agregan las observaciones nuevas
       const kk = (o) => String(o.tipo + "|" + o.txt).toLowerCase().normalize("NFD").replace(/[^a-z0-9|]/g, "").slice(0, 90);
@@ -635,24 +624,6 @@ export default async function handler(req, res) {
       else { const did = idOk(oid.split("-")[0]); const kr = "cadr_" + pid + "_" + did; const r = await leer(kr); const o = r && (r.obs || []).find((x) => x.id === oid); if (o) { aplicar(o); ok = true; await escribir(kr, r); } }
       if (!ok) { res.status(404).json({ error: "No existe esa observación" }); return; }
       res.status(200).json({ ok: true, p: await conRev(pid, (await leer(K)) || v) }); return;
-    }
-    if (b.op === "cad_analizar") {
-      const key = process.env.ANTHROPIC_API_KEY; if (!key) { res.status(500).json({ error: "Falta ANTHROPIC_API_KEY en el servidor" }); return; }
-      const ids = Array.isArray(b.ids) && b.ids.length ? new Set(b.ids.map(idOk)) : null;
-      const docs = v.docs.filter((d) => !ids || ids.has(d.id)).slice(0, 12);
-      if (!docs.length) { res.status(400).json({ error: "Subí al menos un plano en PDF" }); return; }
-      const content = docs.map((d) => ({ type: "document", source: { type: "url", url: d.u }, title: d.n + " (" + d.disc + ")" }));
-      content.push({ type: "text", text: `Obra: "${v.nombre}". Planos recibidos (${docs.length}):\n` + docs.map((d) => `- ${d.n} · disciplina declarada: ${d.disc}`).join("\n") + `\n\nDisciplinas que NO se subieron: ${DISC.filter((x) => !["Otro"].includes(x) && !docs.some((d) => d.disc === x)).join(", ") || "ninguna"}.\nHacé la revisión completa y devolvé el JSON.` });
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: MODELO, max_tokens: 12000, system: SISTEMA, messages: [{ role: "user", content }] }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { const m = String((j.error && j.error.message) || r.status); res.status(502).json({ error: /too large|exceed|maximum|pages/i.test(m) ? "Los planos son demasiado pesados para revisarlos juntos (máximo 100 páginas y 32 MB en total): elegí menos planos y probá de nuevo." : "La IA no pudo revisar los planos: " + m.slice(0, 200) }); return; }
-      const txt = ((j.content || []).find((c) => c.type === "text") || {}).text || "";
-      let R; try { const a = txt.indexOf("{"), z = txt.lastIndexOf("}"); R = limpiarR(JSON.parse(txt.slice(a, z + 1))); } catch (e) { res.status(502).json({ error: "La IA devolvió una respuesta que no se pudo leer. Probá de nuevo." }); return; }
-      const v2 = (await leer(K)) || v; // por si se subió algo mientras tanto
-      if (v2.an) v2.prev = [{ t: v2.an.t, r: v2.an.r }, ...(v2.prev || [])].slice(0, 3);
-      v2.an = { t: Date.now(), modelo: MODELO, docs: docs.map((d) => d.id), r: R };
-      await escribir(K, v2);
-      res.status(200).json({ ok: true, p: v2 }); return;
     }
     res.status(400).json({ error: "Operación desconocida" });
   } catch (e) { const m = String((e && e.message) || e); try { console.error("cad", b.op, m.slice(0, 200)); } catch (_) {} res.status(500).json({ error: /^(La IA|El plano|No se pudo|Falta|Primero|Google|Tu cuenta|Los planos|Hoja|Hasta)/.test(m) ? m : "No se pudo completar. Probá de nuevo." }); }
