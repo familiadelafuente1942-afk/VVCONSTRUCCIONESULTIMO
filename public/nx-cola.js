@@ -8,7 +8,7 @@
   var SUF = DB === 'nx_cola' ? '' : '_' + DB;
   /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
-  var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, snap_save: 1, aud_fotos_save: 1,
+  var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, rem_save: 1, snap_save: 1, aud_fotos_save: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1,
     /* pedido #64 B: editar y borrar un registro de la jefatura, y borrar un informe ya subido */

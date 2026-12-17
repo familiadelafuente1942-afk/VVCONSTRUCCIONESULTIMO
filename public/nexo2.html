@@ -1853,6 +1853,7 @@ function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return
     nxQ('sem_rego_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
   else if(b.op==='ges_list')nxQ('ges_save',o).forEach(q=>{const g=q.body.registro||{};if(g.id)pon(g,1)});
   else if(b.op==='inf_list'){nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});nxQ('inf_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
+  else if(b.op==='rem_list')nxQ('rem_save',o).forEach(q=>{const g=q.body.rec||{};if(g.id)pon({...g,estado:g.estado||'enviado',t:g.t||Math.floor(q.seq/1000)},1)});
   else if(b.op==='sem_list')nxQ('sem_save',o).forEach(q=>{const g=q.body.semana||{};if(g.id)pon(g,1)});
   else if(b.op==='av_list')nxQ('av_edit',o).forEach(q=>{const g=q.body.item||{};if(q.body.id)pon({...g,id:q.body.id},0)});
   else return r;
@@ -5514,7 +5515,7 @@ function fusion(viejo,nuevo){
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
 const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]).length;
-function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',vis_save:'Visitas de Auditoría',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',sem_rego_edit:'Registro editado',sem_rego_del:'Registro borrado',inf_del:'Informe borrado',av_edit:'Avance'};
+function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',vis_save:'Visitas de Auditoría',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',rem_save:'Remito',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',sem_rego_edit:'Registro editado',sem_rego_del:'Registro borrado',inf_del:'Informe borrado',av_edit:'Avance'};
   const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}${(()=>{try{const o=x.body&&x.body.obra&&findO(x.body.obra),n=o&&o.nombre;return n?' · '+esc(String(n).slice(0,40)):''}catch(e){return''}})()}</b><div class="small soft">${x.estado==='rechazado'?'No se pudo subir: '+esc(x.err==='viejo'?'el servidor ya tiene una copia más nueva (este cambio es viejo)':(x.err||'el servidor lo rechazó')):'Esperando para subir'+(x.intentos?' · '+x.intentos+(x.intentos===1?' intento':' intentos'):'')}</div></div>${x.estado==='rechazado'?`${x.err==='viejo'?'':`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button>`}<button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${L.length+pl} ${L.length+pl===1?'pendiente de subir':'pendientes de subir'}</h2><p class="small soft">Se guardan en este aparato y suben solos cuando vuelve la conexión.</p>${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
@@ -9626,6 +9627,126 @@ const obs=new MutationObserver(()=>{const b=document.querySelector('#layer [data
 obs.observe(document.getElementById('layer')||document.body,{childList:true,subtree:true});
 }catch(e){console.error('nx-plus',e)}})();
 </script>
+<script id="nx-remito">
+/* pedido #51 V1 · Remito: componente propio (no depende del diseño del «+»). Lo abre window.nxRemitoEntrada(obra); el chip «Remito» del «+» se activa solo al existir.
+   Jefatura no ve ni manda precios. Fotos/PDF van por la cola (marcador nxf:<id>) y suben solos, también sin señal. */
+(function(){try{
+const MAXF=10,MAXPDF=2900000;
+let RM=null;
+const SVG=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+const IC_CAM=SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
+const rid=()=>'rem'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const hoyIso=()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())};
+const etapaHoy=o=>{try{const ts=(o.tasks||[]).filter(t=>t.start<=TODAY&&(t.end||t.start)>=TODAY&&!(t.real&&t.real.av>=100)).sort((a,b)=>a.start-b.start);const t=ts[0];return t?(t.etapa||ETAPA[t.rubro]||''):''}catch(e){return''}};
+const nuevo=o=>({id:rid(),obra:o.id,fotos:[],proveedor:'',nro:'',fecha:hoyIso(),etapa:etapaHoy(o),renglones:[],enviando:false});
+const renId=()=>'r'+Math.random().toString(36).slice(2,8);
+const obraRM=()=>RM&&findO(RM.obra);
+const faltan=()=>RM.renglones.filter(r=>r.estado==='faltó'&&r.material.trim()).length;
+function leer(){const q=id=>document.getElementById(id);if(!RM||!q('nxr')||!q('nxr-prov'))return;
+  RM.proveedor=(q('nxr-prov')||{}).value||'';RM.nro=(q('nxr-nro')||{}).value||'';RM.fecha=(q('nxr-fecha')||{}).value||'';RM.etapa=(q('nxr-etapa')||{}).value||'';
+  document.querySelectorAll('#nxr .nxr-ren').forEach(el=>{const r=RM.renglones.find(x=>x.id===el.dataset.id);if(!r)return;r.material=el.querySelector('.nxr-m').value;r.cant=el.querySelector('.nxr-c').value;r.unidad=el.querySelector('.nxr-u').value})}
+function pintar(){const sh=document.querySelector('#layer .sheet'),y=sh?sh.scrollTop:0;
+  const o=obraRM();if(!o||!RM)return;
+  const top=`<div class="nxr-top"><div><span class="nxr-obra">${esc(o.nombre)}</span><h2>Remito</h2></div><button class="x" type="button" data-act="nxrCerrar" aria-label="Cerrar">✕</button></div>`;
+  let h;
+  if(!RM.fotos.length){
+    h=top+`<label class="nxr-scan" for="nxr-f-cam"><span class="ic">${IC_CAM}</span>Escanear remito</label>
+    <div class="nxr-bts"><label class="btn" for="nxr-f-gal">Elegir foto</label><label class="btn" for="nxr-f-pdf">Adjuntar PDF</label></div>`;
+  }else{
+    const ths=RM.fotos.map((f,i)=>`<span class="nxr-th">${f.tipo==='pdf'?'<em>PDF</em>':`<img src="${f.data}" alt="">`}<button type="button" data-act="nxrQuitarFoto" data-i="${i}" aria-label="Quitar">✕</button></span>`).join('');
+    const rens=RM.renglones.map(r=>`<div class="nxr-ren" data-id="${r.id}"><input class="nxr-m" value="${esc(r.material)}" placeholder="Material" maxlength="120" autocomplete="off"><div class="nxr-r2"><input class="nxr-c" value="${esc(r.cant)}" inputmode="decimal" placeholder="Cant." maxlength="12" autocomplete="off"><input class="nxr-u" value="${esc(r.unidad)}" placeholder="Unidad" maxlength="20" autocomplete="off"><button type="button" class="nxr-est ${r.estado==='faltó'?'no':'si'}" data-act="nxrEst" data-id="${r.id}">${r.estado==='faltó'?'Faltó':'✓ Llegó'}</button><button type="button" class="nxr-del" data-act="nxrQuitarRen" data-id="${r.id}" aria-label="Quitar renglón">✕</button></div></div>`).join('');
+    const et=etapasObra(findO(RM.obra));if(RM.etapa&&!et.includes(RM.etapa))et.push(RM.etapa);
+    const fa=faltan();
+    h=top+`<div class="nxr-fotos">${ths}${RM.fotos.length<MAXF?`<label class="nxr-mas" for="nxr-f-cam">+1 Otra hoja</label>`:''}</div>
+    <div class="nxr-card"><label class="f">Proveedor<input id="nxr-prov" value="${esc(RM.proveedor)}" maxlength="120" autocomplete="off"></label>
+    <div class="row2"><label class="f">N.º de remito<input id="nxr-nro" value="${esc(RM.nro)}" maxlength="40" autocomplete="off"></label><label class="f">Fecha<input id="nxr-fecha" type="date" value="${esc(RM.fecha)}"></label></div>
+    <div class="nxr-chips"><span class="chip">${esc(o.nombre)}</span><select id="nxr-etapa" class="nxr-sel" aria-label="Etapa"><option value="">Elegir etapa</option>${et.map(e=>`<option ${e===RM.etapa?'selected':''}>${esc(e)}</option>`).join('')}</select></div></div>
+    <div class="nxr-hd"><h3>¿Qué llegó?</h3><button type="button" class="btn sm" data-act="nxrTodoOk">Todo OK</button></div>
+    <div class="nxr-lista">${rens}</div>
+    <button type="button" class="btn nxr-add" data-act="nxrAdd">+ Agregar renglón</button>
+    ${fa?`<div class="nxr-falta" role="status">${fa} ${fa===1?'renglón faltante':'renglones faltantes'}</div>`:''}
+    <button type="button" class="btn gold nxr-send" data-act="nxrEnviar" ${RM.enviando?'disabled':''}>Enviar a Dirección</button>`;
+  }
+  h+=`<input id="nxr-f-cam" type="file" accept="image/*" capture="environment" data-chg="nxrFile" hidden><input id="nxr-f-gal" type="file" accept="image/*" multiple data-chg="nxrFile" hidden><input id="nxr-f-pdf" type="file" accept="application/pdf" data-chg="nxrFile" hidden>`;
+  const ya=document.getElementById('nxr');
+  if(ya&&document.querySelector('#nxr [data-act="nxrEnviar"],#nxr .nxr-scan')){ya.innerHTML=h}/* repintar en el lugar: sin sumar hojas al «Volver» ni saltar arriba */
+  else{if(document.querySelector('#layer .sheet'))closeSheet();openSheet(`<div id="nxr">${h}</div>`,'Remito');const x=document.querySelector('#layer .sheet>.x');if(x)x.remove()}
+  const s2=document.querySelector('#layer .sheet');if(s2&&y)s2.scrollTop=y}
+const dataUrl=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(f)});
+function achicar(file){return new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{try{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))}catch(e){URL.revokeObjectURL(u);ok('')}};
+  im.onerror=()=>{URL.revokeObjectURL(u);ok('')};im.src=u})}
+CHG.nxrFile=async(v,el)=>{if(!RM)return;leer();const L=[...(el.files||[])];el.value='';let err=0;
+  for(const f of L){if(RM.fotos.length>=MAXF){toast('Máximo '+MAXF+' hojas');break}
+    if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){if(f.size>MAXPDF){toast('El PDF pesa más de 3 MB');continue}let d='';try{d=await dataUrl(f)}catch(e){}if(!/^data:application\/pdf;base64,/.test(d)){err++;continue}RM.fotos.push({ph:nxFid(),data:d,tipo:'pdf'})}
+    else{const d=await achicar(f);if(!d){err++;continue}RM.fotos.push({ph:nxFid(),data:d,tipo:'img'})}}
+  if(err)toast('No se pudo leer el archivo');pintar()};
+A.nxrQuitarFoto=ds=>{if(!RM)return;leer();RM.fotos.splice(+ds.i,1);pintar()};
+A.nxrEst=ds=>{if(!RM)return;leer();const r=RM.renglones.find(x=>x.id===ds.id);if(r)r.estado=r.estado==='faltó'?'llegó':'faltó';pintar()};
+A.nxrTodoOk=()=>{if(!RM)return;leer();RM.renglones.forEach(r=>r.estado='llegó');pintar()};
+A.nxrAdd=()=>{if(!RM)return;leer();RM.renglones.push({id:renId(),material:'',cant:'',unidad:'',estado:'llegó'});pintar();setTimeout(()=>{const l=document.querySelectorAll('#nxr .nxr-m');if(l.length)l[l.length-1].focus()},30)};
+A.nxrQuitarRen=ds=>{if(!RM)return;leer();RM.renglones=RM.renglones.filter(x=>x.id!==ds.id);pintar()};
+A.nxrCerrar=()=>{leer();closeSheet()};
+document.addEventListener('input',e=>{if(RM&&e.target.closest&&e.target.closest('#nxr'))leer()});
+document.addEventListener('change',e=>{if(RM&&e.target.closest&&e.target.closest('#nxr')&&e.target.type!=='file')leer()});
+A.nxrEnviar=async()=>{if(!RM||RM.enviando)return;leer();const o=obraRM();if(!o)return;
+  const ren=RM.renglones.filter(r=>r.material.trim());
+  if(!RM.proveedor.trim()){toast('Falta el proveedor');return}
+  if(!ren.length){toast('Cargá al menos un renglón');return}
+  const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo) para enviar el remito.');return}
+  RM.enviando=true;pintar();
+  const fm={};RM.fotos.forEach(f=>{fm[f.ph]=f.data});
+  const rec={id:RM.id,etapa:RM.etapa,proveedor:RM.proveedor.trim(),nro:RM.nro.trim(),fecha:RM.fecha,renglones:ren.map(r=>({id:r.id,material:r.material.trim(),cant:String(r.cant).replace(',','.'),unidad:r.unidad.trim(),estado:r.estado})),fotos:RM.fotos.map(f=>f.ph)};
+  try{const r=await codApiF({op:'rem_save',obra:o.id,obraNombre:o.nombre,cred:cr,cid:RM.id,rec},fm);
+    if(!r||!r.ok)throw new Error((r&&r.error)||'envio');
+    toast(r.pendiente?'Remito guardado en el aparato':'Remito enviado');RM=null;sheetLista(o)}
+  catch(e){RM.enviando=false;pintar();toast('No se pudo enviar. Revisá los datos y probá de nuevo.')}};
+async function traer(obra){const o=typeof obra==='object'?obra:findO(obra);if(!o)return[];
+  const cr=credAv(o);let r={ok:true,items:[]};
+  try{if(cr&&cr.codigo)r=await codApi({op:'rem_list',obra:o.id,cred:cr})}catch(e){}
+  r=nxMezcla({op:'rem_list',obra:o.id},{...r,items:r.items||[]});return(r.items||[]).slice().sort((a,b)=>(b.t||0)-(a.t||0))}
+window.nxRemitosDe=traer;
+async function sheetLista(o){const L=await traer(o);
+  const f=x=>{const fa=(x.renglones||[]).filter(r=>r.estado==='faltó').length;return`<div class="nxr-it"><div><b>${esc(x.proveedor||'Sin proveedor')}</b>${x.pend?'<span class="pendmk" role="status">pendiente de subir</span>':''}<div class="small soft">${x.nro?'N.º '+esc(x.nro)+' · ':''}${esc(x.fecha||'')}${x.etapa?' · '+esc(x.etapa):''}</div></div><div class="nxr-n">${(x.renglones||[]).length}${fa?`<span class="nxr-falta">${fa} ${fa===1?'faltante':'faltantes'}</span>`:''}</div></div>`};
+  if(document.querySelector('#layer .sheet'))closeSheet();
+  openSheet(`<div id="nxr"><div class="nxr-top"><div><span class="nxr-obra">${esc(o.nombre)}</span><h2>Remitos</h2></div><button class="x" type="button" data-act="close" aria-label="Cerrar">✕</button></div><div class="nxr-lista">${L.length?L.map(f).join(''):''}</div><button type="button" class="btn gold nxr-send" data-act="nxrOtro" data-o="${o.id}">Remito nuevo</button></div>`,'Remitos');
+  const x=document.querySelector('#layer .sheet>.x');if(x)x.remove()}
+A.nxrOtro=ds=>{const o=findO(ds.o);if(o)window.nxRemitoEntrada(o)};
+window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.enviando)RM=nuevo(o);pintar()};
+}catch(e){console.error('nx-remito',e)}})();
+</script>
+<style id="nx-remito-css">
+#nxr{display:flex;flex-direction:column;gap:14px}
+.nxr-top{display:flex;align-items:flex-start;gap:12px}.nxr-top>div{flex:1;min-width:0}
+.nxr-top .x{flex:none;align-self:flex-start!important}
+.nxr-obra{display:block;font:600 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nxr-top h2{margin:2px 0 0;font-family:'Playfair Display',Georgia,serif;font-size:26px}
+.nxr-scan{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:190px;border-radius:22px;border:1.5px dashed var(--gold);background:var(--raise);color:var(--fg);font:600 18px 'Playfair Display',Georgia,serif;cursor:pointer}
+.nxr-scan .ic{width:56px;height:56px;border-radius:50%;background:#e8cf9a;display:flex;align-items:center;justify-content:center}
+.nxr-scan svg{width:28px;height:28px;stroke:#1f1d1a;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nxr-bts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.nxr-bts .btn{cursor:pointer;padding:14px 10px}
+.nxr-fotos{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.nxr-th{position:relative;flex:none;width:64px;height:64px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--raise);display:flex;align-items:center;justify-content:center}
+.nxr-th img{width:100%;height:100%;object-fit:cover}.nxr-th em{font:700 13px Inter,system-ui,sans-serif;color:var(--gold);font-style:normal}
+.nxr-th button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;line-height:20px;padding:0}
+.nxr-mas{flex:none;display:flex;align-items:center;justify-content:center;height:64px;padding:0 14px;border-radius:12px;border:1px dashed var(--gold);color:var(--gold);font:600 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.nxr-card{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--raise)}
+.nxr-card input,.nxr-ren input,.nxr-sel{width:100%;box-sizing:border-box;min-width:0;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:10px;font:500 15px Inter,system-ui,sans-serif}
+.nxr-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nxr-sel{width:auto;max-width:100%;border-radius:999px;padding:6px 10px;font-size:13px}
+.nxr-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}.nxr-hd h3{margin:0;font-family:'Playfair Display',Georgia,serif;font-size:20px}
+.nxr-lista{display:flex;flex-direction:column;gap:8px}
+.nxr-ren{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--raise)}
+.nxr-r2{display:grid;grid-template-columns:68px 70px 1fr 34px;gap:6px;align-items:center}
+.nxr-est{height:40px;border-radius:999px;border:1px solid;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;padding:0 8px}
+.nxr-est.si{background:rgba(63,166,107,.16);border-color:var(--verde);color:var(--verde)}
+.nxr-est.no{background:rgba(226,73,62,.16);border-color:var(--rojo);color:var(--rojo)}
+.nxr-del{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;padding:0}
+.nxr-add{width:100%}
+.nxr-falta{color:var(--rojo);font:600 12.5px Inter,system-ui,sans-serif}
+.nxr-send{width:100%;padding:14px}.nxr-send[disabled]{opacity:.6}
+.nxr-it{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--raise)}
+.nxr-n{display:flex;flex-direction:column;align-items:flex-end;font:700 18px 'Playfair Display',Georgia,serif}.nxr-n .nxr-falta{font-size:11px}
+</style>
 <style id="nx-ia-renglon-css">
 /* pedido #61 · Belfast IA como renglón en Inicio (sin burbuja flotante). Conserva lo del #48: alto máximo ~mitad de pantalla con scroll adentro, burbujas de alto contraste, sin marcos marrones */
 #iarow{margin:10px 0;min-width:0}
