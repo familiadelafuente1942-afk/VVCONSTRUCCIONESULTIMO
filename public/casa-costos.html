@@ -2033,4 +2033,5 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='krnew'){e.preventDefault();const b=document.getElementById('kradd');if(b)b.click()}});
 window.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.ck||!/\.r$/.test(t.dataset.ck)||t.value!=='__add')return;e.stopImmediatePropagation();const i=+t.dataset.ck.split('.')[0],n=prompt('Nombre del rubro nuevo:');const x=O().compras[i];if(x&&n&&n.trim()){x.r=krAdd(n)}save();render()},true);
 </script>
+<script src="/nx-teclado.js"></script>
 </body></html>

@@ -1157,4 +1157,5 @@ document.addEventListener('touchend',()=>{if(y0!=null&&dy>90)act();else if(!busy
 let acc=0,tw=0;document.addEventListener('wheel',e=>{if(e.deltaY<0&&(window.scrollY||0)<=0){const n=Date.now();if(n-tw>700)acc=0;tw=n;acc+=e.deltaY;if(acc<-400){acc=0;act()}}else acc=0},{passive:true});
 }catch(e){console.error('ct-ptr',e)}})();
 </script>
+<script src="/nx-teclado.js"></script>
 </body></html>
