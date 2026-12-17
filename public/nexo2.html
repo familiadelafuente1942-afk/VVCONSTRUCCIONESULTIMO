@@ -3334,7 +3334,7 @@ const A={
   actualizar:async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})))}catch(e){}try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
     const u=new URL(location.href);u.searchParams.set('v',Date.now().toString(36));location.replace(u.toString())},
   salir:()=>{if(['jefe','auditor','cliente','estudio'].includes(ROLE())){pedirCodSalida('salirYa');return}A.salirYa()},
-  salirYa:()=>{S.bloq=false;sesBorrar();accesosCero(S.u&&S.u.id);S.mias=[];S.audObras=[];S.u=null;if(LOCK==='constructora'){S.step='roles'}else S.step='panels';closeSheet();draw();scrollTo(0,0)},
+  salirYa:()=>{S.rgBorrador=null;S.chat=[];S.bloq=false;sesBorrar();accesosCero(S.u&&S.u.id);S.mias=[];S.audObras=[];S.u=null;if(LOCK==='constructora'){S.step='roles'}else S.step='panels';closeSheet();draw();scrollTo(0,0)},
   tab:ds=>{S.tab=ds.t;if(S.tab!=='docs')S.obraF='todas';S.filtro='activos';draw();scrollTo(0,0)},
   obra:ds=>{S.obra=ds.id;S.tab='obra';S.otab='home';window.__nxTocoObra=false;draw();const arriba=()=>{scrollTo(0,0);try{document.body.scrollTop=0;document.documentElement.scrollTop=0}catch(e){}};arriba();requestAnimationFrame(arriba);[120,400,900].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===ds.id&&!window.__nxTocoObra)arriba()},ms))},
   locked:ds=>{const o=findO(ds.id);if(!o)return;const au=ROLE()==='auditor';
@@ -4899,7 +4899,7 @@ function vIA(){
   const n=misChats().length;
   return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b></div><div class="ia-tools"><button class="btn sm ghost" data-act="iaHist" aria-label="Historial de chats">Historial${n?` · ${n}`:''}</button>${S.chat.length?'<button class="btn sm ghost" data-act="iaNuevo">Nuevo chat</button>':''}</div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}><div class="mtx">${m.role==='user'?esc(m.text):iaFormat(m.text)}</div>${iaAdj(m,i)}${m.note?`<span class="ia-note">${m.note}</span>`:''}${m.pending?'':`<span class="macts"><button data-act="iaCopy" data-i="${i}" aria-label="Copiar mensaje">${ICO_COPY}<span>Copiar</span></button>${m.role==='assistant'?`<button data-act="iaSpeak" data-i="${i}" aria-label="Escuchar respuesta">${ICO_SPK}<span>Escuchar</span></button>`:''}</span>`}</div>`).join('')}</div>
-  ${(()=>{const b=S.rgBorrador;if(!b)return'';const tp=b.tipo==='traba'||b.tipo==='pendiente'?'Pendiente':b.tipo==='cambio'?'Cambio':'Novedad';return `<div class="ia-rg" role="group" aria-label="Confirmar registro"><div class="ia-rg-h"><span class="ia-rg-o">${esc(b.obra||'')}</span><span class="ia-rg-t">${tp}</span></div><div class="ia-rg-x">${esc(b.texto||'')}</div>${tp==='Pendiente'&&b.falta?`<div class="ia-rg-f"><b>Qué falta:</b> ${esc(b.falta)}</div>`:''}<div class="ia-rg-b"><button type="button" class="btn gold" onclick="A.iaRegOk()">Guardar</button><button type="button" class="btn ghost" onclick="A.iaRegCorregir()">Corregir</button></div></div>`})()}
+  ${(()=>{const b=S.rgBorrador;if(ROLE()!=='jefe'||!b)return'';const tp=b.tipo==='traba'||b.tipo==='pendiente'?'Pendiente':b.tipo==='cambio'?'Cambio':'Novedad';return `<div class="ia-rg" role="group" aria-label="Confirmar registro"><div class="ia-rg-h"><span class="ia-rg-o">${esc(b.obra||'')}</span><span class="ia-rg-t">${tp}</span></div><div class="ia-rg-x">${esc(b.texto||'')}</div>${tp==='Pendiente'&&b.falta?`<div class="ia-rg-f"><b>Qué falta:</b> ${esc(b.falta)}</div>`:''}<div class="ia-rg-b"><button type="button" class="btn gold" onclick="A.iaRegOk()">Guardar</button><button type="button" class="btn ghost" onclick="A.iaRegCorregir()">Corregir</button></div></div>`})()}
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
   <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
@@ -4948,9 +4948,9 @@ Object.assign(A,{
     REC.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join(' ');const q=$('#ia-q');if(q)q.value=t;if(e.results[e.results.length-1].isFinal){S.vozAuto=true;REC.stop();iaAsk(t)}};
     REC.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'El micrófono no está habilitado en esta vista de la beta. En la app instalada se habla directo con Belfast IA.':'No te escuché bien, probá de nuevo')};
     REC.onend=()=>{REC=null;S.escuchando=false;iaRender()};try{REC.start()}catch(e){REC=null;S.escuchando=false;iaRender();toast('No se pudo activar el micrófono')}},
-  iaNuevo:()=>{S.chat=[];S.chatId=null;S.vozAuto=false;iaRender()},
+  iaNuevo:()=>{S.rgBorrador=null;S.chat=[];S.chatId=null;S.vozAuto=false;iaRender()},
   iaHist:()=>sheetHist(),
-  iaAbrir:ds=>{const c=IA9.chats.find(x=>x.id===ds.id);if(!c)return;S.chat=c.msgs.map(m=>({...m}));S.chatId=c.id;closeSheet();if(document.querySelector('#view .ia')){iaRender();document.querySelector('#view .ia').scrollIntoView({block:'start'})}else A.iaOpen()},
+  iaAbrir:ds=>{const c=IA9.chats.find(x=>x.id===ds.id);if(!c)return;S.rgBorrador=null;S.chat=c.msgs.map(m=>({...m}));S.chatId=c.id;closeSheet();if(document.querySelector('#view .ia')){iaRender();document.querySelector('#view .ia').scrollIntoView({block:'start'})}else A.iaOpen()},
   iaBorrar:ds=>{IA9.chats=IA9.chats.filter(x=>x.id!==ds.id);iaSaveLocal();iaDelRemote(ds.id);if(S.chatId===ds.id){S.chat=[];S.chatId=null}toast('Chat eliminado');keepScroll(sheetHist)},
   iaBackup:async()=>{const data={app:'Nexo Obra',exportado:new Date().toISOString(),panel:ROL_TXT[ROLE()],chats:misChats()};bajar(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`nexo-ia-${ROLE()}-${new Date().toISOString().slice(0,10)}.json`)}
 });
@@ -4960,10 +4960,10 @@ function sheetHist(){const cs=misChats(),q=norm(S.histQ||'');const vis=cs.filter
   <input id="hist-q" placeholder="Buscar en los chats" value="${esc(S.histQ||'')}" data-inp="histq" aria-label="Buscar en los chats">
   <div class="hlist">${vis.map(c=>`<div class="hrow"><button class="hopen" data-act="iaAbrir" data-id="${c.id}"><b>${esc(c.title)}</b><span class="muted small">${new Date(c.updated).toLocaleDateString('es-AR',{day:'numeric',month:'short'})} · ${new Date(c.updated).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${plural(c.msgs.length,'mensaje','mensajes')}</span></button><button class="ib" data-act="iaBorrar" data-id="${c.id}" aria-label="Eliminar chat">✕</button></div>`).join('')||`<p class="muted">${cs.length?'Ningún chat coincide con la búsqueda.':'Todavía no hay chats. Hacé tu primera pregunta y queda guardada acá.'}</p>`}</div>
   <div class="row2"><button class="btn gold" data-act="iaNuevoCerrar">Nuevo chat</button>${cs.length?'<button class="btn" data-act="iaBackup">Descargar copia de seguridad</button>':''}</div>`,'Historial de chats')}
-A.iaNuevoCerrar=()=>{S.chat=[];S.chatId=null;closeSheet();if(document.querySelector('#view .ia'))iaRender();else A.iaOpen()};
+A.iaNuevoCerrar=()=>{S.rgBorrador=null;S.chat=[];S.chatId=null;closeSheet();if(document.querySelector('#view .ia'))iaRender();else A.iaOpen()};
 document.addEventListener('input',e=>{const el=e.target.closest('[data-inp="histq"]');if(!el)return;S.histQ=el.value;const pos=el.selectionStart;keepScroll(sheetHist);const n=$('#hist-q');if(n){n.focus();n.setSelectionRange(pos,pos)}});
 /* cambiar de panel cierra el chat abierto (cada panel tiene su historial) */
-const _login9=login;login=function(id){S.chat=[];S.chatId=null;return _login9(id)};
+const _login9=login;login=function(id){S.rgBorrador=null;S.chat=[];S.chatId=null;return _login9(id)};
 
 /* --- voz más natural: la mejor voz en español disponible, texto preparado para hablar y en frases cortas --- */
 const MESV={ene:'enero',feb:'febrero',mar:'marzo',abr:'abril',may:'mayo',jun:'junio',jul:'julio',ago:'agosto',sep:'septiembre',oct:'octubre',nov:'noviembre',dic:'diciembre'};
@@ -5127,7 +5127,7 @@ iaAsk=async function(q){
   const msgs=iaMsgs();IA_CTL=new AbortController();
   try{
     for(let vuelta=0;vuelta<7;vuelta++){
-      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS,messages:msgs})});
+      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>t.name!=='preparar_registro'||ROLE()==='jefe'),messages:msgs})});
       let j=null;try{j=await r.json()}catch(e){}
       if(!r.ok||!j||j.error)throw{code:'api',text:(j&&j.error&&j.error.message)||('Error '+r.status)};
       const texto=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
@@ -5693,7 +5693,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-032910';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-033020';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -10267,8 +10267,8 @@ A.verComo=()=>{if(!esDir()||S.verComo)return;const os=obrasOrg();openSheet(`<spa
 A.verComoIr=ds=>{const o=findO(val('vc-o'));const base=USERS.find(u=>u.id===ds.r);if(!o||!base||!esDir())return;
   S._dir={u:S.u,mias:S.mias,aud:S.audObras,cobra:S.cobra,cons:S.cons,bloq:S.bloq,tab:S.tab};S.verComo={r:ds.r,o:o.id};
   if(ds.r==='jefe')S.mias=[o.id];if(ds.r==='aud')S.audObras=[o.id];if(ds.r==='cli'){S.cobra=o.id;S.casa=null;S.gal=0;S.misFotos=[]}if(ds.r==='est'){S.cons=o.constructora;S.drive={obra:null,cat:null}}
-  S.u={...base,...(ds.r==='est'&&o.estudio?{name:o.estudio}:{}),...(ds.r==='cli'?{titulo:'Propietario · '+o.nombre}:{})};S.bloq=false;S.obra=null;S.tab=ds.r==='cli'?'cliente':'inicio';S.chat=[];closeSheet();draw();scrollTo(0,0)};
-A.verComoFin=()=>{const d=S._dir;if(!d)return;S.u=d.u;S.mias=d.mias;S.audObras=d.aud;S.cobra=d.cobra;S.cons=d.cons;S.bloq=d.bloq;S.verComo=null;S._dir=null;S.obra=null;S.tab='mas';S.chat=[];try{closeSheet()}catch(e){}draw();scrollTo(0,0)};
+  S.u={...base,...(ds.r==='est'&&o.estudio?{name:o.estudio}:{}),...(ds.r==='cli'?{titulo:'Propietario · '+o.nombre}:{})};S.bloq=false;S.obra=null;S.tab=ds.r==='cli'?'cliente':'inicio';S.rgBorrador=null;S.chat=[];closeSheet();draw();scrollTo(0,0)};
+A.verComoFin=()=>{const d=S._dir;if(!d)return;S.u=d.u;S.mias=d.mias;S.audObras=d.aud;S.cobra=d.cobra;S.cons=d.cons;S.bloq=d.bloq;S.verComo=null;S._dir=null;S.obra=null;S.tab='mas';S.rgBorrador=null;S.chat=[];try{closeSheet()}catch(e){}draw();scrollTo(0,0)};
 const _mo=misObras;misObras=window.misObras=function(){if(S.verComo&&S.u&&S.u.rol!=='direccion'){const o=OBRAS.find(x=>x.id===S.verComo.o);return o?[o]:[]}return _mo.apply(this,arguments)};
 const _sal=A.salir;A.salir=function(){if(S.verComo){A.verComoFin();return}return _sal.apply(this,arguments)};
 const st=document.createElement('style');st.textContent='#nx-vercomo-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9000;display:flex;gap:10px;align-items:center;max-width:94vw;padding:7px 8px 7px 14px;border-radius:999px;background:#E8711A;color:#fff;font:600 13px var(--body,system-ui);box-shadow:0 6px 20px rgba(0,0,0,.35)}#nx-vercomo-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nx-vercomo-bar button{flex:none;border:0;border-radius:999px;padding:6px 12px;background:#fff;color:#17181C;font:700 13px var(--body,system-ui);cursor:pointer}';document.head.appendChild(st);
