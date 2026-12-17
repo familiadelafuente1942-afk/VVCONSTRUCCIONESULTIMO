@@ -378,7 +378,7 @@ async function handlerInner(req, res) {
       // copia completa diaria de la base (todas las filas de nexo2_estado), guardada 30 días. La llama el cron de Vercel.
       const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
       if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.enstok*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10).replace(/-/g, "");
@@ -882,7 +882,7 @@ async function handlerInner(req, res) {
       // respaldo con nombre (no lo borra la limpieza de 30 días): todas las filas, incluidos cfg, auditorías, registro y obras
       const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { res.status(403).json({ error: "Solo Dirección" }); return; }
       const nom = "bk_" + String(b.nombre || "manual").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 40) + "_" + new Date(Date.now() - 108e5).toISOString().slice(0, 16).replace(/[-:T]/g, "");
-      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
+      const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=not.like.bk_*&clave=not.like.reg_*&clave=not.like.devped_*&clave=not.like.enstok*&clave=not.like.cid_*&clave=not.like.cad_google*&limit=5000`, { headers: H });
       if (!r.ok) { res.status(502).json({ error: "No se pudo leer la base" }); return; }
       const filas = await r.json();
       await escribir(H, nom, { t: Date.now(), n: filas.length, filas });
@@ -1139,10 +1139,29 @@ async function handlerInner(req, res) {
 
     // ===== Certificados de tareas adicionales (los carga la jefatura de obra o Dirección; incluyen cotización) =====
     // ===== Stock de enseres (pedido #89): puntales, fenólicos y peris. Lo cargan Jefatura (cualquier obra) y Dirección. Clave única "enseres" = { tipos, items }. =====
+    if (b.op === "ens_tok_list" || b.op === "ens_tok_new" || b.op === "ens_tok_del") {
+      const cr = b.cred || {};
+      if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código de Dirección." }); return; }
+      const tk = (await leer(H, "enstok")) || { items: [] }; let items = Array.isArray(tk.items) ? tk.items : [];
+      const vista = (z) => ({ id: z.id, nombre: z.nombre || "", creado: z.creado, ult: z.ult || 0 });
+      if (b.op === "ens_tok_list") { res.status(200).json({ ok: true, items: items.map(vista) }); return; }
+      if (b.op === "ens_tok_del") { items = items.filter((z) => z.id !== String(b.id || "")); await escribir(H, "enstok", { items }); res.status(200).json({ ok: true, items: items.map(vista) }); return; }
+      const k = crypto.randomBytes(24).toString("base64url");
+      const z = { id: "n" + Date.now().toString(36) + crypto.randomBytes(3).toString("hex"), h: crypto.createHash("sha256").update("u:" + k).digest("hex"), nombre: String(b.nombre || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60), creado: Date.now(), ult: 0 };
+      items = items.concat([z]).slice(-50);
+      await escribir(H, "enstok", { items });
+      res.status(200).json({ ok: true, tok: k, item: vista(z), items: items.map(vista) }); return;
+    }
     if (typeof b.op === "string" && b.op.startsWith("ens_")) {
       const obra = String(b.obra || "");
       const cr = b.cred || {};
-      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && /^[A-Za-z0-9_-]{1,40}$/.test(obra) && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe" : "";
+      let quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && /^[A-Za-z0-9_-]{1,40}$/.test(obra) && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe" : "";
+      // Pedido #90: link propio del encargado de enseres (token aleatorio; en la nube solo su huella). Solo ens_get / ens_save / ens_del de lo suyo.
+      if (!quien && typeof b.tok === "string" && b.tok && (b.op === "ens_get" || b.op === "ens_save" || b.op === "ens_del")) {
+        const hT = crypto.createHash("sha256").update("u:" + b.tok.slice(0, 200)).digest("hex");
+        const tkE = (await leer(H, "enstok")) || {};
+        if ((Array.isArray(tkE.items) ? tkE.items : []).some((y) => y && typeof y.h === "string" && y.h.length === hT.length && crypto.timingSafeEqual(Buffer.from(y.h), Buffer.from(hT)))) quien = "enc";
+      }
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar el stock de enseres." }); return; }
       const TIPOS0 = [{ id: "puntales", n: "Puntales", estado: false }, { id: "fenolicos", n: "Fenólicos negros", estado: true }, { id: "peris_propios", n: "Peris propios", estado: true }, { id: "peris_alq", n: "Peris alquilados", estado: true }];
       const v = (await leer(H, "enseres")) || {};
@@ -1150,6 +1169,7 @@ async function handlerInner(req, res) {
       let items = Array.isArray(v.items) ? v.items : [];
       const txt = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
       if (b.op === "ens_get") { res.status(200).json({ ok: true, tipos, items }); return; }
+      if (quien === "enc" && b.op !== "ens_get" && b.op !== "ens_save" && b.op !== "ens_del") { res.status(403).json({ error: "Esta operación no está habilitada para este link." }); return; }
       if (b.op === "ens_tipo") {
         const n = txt(b.nombre, 40); if (!n) { res.status(400).json({ error: "Falta el nombre" }); return; }
         if (tipos.some((t) => t.n.toLowerCase() === n.toLowerCase())) { res.status(200).json({ ok: true, tipos, items }); return; }
@@ -1157,13 +1177,14 @@ async function handlerInner(req, res) {
         const T2 = tipos.concat([t]).slice(0, 40);
         await escribir(H, "enseres", { tipos: T2, items }); res.status(200).json({ ok: true, tipos: T2, items }); return;
       }
-      if (b.op === "ens_del") { const id = txt(b.id, 40); items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items }); res.status(200).json({ ok: true, tipos, items }); return; }
+      if (b.op === "ens_del") { const id = txt(b.id, 40); if (quien === "enc" && !items.some((x) => x.id === id && x.por === "enc")) { res.status(403).json({ error: "Solo podés borrar lo que cargaste con este link." }); return; } items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items }); res.status(200).json({ ok: true, tipos, items }); return; }
       if (b.op === "ens_save") {
         const r = b.rec || {}; const tipo = tipos.find((t) => t.id === txt(r.tipo, 40));
         if (!tipo) { res.status(400).json({ error: "Tipo de enser inválido" }); return; }
         const cant = Math.round(Number(r.cant)); if (!(cant >= 0) || cant > 1000000) { res.status(400).json({ error: "Cantidad inválida" }); return; }
         const ubic = txt(r.ubic, 80); if (!ubic) { res.status(400).json({ error: "Falta la ubicación" }); return; }
         const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(r.id || "")) ? String(r.id) : "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        if (quien === "enc" && items.some((x) => x.id === id && x.por !== "enc")) { res.status(403).json({ error: "Ese registro lo cargó otra persona." }); return; }
         const rec = { id, tipo: tipo.id, cant, ubic, estado: tipo.estado ? txt(r.estado, 40) : "", nota: txt(r.nota, 200), editado: Date.now(), por: quien };
         items = items.filter((x) => x.id !== id).concat([rec]).slice(-2000);
         await escribir(H, "enseres", { tipos, items }); res.status(200).json({ ok: true, rec, tipos, items }); return;
