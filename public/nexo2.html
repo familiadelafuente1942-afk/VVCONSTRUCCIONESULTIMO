@@ -5566,7 +5566,7 @@ function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='err
   try{let z=document.getElementById('nx-ind');const ver=/^(Actualizado|Versión nueva|Cambios nuevos)/.test(tx);
     if(!z){z=document.createElement('button');z.type='button';z.id='nx-ind';z.setAttribute('role','status');z.onclick=()=>{if(nqVer()>0)nxColaHoja();else if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa()};document.body.appendChild(z)}
     z.style.display=(ver||!(window.__nxS&&window.__nxS.u))?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
-    try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill');if(bn&&pl){const L=bn.getBoundingClientRect().right+8,R=pl.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
+    try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill'),av=document.querySelector('.nx-av');if(bn&&pl&&av){const L=Math.max(bn.getBoundingClientRect().right+8,pl.getBoundingClientRect().right+6),R=av.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
 const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
   document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}const tn=(window.__nxS&&window.__nxS.u)?tx:'';if(i.textContent!==tn)i.textContent=tn;i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
@@ -10313,15 +10313,15 @@ window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.envia
 </style>
 <style id="nx-ia-renglon-css">
 /* pedido #61 · Belfast IA como renglón en Inicio (sin burbuja flotante). Conserva lo del #48: alto máximo ~mitad de pantalla con scroll adentro, burbujas de alto contraste, sin marcos marrones */
-#iarow{margin:10px 0;min-width:0}
-#iarow .iarow-bar{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;padding:0 8px 0 8px;border-radius:28px;background:var(--surface,#fff);border:1px solid var(--line);box-shadow:0 8px 22px -14px rgba(0,0,0,.35)}
+#iarow{margin:12px 3px;min-width:0}
+#iarow .iarow-bar{display:flex;align-items:center;gap:12px;height:60px;box-sizing:border-box;padding:0 10px;border-radius:30px;background:linear-gradient(135deg,rgba(201,162,75,.20),rgba(201,162,75,.06)),var(--surface,#fff);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1.5px solid rgba(176,134,74,.75);box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)}
 #iarow .iarow-main{flex:1 1 auto;min-width:0;height:100%;display:flex;align-items:center;gap:12px;background:none!important;border:0!important;box-shadow:none!important;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
-#iarow .iarow-ico,#iarow .ia-ico{flex:none;width:40px;height:40px;border-radius:50%!important;background:#111!important;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#iarow .iarow-ico img{width:26px;height:26px;border-radius:50%}
-#iarow .iarow-t{font-family:'Inter',system-ui,sans-serif;font-size:15px;color:var(--muted,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#iarow .iarow-mic{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--raise,#f3f4f8);color:var(--fg);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+#iarow .iarow-ico,#iarow .ia-ico{flex:none;width:46px;height:46px;border-radius:50%!important;background:#111!important;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 2px rgba(201,162,75,.7)}
+#iarow .iarow-ico img{width:30px;height:30px;border-radius:50%}
+#iarow .iarow-t{font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:600;color:var(--fg);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#iarow .iarow-mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#8a5a22;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 /* abierto: el mismo renglón crece en el lugar */
-#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line)!important;box-shadow:0 8px 22px -14px rgba(0,0,0,.35)!important;color:var(--fg);overflow:hidden;animation:iaRowIn .22s ease-out both}
+#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1.5px solid rgba(176,134,74,.75)!important;box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)!important;color:var(--fg);overflow:hidden;animation:iaRowIn .22s ease-out both}
 @keyframes iaRowIn{from{opacity:.4;transform:scaleY(.8);transform-origin:top}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#iarow .ia{animation:none!important}}
 #iarow .ia-head{flex:0 0 auto;gap:8px;align-items:center;flex-wrap:nowrap}
@@ -10600,6 +10600,20 @@ header.top .brand b{font-size:15px!important;letter-spacing:.18em}
 header.top #brand-icon{width:26px!important;height:26px!important}
 .nx-av{width:32px;height:32px}
 .nx-pill{padding:3px 10px;font-size:11.5px}
+
+/* pedido #87 · nombre del panel grande y centrado en el encabezado (centro real de la pantalla) */
+header.top .brand{position:relative}
+header.top .nx-der .nx-pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 190px);overflow:hidden;text-overflow:ellipsis;background:none!important;color:var(--fg)!important;padding:0;border-radius:0;font:700 22px/1.1 'Playfair Display',Georgia,serif;letter-spacing:.01em;text-align:center;pointer-events:none}
+@media(min-width:900px){header.top .nx-der .nx-pill{font-size:27px;max-width:calc(100% - 360px)}}
+@media(max-width:420px){header.top .nx-der .nx-pill{font-size:20px}header.top .brand b{letter-spacing:.08em!important}}
+/* marca acotada: termina antes del título aunque la constructora tenga nombre largo */
+header.top .brand>span:first-child{max-width:calc(50% - 58px);min-width:0}
+header.top .brand>span:first-child b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+header.top #brand-icon{flex:none}
+@media(min-width:900px){header.top .brand>span:first-child{max-width:calc(50% - 150px)}}
+@media(max-width:420px){header.top .nx-der .nx-pill{font-size:18px}}
+@media(max-width:360px){header.top .brand>span:first-child{max-width:calc(50% - 46px)}header.top .brand b{letter-spacing:.03em!important}header.top .nx-der .nx-pill{font-size:16px}.nx-av{width:28px!important;height:28px!important}header.top{padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}#nx-ind{font-size:9px!important;padding:2px 5px!important}}
+header.top{padding-left:max(16px,env(safe-area-inset-left,0px))!important;padding-right:max(16px,env(safe-area-inset-right,0px))!important}
 #nx-dd{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:56px;z-index:99998;min-width:268px;max-width:min(340px,92vw);background:var(--card,var(--bg));color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.28);padding:6px;font:14px/1.3 var(--body,system-ui,sans-serif)}
 #nx-dd .nx-r{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;background:none;border:0;color:inherit;text-align:left;padding:11px 12px;border-radius:9px;font:inherit;cursor:pointer;min-height:44px}
 #nx-dd .nx-r:hover,#nx-dd .nx-r:focus-visible{background:var(--line)}
@@ -10621,7 +10635,7 @@ body{overscroll-behavior-y:contain}
 </style>
 <script id="nx-enc-unico">
 (function(){try{
-const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Mi casa','#0E9AA7']};
+const ROLES={direccion:['Dirección','#2B2B2B'],jefe:['Jefatura','#1F6FEB'],estudio:['Estudio','#1E8E5A'],auditor:['Auditoría','#7A3DB8'],cliente:['Propietario','#0E9AA7']};
 const TIT={inicio:'Inicio',obras:'Obras',obra:'Obra',pedidos:'Tarjetas',registro:'Registro',mas:'Más',config:'Configuración',claves:'Claves',claude:'Belfast IA',cad:'CAD',desempeno:'Desempeño',compras:'Compras',docs:'Documentos',cliente:'Tu casa',ctadmin:'Contratistas'};
 const e=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function empresa(r){if(r==='estudio'){try{const c=CONSTRUCTORAS.find(c=>c.id===S.cons);return c?c.n:'Estudio'}catch(x){return'Estudio'}}return'Belfast'}
@@ -10819,8 +10833,8 @@ window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.
 :root[data-tema="oscuro"] nav.bottom .nx-plus .nx-plus-c{box-shadow:0 0 0 1px rgba(255,255,255,.14),0 0 14px rgba(255,255,255,.08),0 8px 18px -4px rgba(0,0,0,.7)}
 /* renglón «Preguntale a BELFAST IA»: borde dorado fino y biselado (claro arriba, oscuro abajo) */
 :root[data-tema="oscuro"] #iarow .iarow-bar,:root[data-tema="oscuro"] #iarow .ia{
- border:1px solid;border-color:rgba(232,200,130,.62) rgba(176,134,74,.40) rgba(96,70,30,.65) rgba(176,134,74,.40)!important;
- box-shadow:inset 0 1px 0 rgba(255,236,190,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 0 12px rgba(201,162,75,.12),0 8px 22px -14px rgba(0,0,0,.7)!important}
+ border:1.5px solid;border-color:rgba(232,200,130,.62) rgba(176,134,74,.40) rgba(96,70,30,.65) rgba(176,134,74,.40)!important;
+ box-shadow:inset 0 1px 0 rgba(255,236,190,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 0 0 3px rgba(201,162,75,.24),0 0 22px rgba(201,162,75,.28),0 10px 26px -12px rgba(0,0,0,.7)!important}
 </style>
 <script>(function(){try{const d0=window.draw;if(typeof d0==='function'){window.draw=draw=function(){const r=d0.apply(this,arguments);try{window.nxFit&&window.nxFit()}catch(e){}return r}}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{document.querySelectorAll('.nx-l3[data-fit]').forEach(function(e){delete e.dataset.fit;e.style.fontSize='';e.style.lineHeight=''});window.nxFit&&window.nxFit()}catch(e){}})}catch(e){}})()</script>
