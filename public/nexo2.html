@@ -8800,7 +8800,7 @@ window.tabSemana=tabSemana;
 window.vSemanaJ=function(){const L=misObras()||[];if(!L.length)return '<section class="sec"><h1>Semana de obra</h1></section>';
   let o=findO(S.sjO);if(!o||!L.some(x=>x.id===o.id)){o=L[0];S.sjO=o.id}
   return `<div class="ohead"><div><span class="eyebrow">${L.length>1?'Obra':esc(o.nombre)}</span><h1>Semana de obra</h1></div>${L.length>1?`<div class="tipos" role="group" aria-label="Obra">${L.map(x=>`<button type="button" data-act="semJObra" data-o="${x.id}" aria-pressed="${x.id===o.id}">${esc(x.nombre)}</button>`).join('')}</div>`:''}</div><section class="sec">${tabSemana(o)}</section>`};
-A.semJObra=async ds=>{if(S.sjO===ds.o)return;if(SW.dirty&&SW.W&&!SW.W._nueva&&SW.W.est!=='cerrada'){try{await guardar()}catch(e){}}S.sjO=ds.o;draw()};
+A.semJObra=async ds=>{if(S.sjO===ds.o)return;if(SW.dirty&&SW.W&&SW.W.est!=='cerrada'){let ok=false;try{ok=await guardar()}catch(e){}if(!ok)return}S.sjO=ds.o;draw()};
 /* Belfast IA ve lo mismo que la pantalla «Semana»: la semana en curso de cada obra con el estado de cada tarea del plan */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{const d=lunesDe(TODAY),w=((K.SEM[o.id]||{}).items||[]).find(x=>x.desde===d);if(r&&typeof r==='object'&&w)r.pantalla_semana_en_curso={semana:K.semNum(o,d),del:iso(d),al:iso(d+4*DAY),fase:w.est==='cerrada'?'cierre':w.est==='pub'?'seguimiento':'plan',tareas:(w.tareas||[]).map(t=>({tarea:t.txt,estado:t.res==='ok'?'cumplida':t.res==='par'?'parcial':t.res==='no'?'no hecha':'en curso'}))}}catch(e){}return r}}catch(e){}
 let PT=0;function pinta(){clearTimeout(PT);PT=setTimeout(pinta0,0)}
@@ -9956,8 +9956,9 @@ const SV=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const IC={nov:SV('<path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 13h8M8 17h6"/>'),cam:SV('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),pen:SV('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'),rem:SV('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>')};
 window.__nxPlusIC=IC;
 const obraPlus=()=>{const L=(typeof misObras==='function'?misObras():[])||[];if(S.tab==='obra'&&S.obra){const o=findO(S.obra);if(o)return o}
+  if(S.tab==='semana'&&S.sjO){const o=findO(S.sjO);if(o)return o}
   return L.find(x=>x.id===S.nxpO)||L[0]||null};
-const pie=o=>{const L=misObras()||[],lib=!(S.tab==='obra'&&S.obra);
+const pie=o=>{const L=misObras()||[],lib=!(S.tab==='obra'&&S.obra)&&!(S.tab==='semana'&&S.sjO);
   return`<div class="nxp-top"><div>${lib&&L.length>1?`<button type="button" class="nxp-obra" data-act="nxpObras" aria-label="Cambiar de obra">${esc(o.nombre)} ▾</button>`:`<span class="nxp-obra">${esc(o.nombre)}</span>`}<h2>Registrar</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div>`};
 function abrirPlus(){const o=obraPlus();if(!o)return;
   const el=document.getElementById('layer');
