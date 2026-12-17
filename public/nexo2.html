@@ -10743,7 +10743,7 @@ function fila(o,e,own){const r=e.r,hr=r.t?hAR(r.t):'',pend=r.pend?'<span class="
   if(e.k==='remito'){const R=r.renglones||[];tit=r.proveedor||'Sin proveedor';sec=[r.nro?'Nº '+r.nro:'',R.length+(R.length===1?' renglón':' renglones')].filter(Boolean).join(' · ');
     cuerpo=R.slice(0,3).map(g=>`<div class="nxb-rn"><span>${esc(g.material)}${Number(g.cant)>0?' · '+qf(g.cant)+(g.unidad?' '+esc(g.unidad):''):''}</span>${estTag(g)}</div>`).join('')+(R.length>3?`<span class="nxb-s">+${R.length-3} más</span>`:'');
     fo=(r.fotos||[]);
-    if(own&&r.por==='jefe'&&(r.estado==='enviado'||r.pend||!r.estado))acts=`<span class="nxb-acts"><button class="ib" data-act="nxbRemDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`}
+    if(own&&ROLE()==='jefe'&&(r.pend||(r.por==='jefe'&&(r.estado==='enviado'||!r.estado))))acts=`<span class="nxb-acts"><button class="ib" data-act="nxbRemDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`}
   else{const tx=String(r.txt||'').trim();tit=corto(tx.split(/\n/)[0],80);
     const p=[];if(r.quien)p.push('Lo provocó: '+r.quien+(r.dias?' · '+r.dias+(r.dias===1?' día':' días'):''));else if(r.dias)p.push('Afecta '+r.dias+(r.dias===1?' día':' días'));
     if(r.falta)p.push(r.falta);if(r.ctN)p.push('Para: '+r.ctN);
@@ -10799,7 +10799,7 @@ vRegistro=window.vRegistro=function(){const L=(typeof misObras==='function'?misO
   return bitacora(o)+h}}
 /* ---------- NEXO IA: ve lo mismo que el panel (registros y remitos, sin precios) ---------- */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object'){const L=((RMB[o.id]||{}).items||[]);
-  r.remitos_de_obra=L.slice().sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,20).map(x=>({fecha_carga:iso(x.t||0),proveedor:x.proveedor||'',numero:x.nro||'',fecha_remito:x.fecha||'',cargo:porNom(x.por),etapa:x.etapa||'',archivos:(x.fotos||[]).length,renglones:(x.renglones||[]).map(z=>({material:z.material,cantidad:z.cant,unidad:z.unidad,estado:z.estado==='faltó'?'faltó':'llegó'}))}))}}catch(e){}return r}}catch(e){}
+  r.remitos_de_obra=L.slice().sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,20).map(x=>({fecha_carga:isoAR(x.t||0),proveedor:x.proveedor||'',numero:x.nro||'',fecha_remito:x.fecha||'',cargo:porNom(x.por),etapa:x.etapa||'',archivos:(x.fotos||[]).length,renglones:(x.renglones||[]).map(z=>({material:z.material,cantidad:z.cant,unidad:z.unidad,estado:z.estado==='faltó'?'faltó':'llegó'}))}))}}catch(e){}return r}}catch(e){}
 try{const ie=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){try{if(name==='consultar_obra'){const o=iaObra(a&&a.obra);if(o)await window.__nxbCarga(o)}}catch(e){}return ie.apply(this,arguments)}}catch(e){}
 }catch(e){console.error('nx-bit',e)}})();
 </script>
