@@ -1203,7 +1203,14 @@ async function handlerInner(req, res) {
         const obras = quien === "jefe" ? [String(b.obra)] : (OKR(b.obra) ? [String(b.obra)] : Object.keys(cods.obras || {}).filter(OKR).slice(0, 80));
         const out = [];
         for (const o of obras) {
-          const ids = (await leerIdx(o)).filter(OKR).slice(-200);
+          let ids = (await leerIdx(o)).filter(OKR);
+          try { // completa el índice con las claves remito_* de la obra (altas simultáneas pueden haber perdido ids); no borra nada
+            const q = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave&clave=like.${encodeURIComponent("remito_*")}&valor->>obra=eq.${encodeURIComponent(o)}&limit=1000`, { headers: H });
+            const rows = q.ok ? await q.json() : [];
+            const extra = (Array.isArray(rows) ? rows : []).map((x) => String((x && x.clave) || "")).filter((k) => /^remito_/.test(k)).map((k) => k.slice(7)).filter((i) => OKR(i) && !ids.includes(i));
+            if (extra.length) { ids = [...ids, ...extra]; await escribir(H, "remitos_" + o, { ids: ids.slice(-500) }); }
+          } catch (e) { /* sin reconciliar: queda el índice que hay */ }
+          ids = ids.slice(-200);
           const rs = await Promise.all(ids.map((i) => leer(H, "remito_" + i).catch(() => null)));
           rs.forEach((r) => { if (r && r.obra === o) out.push(salida(r)); });
         }
@@ -2696,7 +2703,11 @@ async function handlerInner(req, res) {
         const m = /^data:(?:image\/(jpeg|png|webp)|application\/(pdf));base64,(.+)$/.exec(String(b.data || "")); // pedido #51: el remito puede venir en PDF
         if (!m || m[3].length > 4_000_000) { res.status(400).json({ error: "Foto inválida o muy pesada" }); return; }
         const buf = Buffer.from(m[3], "base64");
-        const esPdf = !!m[2], mime = esPdf ? "application/pdf" : "image/" + m[1];
+        const esPdf = !!m[2];
+        const ini = (a) => buf.length > a.length && a.every((v, i) => buf[i] === v);
+        const okBytes = esPdf ? ini([0x25, 0x50, 0x44, 0x46, 0x2d]) : m[1] === "jpeg" ? ini([0xff, 0xd8, 0xff]) : m[1] === "png" ? ini([0x89, 0x50, 0x4e, 0x47]) : (ini([0x52, 0x49, 0x46, 0x46]) && buf.slice(8, 12).toString() === "WEBP");
+        if (!okBytes) { res.status(400).json({ error: "Foto inválida o muy pesada" }); return; }
+        const mime = esPdf ? "application/pdf" : "image/" + m[1];
         const ext = esPdf ? "pdf" : m[1] === "jpeg" ? "jpg" : m[1];
         const path = `${obra}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const subir = () => fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, {
