@@ -11,13 +11,14 @@ srv=None if 'HDR_URL' in os.environ else subprocess.Popen(['python3','-m','http.
 ROLES=(('dir','Dirección',"login('dir')",True),
        ('jefe','Jefatura',"S.mias=[OBRAS[0].id];login('jefe')",True),
        ('est','Estudio',"S.cons='Belfast';try{S.cons=CONSTRUCTORAS[0].id}catch(e){};login('est')",False),
+       ('est','Estudio',"S.cons='Delta';login('est')",False),
        ('cli','Propietario',"S.cobra=OBRAS[0].id;login('cli')",False))
 bad=[]
 try:
   with sync_playwright() as p:
     b=p.chromium.launch()
     for role,nom,js,hero in ROLES:
-      for w,h,tema in ((1300,850,'claro'),(390,800,'oscuro')):
+      for w,h,tema in ((1300,850,'claro'),(390,800,'oscuro'),(360,740,'claro')):
         pg=b.new_page(viewport={'width':w,'height':h}); errs=[]
         pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.route('**/api/**',lambda r:r.fulfill(status=200,content_type='application/json',body='{"ok":false}'))
@@ -29,7 +30,8 @@ try:
         pg.evaluate("t=>{try{window.__tema(t)}catch(e){}}",'claro' if tema=='claro' else 'oscuro'); pg.wait_for_timeout(500)
         r=pg.evaluate("""()=>{const q=s=>document.querySelector(s);const vis=e=>{if(!e)return false;const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.right>0&&b.left<innerWidth};
           const pl=q('header.top .nx-pill'),ci=q('.car-img');
-          return{logo:vis(q('header.top img'))||vis(q('header.top #brand-icon')),pill:vis(pl),pillT:pl?pl.textContent.trim():'',av:vis(q('.nx-av')),car:ci?Math.round(ci.getBoundingClientRect().height):-1,
+          const tt=pl?pl.getBoundingClientRect():null,mk=q('header.top .brand > span:first-child'),mr=mk?mk.getBoundingClientRect().right:0;
+          return{pl_l:tt?Math.round(tt.left):0,mk_r:Math.round(mr),cen:tt?Math.abs((tt.left+tt.right)/2-innerWidth/2):99,logo:vis(q('header.top img'))||vis(q('header.top #brand-icon')),pill:vis(pl),pillT:pl?pl.textContent.trim():'',av:vis(q('.nx-av')),car:ci?Math.round(ci.getBoundingClientRect().height):-1,
                  tema:document.documentElement.getAttribute('data-tema')}}""")
         pg.click('.nx-av'); pg.wait_for_timeout(300)
         m=pg.evaluate("()=>{const d=document.getElementById('nx-dd');return d?d.innerText:''}")
@@ -41,6 +43,8 @@ try:
         if not r['pill']: f.append('falta píldora de rol')
         elif r['pillT'] not in (nom,): f.append('píldora «%s» (esperaba %s)'%(r['pillT'],nom))
         if not r['av']: f.append('falta círculo')
+        if r['pl_l']<=r['mk_r']: f.append('el título se pisa con la marca (%s <= %s)'%(r['pl_l'],r['mk_r']))
+        if r['cen']>2: f.append('título no centrado (%.1f px)'%r['cen'])
         if 'Salir' not in m: f.append('menú sin Salir')
         if 'Modo claro u oscuro' not in m: f.append('menú sin Modo claro u oscuro')
         if not cerro: f.append('menú no cierra')
