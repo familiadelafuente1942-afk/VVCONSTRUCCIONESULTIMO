@@ -3656,7 +3656,7 @@ function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role
 function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
-  const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.vCompras||vInicio):vInicio),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
+  const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente}[S.tab]||vInicio)();
   {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=(r==='direccion'&&typeof view==='string')?view.replace(/data-t="mas">← (Volver a )?Más/g,'data-t="inicio">← Volver'):view;formRestaurar(kf);tabsAnclar(tbx)}
   $('#who').innerHTML=S.u?`<span><b>${esc(S.u.name)}</b>${r==='jefe'||r==='auditor'?`<span class="rol">${plural(misObras().length,'obra','obras')}</span>`:r==='estudio'?`<span class="rol">${esc(CONSTRUCTORAS.find(c=>c.id===S.cons).n)}</span>`:r==='direccion'?`<span class="rol">${ORG}</span>`:''}</span><button class="btn ghost sm" data-act="brillo" aria-label="Del blanco al negro" title="Del blanco al negro"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>${LOCK&&LOCK!=='constructora'?'':'<button class="btn ghost sm" data-act="salir">Salir</button>'}`:'<span class="muted">Ingresá con tu cuenta</span>';
   /* jefatura y Dirección ya no tienen Novedades (todo está en sus paneles): sin globito en Inicio */const nb=(r==='jefe'||r==='direccion')?0:misNotifs().filter(n=>!n.leido).length;
@@ -5071,7 +5071,7 @@ function iaDocLibre(o,a){
   return{titulo:iaTxtCorto(a.titulo||'Informe',90),sub:`Belfast IA · ${ROL_TXT[ROLE()]||'Propietario'}`,obra:o.nombre,num:'IA-'+iso(TODAY).replace(/-/g,''),fecha:fmtLargo(TODAY)+' de 2026',campos:[],...(a.intro?{intro:iaTxtCorto(a.intro,900)}:{}),secciones:secs};
 }
 const IA_TOOLS=[
-  {name:'consultar_compras',description:'Trae el panel de Compras de la obra (solo Dirección): cada ítem a comprar con encargado, proveedor, estado, fecha en que se necesita en obra, fecha de pago, si está pagado, días de atraso y presupuesto; los pedidos de cotización enviados a proveedores y las cotizaciones recibidas (proveedor, total, IVA, entrega, anticipo, cuáles son nuevas); y las comparativas hechas. Sin obra trae todas. Usala para cualquier pregunta sobre compras, atrasos de compras, proveedores o cotizaciones.',input_schema:{type:'object',properties:{obra:{type:'string',description:'Opcional: nombre de la obra. Sin obra, trae todas.'}}}},
+  {name:'consultar_compras',description:'Trae el panel de Compras de la obra (solo Dirección): cada ítem a comprar con encargado, proveedor, estado, fecha en que se necesita en obra, fecha de pago, si está pagado, días de atraso y presupuesto; los pedidos de cotización enviados a proveedores y las cotizaciones recibidas (proveedor, total, IVA, entrega, anticipo, cuáles son nuevas); y las comparativas hechas; también los remitos por revisar, los materiales recibidos (total y % del presupuesto), el gasto por etapa y por material (solo remitos aprobados). Sin obra trae todas. Usala para cualquier pregunta sobre compras, atrasos de compras, proveedores o cotizaciones.',input_schema:{type:'object',properties:{obra:{type:'string',description:'Opcional: nombre de la obra. Sin obra, trae todas.'}}}},
   {name:'consultar_contratistas',description:'Trae lo que cargaron los contratistas (plomeros, electricistas, pintores, albañiles, etc.) en el panel de Contratistas: avisos de problemas (falta de material, falta de definiciones o planos, retrasos, adicionales) con quién los cargó, de qué obra, cuándo, estado y respuestas; presupuestos y listados de materiales enviados; quiénes tienen acceso; y cuánto tarda la jefatura en responder. Sin obra trae todas las obras. Usala para cualquier pregunta sobre reclamos, contratistas, presupuestos o listados de materiales.',input_schema:{type:'object',properties:{obra:{type:'string',description:'Opcional: nombre de la obra. Sin obra, trae todas.'}}}},
  {name:'consultar_obra',description:'Trae los datos reales y actualizados de una obra de la app: etapa, avance, cronograma por tarea, tarjetas pendientes, planos, adicionales, registro diario, informes, auditorías, equipo y más según el rol. Usala siempre antes de responder sobre una obra.',input_schema:{type:'object',properties:{obra:{type:'string',description:'Nombre o número de la obra, por ejemplo "Castores 475"'}},required:['obra']}},
  {name:'mostrar_imagenes',description:'Muestra imágenes dentro del chat: renders del proyecto, fotos de obra cargadas en los informes, o cómo se ve la casa en la etapa actual.',input_schema:{type:'object',properties:{obra:{type:'string'},tipo:{type:'string',enum:['renders','fotos_obra','etapa_actual']}},required:['obra','tipo']}},
@@ -6628,9 +6628,9 @@ window.cmBadge=()=>{if(ROLE()!=='direccion')return 0;const r=resumen();return r.
 /* --- remitos (solo Dirección): lista general para el aviso, la lista por revisar y la vista Gasto. Los precios solo los ve este rol. --- */
 const RM_={items:[],t:0,tt:0,cargando:false,ok:false};
 const idsOb=()=>misObras().map(o=>o.id);
-async function remLoad(fuerza){if(ROLE()!=='direccion'||RM_.cargando)return;if(!fuerza&&Date.now()-RM_.tt<45000)return;RM_.cargando=true;RM_.tt=Date.now();
- try{const r=await codApi({op:'rem_list',cred:cred()});if(r&&r.ok!==false&&Array.isArray(r.items)){RM_.items=r.items;RM_.ok=true;RM_.t=Date.now()}}catch(e){}
- RM_.cargando=false;redraw();paintBadge()}
+function remLoad(fuerza){if(ROLE()!=='direccion')return;if(RM_.cargando)return RM_.p;if(!fuerza&&Date.now()-RM_.tt<45000)return;RM_.cargando=true;RM_.tt=Date.now();
+ RM_.p=(async()=>{try{const r=await codApi({op:'rem_list',cred:cred()});if(r&&r.ok!==false&&Array.isArray(r.items)){RM_.items=r.items;RM_.ok=true;RM_.t=Date.now()}}catch(e){}
+ RM_.cargando=false;redraw();paintBadge()})();return RM_.p}
 const remEst=x=>(x&&x.estado)||'enviado';
 const remRev=ids=>{const ok=ids||idsOb();return RM_.items.filter(x=>x&&remEst(x)==='enviado'&&ok.includes(x.obra))};
 const pOk=g=>g&&g.precio!=null&&g.precio!==''&&isFinite(+g.precio)&&+g.precio>0;
@@ -6642,6 +6642,11 @@ function gastoDe(ids){const ap=RM_.items.filter(x=>x&&remEst(x)==='aprobado'&&id
   g.L.forEach(l=>{if(!l.n)return;const k=l.n.toLowerCase()+'|'+l.u.toLowerCase();const m=mat[k]=mat[k]||{n:l.n,u:l.u,c:0,m:0};if(l.ok)m.c+=l.c;m.m+=l.m})});
  return{n:ap.length,tot,sinP,mat:Object.values(mat).filter(m=>m.m>0).sort((a,b)=>b.m-a.m),et}}
 function presDe(ids){let t=0;const porRub={};ids.forEach(id=>{const o=findO(id);if(!o)return;D(o).items.forEach(x=>{if(x.mon==='USD')return;const v=kTot(x);t+=v;if(x.r)porRub[id+'|'+x.r]=(porRub[id+'|'+x.r]||0)+v})});return{tot:t,porRub}}
+/* gasto por etapa (panel y Nexo IA usan esta misma cuenta): solo etapas con gasto o presupuesto + «Sin etapa» para lo aprobado que no cae en el cronograma de su obra */
+function gastoEtapas(ids,G,P){const E={},orden=[];let asig=0;ids.map(findO).filter(Boolean).forEach(o=>{const {L,rub}=etapasDe(o),mias=new Set(L);L.forEach(e=>{if(!E[e]){E[e]={g:0,p:0};orden.push(e)}});
+  Object.entries(P.porRub).forEach(([k,v])=>{if(k.indexOf(o.id+'|')!==0)return;const e=rub[k.slice(o.id.length+1)];if(e&&E[e]&&mias.has(e))E[e].p+=v});
+  Object.entries(G.et).forEach(([k,v])=>{if(k.indexOf(o.id+'|')!==0)return;const e=k.slice(o.id.length+1);if(mias.has(e)){E[e].g+=v;asig+=v}})});
+ const rows=orden.filter(e=>E[e].g>0||E[e].p>0).map(e=>({e,g:E[e].g,p:E[e].p}));const sin=G.tot-asig;if(sin>0)rows.push({e:'Sin etapa',g:sin,p:0});return rows}
 function etapasDe(o){let L=[];try{L=etapasObra(o)}catch(e){}const rub={};try{(o.base||[]).forEach(t=>{const e=t.etapa||ETAPA[t.rubro];if(e&&t.rubro&&!rub[t.rubro])rub[t.rubro]=e})}catch(e){}return{L,rub}}
 window.cmRemitos=function(obra){if(ROLE()!=='direccion')return[];try{remLoad()}catch(e){}const ok=obra?[String(obra&&obra.id||obra)]:idsOb();
  return RM_.items.filter(x=>x&&ok.includes(x.obra)).sort((a,b)=>(b.t||0)-(a.t||0)).map(x=>{const o=findO(x.obra),g=remGasto(x);return{id:x.id,obra:x.obra,obraNombre:o?o.nombre:'',proveedor:x.proveedor||'',nro:x.nro||'',fecha:x.fecha||'',etapa:x.etapa||'',estado:remEst(x),total:remEst(x)==='aprobado'?g.tot:0,faltantes:(x.renglones||[]).filter(r=>r.estado==='faltó').length,renglones:(x.renglones||[]).map(r=>({material:r.material,cant:r.cant,unidad:r.unidad,estado:r.estado,precio:pOk(r)?+r.precio:null}))}})};
@@ -6664,15 +6669,13 @@ function vGasto(OB){const sel=S.cmG||'',ids=sel?[sel]:OB.map(x=>x.id),obs=ids.ma
  const det=[nf?nf+' con faltante':'',ns?ns+' sin precio':''].filter(Boolean).join(' · ');
  const G=gastoDe(ids),P=presDe(ids);
  /* por etapa: cronograma de cada obra; presupuestado = ítems de Compras cuyo rubro cae en la etapa */
- const E={},orden=[];obs.forEach(o=>{const {L,rub}=etapasDe(o);L.forEach(e=>{if(!E[e]){E[e]={g:0,p:0};orden.push(e)}});
-  Object.entries(P.porRub).forEach(([k,v])=>{if(k.indexOf(o.id+'|')!==0)return;const e=rub[k.slice(o.id.length+1)];if(e&&E[e])E[e].p+=v});
-  Object.entries(G.et).forEach(([k,v])=>{if(k.indexOf(o.id+'|')!==0)return;const e=k.slice(o.id.length+1);if(!E[e]){E[e]={g:0,p:0};orden.push(e)}E[e].g+=v})});
+ const ER=gastoEtapas(ids,G,P);
  const top=G.mat.slice(0,5),otros=G.mat.slice(5).reduce((a,m)=>a+m.m,0),sl=top.map(m=>({n:m.n,sub:f0(m.c)+(m.u?' '+m.u:''),m:m.m}));if(otros>0)sl.push({n:'Otros',sub:'',m:otros});
  const st=sl.reduce((a,x)=>a+x.m,0);let acc=0;const cg=sl.map((x,i)=>{const a=acc/st*100;acc+=x.m;return CPAL[i%CPAL.length]+' '+a+'% '+(acc/st*100)+'%'}).join(',');
  return `<section class="sec cm"><style>${CSS}</style>${cmHead(OB,sel,'g')}
  <button type="button" class="card cm-rev" data-act="cmRemLista"><span class="cm-rt">Remitos por revisar</span><b class="${rv.length?'neg':''}">${rv.length}</b>${det?`<span class="muted sm cm-rd">${det}</span>`:''}</button>
  <div class="card"><span class="eyebrow">Materiales recibidos</span><b class="cm-big">${ars(G.tot)}</b>${barra(G.tot,P.tot)}<div class="cm-fl"><span class="muted sm">${P.tot>0?pct(G.tot,P.tot)+' % de '+ars(P.tot):'Presupuestado: —'}</span></div></div>
- <div class="card"><span class="eyebrow">Por etapa</span>${orden.map(e=>`<div class="cm-er"><div class="cm-erh"><span>${esc(e)}</span><b>${ars(E[e].g)} / ${E[e].p>0?ars(E[e].p):'—'}</b></div>${barra(E[e].g,E[e].p)}</div>`).join('')}</div>
+ <div class="card"><span class="eyebrow">Por etapa</span>${ER.map(x=>`<div class="cm-er"><div class="cm-erh"><span>${esc(x.e)}</span><b>${ars(x.g)} / ${x.p>0?ars(x.p):'—'}</b></div>${barra(x.g,x.p)}</div>`).join('')}</div>
  <div class="card"><span class="eyebrow">Por material</span><div class="cm-mat"><div class="cm-pie" style="background:${st>0?'conic-gradient('+cg+')':'var(--line)'}" role="img" aria-label="Gasto por material"></div><div class="cm-leg">${sl.map((x,i)=>`<div class="cm-lg"><i style="background:${CPAL[i%CPAL.length]}"></i><span>${esc(x.n)}${x.sub?`<span class="muted sm"> · ${esc(x.sub)}</span>`:''}</span><b>${ars(x.m)}</b></div>`).join('')}</div></div></div>
  </section>`}
 window.vCompras=function(){if(ROLE()!=='direccion')return '<section class="sec"><p class="muted">Solo Dirección.</p></section>';
@@ -6877,13 +6880,14 @@ const _vMasP=vMas;vMas=function(){let h=_vMasP.apply(this,arguments);const r=ROL
 
 /* ===== Compras y CAD Check viven en MÁS, con código que damos nosotros al cambiar la suscripción ===== */
 window.masOk=function(){try{return sessionStorage.getItem('nx_mas_ok')==='1'}catch(e){return false}};
-window.vMasBloq=function(){const t='CAD Check';return `<button class="back" data-act="tab" data-t="mas">← Más</button><section class="sec"><span class="eyebrow">Más</span><h1>${t}</h1><form class="sec" data-submit="masCod" data-t="cad"><label class="f"><input id="mas-c" aria-label="Código" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold full" type="submit">Entrar</button></form></section>`};
+window.COMPRAS_CON_CODIGO=true;/* una sola bandera: en false, Compras abre sin pedir código (CAD Check sigue igual) */
+window.vMasBloq=function(){const c=S.tab==='compras',t=c?'Compras':'CAD Check';return `<button class="back" data-act="tab" data-t="inicio">← Volver</button><section class="sec"><span class="eyebrow">Dirección</span><h1>${t}</h1><form class="sec" data-submit="masCod" data-t="${c?'compras':'cad'}"><label class="f"><input id="mas-c" aria-label="Código" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" style="letter-spacing:.08em;text-transform:uppercase"></label><button class="btn gold full" type="submit">Entrar</button></form></section>`};
 const _vMasC=vMas;vMas=function(){let h=_vMasC.apply(this,arguments);if(ROLE()!=='direccion')return h;
- const lk=masOk()?'':' 🔒';const n=window.cmBadge?cmBadge():0;
- const e=`<button class="entry" style="text-align:left" data-act="masIr" data-t="compras"><b>Compras${n?` · ${n}`:''}</b></button><button class="entry" style="text-align:left" data-act="masIr" data-t="cad"><b>CAD Check${lk}</b></button>`;
+ const lk=masOk()?'':' 🔒';
+ const e=`<button class="entry" style="text-align:left" data-act="masIr" data-t="cad"><b>CAD Check${lk}</b></button>`;
  const i=h.indexOf('<div class="list">');return i<0?h:h.slice(0,i+18)+e+h.slice(i+18)};
-Object.assign(A,{masIr:ds=>{if(ROLE()!=='direccion')return;S.tab=ds.t==='cad'?'cad':'compras';if(S.tab==='compras')S.cmVista='g';draw();scrollTo(0,0)}});
-SUBMIT.masCod=async f=>{const c=val('mas-c');if(!c){toast('Escribí el código');return}try{await codApi({op:'mas_cod',codigo:c});try{sessionStorage.setItem('nx_mas_ok','1')}catch(e){}S.tab='cad';draw();scrollTo(0,0)}catch(e){toast(String(e&&e.message)==='403'?'Código incorrecto':'No se pudo verificar, probá de nuevo')}};
+Object.assign(A,{masIr:ds=>{if(ROLE()!=='direccion')return;S.tab='cad';draw();scrollTo(0,0)}});
+SUBMIT.masCod=async f=>{const c=val('mas-c');if(!c){toast('Escribí el código');return}try{await codApi({op:'mas_cod',codigo:c});try{sessionStorage.setItem('nx_mas_ok','1')}catch(e){}S.tab=f.dataset.t==='compras'?'compras':'cad';if(S.tab==='compras')S.cmVista='g';draw();scrollTo(0,0)}catch(e){toast(String(e&&e.message)==='403'?'Código incorrecto':'No se pudo verificar, probá de nuevo')}};
 /* --- acciones --- */
 const it_=i=>D(cur()).items[+i];
 Object.assign(A,{
@@ -6935,10 +6939,15 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset)return
 /* avisos: se actualizan solos mientras la app está abierta */
 setInterval(()=>{if(S.u&&ROLE()==='direccion'){if(!CMT||Date.now()-CMT>45000)cmLoadAll();paintBadge();
  if(S.tab==='compras'&&OBRAS.some(o=>D(o).cotiz.some(q=>q.nv))){if(!window.__cmV)window.__cmV=Date.now();else if(Date.now()-window.__cmV>5000){OBRAS.forEach(o=>{const d=D(o);if(d.cotiz.some(q=>q.nv)){d.cotiz.forEach(q=>delete q.nv);cmSave(o)}});window.__cmV=0;paintBadge()}}else window.__cmV=0}},3000);
+window.iaRem=o=>{if(ROLE()!=='direccion')return null;if(!RM_.ok)return{nota:'Todavía no se cargaron los remitos.'};const ids=[o.id],rv=remRev(ids),G=gastoDe(ids),P=presDe(ids);
+ return{remitos_por_revisar:{cantidad:rv.length,con_faltante:rv.filter(remFalt).length,sin_precio:rv.filter(remSinP).length,detalle:rv.map(x=>({proveedor:x.proveedor||'',nro:x.nro||'',fecha:x.fecha||'',etapa:x.etapa||'sin etapa',renglones:(x.renglones||[]).map(g=>({material:g.material,cantidad:g.cant,unidad:g.unidad,estado:g.estado==='faltó'?'faltó':'llegó',precio_unitario:pOk(g)?+g.precio:'sin precio'}))}))},
+  materiales_recibidos:{remitos_aprobados:G.n,total:G.tot,presupuestado:P.tot,porcentaje_del_presupuesto:pct(G.tot,P.tot),renglones_sin_precio:G.sinP},
+  gasto_por_etapa:gastoEtapas(ids,G,P).map(x=>({etapa:x.e,gastado:x.g,presupuestado:x.p})),
+  gasto_por_material:G.mat.map(m=>({material:m.n,unidad:m.u,cantidad:m.c,gastado:m.m}))}};
 window.iaCm=o=>{const a=CM[o.id];if(!a||!a.ok)return{nota:'Todavía no se cargó el panel de Compras de esta obra.'};const d=D(o),hoy=hoyL();
  const it=d.items.map((x,i)=>({n:i+1,item:x.n||'(sin nombre)',cantidad:x.q||0,unidad:x.u||'',rubro:x.r||'',estado:KES[E(x)],encargado:x.resp||'sin encargado',proveedor:x.prov||'',necesario_en_obra:x.fn||'sin fecha',fecha_de_pago:x.fp||'sin fecha',pagado:x.pg==='1'?'sí':'no',atrasado:kAtr(x)?dif(hoy,x.fn)+' días':'no',presupuesto_unitario:x.pu||0,presupuesto_total:kTot(x),tamanos_o_modelos:(x.var||[]).map(v=>({modelo:v.d,cantidad:v.q,precio_unitario:v.pu,subtotal:(+v.q||0)*(+v.pu||0)})),fotos_y_planos:(x.adj||[]).length}));
  const sem=d.items.filter(x=>E(x)!=='r'&&x.fn&&x.fn>=hoy&&dif(x.fn,hoy)<=7).length;
- return{resumen:{items:it.length,por_comprar:d.items.filter(x=>E(x)==='p'||E(x)==='z').length,atrasados:d.items.filter(kAtr).length,vencen_en_7_dias:sem,recibidos_en_obra:d.items.filter(x=>E(x)==='r').length,sin_encargado:d.items.filter(x=>!(x.resp||'').trim()&&E(x)!=='r').length,presupuesto_total:d.items.reduce((s2,x)=>s2+kTot(x),0),pagado:d.items.filter(x=>x.pg==='1').reduce((s2,x)=>s2+kTot(x),0)},items:it,
+ const rem=window.iaRem?iaRem(o):null;return{...(rem?{remitos_y_gasto:rem}:{}),resumen:{items:it.length,por_comprar:d.items.filter(x=>E(x)==='p'||E(x)==='z').length,atrasados:d.items.filter(kAtr).length,vencen_en_7_dias:sem,recibidos_en_obra:d.items.filter(x=>E(x)==='r').length,sin_encargado:d.items.filter(x=>!(x.resp||'').trim()&&E(x)!=='r').length,presupuesto_total:d.items.reduce((s2,x)=>s2+kTot(x),0),pagado:d.items.filter(x=>x.pg==='1').reduce((s2,x)=>s2+kTot(x),0)},items:it,
   pedidos_de_cotizacion:d.cotped.map(p=>({pedido:p.g,creado:p.f,items:p.items.map(x=>x.n+' ('+x.q+' '+x.u+')'),cotizaciones:d.cotiz.filter(q=>q.g===p.g).map(q=>({proveedor:q.prov,total:tq(q),moneda:q.mon,iva:q.iva===1?'incluido':q.iva===0?'aparte':'no aclara',entrega:(q.cond||{}).plazo_entrega||'',anticipo:(q.cond||{}).anticipo||'',nueva:!!q.nv}))})),
   presupuestos_cargados_a_mano:d.cotiz.filter(q=>!d.cotped.some(p=>p.g===q.g)).map(q=>({pedido:q.g,proveedor:q.prov,total:tq(q),moneda:q.mon})),
   comparativas:Object.entries(d.cmp).map(([g,c])=>({pedido:g,fecha:c.f,comparable:(c.r||{}).comparable,resumen:(c.r||{}).resumen,recomendacion:(c.r||{}).recomendacion}))}};
@@ -6959,7 +6968,7 @@ Object.assign(A,{
  cmQpdf:async(ds,el)=>{const q=D(cur()).cotiz.find(x=>x.id===ds.id);if(!q||!(q.parch||[]).length)return;el.textContent='Abriendo…';try{const a=q.parch[0],r=await fetch(a.u),bl=await r.blob();window._cmFrom=q.id;await leerPdf(new File([bl],a.n||'presupuesto.pdf',{type:bl.type||(/\.pdf$/i.test(a.n)?'application/pdf':'image/jpeg')}))}catch(er){window._cmFrom='';el.textContent='Leer con IA';toast('No se pudo abrir el presupuesto')}}
 });
 
-window.cmDatos=o=>{const a=CM[o.id];return a&&a.ok?D(o):null};window.cmCargaTodo=async()=>{await cmLoadAll();for(const o of OBRAS)await cmLoad(o)};
+window.cmDatos=o=>{const a=CM[o.id];return a&&a.ok?D(o):null};window.cmCargaTodo=async()=>{await cmLoadAll();for(const o of OBRAS)await cmLoad(o);try{await remLoad(1)}catch(e){}};
 })();
 </script>
 <style id="b3css">
@@ -10290,7 +10299,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
    +(r==='direccion'&&esDir()&&!S.verComo?fila('vc','Ver como…','otro rol'):'')
    
    +(r==='direccion'?fila('ayuda','Ayuda y manuales',''):'')
-   +(r==='direccion'?(()=>{let h='';try{const t=document.createElement('div');t.innerHTML=vMas();MAS=[...t.querySelectorAll('button.entry')].filter(b=>b.dataset.act&&!(b.dataset.act==='masIr'&&b.dataset.t==='compras'));h=MAS.map((b,i)=>fila('mas'+i,(b.querySelector('b')||b).innerHTML)).join('')}catch(x){MAS=[]}return h?'<div class="nx-sep"></div>'+h:''})():'')
+   +(r==='direccion'?(()=>{let h='';try{const t=document.createElement('div');t.innerHTML=vMas();MAS=[...t.querySelectorAll('button.entry')].filter(b=>b.dataset.act);h=MAS.map((b,i)=>fila('mas'+i,(b.querySelector('b')||b).innerHTML)).join('')}catch(x){MAS=[]}return h?'<div class="nx-sep"></div>'+h:''})():'')
    +fila('acerca','Acerca de Livella',e(verCorta()))
    +'<div class="nx-sep"></div>'+fila('salir','Salir',null,'nx-sal');/* pedido #60: Salir siempre a mano, también con enlace de rol */
   document.body.appendChild(dd);
