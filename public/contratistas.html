@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261217-062552"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261217-072045"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -959,6 +959,10 @@ div:has(>#npres){align-items:stretch!important;flex-wrap:nowrap!important}
 .srt-pres input{width:96px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .srt-ok{display:inline-block;margin-top:6px;font-size:12px;font-weight:600;color:var(--ok)}
 .srt-env{margin-top:14px}
+.srt-rs{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;background:var(--card);color:var(--ink);font-size:14px}
+.srt-rs.res{border-left-color:var(--ok)}.srt-rs b{display:block}.srt-rs p{margin:6px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.srt-rs .adj{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.srt-rs .adj img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.srt-rs .adj a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:underline;font-weight:600}
 @media(max-width:380px){.srt-seg button{font-size:13px;padding:8px 4px}}
 </style>
 <template id="ct-semrta-tpl">
@@ -1008,11 +1012,23 @@ function estado0(w){const r=w.rta,rs=w.restricciones||[],s={tareas:{},gen:'',per
  const g=rs.filter(x=>x.general);if(g.length)s.gen=(g.find(x=>/_g0$/.test(x.id))||g[0]).detalle||'';return s}
 async function cargarPlan(){if(!CT)return;try{const d=await api({op:'ct_plan_mine',cred:cred()});if(d&&d.ok){const sg=JSON.stringify(PM);PM=d.semanas||[];if(sg!==JSON.stringify(PM)&&VISTA==='lista'&&window.CTAB==='inicio'&&!document.querySelector('input:focus,textarea:focus,select:focus')){const a=document.getElementById('app');if(a)a.querySelectorAll('#ctini').forEach(e=>e.remove());draw()}}}catch(e){}}
 function filas(){return abiertas().map(w=>{const r=w.rta;return {t:r?r.ed||0:(w.desde||0),o:w.obraNombre||'',chip:'Respuesta del lunes',rojo:r?0:1,tit:'Respondé tu plan de la semana ('+w.tareas.length+(w.tareas.length===1?' tarea':' tareas')+')',est:r?'Respondida · podés corregir hasta el viernes':'Falta tu respuesta',plan:key(w)}})}
-window.__ctPlan={filas,abrir(k){if(!PM.find(w=>key(w)===k))return false;K=k;ERRS='';NUEVA=true;VISTA='srt';draw();scrollTo(0,0);return true}};
+function filasAll(){return filas().concat(filasRest())}
+function filasRest(){const L=[];PM.filter(w=>!FOBRA||w.obra===FOBRA).forEach(w=>(w.restricciones||[]).forEach(r=>{const ev=r.estado==='resuelta'||r.estado==='cerrada'?'resuelta':r.estado==='escalada'?'escalada':'';if(!ev||Date.now()-(r.ed||0)>14*864e5)return;
+ const esc=r.esc||{};L.push({t:r.ed||0,o:w.obraNombre||'',chip:'Restricción',rojo:0,tit:(r.general?'General de la obra':r.tareaTxt||'Tarea')+' · '+(r.cat||''),est:ev==='resuelta'?'Resuelta el '+dmy((r.res&&r.res.t)||r.ed):'La jefatura lo pidió '+(esc.a==='direccion'?'a la Dirección':'al estudio')+' el '+dmy(esc.t||r.ed),plan:key(w)})}));return L}
+window.__ctPlan={filas(){return filasAll()},abrir(k){if(!PM.find(w=>key(w)===k))return false;K=k;ERRS='';NUEVA=true;VISTA='srt';draw();scrollTo(0,0);return true}};
 const tpl=()=>document.getElementById('ct-semrta-tpl').content;
 function fotosPint(tar,s){const c=tar.querySelector('.srt-fotos'),add=tar.querySelector('.srt-add');c.querySelectorAll('.srt-f').forEach(e=>e.remove());
  s.fotos.forEach((u,i)=>{const f=document.createElement('div');f.className='srt-f';const im=document.createElement('img');im.src=u;im.alt='';const q=document.createElement('button');q.type='button';q.className='srt-q';q.textContent='×';q.setAttribute('aria-label','Quitar foto');q.onclick=()=>{s.fotos.splice(i,1);fotosPint(tar,s)};f.appendChild(im);f.appendChild(q);c.insertBefore(f,add)});
  add.style.display=s.fotos.length>=10?'none':''}
+const imgU=u=>/\.(png|jpe?g|gif|webp|heic|avif)(\?|#|$)/i.test(u);
+function estRest(r){if(!r)return null;const e=document.createElement('div'),b=document.createElement('b');e.className='srt-rs';e.appendChild(b);
+ const esc=r.esc||{},h=(r.hist||[]).slice(-1)[0]||{};
+ if(r.estado==='resuelta'||r.estado==='cerrada'){e.classList.add('res');b.textContent='Resuelta el '+dmy((r.res&&r.res.t)||r.ed);
+  const x=r.res||{};if(x.txt){const p=document.createElement('p');p.textContent=x.txt;e.appendChild(p)}
+  const fs=(x.fotos||[]).filter(u=>typeof u==='string'&&/^https:\/\//.test(u));if(fs.length){const d=document.createElement('div');d.className='adj';fs.forEach((u,i)=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';if(imgU(u)){const im=document.createElement('img');im.src=u;im.alt='Adjunto '+(i+1);a.appendChild(im)}else a.textContent=/\.pdf(\?|#|$)/i.test(u)?'Abrir PDF':'Abrir archivo';d.appendChild(a)});e.appendChild(d)}}
+ else if(r.estado==='escalada'){b.textContent='La jefatura lo pidió '+(esc.a==='direccion'?'a la Dirección':'al estudio')+' el '+dmy(esc.t||r.ed)}
+ else b.textContent='Avisada el '+dmy(r.t);
+ return e}
 function tarea(w,t,s){const tar=tpl().querySelector('.srt-tar').cloneNode(true),q=x=>tar.querySelector(x),ab=w.abierta;tar.dataset.tid=t.id;q('.srt-nom').textContent=t.txt||'';
  q('.srt-sub').textContent=[t.sec||'',[0,1,2,3,4].filter(k=>(t.dias||{})[k]).map(k=>'LMMJV'[k]).join(' ')].filter(Boolean).join(' · ');
  const pint=()=>{tar.classList.remove('ok','cond','no');if(s.v)tar.classList.add(s.v);tar.querySelectorAll('.srt-est button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.v));tar.querySelectorAll('.srt-sit button').forEach(b=>b.classList.toggle('on',b.dataset.v===s.sit));q('.srt-res').hidden=!(s.v==='cond'||s.v==='no')};
@@ -1025,6 +1041,7 @@ function tarea(w,t,s){const tar=tpl().querySelector('.srt-tar').cloneNode(true),
  fi.onchange=async()=>{const fs=[...fi.files].slice(0,Math.max(0,10-s.fotos.length));fi.value='';if(!fs.length)return;add.disabled=true;add.textContent='…';let fallo=0;
   for(const f of fs){try{const b=await _comprime(f).catch(()=>f);s.fotos.push(await _subeBlob(b,w.obra,'foto.jpg',b.type||'image/jpeg'))}catch(e){fallo++}}
   const vig=document.querySelector('.srt-tar[data-tid="'+CSS.escape(t.id)+'"]');if(vig){const ad=vig.querySelector('.srt-add');ad.disabled=false;ad.textContent='+';fotosPint(vig,s)}add.disabled=false;add.textContent='+';if(fallo){ERRS=fallo===1?'No se pudo subir una foto':'No se pudieron subir '+fallo+' fotos';const e=document.querySelector('.srt-err');if(e){e.textContent=ERRS;e.hidden=false}}};
+ const orr=(w.rta&&(w.rta.tareas||[]).find(x=>x.id===t.id)||{}).rest,rr=orr?(w.restricciones||[]).find(x=>x.id===orr):null;if(rr){const e=estRest(rr);q('.srt-res').insertAdjacentElement('afterend',e)}
  if(!ab)tar.querySelectorAll('button,input,textarea,select').forEach(e=>e.disabled=true);
  pint();fotosPint(tar,s);return tar}
 async function enviar(w,s,btn,ok,er){if(ENVIANDO)return;const falta=w.tareas.find(t=>!s.tareas[t.id].v);
@@ -1043,6 +1060,7 @@ function pantalla(){const a=document.getElementById('app'),w=PM.find(x=>key(x)==
  raiz.querySelector('.srt-tit').textContent=(w.obraNombre||'')+' · '+dmy(w.desde)+' al '+dmy(w.desde+4*864e5);
  w.tareas.forEach(t=>raiz.appendChild(tarea(w,t,s.tareas[t.id])));
  const g=tpl().querySelector('.srt-gen').cloneNode(true),rg=g.querySelector('.srt-rgen'),pe=g.querySelector('.srt-pers');rg.value=s.gen;rg.oninput=()=>{s.gen=rg.value};pe.value=s.pers==null?'':s.pers;pe.oninput=()=>{s.pers=pe.value===''?null:Math.max(0,Math.round(+pe.value||0))};
+ (w.restricciones||[]).filter(x=>x.general).forEach(x=>{const e=estRest(x);if(e)g.appendChild(e)});
  if(!w.abierta)g.querySelectorAll('textarea,input').forEach(e=>e.disabled=true);raiz.appendChild(g);
  const er=document.createElement('div');er.className='err srt-err';er.textContent=ERRS;er.hidden=!ERRS;raiz.appendChild(er);
  const btn=tpl().querySelector('.srt-env').cloneNode(true),ok=document.createElement('span');ok.className='srt-ok';ok.hidden=!w.rta;ok.textContent=w.rta?'Enviado ✓':'';
