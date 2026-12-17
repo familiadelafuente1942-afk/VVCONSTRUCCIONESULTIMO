@@ -1138,6 +1138,39 @@ async function handlerInner(req, res) {
     }
 
     // ===== Certificados de tareas adicionales (los carga la jefatura de obra o Dirección; incluyen cotización) =====
+    // ===== Stock de enseres (pedido #89): puntales, fenólicos y peris. Lo cargan Jefatura (cualquier obra) y Dirección. Clave única "enseres" = { tipos, items }. =====
+    if (typeof b.op === "string" && b.op.startsWith("ens_")) {
+      const obra = String(b.obra || "");
+      const cr = b.cred || {};
+      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && /^[A-Za-z0-9_-]{1,40}$/.test(obra) && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe" : "";
+      if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar el stock de enseres." }); return; }
+      const TIPOS0 = [{ id: "puntales", n: "Puntales", estado: false }, { id: "fenolicos", n: "Fenólicos negros", estado: true }, { id: "peris_propios", n: "Peris propios", estado: true }, { id: "peris_alq", n: "Peris alquilados", estado: true }];
+      const v = (await leer(H, "enseres")) || {};
+      const tipos = Array.isArray(v.tipos) && v.tipos.length ? v.tipos : TIPOS0;
+      let items = Array.isArray(v.items) ? v.items : [];
+      const txt = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+      if (b.op === "ens_get") { res.status(200).json({ ok: true, tipos, items }); return; }
+      if (b.op === "ens_tipo") {
+        const n = txt(b.nombre, 40); if (!n) { res.status(400).json({ error: "Falta el nombre" }); return; }
+        if (tipos.some((t) => t.n.toLowerCase() === n.toLowerCase())) { res.status(200).json({ ok: true, tipos, items }); return; }
+        const t = { id: "t" + Date.now().toString(36), n, estado: b.estado !== false };
+        const T2 = tipos.concat([t]).slice(0, 40);
+        await escribir(H, "enseres", { tipos: T2, items }); res.status(200).json({ ok: true, tipos: T2, items }); return;
+      }
+      if (b.op === "ens_del") { const id = txt(b.id, 40); items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items }); res.status(200).json({ ok: true, tipos, items }); return; }
+      if (b.op === "ens_save") {
+        const r = b.rec || {}; const tipo = tipos.find((t) => t.id === txt(r.tipo, 40));
+        if (!tipo) { res.status(400).json({ error: "Tipo de enser inválido" }); return; }
+        const cant = Math.round(Number(r.cant)); if (!(cant >= 0) || cant > 1000000) { res.status(400).json({ error: "Cantidad inválida" }); return; }
+        const ubic = txt(r.ubic, 80); if (!ubic) { res.status(400).json({ error: "Falta la ubicación" }); return; }
+        const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(r.id || "")) ? String(r.id) : "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const rec = { id, tipo: tipo.id, cant, ubic, estado: tipo.estado ? txt(r.estado, 40) : "", nota: txt(r.nota, 200), editado: Date.now(), por: quien };
+        items = items.filter((x) => x.id !== id).concat([rec]).slice(-2000);
+        await escribir(H, "enseres", { tipos, items }); res.status(200).json({ ok: true, rec, tipos, items }); return;
+      }
+      res.status(400).json({ error: "Operación desconocida" }); return;
+    }
+
     if (typeof b.op === "string" && b.op.startsWith("adic_")) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }

@@ -3665,7 +3665,7 @@ function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role
 function draw(){
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
-  const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente,semana:(r==='jefe'&&window.vSemanaJ?window.vSemanaJ:vInicio)}[S.tab]||vInicio)();
+  const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente,semana:(r==='jefe'&&window.vSemanaJ?window.vSemanaJ:vInicio),enseres:((r==='jefe'||r==='direccion')&&window.vEnseres?window.vEnseres:vInicio)}[S.tab]||vInicio)();
   /* sin sesión: si el ingreso ya está armado y el HTML es idéntico, no reescribir #view (los botones de rol no se rearman) */
   const _sinCambio=!S.u&&typeof view==='string'&&view===window.__nxIngH&&!!$('#view').firstElementChild;window.__nxIngH=!S.u&&typeof view==='string'?view:null;
   if(!_sinCambio)  {const kf=formGuardar();const tbx=[...document.querySelectorAll('#view .tabs,#view [role=tablist]')].map(e=>e.scrollLeft);$('#view').innerHTML=(r==='direccion'&&typeof view==='string')?view.replace(/data-t="mas">← (Volver a )?Más/g,'data-t="inicio">← Volver'):(r==='jefe'&&typeof view==='string')?view.replace(/data-t="mas">← (Volver a )?Más/g,'data-t="inicio">← Volver'):view;formRestaurar(kf);tabsAnclar(tbx)}
@@ -5717,7 +5717,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261217-163126';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261217-171205';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 const act=()=>{try{sessionStorage.setItem('nexo2_ver_int',aviso||'')}catch(e){}A.actualizar()};
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;let _ya='';try{_ya=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}if(_ya!==aviso)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
@@ -10978,5 +10978,46 @@ try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDat
   r.remitos_de_obra=L.slice().sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,20).map(x=>({fecha_carga:isoAR(x.t||0),proveedor:x.proveedor||'',numero:x.nro||'',fecha_remito:x.fecha||'',cargo:porNom(x.por),etapa:x.etapa||'',archivos:(x.fotos||[]).length,renglones:(x.renglones||[]).map(z=>({material:z.material,cantidad:z.cant,unidad:z.unidad,estado:z.estado==='faltó'?'faltó':'llegó'}))}))}}catch(e){}return r}}catch(e){}
 try{const ie=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){try{if(name==='consultar_obra'){const o=iaObra(a&&a.obra);if(o)await window.__nxbCarga(o)}}catch(e){}return ie.apply(this,arguments)}}catch(e){}
 }catch(e){console.error('nx-bit',e)}})();
+/* ===== Stock de enseres (pedido #89): puntales, fenólicos negros y peris; lo cargan Jefatura y Dirección ===== */
+(function(){try{
+const ENS={tipos:null,items:[],cargando:false,t:0,err:''};window.ENS=ENS;
+const n0=x=>Number(x||0).toLocaleString('es-AR');
+const ESTADOS=['Bueno','Regular','Malo'];
+const ensObra=()=>{const L=(typeof misObras==='function'?misObras():[])||[];return L[0]||(typeof OBRAS!=='undefined'?OBRAS[0]:null)};
+function ensCred(){const o=ensObra();if(!o)return null;const cr=credAv(o);return cr&&cr.codigo?{obra:o.id,cred:cr}:null}
+async function ensLoad(f){if(ENS.cargando||(!f&&ENS.tipos&&Date.now()-ENS.t<15000))return;const c=ensCred();if(!c){ENS.err='Ingresá con tu código para ver el stock';return}
+  ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items]);ENS.tipos=d.tipos;ENS.items=d.items||[];ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items])&&S.tab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
+  catch(e){ENS.err='No se pudo leer el stock. Probá de nuevo.'}ENS.cargando=false;ENS.t=Date.now();if(S.tab==='enseres'&&!ENS.tipos&&!document.querySelector('.sheet'))draw()}
+async function ensOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');ENS.tipos=d.tipos||ENS.tipos;ENS.items=d.items||ENS.items;ENS.t=Date.now();return d}
+const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
+function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
+function chipEst(e){if(!e)return'';const c=e==='Bueno'?'verde':e==='Malo'?'rojo':'ambar';return `<span class="chip ${c}" style="font-size:12px">${esc(e)}</span>`}
+window.vEnseres=function(){ensLoad();
+  const h=`<div class="ohead"><div><span class="eyebrow">${ROLE()==='direccion'?'Dirección':'Jefatura de obra'}</span><h1>Stock de enseres</h1></div><button class="btn gold sm" data-act="ensTipo">+ Nuevo ítem</button></div>`;
+  if(!ENS.tipos)return h+`<section class="sec"><p class="muted">${esc(ENS.err||'Cargando…')}</p></section>`;
+  return h+`<section class="sec">${ENS.err?`<p class="muted small">${esc(ENS.err)}</p>`:''}${ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id).sort((a,b)=>String(a.ubic).localeCompare(String(b.ubic),'es'));const tot=L.reduce((s,x)=>s+(Number(x.cant)||0),0);
+    return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b style="font-size:17px">${esc(t.n)}</b><div class="muted small">Total: <b class="mono">${n0(tot)}</b></div></div><button class="btn sm ghost" data-act="ensNuevo" data-t="${t.id}">+ Cargar</button></div>
+    <div class="list" style="margin-top:8px">${L.map(x=>`<button type="button" class="row" data-act="ensEd" data-id="${x.id}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 0;background:none;border:0;border-top:1px solid var(--line,rgba(255,255,255,.15));color:inherit;font:inherit"><span><b class="mono">${n0(x.cant)}</b> · ${esc(x.ubic)}${x.nota?`<span class="muted small"> · ${esc(x.nota)}</span>`:''}</span>${chipEst(x.estado)}</button>`).join('')||'<p class="muted small" style="margin:8px 0 0">Sin cargas.</p>'}</div></div>`}).join('')}</section>`};
+function hojaItem(t,x){const nuevo=!x;x=x||{};
+  openSheet(`<span class="eyebrow">${esc(t.n)}</span><h2>${nuevo?'Cargar':'Editar'}</h2><form class="sec" data-submit="ensSave" data-t="${t.id}" data-id="${esc(x.id||'')}">
+  <label class="f">Cantidad<input id="ens-c" type="text" inputmode="numeric" autocomplete="off" value="${x.cant!=null?n0(x.cant):''}" placeholder="0" oninput="this.value=this.value.replace(/\\D/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,'.')"></label>
+  <label class="f">Ubicación<input id="ens-u" list="ens-ul" autocomplete="off" value="${esc(x.ubic||'')}" placeholder="Obra o depósito"><datalist id="ens-ul">${ubicSug().map(u=>`<option value="${esc(u)}">`).join('')}</datalist></label>
+  ${t.estado?`<label class="f">Estado<select id="ens-e">${ESTADOS.map(e=>`<option ${e===(x.estado||'Bueno')?'selected':''}>${e}</option>`).join('')}</select></label>`:''}
+  <label class="f">Nota<input id="ens-n" autocomplete="off" value="${esc(x.nota||'')}" placeholder="Opcional"></label>
+  <button class="btn gold full" type="submit">Guardar</button>${nuevo?'':`<button class="btn ghost full" type="button" data-act="ensDel" data-id="${x.id}">Borrar</button>`}</form>`,t.n)}
+Object.assign(A,{
+  ensNuevo:ds=>{const t=tipoDe(ds.t);if(t)hojaItem(t)},
+  ensEd:ds=>{const x=ENS.items.find(z=>z.id===ds.id),t=x&&tipoDe(x.tipo);if(t)hojaItem(t,x)},
+  ensDel:async ds=>{const x=ENS.items.find(z=>z.id===ds.id);if(!x)return;if(!confirm('¿Borrar esta carga?'))return;try{await ensOp({op:'ens_del',id:x.id});closeSheet();draw();toast('Borrado')}catch(e){toast('No se pudo borrar. Probá de nuevo.')}},
+  ensTipo:()=>{openSheet(`<span class="eyebrow">Stock de enseres</span><h2>Nuevo ítem</h2><form class="sec" data-submit="ensTipoSave"><label class="f">Nombre<input id="ent-n" autocomplete="off" placeholder="Ej.: Andamios"></label><label class="f" style="flex-direction:row;gap:8px;align-items:center"><input id="ent-e" type="checkbox" checked style="width:auto"> Se carga con estado (Bueno, Regular, Malo)</label><button class="btn gold full" type="submit">Crear</button></form>`,'Nuevo ítem')}
+});
+SUBMIT.ensSave=async f=>{const t=tipoDe(f.dataset.t);if(!t)return;const cant=parseInt((val('ens-c')||'').replace(/\./g,''),10),ubic=val('ens-u');if(!(cant>=0)){toast('Poné la cantidad');return}if(!ubic){toast('Poné la ubicación');return}
+  const rec={id:f.dataset.id||undefined,tipo:t.id,cant,ubic,estado:t.estado?val('ens-e'):'',nota:val('ens-n')};try{await ensOp({op:'ens_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
+SUBMIT.ensTipoSave=async f=>{const n=val('ent-n');if(!n){toast('Poné el nombre');return}try{await ensOp({op:'ens_tipo',nombre:n,estado:!!$('#ent-e')&&$('#ent-e').checked});closeSheet();draw();toast('Ítem creado')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
+ICON.enseres='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';
+const _nav=navItems;navItems=function(){const L=_nav.apply(this,arguments),r=ROLE();return(r==='jefe'||r==='direccion')?L.concat([['enseres','Enseres','enseres']]):L};
+setInterval(()=>{try{if(S.u&&S.tab==='enseres'&&!document.hidden)ensLoad(true)}catch(e){}},20000);
+const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_ia.apply(this,arguments);try{if(r&&typeof r==='object'&&ENS.tipos)r.stock_de_enseres=ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id);return{enser:t.n,total:L.reduce((s,x)=>s+(Number(x.cant)||0),0),cargas:L.map(x=>({cantidad:x.cant,ubicacion:x.ubic,estado:x.estado||undefined,nota:x.nota||undefined}))}})}catch(e){}return r};
+}catch(e){console.error('nx-enseres',e)}})();
 </script>
 </body></html>
