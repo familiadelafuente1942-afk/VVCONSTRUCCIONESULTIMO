@@ -7325,9 +7325,10 @@ function nxResolver(){const r=ROLE();if(r==='cliente')return[];/* pedido #32 · 
   if(r==='direccion')(P[2]||[]).forEach(x=>{const t=txt(x);L.push({...x,og:/CONTRATISTA/.test(t)?'Contratista':'Jefatura',ty:/VENCIDA · SIN AVISO/.test(t)?'Tarjeta vencida':'Pendiente'})});
   if(r==='estudio'||r==='auditor'){let B=[];try{B=b3Items()}catch(e){}B.forEach(x=>{const t=txt(x);L.push({...x,og:/OBSERVADO|EN REVISIÓN|AUDITOR|SUPERVIS|CERTIFICADO/.test(t)?'Auditoría':/ADICIONAL/.test(t)?'Dirección':'Jefatura',ty:/PLANO/.test(t)?'Plano':/DEFINICIÓN/.test(t)?'Definición':/ADICIONAL/.test(t)?'Adicional':/OBSERVADO|REVISIÓN/.test(t)?'Plano':/SUPERVIS/.test(t)?'Supervisión':/CERTIFICADO/.test(t)?'Certificado':'Pedido'})})}
   if(r==='jefe'){let B=[];try{B=b3Items()}catch(e){}B.filter(x=>!(x.tags||[]).some(h=>/tg-ct/.test(h))).forEach(x=>{const t=txt(x);const tv=!/RESPUESTA|MATERIAL/.test(t);L.push({...x,og:/RESPUESTA NUEVA/.test(t)?'Estudio':tv?'Tarjeta':'Dirección',ty:/RESPUESTA/.test(t)?'Respuesta':/MATERIAL/.test(t)?'Material':'Vencida'})})}
+  if(r==='jefe'){try{window.planCargar&&window.planCargar();(window.planItems?window.planItems():[]).forEach(x=>L.push(x))}catch(e){}}/* pedido #27 · restricciones y resumen del lunes */
   try{(window.__reunItems?window.__reunItems(r):[]).forEach(x=>L.push({og:r==='estudio'?'Jefatura':'Estudio',ty:/onsulta/.test(x.t)?'Consulta':'Reunión',...x}))}catch(e){}
   if(r==='direccion'){try{const SD=window.semDir;try{SD&&SD.cargar&&SD.cargar()}catch(e){}if(SD&&SD.discusiones)SD.discusiones().filter(x=>!x.def).forEach(x=>{const CT=(window.semUI&&window.semUI.CAUSA_TXT)||{},cn=c=>CT[c]||c||'sin causa';L.push({og:'Dirección',ty:'Causa',obra:x.o.nombre,f:x.t.rta.t||0,u:1,t:'Semana N° '+window.semK.semNum(x.o,x.w.desde)+' · '+x.t.txt+': definir la causa',tags:[(x.t.ctN||'Contratista')+': '+cn(x.t.rta.causa)+' · Jefatura: '+cn(x.t.causa)],a:{act:'semdAbrir',k:x.o.id+'|'+x.w.id+'|'+x.t.id}})})}catch(e){}}
-  const seen=new Set();const pri=x=>(x.ty==='Consulta'||x.ty==='Reunión')?0:1;/* pedido #13: lo que pide una respuesta concreta, arriba de todo */return L.filter(x=>{const k=JSON.stringify(x.a||{})+x.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(pri(a)-pri(b))||((a.u===0?0:1)-(b.u===0?0:1))||(a.f||0)-(b.f||0))}
+  const seen=new Set();const pri=x=>(x.ty==='Consulta'||x.ty==='Reunión')?0:1;/* pedido #13: lo que pide una respuesta concreta, arriba de todo */return L.filter(x=>{const k=JSON.stringify(x.a||{})+x.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(pri(a)-pri(b))||((a.u===0?0:1)-(b.u===0?0:1))||((a.s!=null?a.s:a.f||0)-(b.s!=null?b.s:b.f||0)))}
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;N.push({f:r.t,og:'Jefatura',ty:r.tipo==='traba'?'Pendiente':r.tipo==='cambio'?'Cambio':'Novedad',obra:o.nombre,t:String(r.txt||'').slice(0,100),est:r.tipo==='traba'?(r.res?'Resuelto':'Sin resolver'):'',a:{act:'rgoVer',o:o.id,id:r.id}})})})}catch(e){}
@@ -9072,6 +9073,46 @@ try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDat
   r.desempeno_ultimas_12_semanas_todas_las_obras={contratistas:R.cts.filter(c=>nom.has(c.nombre)).map(c=>({contratista:c.nombre,tareas:c.tar,porcentaje_cumplidas:c.pct,parciales:c.par,no_cumplidas:c.no,incumplimientos_a_su_cargo:c.cargo,por_causas_ajenas:c.ajeno,sin_definir:c.disc})),jefaturas:R.jefes.filter(j=>j.obras.includes(o.nombre)).map(j=>({jefatura:j.nombre,semanas_cerradas:j.sem,tareas:j.tar,porcentaje_cumplidas:j.pct,incumplimientos_a_cargo_de_la_jefatura:j.cargo,sin_definir:j.disc}))}}}catch(e){}return r}}catch(e){}
 setInterval(()=>{if(esDir()&&!document.hidden)cargar()},90000);
 }catch(e){console.error('nx-semana-dir',e)}})();
+</script>
+<script id="nx-plan-rtas">
+/* pedido #27 · vuelta 3 · Jefatura: restricciones que avisan los contratistas (a «Para resolver», por fecha límite) y resumen de las respuestas del lunes. Solo ver. */
+(function(){try{
+const K=window.semK;if(!K)return;
+const PL={d:{}};
+const dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
+const esJ=()=>ROLE()==='jefe';
+const ESTT={puedo:'OK',cond:'Con condición',no:'Frenada'};
+async function cargar(o,fuerza){const a=PL.d[o.id]=PL.d[o.id]||{t:0,c:false,sem:null,rtas:[],rests:[],res:{ok:0,cond:0,no:0,sinResp:0,total:0},sig:''};if(a.c||(!fuerza&&Date.now()-a.t<60000))return a;
+  let cr=null;try{cr=K.credSem(o)}catch(e){}if(!cr||!cr.codigo){a.t=Date.now();return a}a.c=true;
+  try{const r=await codApi({op:'plan_rtas',obra:o.id,cred:cr});if(r&&r.ok){const sig=JSON.stringify([r.sem,r.rtas,r.restricciones,r.resumen]);a.sem=r.sem||null;a.rtas=r.rtas||[];a.rests=r.restricciones||[];a.res=r.resumen||a.res;a.t=Date.now();a.c=false;
+      if(sig!==a.sig){a.sig=sig;if(!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}return a}}catch(e){}
+  a.t=Date.now()-45000;a.c=false;return a}
+function obras(){return esJ()?misObras():[]}
+/* una sola función para el panel y para Nexo IA */
+function datos(o){const a=PL.d[o.id];if(!a)return null;if(!a.c&&Date.now()-a.t>=60000)cargar(o);return a}
+function restr(o){const a=datos(o);if(!a||!a.sem)return[];return(a.rests||[]).filter(r=>r.estado!=='resuelta'&&r.estado!=='cerrada').map(r=>({id:r.id,obra:o.nombre,obraId:o.id,contratista:r.ctN||'Contratista',tarea:r.general?'General de la obra':(r.tareaTxt||''),categoria:r.cat||'Otro',detalle:r.detalle||'',antes:r.antes||0,avisada:r.t||0,quien:(r.hist&&r.hist[0]&&r.hist[0].por)||r.ctN||''}))}
+function resumen(o){const a=datos(o);if(!a||!a.sem||!a.res||!a.res.total)return null;return{obra:o.nombre,obraId:o.id,semana:K.semNum(o,a.sem.desde),est:a.sem.est,desde:a.sem.desde,ok:a.res.ok,cond:a.res.cond,no:a.res.no,sinResp:a.res.sinResp,total:a.res.total,respondieron:(a.rtas||[]).length,ult:(a.rtas||[]).reduce((m,x)=>Math.max(m,x.ed||x.t||0),0)}}
+const txtRes=s=>`${s.ok} OK · ${s.cond} con condición · ${s.no} ${s.no===1?'frenada':'frenadas'}${s.sinResp?` · ${s.sinResp} sin responder`:''}`;
+/* lo que entra a «Para resolver» de la jefatura */
+window.planItems=function(){const L=[];if(!esJ())return L;obras().forEach(o=>{
+  const s=resumen(o);if(s&&s.est==='pub')L.push({og:'Contratista',ty:'Respuestas',obra:o.nombre,f:s.ult||s.desde,s:0,u:1,t:'Semana N° '+s.semana+' · '+txtRes(s),tags:[s.respondieron?'Respondieron '+s.respondieron:'Nadie respondió'],a:{act:'plResumen',o:o.id}});
+  restr(o).forEach(r=>{const venc=r.antes&&r.antes<TODAY;L.push({og:'Contratista',ty:'Restricción',obra:o.nombre,f:r.avisada,s:r.antes||8e12,u:venc?0:1,t:r.contratista+' · '+r.categoria+(r.tarea?' · '+r.tarea:'')+(r.detalle?': '+r.detalle:''),tags:[r.antes?(venc?'Vencida el ':'Antes del ')+dm(r.antes):'Sin fecha'],a:{act:'plRest',o:o.id,id:r.id}})})});return L};
+window.planDatosIA=function(o){const s=resumen(o);if(!s)return null;return{semana:s.semana,tareas:s.total,ok:s.ok,con_condicion:s.cond,frenadas:s.no,sin_responder:s.sinResp,restricciones:restr(o).map(r=>({contratista:r.contratista,tarea:r.tarea,categoria:r.categoria,detalle:r.detalle,lo_necesita_antes_del:r.antes?dm(r.antes):'sin fecha',avisada:dm(r.avisada)})),respuestas:(PL.d[o.id].rtas||[]).map(x=>({contratista:x.ctN,presentismo:x.pres,tareas:(x.tareas||[]).map(t=>({tarea:t.txt,estado:ESTT[t.estado]||t.estado,avance:t.pct+' %',situacion:t.avance,observacion:t.obs}))}))}};
+const fotos=a=>(a||[]).slice(0,10).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" style="width:56px;height:56px;object-fit:cover;border-radius:8px"></a>`).join('');
+A.plResumen=ds=>{const o=OBRAS.find(x=>x.id===ds.o);if(!o)return;const a=PL.d[o.id],s=resumen(o);if(!a||!s)return;
+  const fila=t=>`<div class="sx-card" style="margin:0"><div class="sx-row"><b>${esc(t.txt)}</b><span class="sx-pill ${t.estado==='puedo'?'p-gr':t.estado==='no'?'p-no':'p-par'}">${ESTT[t.estado]||''}</span></div><span class="sx-mut">${t.pct} % · ${esc(t.avance)}${t.obs?' · '+esc(t.obs):''}</span>${(t.fotos||[]).length?`<div class="sx-row">${fotos(t.fotos)}</div>`:''}</div>`;
+  openSheet(`<div class="semx" style="margin:0;padding-bottom:20px"><div><span class="sx-lab">${esc(o.nombre)}</span><h2 class="sx-t" style="margin:2px 0 0">Semana N° ${s.semana}</h2><span class="sx-mut">${txtRes(s)}</span></div>
+  ${(a.rtas||[]).map(x=>`<span class="sx-lab">${esc(x.ctN||'Contratista')}${x.pres!=null?' · '+x.pres+' personas':''}</span>${(x.tareas||[]).map(fila).join('')}${x.obs?`<span class="sx-mut">${esc(x.obs)}</span>`:''}`).join('')}</div>`,'Respuestas del lunes')};
+A.plRest=ds=>{const o=OBRAS.find(x=>x.id===ds.o),a=o&&PL.d[o.id];if(!a)return;const r=(a.rests||[]).find(x=>x.id===ds.id);if(!r)return;
+  const h=(r.hist||[]).map(x=>`<span class="sx-mut">${esc(fh(x.t))} · ${esc(x.por||'')} ${esc(x.acc||'')}</span>`).join('');
+  openSheet(`<div class="semx" style="margin:0;padding-bottom:20px"><div><span class="sx-lab">${esc(o.nombre)} · ${esc(r.ctN||'')}</span><h2 class="sx-t" style="margin:2px 0 0">${esc(r.cat||'Otro')}</h2><span class="sx-mut">${r.general?'General de la obra':esc(r.tareaTxt||'')}</span></div>
+  <div class="sx-card" style="margin:0">${r.detalle?`<b>${esc(r.detalle)}</b>`:''}<span class="sx-mut">${r.antes?'Lo necesita antes del '+dm(r.antes):'Sin fecha'}</span></div><span class="sx-lab">Historia</span>${h}</div>`,'Restricción')};
+const fh=t=>{const x=new Date(t-108e5);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
+window.planCargar=function(){if(esJ())obras().forEach(o=>{cargar(o)})};
+window.planPL=PL;
+try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object'&&esJ()){const p=window.planDatosIA(o);if(p)r.respuestas_del_lunes_y_restricciones=p}}catch(e){}return r}}catch(e){}
+setInterval(()=>{if(esJ()&&!document.hidden)window.planCargar()},90000);
+}catch(e){console.error('nx-plan-rtas',e)}})();
 </script>
 <script id="nx-sem02">
 /* SEM-02 · tarjetas que siguen al informe, lluvia de la obra como dato general */
