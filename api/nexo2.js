@@ -2448,7 +2448,7 @@ async function handlerInner(req, res) {
       const cr = b.cred || {};
       // pedido #58 vuelta 4 · informe semanal para el Estudio: solo lectura, solo con el código de Estudio de ESTA obra, y solo los campos de la lista (sin registros internos, avisos de contratistas, personal ni montos)
       if (b.op === "sem_estudio") {
-        if (!(cr.rol === "est" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+        if (!((cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "est" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo)))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
         const sv = (await leer(H, "semanas_" + obra)) || {}; const todas = (sv.items || []).filter((x) => x && (x.est === "cerrada" || x.est === "pub")).sort((x, y) => y.desde - x.desde);
         const w = todas.find((x) => x.est === "cerrada") || todas[0] || null;
         const urlOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
