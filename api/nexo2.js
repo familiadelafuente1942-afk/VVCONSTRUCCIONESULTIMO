@@ -1471,6 +1471,7 @@ async function handlerInner(req, res) {
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
       if (quien === "jefe") { const j0 = res.json.bind(res); res.json = (o) => j0(o && o.rec ? { ...o, rec: paraJefe(o.rec) } : o); }
+      if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
       const obra = quien === "ct" ? ct.obra : obraAll;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
@@ -1641,7 +1642,7 @@ async function handlerInner(req, res) {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         // todas las obras donde tiene acceso, cada reclamo con su obra
         const ids = new Set(misCt.map((c) => c.id));
-        const porObra = await Promise.all(misCt.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
+        const porObra = await Promise.all(misCt.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, resHist: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
         // pedido #29 · 1: cada obra con foto, etapa, avance y entrega (de la última foto guardada por Dirección/Jefatura)
         const snaps = await Promise.all(misCt.map((c) => leer(H, "snap_" + c.obra).catch(() => null)));
         const obras = misCt.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; return { id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
@@ -1774,7 +1775,7 @@ async function handlerInner(req, res) {
         if (esDel) {
           const p = it.res; volverMonto();
           rh({ t, ev: "del", acc: p.acc, nom: p.nom, cmt: p.cmt, por: "dir", ...(p.monto ? { monto: p.monto } : {}) });
-          hist({ t, por: "dir", nom: p.nom || "Dirección", conMonto: !!p.monto, txJefe: "Respuesta de la Dirección borrada", tx: "Respuesta de la Dirección borrada (era: " + (({ ok: "Aprobado", conf: "Aprobado", otro: "Aprobado", obs: "Observado", des: "Desestimado" })[p.acc] || "") + ")" });
+          hist({ t, por: "dir", nom: p.nom || "Dirección", interno: true, conMonto: !!p.monto, txJefe: "Respuesta de la Dirección borrada", tx: "Respuesta de la Dirección borrada (era: " + (({ ok: "Aprobado", conf: "Aprobado", otro: "Aprobado", obs: "Observado", des: "Desestimado" })[p.acc] || "") + ")" });
           it.res = null; it.estado = "abierto"; it.resuelto = 0; delete it.resueltoPor; it.editado = t;
           it.adicId = (await ctAdicSync(H, it)) || it.adicId;
           await escribir(H, clave, { ...(v || {}), items }); res.status(200).json({ ok: true, rec: it }); return;
@@ -1904,7 +1905,7 @@ async function handlerInner(req, res) {
         if (quien === "dir" && !visibleDir(it)) { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
         const tx = str(b.txt, 2000).trim();
         let est = ESTADOS.includes(b.estado) ? b.estado : "";
-        if (quien === "ct") { if (est && est !== "cerrado" && est !== "abierto") est = ""; }
+        if (quien === "ct") { if (est && est !== "cerrado" && est !== "abierto") est = ""; if (est === "abierto" && it.tipo === "adicional" && it.res && it.res.acc === "des") est = ""; } // un adicional desestimado queda cerrado: se puede comentar pero no reabrir
         else if (est === "cerrado") est = "";
         if (!tx && !est) { res.status(400).json({ error: "Escribí una respuesta" }); return; }
         if (quien !== "ct" && est === "rechazado" && !tx) { res.status(400).json({ error: "Explicá por qué no corresponde" }); return; }
