@@ -1,6 +1,6 @@
-// Conector de NEXO 2 para Claude (servidor MCP "Streamable HTTP" sin sesión), SOLO LECTURA.
+// Conector de Livella para Claude (servidor MCP "Streamable HTTP" sin sesión), SOLO LECTURA.
 // Para que Sebastián, manejando, le pregunte a Claude las novedades de las obras: avances, registros, adicionales,
-// actas de auditoría, reclamos y auditorías de contratistas. Misma base que NEXO 2 (nexo2_estado).
+// actas de auditoría, reclamos y auditorías de contratistas. Misma base que Livella (nexo2_estado).
 // Acceso: el link lleva una clave; acá solo se guarda su huella (SHA-256).
 import crypto from "crypto";
 import { resumenObs, numCant, listaVal, lineaVal, lineaComputo, totalComputo } from "./_cadregla.js";
@@ -18,7 +18,7 @@ const EST = { avanza: "se puede avanzar", material: "falta material", definicion
 
 async function filas(H, filtro) {
   const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor,actualizado&limit=3000&${filtro}`, { headers: H });
-  if (!r.ok) throw new Error("No pude leer NEXO 2 (" + r.status + ")"); return r.json();
+  if (!r.ok) throw new Error("No pude leer Livella (" + r.status + ")"); return r.json();
 }
 async function leer(H, clave) { const x = await filas(H, "clave=eq." + encodeURIComponent(clave)); return x[0] ? x[0].valor : null; }
 
@@ -35,7 +35,7 @@ async function cartera(H) {
     return { id, nombre: s.nombre || (C.mod && C.mod[id] && C.mod[id].nombre) || nu.nombre || id, avance: i.avance, etapa: i.etapa, jefe: i.jefe, entrega: i.entrega ? fl(i.entrega) : "", desvio_semanas: i.desvio, tarjetas_vencidas: i.vencidas, definiciones: i.defsTot ? i.defsOk + " de " + i.defsTot : "", nos_deben: (s.cards || []).filter((c) => (c.pend || []).length).slice(0, 10).map((c) => (c.tipo === "mat" ? "materiales" : "documentación") + " para " + c.tarea + ": " + c.pend.map((p) => p.txt + (p.resp ? " (debe " + p.resp + ")" : "")).join(", ")), actualizado: s.t ? fh(s.t) : "",
       dato: (() => { const cfgT = Number(((cfgR && cfgR._filas && cfgR._filas[id]) || {}).t) || 0; const viejo = !s.t || (cfgT && cfgT > s.t + 120000);
         return { resumen_guardado: s.t ? fh(s.t) : "nunca", version_app: s.b || "sin dato (guardado con una versión anterior)", guardado_por: s.por || "Dirección", ultimo_cambio_de_la_obra_en_la_nube: cfgT ? fh(cfgT) : "", al_dia: !viejo,
-          aviso: !s.t ? "Todavía no hay un resumen guardado de esta obra: se guarda solo cuando Dirección o la Jefatura de esa obra abren NEXO 2." : viejo ? "El avance, la etapa y las tarjetas de este resumen son anteriores al último cambio guardado en la nube. Se actualizan solos cuando Dirección o la Jefatura de esa obra abren NEXO 2." : "" }; })() };
+          aviso: !s.t ? "Todavía no hay un resumen guardado de esta obra: se guarda solo cuando Dirección o la Jefatura de esa obra abren Livella." : viejo ? "El avance, la etapa y las tarjetas de este resumen son anteriores al último cambio guardado en la nube. Se actualizan solos cuando Dirección o la Jefatura de esa obra abren Livella." : "" }; })() };
   });
 }
 const nombreDe = (O, id) => (O.find((o) => o.id === id) || {}).nombre || id;
@@ -116,11 +116,11 @@ async function ejecutar(name, a, H) {
 }
 
 const TOOLS = [
-  { name: "novedades", description: "Lo último que pasó en las obras de NEXO 2 (V+V / Belfast): registros y retrasos, adicionales, actas de auditoría, reclamos y auditorías de contratistas (con si Dirección respondió). Usalo para 'contame las novedades', 'qué pasó hoy', 'los últimos detalles'.", inputSchema: { type: "object", properties: { dias: { type: "number", description: "Cuántos días para atrás (por defecto 2)" } } } },
-  { name: "obras", description: "Cartera de obras de NEXO 2 con avance, etapa, jefe de obra, entrega prevista, desvío en semanas, tarjetas vencidas y lo que nos deben (materiales/documentación).", inputSchema: { type: "object", properties: {} } },
+  { name: "novedades", description: "Lo último que pasó en las obras de Livella (V+V / Belfast): registros y retrasos, adicionales, actas de auditoría, reclamos y auditorías de contratistas (con si Dirección respondió). Usalo para 'contame las novedades', 'qué pasó hoy', 'los últimos detalles'.", inputSchema: { type: "object", properties: { dias: { type: "number", description: "Cuántos días para atrás (por defecto 2)" } } } },
+  { name: "obras", description: "Cartera de obras de Livella con avance, etapa, jefe de obra, entrega prevista, desvío en semanas, tarjetas vencidas y lo que nos deben (materiales/documentación).", inputSchema: { type: "object", properties: {} } },
   { name: "obra", description: "Detalle de una obra: estado, últimos registros, últimas actas y reclamos/auditorías de contratistas.", inputSchema: { type: "object", properties: { nombre: { type: "string", description: "Nombre de la obra, ej: Golf 293, Los Puentes 246" } }, required: ["nombre"] } },
   { name: "reclamos", description: "Reclamos y auditorías que mandaron los contratistas, por obra o todos; con opción de ver solo los que Dirección todavía no respondió.", inputSchema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" }, cantidad: { type: "number" } } } },
-  { name: "buscar", description: "Busca una palabra en todos los datos de NEXO 2 (obras, registros, reclamos, compras, etc.).", inputSchema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },  { name: "revision_planos", description: "CAD Check: la última revisión de planos de una obra (qué documentación falta, qué les falta a los planos como cotas, ejes o niveles, inconsistencias, cómputo preliminar y el pedido al estudio).", inputSchema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
+  { name: "buscar", description: "Busca una palabra en todos los datos de Livella (obras, registros, reclamos, compras, etc.).", inputSchema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },  { name: "revision_planos", description: "CAD Check: la última revisión de planos de una obra (qué documentación falta, qué les falta a los planos como cotas, ejes o niveles, inconsistencias, cómputo preliminar y el pedido al estudio).", inputSchema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
 ];
 // para MiAsistente (api/asistente-apps.js)
 export async function correrNexo(name, args) { const sk = process.env.SUPABASE_SERVICE_KEY; return ejecutar(name, args || {}, { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "application/json" }); }
@@ -128,7 +128,7 @@ export const CATALOGO_NEXO = TOOLS.map((t) => ({ name: t.name, description: t.de
 const ok = (id, result) => ({ jsonrpc: "2.0", id, result });
 async function rpc(m, H) {
   const id = m.id ?? null;
-  if (m.method === "initialize") return ok(id, { protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "NEXO 2", version: "1.0.0" }, instructions: "Datos reales de NEXO 2 (obras de V+V Construcciones con Belfast, Argentina). Sebastián suele preguntar manejando: contestá corto, hablado, sin listas largas, montos sin decimales con separador de miles. Solo lectura." });
+  if (m.method === "initialize") return ok(id, { protocolVersion: (m.params && m.params.protocolVersion) || "2025-06-18", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "Livella", version: "1.0.0" }, instructions: "Datos reales de Livella (obras de V+V Construcciones con Belfast, Argentina). Sebastián suele preguntar manejando: contestá corto, hablado, sin listas largas, montos sin decimales con separador de miles. Solo lectura." });
   if (m.method === "ping") return ok(id, {});
   if (m.method === "tools/list") return ok(id, { tools: TOOLS });
   if (m.method === "tools/call") { const p = m.params || {}; try { return ok(id, { content: [{ type: "text", text: await ejecutar(p.name, p.arguments, H) }] }); } catch (e) { return ok(id, { content: [{ type: "text", text: "No se pudo: " + (e.message || "error") }], isError: true }); } }

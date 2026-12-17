@@ -825,7 +825,7 @@ function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remo
  d.addEventListener('click',ev=>{const b=ev.target.closest('button.ctr');if(!b)return;const k=b.dataset.k;cerrar();
   if(k==='push'){if(on){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}}
   else if(k==='modo')document.getElementById('tema').click();
-  else if(k==='acerca')alert('Nexo · versión '+v+'\nCuenta: '+(CT.nombre||''));
+  else if(k==='acerca')alert('Livella · versión '+v+'\nCuenta: '+(CT.nombre||''));
   else if(k==='salir'){ctSalirHoja()}})}
 window.ctMenuCuenta=menuCuenta;
 function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
