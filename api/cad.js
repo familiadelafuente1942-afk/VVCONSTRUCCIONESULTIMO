@@ -24,10 +24,11 @@ const UNID = (s) => { const t = String(s || "").toLowerCase().replace(/²/g, "2"
 export function parseCant(x) {
   if (typeof x === "number") return Number.isFinite(x) && x >= 0 ? { c: x, u: "", rev: false } : { c: null, rev: true, crudo: String(x) };
   const s = String(x == null ? "" : x).trim(); if (!s) return { c: null, rev: false, crudo: "" };
-  const m = /^[~≈]?\s*(\d[\d.,\s]*)\s*([A-Za-zµ][A-Za-z0-9²³µ]*)?\.?$/.exec(s); if (!m) return { c: null, rev: true, crudo: S(s, 40) };
-  let n = m[1].replace(/\s/g, ""), rev = false; const ld = n.lastIndexOf("."), lc = n.lastIndexOf(",");
+  const m = /^[~≈]?\s*(\d[\d.,\s]*)\s*([A-Za-zµ][A-Za-z0-9²³µ]*)?\.?$/.exec(s); if (!m || /^e\d/i.test(m[2] || "")) return { c: null, rev: true, crudo: S(s, 40) }; // notación científica («1e3») o texto raro: a revisar
+  let n = m[1].replace(/\s/g, ""), rev = false; if ((n.match(/,/g) || []).length > 1) return { c: null, rev: true, crudo: S(s, 40) }; // «1,2,3»
+  const ld = n.lastIndexOf("."), lc = n.lastIndexOf(",");
   if (ld >= 0 && lc >= 0) { n = ld > lc ? n.replace(/,/g, "") : n.replace(/\./g, "").replace(",", "."); }
-  else if (lc >= 0) { const ps = n.split(","); if (ps.length > 2) n = n.replace(/,/g, ""); else { if (/^\d{3}$/.test(ps[1]) && ps[0] !== "0") rev = true; n = ps[0] + "." + ps[1]; } }
+  else if (lc >= 0) { const ps = n.split(","); {  if (/^\d{3}$/.test(ps[1]) && ps[0] !== "0") rev = true; n = ps[0] + "." + ps[1]; } }
   else if (ld >= 0) { if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(n)) { if (n.split(".").length === 2) rev = true; n = n.replace(/\./g, ""); } }
   const c = Number(n); if (!Number.isFinite(c)) return { c: null, rev: true, crudo: S(s, 40) };
   return { c, u: UNID(m[2] || ""), rev };
@@ -103,11 +104,15 @@ Devolvé SOLO un JSON válido:
 Hasta 80 observaciones de cruce, 30 de legajo y 30 de cómputo.`;
 const gravOk = (x) => (["FRENA", "IMPORTANTE", "MENOR"].includes(x) ? x : x === "ALTA" ? "FRENA" : x === "BAJA" ? "MENOR" : "IMPORTANTE");
 const limpiarObs = (L, pref, n) => (Array.isArray(L) ? L : []).slice(0, n).map((o, i) => (!o || typeof o !== "object") ? null : ({ id: pref + "-" + (i + 1), tipo: TIPOS_OBS.includes(o.tipo) ? o.tipo : "OTRO", grav: gravOk(o.grav), ubic: S(o.ubic, 200), txt: S(o.txt, 700), pedir: S(o.pedir, 500), planos: (Array.isArray(o.planos) ? o.planos : []).slice(0, 6).map((x) => S(x, 160)), e: "p" })).filter((o) => o && o.txt);
+// tiempo de la función (maxDuration 300 s): el total de llamadas a la IA no pasa de ~280 s medidos desde el inicio del handler
+let T0 = Date.now(); const LIM_FN = 280000; const restaFn = () => LIM_FN - (Date.now() - T0);
 async function claudeJSON(sistema, content, maxTok, opt) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) throw new Error("Falta ANTHROPIC_API_KEY en el servidor");
   const o = { t: 200000, reint: 0, ...(opt || {}) }; let r, j, fallo = null;
   for (let i = 0; i <= o.reint; i++) {
-    fallo = null; const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), o.t);
+    // presupuesto TOTAL de la función (maxDuration 300 s): cada intento usa lo que queda, y no se reintenta con menos de ~60 s
+    const resta = restaFn(); if (resta < (i ? 60000 : 15000)) { if (i && fallo) break; fallo = new Error("Se acabó el tiempo de esta tarea antes de que la IA respondiera. Reintentá: lo ya guardado no se pierde."); fallo.timeout = true; break; }
+    fallo = null; const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), Math.min(o.t, resta));
     try { r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal, headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: MODELO, max_tokens: maxTok, system: sistema, messages: [{ role: "user", content }] }) }); j = await r.json().catch(() => ({})); }
     catch (e) { fallo = new Error("La IA no respondió a tiempo. Probá de nuevo."); fallo.timeout = !!(e && e.name === "AbortError"); }
     clearTimeout(tm);
@@ -249,6 +254,7 @@ async function listarDrive(tok, id) {
 export default async function handler(req, res) {
   if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
   const sk = process.env.SUPABASE_SERVICE_KEY; if (!sk) { res.status(500).json({ error: "Falta SUPABASE_SERVICE_KEY" }); return; }
+  T0 = Date.now();
   H = { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "application/json" };
   let b = req.body; if (typeof b === "string") { try { b = JSON.parse(b); } catch { b = {}; } } b = b || {};
   try {
@@ -434,9 +440,8 @@ export default async function handler(req, res) {
       // borra solo la revisión (deja los planos)
       const unaRev = async (d) => { const pr = await leer("cadp_" + pid + "_" + d.id), r = await leer("cadr_" + pid + "_" + d.id); if (!pr && !r) return; const urls = []; if (pr && pr.hojas) Object.values(pr.hojas).forEach((h) => { urls.push(h.ov); (h.tiles || []).forEach((t) => urls.push(t.u)); }); if (r && r.obs) r.obs.forEach((o) => { urls.push(o.img); urls.push(o.imgAnt); urls.push(o.imgNueva); }); await borrarArchivos(urls.filter(Boolean), pid); await borrarFila("cadp_" + pid + "_" + d.id); await borrarFila("cadr_" + pid + "_" + d.id); };
       for (let i = 0; i < v.docs.length; i += 8) await Promise.all(v.docs.slice(i, i + 8).map(unaRev));
-      v.docs.forEach((d) => { delete d.hojas; delete d.rev; });
-      v.rev = null; v.an = null; v.prev = []; v.ext = null; await escribir(K, v);
-      res.status(200).json({ ok: true, p: await conRev(pid, v) }); return;
+      const vb = (await mutar(K, (w) => { (w.docs || []).forEach((d) => { delete d.hojas; delete d.rev; }); w.rev = null; w.an = null; w.prev = []; w.ext = null; }, () => v)) || v;
+      res.status(200).json({ ok: true, p: await conRev(pid, vb) }); return;
     }
     if (b.op === "cad_version") {
       // el estudio mandó una versión nueva de un plano (subida a mano): queda la anterior para comparar
@@ -612,12 +617,14 @@ export default async function handler(req, res) {
       const L = limpiarR({ legajo: R.legajo, computo: R.computo });
       const obs = limpiarObs(R.obs, "x", 100).map((o) => ({ ...o, v: "DUDOSA", vm: "Comparación entre planos: confirmala mirando los planos involucrados" }));
       // lo que Dirección marcó a mano (resuelta / no corresponde / confirmada) se conserva; solo se agregan las observaciones nuevas
-      const v2 = (await leer(K)) || v; const previas = (((v2.rev || {}).cruce || {}).obs || []).filter((o) => o && o.et);
       const kk = (o) => String(o.tipo + "|" + o.txt).toLowerCase().normalize("NFD").replace(/[^a-z0-9|]/g, "").slice(0, 90);
-      const ya = new Set(previas.map(kk)); let nn = Math.max(0, ...previas.map((o) => Number(String(o.id).replace(/^x-/, "")) || 0));
-      const nuevas = obs.filter((o) => !ya.has(kk(o))).map((o) => ({ ...o, id: "x-" + (++nn) }));
-      v2.rev = { t: Date.now(), cruce: { t: Date.now(), resumen: S(R.resumen, 1500), obs: [...previas, ...nuevas], legajo: L.legajo, computo: L.computo, docs: docs.map((d) => d.id), sin: Math.max(0, v.docs.length - docs.length) } };
-      await escribir(K, v2); res.status(200).json({ ok: true, p: await conRev(pid, v2) }); return;
+      const v2 = await mutar(K, (w) => {
+        const previas = (((w.rev || {}).cruce || {}).obs || []).filter((o) => o && o.et);
+        const ya = new Set(previas.map(kk)); let nn = Math.max(0, ...previas.map((o) => Number(String(o.id).replace(/^x-/, "")) || 0));
+        const nuevas = obs.filter((o) => !ya.has(kk(o))).map((o) => ({ ...o, id: "x-" + (++nn) }));
+        w.rev = { t: Date.now(), cruce: { t: Date.now(), resumen: S(R.resumen, 1500), obs: [...previas, ...nuevas], legajo: L.legajo, computo: L.computo, docs: docs.map((d) => d.id), sin: Math.max(0, (w.docs || []).length - docs.length) } };
+      }, () => v);
+      res.status(200).json({ ok: true, p: await conRev(pid, v2 || v) }); return;
     }
     if (b.op === "cad_obs_set") {
       // estado de una observación: p = pendiente (se pide), r = resuelta, n = no corresponde
