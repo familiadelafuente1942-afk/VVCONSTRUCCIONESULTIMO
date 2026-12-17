@@ -1429,7 +1429,7 @@ async function handlerInner(req, res) {
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
       if (quien === "jefe") { const j0 = res.json.bind(res); res.json = (o) => j0(o && o.rec ? { ...o, rec: paraJefe(o.rec) } : o); }
       const obra = quien === "ct" ? ct.obra : obraAll;
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !(b.op === "ct_push_rol" && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
       const pubOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
