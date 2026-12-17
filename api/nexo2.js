@@ -2663,7 +2663,7 @@ async function handlerInner(req, res) {
       if (b.op === "plan_metricas") { // pedido #27 v8: solo lectura, solo Dirección. Todas las restricciones de la obra (todas las semanas) con la historia mínima para las métricas
         if (quien !== "dir") { res.status(403).json({ error: "Sin permiso" }); return; }
         const sv = (await leer(H, claveSem)) || { items: [] }; const dsd = {}; (sv.items || []).forEach((w) => { dsd[w.id] = w.desde; });
-        const rests = (((await leer(H, "semrest_" + obra)) || {}).items || []).map((r) => ({ id: r.id, sem: r.sem || "", desde: dsd[r.sem] || 0, t: r.t || 0, antes: r.antes || 0, estado: r.estado || "avisada", res: r.res && r.res.t ? { t: r.res.t } : null, esc: r.esc ? { a: r.esc.a, t: r.esc.t } : null, ctN: r.ctN || "", cat: r.cat || "", general: !!r.general, quien: (r.hist && r.hist[0] && r.hist[0].por) || r.ctN || "" }));
+        const rests = (((await leer(H, "semrest_" + obra)) || {}).items || []).map((r) => ({ id: r.id, sem: r.sem || "", desde: dsd[r.sem] || 0, t: r.t || 0, antes: r.antes || 0, estado: r.estado || "avisada", res: r.res && r.res.t ? { t: r.res.t } : null, esc: r.esc ? { a: r.esc.a, t: r.esc.t } : null, general: !!r.general }));
         res.status(200).json({ ok: true, restricciones: rests }); return;
       }
       if (b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar") { // pedido #27 v4: la jefatura (o Dirección) resuelve o escala UNA restricción; solo toca esa fila (estado, historia agregando)
