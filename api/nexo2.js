@@ -1456,7 +1456,7 @@ async function handlerInner(req, res) {
         const subs = quien !== "dir" ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
         if (!subs.length) { res.status(200).json({ ok: true, aparatos: 0, enviados: 0 }); return; }
         let vivos = [];
-        try { vivos = await pushEnviar(H, subs, { title: "Aviso de prueba · Nexo", body: "Si ves esto en la barra de notificaciones, los avisos funcionan.", tag: "prueba-" + Date.now().toString(36), url: quien === "ct" ? "/contratistas.html" : "/nexo2.html" }); }
+        try { vivos = await pushEnviar(H, subs, { title: "Aviso de prueba · Livella", body: "Si ves esto en la barra de notificaciones, los avisos funcionan.", tag: "prueba-" + Date.now().toString(36), url: quien === "ct" ? "/contratistas.html" : "/nexo2.html" }); }
         catch (e) { res.status(200).json({ ok: true, aparatos: subs.length, enviados: 0, error: "El servicio de avisos no respondió" }); return; }
         if (vivos.length !== subs.length) await escribir(H, kp, { subs: todas.filter((x) => !subs.includes(x) || vivos.includes(x)) });
         res.status(200).json({ ok: true, aparatos: subs.length, enviados: vivos.length }); return;
@@ -1469,7 +1469,7 @@ async function handlerInner(req, res) {
         if (!para) { res.status(400).json({ error: "Destinatario inválido: usá dir, jefe o est" }); return; }
         if (para === quien) { res.status(200).json({ ok: true, omitido: "es tu propio rol" }); return; }
         const txt = str(b.txt, 140); if (!txt) { res.status(400).json({ error: "Falta el texto" }); return; }
-        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Nexo", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: "/nexo2.html" });
+        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Livella", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: "/nexo2.html" });
         res.status(200).json({ ok: true }); return;
       }
 
