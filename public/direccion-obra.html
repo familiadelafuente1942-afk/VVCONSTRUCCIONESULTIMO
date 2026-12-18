@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Belfast · Dirección de obra</title><meta name="theme-color" content="#0d0e10"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dirección de obra"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/belfast-icon-192.png"><link rel="apple-touch-icon" href="/belfast-icon-180.png"><meta property="og:type" content="website"><meta property="og:site_name" content="Belfast Construction Management"><meta property="og:title" content="Dirección de obra · Belfast"><meta property="og:image" content="https://livella-app.vercel.app/belfast-icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0e10;--card:#17181c;--line:#2a2c31;--ink:#f1ede4;--mut:#aaa7a0;--gold:#c29b63;--goldfg:#16120b;--ok:#4fa86f;--warn:#e0894f;--bad:#ef6a5f;--in:#0d0e10;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f4f1ea;--card:#fff;--line:#ddd6c8;--ink:#1c1812;--mut:#6b6458;--gold:#7a5320;--goldfg:#fff;--in:#fff;color-scheme:light}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Playfair Display',Georgia,serif;font-variant-numeric:lining-nums tabular-nums}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;border-bottom:1px solid var(--line)}
+header b{font-size:18px;letter-spacing:.06em;color:var(--gold)}header span{color:var(--mut);font-size:13px}
+main{max-width:680px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:28px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.mut{color:var(--mut);font-size:13px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.btn.gold{background:var(--gold);color:var(--goldfg);border-color:var(--gold);font-weight:600}.btn.full{width:100%;min-height:48px;margin-top:10px}
+.acc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.acc .btn{min-height:56px;border-radius:16px;font-weight:600}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}.chip.v{color:var(--ok);border-color:var(--ok)}.chip.a{color:var(--warn);border-color:var(--warn)}.chip.r{color:var(--bad);border-color:var(--bad)}.chip.g{color:var(--gold);border-color:var(--gold)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet{background:var(--bg);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:680px;max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 8px;font-size:22px}label{display:block;margin:10px 0 0;font-size:14px;color:var(--mut)}
+input,select,textarea{display:block;width:100%;margin-top:4px;background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:8px 0}.grid button,.grid span{position:relative;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#000;aspect-ratio:1;cursor:pointer}.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid span button{position:absolute;top:3px;right:3px;width:26px;height:26px;aspect-ratio:auto;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:13px}
+.add{display:flex;align-items:center;justify-content:center;border:1px dashed var(--gold)!important;color:var(--gold);font-size:30px;background:transparent!important}
+.resp{border-left:3px solid var(--gold);padding:2px 0 2px 10px;margin:8px 0}.resp.j{border-color:var(--ok)}.resp.d{border-color:var(--warn)}
+.rf{display:flex;gap:8px;margin-top:8px}.rf input{margin:0}
+.rec{display:flex;align-items:center;gap:10px;margin:12px 0}.dot{width:14px;height:14px;border-radius:50%;background:var(--bad);animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:999px;z-index:30;font-size:14px;max-width:92vw;text-align:center}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:6px}.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#vis{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.97);display:flex;align-items:center;justify-content:center}#vis img{max-width:100%;max-height:100%;object-fit:contain}
+#vis button{position:absolute;border:0;color:#fff;background:rgba(255,255,255,.16);width:48px;height:48px;border-radius:50%;font-size:26px;cursor:pointer}#vis .x{top:max(14px,env(safe-area-inset-top));right:14px;font-size:20px}#vis .p{left:12px;top:50%}#vis .n{right:12px;top:50%}#vis .c{position:absolute;top:max(24px,calc(env(safe-area-inset-top) + 10px));left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.4);padding:4px 12px;border-radius:999px}
+</style></head><body>
+<header><span style="display:flex;align-items:center;gap:10px"><img src="/belfast-icon-192.png" alt="Belfast" width="40" height="40" style="border-radius:50%"><b>BELFAST</b></span><span id="ob"></span></header>
+<main><h1>Dirección de obra</h1><div id="v"><p class="mut">Cargando…</p></div></main><div id="l"></div>
+<script>
+var Q=new URLSearchParams(location.search),O=(Q.get('o')||'').trim(),TOK=(Q.get('c')||'').trim(),NOM=(Q.get('n')||'').trim();
+try{if(TOK)localStorage.setItem('dob_tok_'+O,TOK);else TOK=localStorage.getItem('dob_tok_'+O)||''}catch(e){}
+var D={items:[],err:'',ok:false},TIPOS={visita:'Visita de obra',modif:'Modificación pedida',novedad:'Novedad del día',reunion:'Reunión'};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var hoy=function(){return new Date(Date.now()-108e5).toISOString().slice(0,10)};
+var fAR=function(i){var p=String(i||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:i};
+var yo=function(){try{return localStorage.getItem('dob_nombre')||''}catch(e){return ''}};
+function toast(t,ms){var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},ms||2600)}
+if(NOM)document.getElementById('ob').textContent=NOM;
+async function api(b){var r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({obra:O,cred:{rol:'dob',codigo:TOK||'LIBRE'}},b))});var j={};try{j=await r.json()}catch(e){}if(r.status===403){var x=new Error('403');x.msg=j.error;throw x}if(!r.ok)throw new Error(j.error||'error');return j}
+function pone(d){D.items=d.items||[];D.ok=true;D.err=''}
+function fotosH(L,q){return L&&L.length?'<div class="grid">'+L.map(function(u,i){return '<button type="button" onclick="visor(\''+q+'\','+i+')" aria-label="Ver foto"><img src="'+esc(u)+'" alt="Foto de obra" loading="lazy"></button>'}).join('')+'</div>':''}
+function respH(x){return (x.resp||[]).map(function(r){return '<div class="resp '+(r.rol==='jefe'?'j':r.rol==='dir'?'d':'')+'"><span class="mut">'+esc(r.por)+' · '+new Date(r.t-108e5).toISOString().slice(0,10).split('-').reverse().join('/')+'</span><div class="pre">'+esc(r.txt)+'</div></div>'}).join('')}
+function card(x){var c=x.tipo==='modif'?'a':x.tipo==='reunion'?'g':x.tipo==='visita'?'v':'';
+ return '<div class="card" id="c-'+esc(x.id)+'"><div class="top"><span><span class="chip '+c+'">'+esc(TIPOS[x.tipo]||'Novedad')+'</span> <b>'+fAR(x.fecha)+'</b></span><span class="mut">'+esc(x.por||'')+'</span></div>'+
+ (x.resumen?'<div class="pre" style="margin-top:8px"><b>Resumen</b>\n'+esc(x.resumen)+'</div>':'')+(x.txt?'<div class="pre" style="margin-top:8px">'+esc(x.txt)+'</div>':'')+
+ (x.transc?'<details><summary>Ver lo que se habló</summary><div class="pre mut">'+esc(x.transc)+'</div></details>':'')+fotosH(x.fotos,x.id)+respH(x)+
+ '<div class="rf"><input id="r-'+esc(x.id)+'" placeholder="Escribir una respuesta" autocomplete="off"><button class="btn gold" onclick="resp(\''+esc(x.id)+'\')">Enviar</button></div>'+
+ '<div style="margin-top:8px;display:flex;gap:8px"><button class="btn" onclick="hoja(\''+esc(x.id)+'\')">Editar</button><button class="btn" onclick="borra(\''+esc(x.id)+'\')">Borrar</button></div></div>'}
+function draw(){var v=document.getElementById('v');
+ if(!D.ok){v.innerHTML='<p class="mut">'+esc(D.err||'Cargando…')+'</p>';return}
+ v.innerHTML='<div class="acc"><button class="btn gold" onclick="hoja(null,\'visita\')">+ Visita de obra</button><button class="btn gold" onclick="hoja(null,\'modif\')">+ Modificación pedida</button><button class="btn gold" onclick="hoja(null,\'novedad\')">+ Novedad del día</button><button class="btn gold" onclick="grabar()">Grabar reunión</button></div>'+
+ (D.items.length?D.items.map(card).join(''):'<p class="mut">Todavía no hay nada cargado. Empezá con una visita de obra.</p>')}
+async function carga(){try{pone(await api({op:'dob_list'}))}catch(e){D.ok=false;D.err=String(e.message)==='403'?'Este link ya no tiene acceso. Pedile al Estudio o a Dirección el link nuevo.':'No se pudo cargar. Revisá la conexión.';if(String(e.message)==='403'){try{localStorage.removeItem('dob_tok_'+O)}catch(x){}}}
+ if(!document.querySelector('.sheet')&&!document.activeElement.matches('input,textarea'))draw()}
+function sheet(h){document.getElementById('l').innerHTML='<div class="scrim" onclick="if(event.target===this)cerrar()"><div class="sheet" role="dialog">'+h+'</div></div>'}
+function cerrar(){document.getElementById('l').innerHTML='';F=null}
+/* ---- formulario (visita, modificación, novedad, reunión) ---- */
+var F=null;
+function fotosForm(){return F.fotos.map(function(u,i){return '<span><img src="'+esc(u)+'" alt=""><button type="button" onclick="quitaF('+i+')" aria-label="Quitar foto">✕</button></span>'}).join('')+(F.fotos.length<20?'<label class="add" for="ff" style="margin:0;border-radius:10px;cursor:pointer;aspect-ratio:1">+</label>':'')}
+function hoja(id,tipo,pre){var x=id?D.items.find(function(z){return z.id===id}):null;
+ F={id:id||'',tipo:x?x.tipo:tipo,fotos:x?(x.fotos||[]).slice():[],sub:false,transc:x?x.transc||'':(pre&&pre.transc)||'',resumen:x?x.resumen||'':(pre&&pre.resumen)||''};var r=F.tipo==='reunion';
+ sheet('<h2>'+esc(TIPOS[F.tipo])+'</h2><form onsubmit="guarda(event)"><label>Fecha<input id="fe" type="date" value="'+esc(x?x.fecha:hoy())+'" max="'+hoy()+'"></label>'+
+ '<label>Quién carga<input id="po" autocomplete="name" placeholder="Tu nombre" value="'+esc(x?x.por:yo())+'"'+(x?' disabled':'')+'></label>'+
+ (r?'<label>Resumen de la reunión<textarea id="rs" rows="6">'+esc(F.resumen)+'</textarea></label><label>Lo que se habló (texto completo)<textarea id="tc" rows="6">'+esc(F.transc)+'</textarea></label>':'')+
+ '<label>'+(F.tipo==='modif'?'Qué se pidió modificar':F.tipo==='visita'?'Qué se vio, cómo avanza la obra':r?'Notas (opcional)':'Qué pasó hoy en la obra')+'<textarea id="tx" rows="'+(r?3:5)+'" placeholder="Escribí o dictá con el micrófono del teclado">'+esc(x?x.txt:'')+'</textarea></label>'+
+ '<label>Fotos</label><div class="grid" id="fg">'+fotosForm()+'</div><input id="ff" type="file" accept="image/*" multiple hidden onchange="subeF(this)">'+
+ '<button class="btn gold full" id="gb" type="submit">Guardar</button><button class="btn full" type="button" onclick="cerrar()">Cancelar</button></form>')}
+function quitaF(i){F.fotos.splice(i,1);document.getElementById('fg').innerHTML=fotosForm()}
+function reducir(file,max,q){return new Promise(function(res){var r=new FileReader();r.onerror=function(){res(null)};r.onload=function(){var im=new Image();im.onerror=function(){res(null)};im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.src=r.result};r.readAsDataURL(file)})}
+async function subeF(el){var fs=Array.prototype.slice.call(el.files||[]).slice(0,Math.max(0,20-F.fotos.length)),n=0,mal=0,f0=F;el.value='';
+ for(var i=0;i<fs.length;i++){toast('Subiendo foto '+(i+1)+' de '+fs.length+'…',30000);var d=await reducir(fs[i],1400,.72);if(!d){mal++;continue}
+  try{var r=await api({op:'av_foto',data:d});if(r.url&&F===f0){F.fotos.push(r.url);n++;var g=document.getElementById('fg');if(g)g.innerHTML=fotosForm()}else mal++}catch(e){mal++}}
+ document.querySelectorAll('.toast').forEach(function(t){t.remove()});toast(mal?(mal+' foto(s) no se pudieron subir. Probá de nuevo.'):'Fotos cargadas')}
+async function guarda(ev){ev.preventDefault();var g=function(i){var e=document.getElementById(i);return e?e.value.trim():''};
+ var rec={id:F.id||undefined,tipo:F.tipo,fecha:g('fe'),txt:g('tx'),fotos:F.fotos,por:g('po')};if(F.tipo==='reunion'){rec.resumen=g('rs');rec.transc=g('tc')}
+ if(!rec.txt&&!rec.fotos.length&&!rec.resumen&&!rec.transc){toast('Escribí algo o subí una foto');return}
+ try{localStorage.setItem('dob_nombre',rec.por||'')}catch(e){}
+ var b=document.getElementById('gb');b.disabled=true;b.textContent='Guardando…';
+ try{await api({op:'dob_save',rec:rec});cerrar();await carga();draw();toast('Guardado')}catch(e){b.disabled=false;b.textContent='Guardar';toast('No se pudo guardar. Probá de nuevo.')}}
+async function resp(id){var i=document.getElementById('r-'+id),t=i&&i.value.trim();if(!t){toast('Escribí la respuesta');return}
+ try{await api({op:'dob_resp',id:id,txt:t,por:yo()});await carga();draw();toast('Enviado')}catch(e){toast('No se pudo enviar. Probá de nuevo.')}}
+async function borra(id){if(!confirm('¿Borrar esto?'))return;try{await api({op:'dob_del',id:id});await carga();draw();toast('Borrado')}catch(e){toast('No se pudo borrar. Probá de nuevo.')}}
+/* ---- visor de fotos con flechas ---- */
+function visor(id,i){var x=D.items.find(function(z){return z.id===id});if(!x)return;var L=x.fotos||[],n=L.length,v=document.createElement('div');v.id='vis';
+ v.innerHTML='<button class="x" aria-label="Cerrar">✕</button><span class="c"></span>'+(n>1?'<button class="p" aria-label="Anterior">‹</button><button class="n" aria-label="Siguiente">›</button>':'')+'<img alt="Foto de obra">';document.body.appendChild(v);
+ var im=v.querySelector('img'),c=v.querySelector('.c');function ir(k){i=(k+n)%n;im.src=L[i];c.textContent=n>1?(i+1)+' de '+n:''}
+ function kd(e){if(e.key==='Escape')cerrar2();else if(n>1&&e.key==='ArrowLeft')ir(i-1);else if(n>1&&e.key==='ArrowRight')ir(i+1)}
+ function cerrar2(){document.removeEventListener('keydown',kd);v.remove()}document.addEventListener('keydown',kd);
+ v.onclick=function(e){var t=e.target;if(t.classList.contains('x')||t===v)cerrar2();else if(t.classList.contains('p'))ir(i-1);else if(t.classList.contains('n'))ir(i+1);else if(t===im&&n>1){var r=im.getBoundingClientRect();ir(e.clientX<r.left+r.width/2?i-1:i+1)}};
+ var x0=null;v.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});v.addEventListener('touchend',function(e){if(x0===null||n<2)return;var dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)ir(dx<0?i+1:i-1)},{passive:true});ir(i)}
+/* ---- grabar la reunión: se corta en tramos de 45 s, cada uno se pasa a texto y al final se arma el resumen ---- */
+var G=null;
+function mm(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+async function grabar(){
+ if(!navigator.mediaDevices||!window.MediaRecorder){toast('Este aparato no puede grabar desde el navegador. Probá con Chrome o Safari actualizado.',4200);return}
+ var st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Hace falta dar permiso al micrófono.',3600);return}
+ G={st:st,partes:[],pend:0,seg:0,t0:Date.now(),parar:false,tim:null,iv:null,wl:null};
+ try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(w){G.wl=w}).catch(function(){})}catch(e){}
+ sheet('<h2>Reunión</h2><p class="mut">Hablá cerca del aparato. No cierres esta pantalla ni bloquees el celular mientras graba.</p><div class="rec"><span class="dot"></span><b id="rt" class="mono" style="font-size:22px">00:00</b></div><div id="rp" class="mut"></div><button class="btn gold full" onclick="terminar()">Terminar y armar el resumen</button><button class="btn full" onclick="descartar()">Cancelar</button>');
+ G.iv=setInterval(function(){var e=document.getElementById('rt');if(e)e.textContent=mm(Math.floor((Date.now()-G.t0)/1000))},500);tramo()}
+function tramo(){if(!G)return;var mime='';['audio/webm;codecs=opus','audio/mp4','audio/webm'].some(function(m){if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)){mime=m;return true}});
+ var rec=mime?new MediaRecorder(G.st,{mimeType:mime}):new MediaRecorder(G.st),ch=[],idx=G.seg++;G.rec=rec;
+ rec.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data)};
+ rec.onstop=function(){var blob=new Blob(ch,{type:rec.mimeType||mime||'audio/webm'});if(blob.size>1500)transcribe(blob,idx);if(!G.parar)tramo();else if(G.fin)G.fin()};
+ rec.start();G.tim=setTimeout(function(){if(rec.state==='recording')rec.stop()},45000)}
+function b64(blob){return new Promise(function(res){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1]||'')};r.readAsDataURL(blob)})}
+async function transcribe(blob,idx){var g=G;g.pend++;var a=await b64(blob),txt=null;
+ for(var k=0;k<3&&txt===null;k++){try{var r=await fetch('/api/transcribir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audio:a,mime:blob.type||'audio/webm'})});var j=await r.json();if(r.ok)txt=String(j.text||'');else await new Promise(function(x){setTimeout(x,1500)})}catch(e){await new Promise(function(x){setTimeout(x,1500)})}}
+ g.partes[idx]=txt===null?'[tramo '+(idx+1)+' sin pasar a texto]':txt;g.pend--;var e=document.getElementById('rp');if(e&&G===g)e.textContent='Pasando a texto… '+g.partes.filter(function(x){return x!=null}).length+' tramo(s) listo(s)'}
+function descartar(){if(G){G.parar=true;clearTimeout(G.tim);clearInterval(G.iv);try{G.rec.state==='recording'&&G.rec.stop()}catch(e){}G.st.getTracks().forEach(function(t){t.stop()});try{G.wl&&G.wl.release()}catch(e){}G=null}cerrar()}
+async function terminar(){var g=G;if(!g||g.parar)return;g.parar=true;clearTimeout(g.tim);clearInterval(g.iv);
+ sheet('<h2>Reunión</h2><p class="mut">Pasando la grabación a texto y armando el resumen… puede tardar un minuto.</p>');
+ await new Promise(function(res){g.fin=res;try{if(g.rec.state==='recording')g.rec.stop();else res()}catch(e){res()}});
+ g.st.getTracks().forEach(function(t){t.stop()});try{g.wl&&g.wl.release()}catch(e){}
+ for(var w=0;w<60&&g.pend>0;w++)await new Promise(function(x){setTimeout(x,1000)});
+ var tc=g.partes.filter(function(x){return x}).join('\n').trim();G=null;
+ if(!tc){hoja(null,'reunion',{transc:'',resumen:''});toast('No se escuchó nada. Podés escribir las notas a mano.',4000);return}
+ var rs='';try{var r=await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-5',max_tokens:900,messages:[{role:'user',content:'Esta es la transcripción de una reunión de obra (Argentina). Armá un resumen corto en español rioplatense, sin inventar nada que no esté dicho, con estos títulos en texto plano: Decisiones, Modificaciones pedidas, Pendientes y responsables. Si algo no se mencionó, omití el título.\n\n'+tc.slice(0,30000)}]})});var j=await r.json();rs=(j&&j.content&&j.content[0]&&j.content[0].text||'').trim()}catch(e){}
+ hoja(null,'reunion',{transc:tc,resumen:rs});if(!rs)toast('No se pudo armar el resumen: quedó el texto completo.',4000)}
+carga().then(draw);setInterval(function(){if(!document.hidden&&!G)carga()},20000)
+</script></body></html>

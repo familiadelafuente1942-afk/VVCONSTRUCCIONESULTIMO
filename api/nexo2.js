@@ -1139,6 +1139,77 @@ async function handlerInner(req, res) {
 
     // ===== Certificados de tareas adicionales (los carga la jefatura de obra o Dirección; incluyen cotización) =====
     // ===== Stock de enseres (pedido #89): puntales, fenólicos y peris. Lo cargan Jefatura (cualquier obra) y Dirección. Clave única "enseres" = { tipos, items }. =====
+    // ===== pedido #95 · Dirección de obra: el director de obra (estudio) carga visitas, modificaciones, novedades y reuniones desde un link; Jefatura, Dirección y Estudio leen y contestan.
+    // Clave por obra dobra_<obra> = { items, tok, abierto }. Link abierto (código LIBRE) salvo que Dirección o Estudio lo cierren.
+    if (typeof b.op === "string" && b.op.startsWith("dob_")) {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      const cr = b.cred || {};
+      const clave = "dobra_" + obra;
+      const v = (await leer(H, clave)) || {};
+      const abierto = v.abierto !== false;
+      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir"
+        : cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe"
+        : cr.rol === "est" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo) ? "est"
+        : cr.rol === "dob" && (cods.obras || {})[obra] && ((typeof v.tok === "string" && v.tok.length >= 16 && String(cr.codigo || "") === v.tok) || (abierto && String(cr.codigo || "") === "LIBRE")) ? "dob" : "";
+      if (!quien) { await pausa(600); res.status(403).json({ error: "Este link no tiene acceso. Pedile a Dirección o al Estudio el link nuevo." }); return; }
+      const tx = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim().slice(0, n);
+      const NOMQ = { dir: "Dirección", jefe: "Jefatura", est: "Estudio", dob: "Director de obra" };
+      let items = Array.isArray(v.items) ? v.items : [];
+      const guardar = async () => { await escribir(H, clave, { ...v, items: items.slice(-400) }); };
+      if (b.op === "dob_list") {
+        res.status(200).json({ ok: true, items: items.slice().sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)) || (y.creado || 0) - (x.creado || 0)).slice(0, 300), ...(quien === "dir" || quien === "est" ? { tok: v.tok || "", abierto } : {}) });
+        return;
+      }
+      if (b.op === "dob_link") {
+        if (quien !== "dir" && quien !== "est") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const nv = { ...v };
+        if (typeof b.abierto === "boolean") nv.abierto = b.abierto;
+        if (b.nuevo === true || (nv.abierto === false && !(typeof nv.tok === "string" && nv.tok.length >= 16))) nv.tok = crypto.randomBytes(16).toString("hex");
+        await escribir(H, clave, { ...nv, items });
+        res.status(200).json({ ok: true, tok: nv.tok || "", abierto: nv.abierto !== false });
+        return;
+      }
+      const id = tx((b.rec && b.rec.id) || b.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
+      if (b.op === "dob_save") {
+        if (quien === "jefe") { res.status(403).json({ error: "Jefatura contesta dentro de cada ítem" }); return; }
+        const r0 = b.rec || {};
+        const tipo = ["visita", "modif", "novedad", "reunion"].includes(r0.tipo) ? r0.tipo : "novedad";
+        const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10);
+        const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(r0.fecha || "")) && String(r0.fecha) <= hoy ? String(r0.fecha) : hoy;
+        const fotos = (Array.isArray(r0.fotos) ? r0.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).slice(0, 20);
+        const nuevo = { tipo, fecha, txt: tx(r0.txt, 4000), transc: tx(r0.transc, 40000), resumen: tx(r0.resumen, 4000), fotos };
+        if (!nuevo.txt && !nuevo.transc && !nuevo.resumen && !fotos.length) { res.status(400).json({ error: "Cargá un texto o una foto" }); return; }
+        const i = id ? items.findIndex((x) => x.id === id) : -1;
+        if (i >= 0) items[i] = { ...items[i], ...nuevo, editado: Date.now() };
+        else {
+          const nid = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+          items.push({ id: nid, ...nuevo, creado: Date.now(), por: quien === "dob" ? (tx(r0.por, 60) || NOMQ.dob) : NOMQ[quien], rol: quien, resp: [] });
+        }
+        await guardar();
+        res.status(200).json({ ok: true, item: i >= 0 ? items[i] : items[items.length - 1] });
+        return;
+      }
+      if (b.op === "dob_resp") {
+        const i = items.findIndex((x) => x.id === id);
+        if (i < 0) { res.status(404).json({ error: "No existe" }); return; }
+        const t = tx(b.txt, 1500);
+        if (!t) { res.status(400).json({ error: "Escribí la respuesta" }); return; }
+        items[i] = { ...items[i], resp: [...(Array.isArray(items[i].resp) ? items[i].resp : []), { t: Date.now(), rol: quien, por: quien === "dob" ? (tx(b.por, 60) || NOMQ.dob) : NOMQ[quien], txt: t }].slice(-100), editado: Date.now() };
+        await guardar();
+        res.status(200).json({ ok: true, item: items[i] });
+        return;
+      }
+      if (b.op === "dob_del") {
+        if (quien === "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
+        items = items.filter((x) => x.id !== id);
+        await guardar();
+        res.status(200).json({ ok: true });
+        return;
+      }
+      res.status(400).json({ error: "Operación desconocida" }); return;
+    }
+
     if (typeof b.op === "string" && b.op.startsWith("ens_")) {
       const obra = String(b.obra || "");
       const cr = b.cred || {};
@@ -2969,6 +3040,9 @@ async function handlerInner(req, res) {
       let quien = "";
       if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo)) quien = "jefe";
+      // pedido #95: el director de obra y el estudio solo pueden subir fotos (av_foto) para su obra
+      else if (cr.rol === "est" && b.op === "av_foto" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo)) quien = "est";
+      else if (cr.rol === "dob" && b.op === "av_foto" && (cods.obras || {})[obra]) { const dv = (await leer(H, "dobra_" + obra)) || {}; if ((typeof dv.tok === "string" && dv.tok.length >= 16 && String(cr.codigo || "") === dv.tok) || (dv.abierto !== false && String(cr.codigo || "") === "LIBRE")) quien = "dob"; }
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para cargar avances." }); return; }
 
       if (b.op === "av_foto") {
