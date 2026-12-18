@@ -2627,8 +2627,6 @@ function vClaves(){
 function vConfig(){
   const sel=leerFuentes();
   return `<button class="back" data-act="tab" data-t="mas">← Volver a Más</button><section class="sec"><h1>Configuración de la app</h1>
-  <div class="card" style="gap:10px"><span class="eyebrow">Aspecto</span>${ROLE()==='jefe'?'':'<span class="muted small">Se guarda en este aparato.</span>'}
-  <div class="tema-seg" role="group" aria-label="Aspecto">${[['auto','Automático','<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'],['claro','Claro','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],['oscuro','Oscuro','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>']].map(([k,n,ic])=>`<button class="btn" data-tema="${k}" aria-pressed="${(window.__temaPref?window.__temaPref():'auto')===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg>${n}</button>`).join('')}</div></div>
   <div class="card" style="gap:10px"><span class="eyebrow">Del blanco al negro</span>${ROLE()==='jefe'?'':'<span class="muted small">Se guarda en este aparato.</span>'}${nivelSlider()}</div>
   ${ROLE()==='jefe'?'':'<div class="card" style="gap:6px"><span class="eyebrow">Tipografía</span><span class="muted small">Misma letra en todos los paneles y aparatos.</span></div>'}</section>`;
 }
@@ -2639,7 +2637,7 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.fontrole){const n=leerFuentes();n[t.dataset.fontrole]=t.value;try{localStorage.setItem(FONT_LS,JSON.stringify(n));localStorage.setItem('nexo2_fuentes_t',String(Date.now()))}catch(x){}aplicarFuentes(n);try{cfgGuardar()}catch(x){}t.style.fontFamily="'"+t.value+"'";const p=t.parentNode.querySelector('.fprev');if(p)p.style.fontFamily="'"+t.value+"',sans-serif"}});
 function vMas(){
   const r=ROLE();/* pedido #32 · 3, 4 y 7: Más sin herramientas técnicas (quedan solo con ?soporte=1), accesos en una sola entrada, jefatura sin Modelos ni Obras a cargo */
-  const SOP=/[?&]soporte=1/.test(location.search);const items=r==='direccion'?[['verComo','Ver como…','Mirar la app como la ve la Jefatura, el Estudio, la Auditoría o el Propietario de una obra, sin cerrar tu sesión'],['claves','Accesos','Todos los códigos en un solo lugar: Jefatura, Auditoría, Estudio, Propietario y Contratistas de cada obra. Copiar, enviar el acceso o cambiar un código.'],['modelos','Modelos de obra','Duraciones base por rubro, anticipación y tarjetas de cada rubro. Editable.'],['manualTarjetas','Manual: Las tarjetas','Cómo se generan, el semáforo y qué ve cada panel'],['manualRoles','Manual: Paso a paso por rol','De la creación de la obra a la entrega, y qué hace cada panel'],...(SOP?[['respaldoNube','Respaldar todo en la nube','Soporte: copia con nombre de todas las obras y datos.'],['migrarPlant','Pasar obras a la plantilla nueva','Soporte: migración de plantilla.'],['matriz','Usuarios y accesos','Soporte: quién ve y quién carga qué.']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']]:[...(r==='auditor'?[['cambiarObras','Obras a cargo','Cambiar las obras que tenés a cargo']]:[]),['config','Configuración de la app','Aspecto claro u oscuro y tipos de letra']];
+  const SOP=/[?&]soporte=1/.test(location.search);const items=r==='direccion'?[['verComo','Ver como…','Mirar la app como la ve la Jefatura, el Estudio, la Auditoría o el Propietario de una obra, sin cerrar tu sesión'],['claves','Accesos','Todos los códigos en un solo lugar: Jefatura, Auditoría, Estudio, Propietario y Contratistas de cada obra. Copiar, enviar el acceso o cambiar un código.'],['modelos','Modelos de obra','Duraciones base por rubro, anticipación y tarjetas de cada rubro. Editable.'],['manualTarjetas','Manual: Las tarjetas','Cómo se generan, el semáforo y qué ve cada panel'],['manualRoles','Manual: Paso a paso por rol','De la creación de la obra a la entrega, y qué hace cada panel'],...(SOP?[['respaldoNube','Respaldar todo en la nube','Soporte: copia con nombre de todas las obras y datos.'],['migrarPlant','Pasar obras a la plantilla nueva','Soporte: migración de plantilla.'],['matriz','Usuarios y accesos','Soporte: quién ve y quién carga qué.']]:[]),['config','Configuración de la app','Del blanco al negro y tipos de letra']]:[...(r==='auditor'?[['cambiarObras','Obras a cargo','Cambiar las obras que tenés a cargo']]:[]),['config','Configuración de la app','Del blanco al negro y tipos de letra']];
   return `<section class="sec"><h1>Más</h1><div class="list">${items.map(([a,t,dd])=>`<button class="entry" style="text-align:left" data-act="${a}"><b>${t}</b></button>`).join('')}${SOP?`<button class="entry" style="text-align:left" data-act="nubeTraer"><b>Traer todo de la nube</b></button>`:''}</div></section>`;
 }
 
@@ -5756,7 +5754,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-112331';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-142419';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10698,14 +10696,13 @@ function pinta(){try{const h=document.querySelector('header.top');if(!h)return;c
 A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();return}
   const r=ROLE(),R=ROLES[r]||['',''];if(!S.u)return;
   const push=(r==='direccion'||r==='jefe'||r==='estudio');let on=false;try{on=rolPushOn()}catch(x){}
-  const claro=document.documentElement.getAttribute('data-tema')==='claro';
   const emp=empresa(r);
   const fila=(k,t,v,c)=>'<button type="button" class="nx-r'+(c?' '+c:'')+'" data-k="'+k+'"><span>'+t+'</span>'+(v!=null?'<em>'+v+'</em>':'')+'</button>';
   let MAS=[];
   const dd=document.createElement('div');dd.id='nx-dd';dd.setAttribute('role','menu');
   dd.innerHTML='<div class="nx-r nx-n"><b>'+e(R[0])+'</b><small>'+e(emp)+'</small></div>'
    +(push?fila('push','Avisos en este aparato',on?'Encendidos':'Apagados'):'')
-   +fila('modo','Modo claro u oscuro',claro?'Claro':'Oscuro')
+   +fila('modo','Aspecto',(()=>{const q=window.__temaPref?window.__temaPref():'auto';return /^nivel:/.test(q)?'Personalizado':q==='claro'?'Claro':q==='oscuro'?'Oscuro':'Autom\u00e1tico'})())
    +(r==='jefe'?fila('config','Configuración de la app',''):'')
    +(r==='direccion'&&esDir()&&!S.verComo?fila('vc','Ver como…','otro rol'):'')
    
@@ -10721,7 +10718,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
   dd.addEventListener('click',ev=>{const b=ev.target.closest('.nx-r');if(!b)return;ev.stopPropagation();const k=b.dataset.k;cerrar();
    if(0){}
    else if(k==='push'){if(on)rolPushApagar();else pushRolActivar();setTimeout(pinta,600)}
-   else if(k==='modo'){window.__tema(claro?'oscuro':'claro')}
+   else if(k==='modo'){const q=window.__temaPref?window.__temaPref():'auto';openSheet('<span class="eyebrow">Aspecto</span><div class="tema-seg" role="group" aria-label="Aspecto">'+[['claro','Claro','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],['oscuro','Oscuro','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],['auto','Autom\u00e1tico','<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>']].map(([k2,n,ic])=>'<button class="btn" data-act="close" data-tema="'+k2+'" aria-pressed="'+(q===k2)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ic+'</svg>'+n+'</button>').join('')+'</div>','Aspecto')}
    else if(k==='vc')A.verComo();
    else if(k==='config')A.config();
    else if(k==='cons')A.cambiarCons();
