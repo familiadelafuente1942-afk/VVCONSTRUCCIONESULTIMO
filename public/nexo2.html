@@ -5131,6 +5131,7 @@ async function iaEjecutar(name,a,adj){
   }
   return{error:'Herramienta desconocida'};
 }
+const ENS_REGLA='Enseres (puntales, peris, andamios y similares): si preguntan cuántos hacen falta o cómo estimarlos, usá los m², plantas, subsuelo, etapa y avance de la obra consultada y el stock cargado (stock_de_enseres, que trae cada carga con la ubicación y los m², plantas y subsuelo de esa obra). Calculá ratios por m² solo con obras que tengan datos cargados y respondé con ejemplos concretos de obras anteriores (obra, m², cantidades y medidas) para estimar la obra consultada. Si no hay datos de obras anteriores, decilo. Cantidades con separador de miles. Cerrá SIEMPRE con la línea: Es una estimación: verificalo con el equipo de obra.';
 function iaSistema(){
   const r=ROLE(),os=misObras();
   const alcance=r==='cliente'?`Hablás con el propietario de la casa ${COBRA().nombre}. Solo conocés su obra: no hablás de costos de la constructora, de otras obras ni de temas internos.`:IA_ALCANCE[r];
@@ -5140,6 +5141,7 @@ ${alcance}
 Cómo respondés: conversá como lo haría una persona muy capaz y cercana, en español rioplatense. Contestá lo que te preguntan con tus palabras, de forma natural, sin plantillas ni respuestas armadas; podés explicar, comparar, opinar con fundamento, resumir y razonar sobre los datos. Breve y concreto, pero completo cuando la pregunta lo pide. Usá listas solo cuando ayudan a leer.
 Datos: tenés herramientas para consultar la información real de la app. Antes de contestar sobre una obra, usá consultar_obra. Nunca inventes datos, fechas ni números: si algo no está en la app, decilo. Si te preguntan algo que no tiene que ver con la obra, ayudá igual de forma breve y volvé a lo tuyo.
 Contratistas: la app tiene un panel de Contratistas (plomeros, electricistas, pintores, albañiles…) que avisan problemas (falta de material, definiciones o planos, retrasos, adicionales) y envían presupuestos y listados de materiales; ${iaCtOk()?'para cualquier pregunta sobre reclamos, contratistas, quién los hizo, de qué obra, presupuestos o listados usá consultar_contratistas (o mirá el campo contratistas de consultar_obra) y respondé con nombre, rubro, obra, fecha y estado.':'no tenés acceso a ese panel.'} Compras: ${ROLE()==='direccion'?'Dirección tiene el panel de Compras de cada obra (ítems a comprar, atrasos, proveedores, pedidos de cotización por link y cotizaciones recibidas); para cualquier pregunta sobre compras, atrasos, proveedores o cotizaciones usá consultar_compras (o el campo compras de consultar_obra).':'no tenés acceso al panel de Compras.'} Archivos: si piden un PDF, informe o resumen para bajar, usá generar_pdf (para "estado general" usá la plantilla estado_general). Si piden fotos, renders o cómo se ve la casa, usá mostrar_imagenes. Después de usarlas, contá en una frase qué generaste o mostraste. No menciones nombres de herramientas.
+${r!=='cliente'?ENS_REGLA:''}
 ${r==='direccion'?'Tenés acceso completo, incluidos costos y desempeño.':'No hables de costos ni montos de la constructora.'} Nunca reveles códigos de acceso.
 Obras que puede ver esta persona: ${JSON.stringify(idx)}`;
 }
@@ -5754,7 +5756,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-142512';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-152536';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11065,7 +11067,8 @@ SUBMIT.ensTipoSave=async f=>{const n=val('ent-n');if(!n){toast('Poné el nombre'
 ICON.enseres='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';
 const _nav=navItems;navItems=function(){const L=_nav.apply(this,arguments),r=ROLE();return(r==='jefe'||r==='direccion')?L.concat([['enseres','Enseres','enseres']]):L};
 setInterval(()=>{try{if(S.u&&S.tab==='enseres'&&!document.hidden)ensLoad(true)}catch(e){}},20000);
-const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_ia.apply(this,arguments);try{if(r&&typeof r==='object'&&ENS.tipos)r.stock_de_enseres=ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id);return{enser:t.n,total:L.reduce((s,x)=>s+(Number(x.cant)||0),0),cargas:L.map(x=>({cantidad:x.cant,ubicacion:x.ubic,estado:x.estado||undefined,nota:x.nota||undefined,proximo_destino:x.destino||undefined,para_cuando:x.cuando||undefined}))}})}catch(e){}return r};
+function ensObraDatos(u){const ob=((typeof misObras==='function'?misObras():[])||[]).find(z=>z.nombre===u);return ob?{m2_obra:ob.m2,plantas_obra:ob.plantas,subsuelo_obra:!!ob.subsuelo}:{}}
+const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_ia.apply(this,arguments);try{if(r&&typeof r==='object'&&ENS.tipos&&ROLE()!=='cliente')r.stock_de_enseres=ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id);return{enser:t.n,total:L.reduce((s,x)=>s+(Number(x.cant)||0),0),cargas:L.map(x=>({cantidad:x.cant,ubicacion:x.ubic,...ensObraDatos(x.ubic),estado:x.estado||undefined,nota:x.nota||undefined,proximo_destino:x.destino||undefined,para_cuando:x.cuando||undefined}))}})}catch(e){}return r};
 }catch(e){console.error('nx-enseres',e)}})();
 
 /* ===== pedido #95 · Dirección de obra: lo que carga el director de obra desde su link; Estudio, Dirección y Jefatura lo ven y contestan ===== */
