@@ -5136,7 +5136,7 @@ async function iaEjecutar(name,a,adj){
   }
   return{error:'Herramienta desconocida'};
 }
-const ENS_REGLA='Enseres (puntales, peris, andamios y similares): si preguntan cuántos hacen falta o cómo estimarlos, usá los m², plantas, subsuelo, etapa y avance de la obra consultada y el stock cargado (stock_de_enseres, que trae cada carga con la ubicación y los m², plantas y subsuelo de esa obra). Calculá ratios por m² solo con obras que tengan datos cargados y respondé con ejemplos concretos de obras anteriores (obra, m², cantidades y medidas) para estimar la obra consultada. Si no hay datos de obras anteriores, decilo. Cantidades con separador de miles. Cerrá SIEMPRE con la línea: Es una estimación: verificalo con el equipo de obra.';
+const ENS_REGLA='Enseres (puntales, peris, andamios y similares): si preguntan cuántos hacen falta o cómo estimarlos, usá los m², plantas, subsuelo, etapa y avance de la obra consultada y el stock cargado (stock_de_enseres, que trae cada carga con la ubicación y los m², plantas y subsuelo de esa obra). Calculá ratios por m² solo con obras que tengan datos cargados y respondé con ejemplos concretos de obras anteriores (obra, m², cantidades y medidas) para estimar la obra consultada. Si no hay datos de obras anteriores, decilo. Cantidades con separador de miles. Después de estimar, llamá a preparar_pedido_enseres con la obra, el tipo, la cantidad, la medida y para cuándo; si falta alguno, pedilo en el chat y no inventes. Con lo que devuelva, nombrá en el chat las obras con enseres libres. Cerrá SIEMPRE con la línea: Es una estimación: verificalo con el equipo de obra.';
 function iaSistema(){
   const r=ROLE(),os=misObras();
   const alcance=r==='cliente'?`Hablás con el propietario de la casa ${COBRA().nombre}. Solo conocés su obra: no hablás de costos de la constructora, de otras obras ni de temas internos.`:IA_ALCANCE[r];
@@ -5165,7 +5165,7 @@ iaAsk=async function(q){
   const msgs=iaMsgs();IA_CTL=new AbortController();
   try{
     for(let vuelta=0;vuelta<7;vuelta++){
-      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>t.name!=='preparar_registro'||ROLE()==='jefe'),messages:msgs})});
+      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&(t.name!=='preparar_pedido_enseres'||ROLE()!=='cliente')),messages:msgs})});
       let j=null;try{j=await r.json()}catch(e){}
       if(!r.ok||!j||j.error)throw{code:'api',text:(j&&j.error&&j.error.message)||('Error '+r.status)};
       const texto=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
@@ -5178,7 +5178,7 @@ iaAsk=async function(q){
           res.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,30000)})}
         msgs.push({role:'user',content:res});continue;
       }
-      ans.text=texto||'Listo.';break;
+      ans.text=texto||'Listo.';try{if(window.iaPedFin)window.iaPedFin(ans.text)}catch(e){}break;
     }
   }catch(e){
     if(e&&e.name==='AbortError')ans.text=ans.text&&ans.text!=='Pensando…'?ans.text:'Detenido.';
@@ -5761,7 +5761,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-153010';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-153429';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11034,6 +11034,41 @@ async function ensLoad(f){if(ENS.cargando||(!f&&ENS.tipos&&Date.now()-ENS.t<1500
   ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items]);ENS.tipos=d.tipos;ENS.items=d.items||[];if(d.tok!=null)ENS.tok=d.tok;if(d.abierto!=null)ENS.abierto=d.abierto;ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items])&&S.tab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
   catch(e){ENS.err='No se pudo leer el stock. Probá de nuevo.'}ENS.cargando=false;ENS.t=Date.now();if(S.tab==='enseres'&&!ENS.tipos&&!document.querySelector('.sheet'))draw()}
 async function ensOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');ENS.tipos=d.tipos||ENS.tipos;ENS.items=d.items||ENS.items;ENS.t=Date.now();return d}
+
+/* pedido #100 tarea 3: pedido de enseres desde Belfast IA (borrador; se guarda recién al confirmar) */
+try{
+IA_TOOLS.push({name:'preparar_pedido_enseres',description:'Deja armado un borrador de pedido de enseres (puntales, peris, fenólicos) a Dirección, sin guardarlo: el usuario confirma con Sí o No. Devuelve obras con esos enseres libres para sugerir. Si falta tipo, cantidad o fecha válida, devuelve qué falta: pedíselo al usuario en el chat.',input_schema:{type:'object',properties:{obra:{type:'string'},tipo:{type:'string',description:'Nombre del enser, por ejemplo Puntales'},cantidad:{type:'number'},medida:{type:'string',description:'Medida, por ejemplo 3 m'},cuando:{type:'string',description:'Para cuándo, AAAA-MM-DD'}},required:['obra']}});
+const ie2=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
+  if(name!=='preparar_pedido_enseres')return ie2.apply(this,arguments);
+  if(ROLE()==='cliente')return{error:'No disponible para este perfil.'};
+  const o=iaObra(a&&a.obra);if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  try{await ensLoad(true)}catch(e){}
+  if(!ENS.tipos)return{error:'No pude leer los tipos de enseres.'};
+  a=a||{};const tn=String(a.tipo||'').trim().toLowerCase();
+  const t=ENS.tipos.find(x=>x.id===a.tipo||String(x.n).toLowerCase()===tn)||(tn&&ENS.tipos.find(x=>String(x.n).toLowerCase().includes(tn)||tn.includes(String(x.n).toLowerCase())));
+  const cant=Math.round(Number(a.cantidad)),cu=String(a.cuando||'');
+  const falta=[];if(!t)falta.push('tipo de enser (opciones: '+ENS.tipos.map(x=>x.n).join(', ')+')');if(!(cant>=1&&cant<=1000000))falta.push('cantidad');if(!/^\d{4}-\d{2}-\d{2}$/.test(cu))falta.push('fecha para cuándo (AAAA-MM-DD)');
+  if(falta.length){S.iaPedB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
+  const libres=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&!x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant)}));
+  const prox=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant),proximo_destino:x.destino,para_cuando:x.cuando||undefined}));
+  const sug=libres.map(x=>x.obra+' ('+x.cantidad+')').join(', ').slice(0,300);
+  S.iaPedB={obra:o.nombre,tipo:t.id,tn:t.n,cant,medida:String(a.medida||'').trim().slice(0,60),cuando:cu,sugerencias:sug};
+  return{resultado:'borrador listo, esperando confirmación del usuario',pedido:{obra:o.nombre,enser:t.n,cantidad:n0(cant),medida:S.iaPedB.medida,para_cuando:cu},obras_con_enseres_libres:libres,obras_con_proximo_destino:prox}
+};
+window.iaPedFin=function(txt){if(ROLE()!=='cliente'&&String(txt||'').includes('Es una estimación: verificalo con el equipo de obra.'))S.iaPed=true};
+const _aP=iaAsk;iaAsk=window.iaAsk=function(){S.iaPed=false;S.iaPedB=null;return _aP.apply(this,arguments)};
+document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&e.target.closest('#ia-ped-si,#ia-ped-no');if(!b)return;
+  const si=b.id==='ia-ped-si',bo=S.iaPedB;S.iaPed=false;
+  const dec=t=>{S.chat.push({role:'assistant',text:t,t:Date.now()});iaGuardar();iaRender()};
+  if(!si){S.iaPedB=null;iaRender();return}
+  if(ROLE()==='cliente'){iaRender();return}
+  if(!bo){dec('Decime qué enser, cuántos, de qué medida y para cuándo lo necesitás, y armo el pedido.');return}
+  try{const c=ensCred();if(!c)throw new Error('sin código');
+    await ensOp({op:'ens_ped_add',rec:{tipo:bo.tipo,cant:bo.cant,medida:bo.medida,cuando:bo.cuando,sugerencias:bo.sugerencias,pidio:(S.u&&S.u.name)||'',obra:ROLE()==='jefe'?c.obra:bo.obra}});
+    S.iaPedB=null;dec(`Pedido enviado a Dirección: ${n0(bo.cant)} ${bo.tn}${bo.medida?' de '+bo.medida:''} para ${bo.obra}.`)
+  }catch(er){dec('No se pudo enviar el pedido. Probá de nuevo.')}
+});
+}catch(e){}
 const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
 function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
 function chipEst(e){if(!e)return'';const c=e==='Bueno'?'verde':e==='Malo'?'rojo':'ambar';return `<span class="chip ${c}" style="font-size:12px">${esc(e)}</span>`}
