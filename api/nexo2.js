@@ -1234,6 +1234,13 @@ async function handlerInner(req, res) {
         const T2 = tipos.concat([t]).slice(0, 40);
         await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto }); res.status(200).json({ ok: true, tipos: T2, items }); return;
       }
+      if (b.op === "ens_orden") { // pedido #96: mover un ítem (tipo) a otra posición
+        const id = txt(b.id, 40), i = tipos.findIndex((t) => t.id === id);
+        if (i < 0) { res.status(200).json({ ok: true, tipos, items }); return; }
+        const pos = Math.max(0, Math.min(tipos.length - 1, (parseInt(b.pos, 10) || 1) - 1));
+        const T2 = tipos.slice(); const [m] = T2.splice(i, 1); T2.splice(pos, 0, m);
+        await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto }); res.status(200).json({ ok: true, tipos: T2, items }); return;
+      }
       if (b.op === "ens_del") { const id = txt(b.id, 40); items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto }); res.status(200).json({ ok: true, tipos, items }); return; }
       if (b.op === "ens_save") {
         const r = b.rec || {}; const tipo = tipos.find((t) => t.id === txt(r.tipo, 40));
