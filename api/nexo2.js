@@ -1220,29 +1220,30 @@ async function handlerInner(req, res) {
       const tipos = Array.isArray(v.tipos) && v.tipos.length ? v.tipos : TIPOS0;
       let items = Array.isArray(v.items) ? v.items : [];
       const pedidos = Array.isArray(v.pedidos) ? v.pedidos : [];
+      let inv = Array.isArray(v.inv) ? v.inv : []; // inventario compartido (pedido #101 t2): se conserva en todos los ens_*
       const txt = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
       if (b.op === "ens_get") { res.status(200).json({ ok: true, tipos, items, pedidos, ...(quien === "dir" ? { tok: v.tok || "", abierto: v.abierto !== false } : {}) }); return; }
       if (b.op === "ens_link") { // solo Dirección: crea (o cambia, invalidando el anterior) el código del link del encargado
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
         const tok = !v.tok || b.nuevo ? crypto.randomBytes(18).toString("base64url") : v.tok;
         const abierto = typeof b.abierto === "boolean" ? b.abierto : v.abierto;
-        await escribir(H, "enseres", { tipos, items, tok, abierto, pedidos }); res.status(200).json({ ok: true, tok, abierto: abierto !== false }); return;
+        await escribir(H, "enseres", { tipos, items, tok, abierto, inv, pedidos }); res.status(200).json({ ok: true, tok, abierto: abierto !== false }); return;
       }
       if (b.op === "ens_tipo") {
         const n = txt(b.nombre, 40); if (!n) { res.status(400).json({ error: "Falta el nombre" }); return; }
         if (tipos.some((t) => t.n.toLowerCase() === n.toLowerCase())) { res.status(200).json({ ok: true, tipos, items }); return; }
         const t = { id: "t" + Date.now().toString(36), n, estado: b.estado !== false };
         const T2 = tipos.concat([t]).slice(0, 40);
-        await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto, pedidos }); res.status(200).json({ ok: true, tipos: T2, items }); return;
+        await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto, inv, pedidos }); res.status(200).json({ ok: true, tipos: T2, items }); return;
       }
       if (b.op === "ens_orden") { // pedido #96: mover un ítem (tipo) a otra posición
         const id = txt(b.id, 40), i = tipos.findIndex((t) => t.id === id);
         if (i < 0) { res.status(200).json({ ok: true, tipos, items }); return; }
         const pos = Math.max(0, Math.min(tipos.length - 1, (parseInt(b.pos, 10) || 1) - 1));
         const T2 = tipos.slice(); const [m] = T2.splice(i, 1); T2.splice(pos, 0, m);
-        await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto, pedidos }); res.status(200).json({ ok: true, tipos: T2, items }); return;
+        await escribir(H, "enseres", { tipos: T2, items, tok: v.tok, abierto: v.abierto, inv, pedidos }); res.status(200).json({ ok: true, tipos: T2, items }); return;
       }
-      if (b.op === "ens_del") { const id = txt(b.id, 40); items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, pedidos }); res.status(200).json({ ok: true, tipos, items }); return; }
+      if (b.op === "ens_del") { const id = txt(b.id, 40); items = items.filter((x) => x.id !== id); await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos }); res.status(200).json({ ok: true, tipos, items }); return; }
       if (b.op === "ens_save") {
         const r = b.rec || {}; const tipo = tipos.find((t) => t.id === txt(r.tipo, 40));
         if (!tipo) { res.status(400).json({ error: "Tipo de enser inválido" }); return; }
@@ -1251,7 +1252,7 @@ async function handlerInner(req, res) {
         const id = /^[A-Za-z0-9_-]{6,40}$/.test(String(r.id || "")) ? String(r.id) : "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const rec = { id, tipo: tipo.id, cant, ubic, estado: tipo.estado ? txt(r.estado, 40) : "", nota: txt(r.nota, 200), destino: txt(r.destino, 80), cuando: /^\d{4}-\d{2}-\d{2}$/.test(String(r.cuando || "")) ? String(r.cuando) : "", editado: Date.now(), por: quien };
         items = items.filter((x) => x.id !== id).concat([rec]).slice(-2000);
-        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, pedidos }); res.status(200).json({ ok: true, rec, tipos, items }); return;
+        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos }); res.status(200).json({ ok: true, rec, tipos, items }); return;
       }
       if (b.op === "ens_ped_add") { // pedido #100: pedido de enseres de una obra (no toca items ni stock)
         const r = b.rec || {}; const tipo = tipos.find((t) => t.id === txt(r.tipo, 40));
@@ -1262,7 +1263,7 @@ async function handlerInner(req, res) {
         const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const rec = { id, obra: ob, tipo: tipo.id, cant, medida: txt(r.medida, 60), cuando: /^\d{4}-\d{2}-\d{2}$/.test(String(r.cuando || "")) ? String(r.cuando) : "", sugerencias: txt(r.sugerencias, 300), pidio: txt(r.pidio, 60), estado: "pendiente", creado: Date.now(), por: quien };
         const P2 = pedidos.concat([rec]).slice(-500);
-        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, pedidos: P2 }); res.status(200).json({ ok: true, rec, pedidos: P2 }); return;
+        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos: P2 }); res.status(200).json({ ok: true, rec, pedidos: P2 }); return;
       }
       if (b.op === "ens_ped_estado") { // solo Dirección
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
@@ -1270,7 +1271,43 @@ async function handlerInner(req, res) {
         if (!["pendiente", "atendido", "cancelado"].includes(est)) { res.status(400).json({ error: "Estado inválido" }); return; }
         const i = pedidos.findIndex((x) => x.id === id); if (i < 0) { res.status(404).json({ error: "No existe el pedido" }); return; }
         const P2 = pedidos.slice(); P2[i] = { ...P2[i], estado: est, editado: Date.now() };
-        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, pedidos: P2 }); res.status(200).json({ ok: true, rec: P2[i], pedidos: P2 }); return;
+        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos: P2 }); res.status(200).json({ ok: true, rec: P2[i], pedidos: P2 }); return;
+      }
+      // ===== Inventario compartido (pedido #101 t2): herramientas, máquinas y sobrantes de todas las obras =====
+      if (b.op === "ens_inv_list") { // cualquier jefe de obra o Dirección ve el de todas las obras; de las ajenas solo los campos públicos
+        if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
+        res.status(200).json({ ok: true, inv: inv.map((x) => ({ id: x.id, obra: x.obra, clase: x.clase, nombre: x.nombre, cantidad: x.cantidad, estado: x.estado, foto: x.foto, disponible: x.disponible })) }); return;
+      }
+      if (b.op === "ens_inv_add" || b.op === "ens_inv_edit" || b.op === "ens_inv_del") {
+        if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const guardar = async (L) => { await escribir(H, "enseres", { tipos, items, pedidos, inv: L, tok: v.tok, abierto: v.abierto }); };
+        if (b.op === "ens_inv_add") {
+          const r = b.rec || {};
+          const clase = txt(r.clase, 20); if (!["herramienta", "máquina", "sobrante", "enser"].includes(clase)) { res.status(400).json({ error: "Clase inválida" }); return; }
+          const nombre = txt(r.nombre, 80); if (!nombre) { res.status(400).json({ error: "Falta el nombre" }); return; }
+          const cantidad = Number(r.cantidad); if (!Number.isInteger(cantidad) || cantidad < 0 || cantidad > 1000000) { res.status(400).json({ error: "Cantidad inválida" }); return; }
+          const foto = txt(r.foto, 500); if (foto && !/^https:\/\//.test(foto)) { res.status(400).json({ error: "Foto inválida" }); return; }
+          if (r.disponible != null && typeof r.disponible !== "boolean") { res.status(400).json({ error: "Disponible inválido" }); return; }
+          const obraI = quien === "jefe" ? obra : txt(r.obra || b.obra, 40);
+          if (!/^[A-Za-z0-9_-]{1,40}$/.test(obraI)) { res.status(400).json({ error: "Obra inválida" }); return; }
+          if (inv.length >= 3000) { res.status(400).json({ error: "Inventario lleno" }); return; }
+          const rec = { id: "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), obra: obraI, clase, nombre, cantidad, estado: txt(r.estado, 40), foto, disponible: r.disponible !== false, editado: Date.now(), por: quien };
+          inv = inv.concat([rec]); await guardar(inv); res.status(200).json({ ok: true, rec }); return;
+        }
+        const id = txt(b.id || (b.rec && b.rec.id), 40);
+        const ant = inv.find((x) => x.id === id);
+        if (!ant) { res.status(404).json({ error: "Ítem no encontrado" }); return; }
+        if (quien === "jefe" && ant.obra !== obra) { res.status(403).json({ error: "Solo podés modificar el inventario de tu obra" }); return; }
+        if (b.op === "ens_inv_del") { inv = inv.filter((x) => x.id !== id); await guardar(inv); res.status(200).json({ ok: true }); return; }
+        const r = b.rec || {}; const rec = { ...ant };
+        if (r.clase != null) { const c = txt(r.clase, 20); if (!["herramienta", "máquina", "sobrante", "enser"].includes(c)) { res.status(400).json({ error: "Clase inválida" }); return; } rec.clase = c; }
+        if (r.nombre != null) { const n = txt(r.nombre, 80); if (!n) { res.status(400).json({ error: "Falta el nombre" }); return; } rec.nombre = n; }
+        if (r.cantidad != null) { const c = Number(r.cantidad); if (!Number.isInteger(c) || c < 0 || c > 1000000) { res.status(400).json({ error: "Cantidad inválida" }); return; } rec.cantidad = c; }
+        if (r.estado != null) rec.estado = txt(r.estado, 40);
+        if (r.foto != null) { const f = txt(r.foto, 500); if (f && !/^https:\/\//.test(f)) { res.status(400).json({ error: "Foto inválida" }); return; } rec.foto = f; }
+        if (r.disponible != null) { if (typeof r.disponible !== "boolean") { res.status(400).json({ error: "Disponible inválido" }); return; } rec.disponible = r.disponible; }
+        rec.editado = Date.now(); rec.por = quien; // la obra del ítem no se cambia
+        inv = inv.map((x) => (x.id === id ? rec : x)); await guardar(inv); res.status(200).json({ ok: true, rec }); return;
       }
       res.status(400).json({ error: "Operación desconocida" }); return;
     }
