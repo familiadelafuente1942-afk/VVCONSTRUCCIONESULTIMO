@@ -50,7 +50,7 @@ try:
         if r['pl_l']<=r['mk_r']: f.append('el título se pisa con la marca (%s <= %s)'%(r['pl_l'],r['mk_r']))
         if r['cen']>2: f.append('título no centrado (%.1f px)'%r['cen'])
         if 'Salir' not in m: f.append('menú sin Salir')
-        if 'Modo claro u oscuro' not in m: f.append('menú sin Modo claro u oscuro')
+        if 'Aspecto' not in m: f.append('menú sin Aspecto')
         if not cerro: f.append('menú no cierra')
         if hero:
             mn=250 if w>800 else 130
