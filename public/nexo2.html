@@ -5756,7 +5756,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-152437';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-152536';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -8061,8 +8061,7 @@ try{const f=tm2Html;tm2Html=window.tm2Html=function(){let h=f.apply(this,argumen
 {const f=SUBMIT.modelo2;if(f)SUBMIT.modelo2=function(form,ev){const quiere=!!(TM&&TM.enCurso),oid=form&&form.dataset&&form.dataset.o,cg0=oid&&findO(oid)?findO(oid).cg:0;const r=f.apply(this,arguments);
   if(quiere&&oid){let n=0;const iv=setInterval(()=>{n++;const o=findO(oid);if(o&&o.cg!==cg0&&o.tasks&&o.tasks.length&&!document.querySelector('.nxm-ov')){clearInterval(iv);setTimeout(()=>A.obraEnCurso({o:oid}),400)}else if(n>40)clearInterval(iv)},250)}return r}}
 /* la IA también lo sabe */
-try{function ensObraDatos(u){const ob=((typeof misObras==='function'?misObras():[])||[]).find(z=>z.nombre===u);return ob?{m2_obra:ob.m2,plantas_obra:ob.plantas,subsuelo_obra:!!ob.subsuelo}:{}}
-const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const dd=_ia(o);try{const n=(o.cards||[]).filter(cPre).length;if(n||o.enCurso)dd.resuelto_antes_de_nexo={tarjetas:n,tareas:(o.tasks||[]).filter(tPre).length,corte:o.enCurso?o.enCurso.corte:''}}catch(e){}return dd}}catch(e){}
+try{const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const dd=_ia(o);try{const n=(o.cards||[]).filter(cPre).length;if(n||o.enCurso)dd.resuelto_antes_de_nexo={tarjetas:n,tareas:(o.tasks||[]).filter(tPre).length,corte:o.enCurso?o.enCurso.corte:''}}catch(e){}return dd}}catch(e){}
 })();
 </script>
 
@@ -11068,6 +11067,7 @@ SUBMIT.ensTipoSave=async f=>{const n=val('ent-n');if(!n){toast('Poné el nombre'
 ICON.enseres='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';
 const _nav=navItems;navItems=function(){const L=_nav.apply(this,arguments),r=ROLE();return(r==='jefe'||r==='direccion')?L.concat([['enseres','Enseres','enseres']]):L};
 setInterval(()=>{try{if(S.u&&S.tab==='enseres'&&!document.hidden)ensLoad(true)}catch(e){}},20000);
+function ensObraDatos(u){const ob=((typeof misObras==='function'?misObras():[])||[]).find(z=>z.nombre===u);return ob?{m2_obra:ob.m2,plantas_obra:ob.plantas,subsuelo_obra:!!ob.subsuelo}:{}}
 const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_ia.apply(this,arguments);try{if(r&&typeof r==='object'&&ENS.tipos&&ROLE()!=='cliente')r.stock_de_enseres=ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id);return{enser:t.n,total:L.reduce((s,x)=>s+(Number(x.cant)||0),0),cargas:L.map(x=>({cantidad:x.cant,ubicacion:x.ubic,...ensObraDatos(x.ubic),estado:x.estado||undefined,nota:x.nota||undefined,proximo_destino:x.destino||undefined,para_cuando:x.cuando||undefined}))}})}catch(e){}return r};
 }catch(e){console.error('nx-enseres',e)}})();
 
