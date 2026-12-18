@@ -12,7 +12,7 @@
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1,
     /* pedido #64 B: editar y borrar un registro de la jefatura, y borrar un informe ya subido */
-    sem_rego_edit: 1, sem_rego_del: 1, inf_del: 1,
+    sem_rego_edit: 1, sem_rego_del: 1, inf_del: 1, rem_edit: 1,
     /* pedido #78 · 2b: Dirección responde / edita / borra la respuesta a un adicional; la jefatura aprueba u observa (la pantalla arma el ítem local) */
     ct_ad_resp: 1, ct_ad_resp_edit: 1, ct_ad_resp_del: 1, ct_apr: 1 };
   /* 49-5 · la credencial (código de Dirección / jefatura / contratista) NO se guarda en el aparato dentro de la cola: al encolar se quita del cuerpo
@@ -48,7 +48,7 @@
   }
   /* 49-1b · sem_save / inf_save / ges_save pisan el documento entero: el aparato manda `base` (el `editado` de la copia del servidor que vio)
      y, si el envío esperó en la cola, el servidor lo compara (chk) y rechaza con «viejo» en vez de pisar lo más nuevo. */
-  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'], sem_rego_edit: ['reg', 'item'] };
+  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'], sem_rego_edit: ['reg', 'item'], rem_edit: ['rec', 'rec'] };
   function entId(b) { var e = ENT[b && b.op]; var o = e && b[e[0]]; return o && o.id ? String(o.id) : ''; }
   function edDe(x) { var e = x && x.editado; return e && typeof e === 'object' ? Number(e.t) || 0 : Number(e) || 0; }
   function llave(b) { var i = entId(b); return i ? b.op + '|' + b.obra + '|' + i : ''; }
