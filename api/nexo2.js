@@ -1064,7 +1064,7 @@ async function handlerInner(req, res) {
     }
 
     // ===== Planos de la obra: carpetas y planos editables (estructura compartida por obra), papelera de 30 días y plantillas =====
-    if (typeof b.op === "string" && b.op.startsWith("pla_")) {
+    if (typeof b.op === "string" && (b.op.startsWith("pla_") || b.op === "nube_log")) {
       const DIAS30 = 30 * 864e5;
       if (b.op === "pla_tpl_list") { const v = await leer(H, "planos_plantillas"); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
       if (b.op === "pla_tpl_save" || b.op === "pla_tpl_del") {
