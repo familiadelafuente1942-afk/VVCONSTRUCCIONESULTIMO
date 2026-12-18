@@ -5764,7 +5764,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-162434';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-162534';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11034,7 +11034,7 @@ const ESTADOS=['Bueno','Regular','Malo'];
 const ensObra=()=>{const ab=(typeof OBRAS!=='undefined'&&S.obra)?OBRAS.find(x=>x.id===S.obra):null;if(ab)return ab;const L=(typeof misObras==='function'?misObras():[])||[];return L[0]||(typeof OBRAS!=='undefined'?OBRAS[0]:null)};
 function ensCred(){const o=ensObra();if(!o)return null;const cr=credAv(o);return cr&&cr.codigo?{obra:o.id,cred:cr}:null}
 async function ensLoad(f){if(ENS.cargando||(!f&&ENS.tipos&&Date.now()-ENS.t<15000))return;const c=ensCred();if(!c){ENS.err='Ingresá con tu código para ver el stock';return}
-  ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos]);ENS.tipos=d.tipos;ENS.items=d.items||[];ENS.pedidos=d.pedidos||[];if(d.tok!=null)ENS.tok=d.tok;if(d.abierto!=null)ENS.abierto=d.abierto;ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos])&&S.tab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
+  ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos]);ENS.tipos=d.tipos;ENS.items=d.items||[];ENS.pedidos=d.pedidos||[];if(d.tok!=null)ENS.tok=d.tok;if(d.abierto!=null)ENS.abierto=d.abierto;ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos])&&S.otab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
   catch(e){ENS.err='No se pudo leer el stock. Probá de nuevo.'}ENS.cargando=false;ENS.t=Date.now();if(S.otab==='enseres'&&!ENS.tipos&&!document.querySelector('.sheet'))draw()}
 async function ensOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');ENS.tipos=d.tipos||ENS.tipos;ENS.items=d.items||ENS.items;if(d.pedidos)ENS.pedidos=d.pedidos;ENS.t=Date.now();return d}
 
