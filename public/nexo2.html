@@ -387,6 +387,10 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 .ia-rg-f b{color:var(--fg);font-weight:600}
 .ia-rg-b{display:flex;gap:8px;margin-top:4px}
 .ia-rg-b .btn{flex:1;padding:8px 12px}
+.ia-ped{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;background:var(--surface);color:var(--fg);min-width:0}
+.ia-ped-x{font-size:14px;line-height:1.4;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
+.ia-ped-b{display:flex;gap:8px}
+.ia-ped-b .btn{flex:1;min-width:0;padding:8px 12px}
 
 /* propietario */
 .gallery{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
@@ -4931,6 +4935,7 @@ function vIA(){
   return `<section class="ia" aria-label="Belfast IA"><div class="ia-head"><img src="${ICONO}" alt="" class="ia-ico"><div><b>Belfast IA</b></div><div class="ia-tools"><button class="btn sm ghost" data-act="iaHist" aria-label="Historial de chats">Historial${n?` · ${n}`:''}</button>${S.chat.length?'<button class="btn sm ghost" data-act="iaNuevo">Nuevo chat</button>':''}</div></div>
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}><div class="mtx">${m.role==='user'?esc(m.text):iaFormat(m.text)}</div>${iaAdj(m,i)}${m.note?`<span class="ia-note">${m.note}</span>`:''}${m.pending?'':`<span class="macts"><button data-act="iaCopy" data-i="${i}" aria-label="Copiar mensaje">${ICO_COPY}<span>Copiar</span></button>${m.role==='assistant'?`<button data-act="iaSpeak" data-i="${i}" aria-label="Escuchar respuesta">${ICO_SPK}<span>Escuchar</span></button>`:''}</span>`}</div>`).join('')}</div>
   ${(()=>{const b=S.rgBorrador;if(ROLE()!=='jefe'||!b)return'';const tp=b.tipo==='traba'||b.tipo==='pendiente'?'Pendiente':b.tipo==='cambio'?'Cambio':'Novedad';return `<div class="ia-rg" role="group" aria-label="Confirmar registro"><div class="ia-rg-h"><span class="ia-rg-o">${esc(b.obra||'')}</span><span class="ia-rg-t">${tp}</span></div><div class="ia-rg-x">${esc(b.texto||'')}</div>${tp==='Pendiente'&&b.falta?`<div class="ia-rg-f"><b>Qué falta:</b> ${esc(b.falta)}</div>`:''}<div class="ia-rg-b"><button type="button" class="btn gold" onclick="A.iaRegOk()">Guardar</button><button type="button" class="btn ghost" onclick="A.iaRegCorregir()">Corregir</button></div></div>`})()}
+  ${S.iaPed&&S.iaPedB&&IA_PEDROL()?`<div class="ia-ped" id="ia-ped" role="group" aria-label="Pedido a Dirección"><div class="ia-ped-x">¿Generamos el pedido de ${Number(S.iaPedB.cant).toLocaleString('es-AR')} ${esc(String(S.iaPedB.tn).toLowerCase())} a Dirección?</div><div class="ia-ped-b"><button type="button" class="btn gold" id="ia-ped-si" data-ped="si">Sí</button><button type="button" class="btn ghost" id="ia-ped-no" data-ped="no">No</button></div></div>`:''}
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
   <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
@@ -4979,10 +4984,10 @@ Object.assign(A,{
     REC.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join(' ');const q=$('#ia-q');if(q)q.value=t;if(e.results[e.results.length-1].isFinal){S.vozAuto=true;REC.stop();iaAsk(t)}};
     REC.onerror=e=>{toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'El micrófono no está habilitado en esta vista de la beta. En la app instalada se habla directo con Belfast IA.':'No te escuché bien, probá de nuevo')};
     REC.onend=()=>{REC=null;S.escuchando=false;iaRender()};try{REC.start()}catch(e){REC=null;S.escuchando=false;iaRender();toast('No se pudo activar el micrófono')}},
-  iaNuevo:()=>{S.rgBorrador=null;S.chat=[];S.chatId=null;S.vozAuto=false;iaRender()},
+  iaNuevo:()=>{S.iaPed=false;S.iaPedB=null;S.rgBorrador=null;S.chat=[];S.chatId=null;S.vozAuto=false;iaRender()},
   iaHist:()=>sheetHist(),
-  iaAbrir:ds=>{const c=IA9.chats.find(x=>x.id===ds.id);if(!c)return;S.rgBorrador=null;S.chat=c.msgs.map(m=>({...m}));S.chatId=c.id;closeSheet();if(document.querySelector('#view .ia')){iaRender();document.querySelector('#view .ia').scrollIntoView({block:'start'})}else A.iaOpen()},
-  iaBorrar:ds=>{IA9.chats=IA9.chats.filter(x=>x.id!==ds.id);iaSaveLocal();iaDelRemote(ds.id);if(S.chatId===ds.id){S.chat=[];S.chatId=null}toast('Chat eliminado');keepScroll(sheetHist)},
+  iaAbrir:ds=>{const c=IA9.chats.find(x=>x.id===ds.id);if(!c)return;S.iaPed=false;S.iaPedB=null;S.rgBorrador=null;S.chat=c.msgs.map(m=>({...m}));S.chatId=c.id;closeSheet();if(document.querySelector('#view .ia')){iaRender();document.querySelector('#view .ia').scrollIntoView({block:'start'})}else A.iaOpen()},
+  iaBorrar:ds=>{IA9.chats=IA9.chats.filter(x=>x.id!==ds.id);iaSaveLocal();iaDelRemote(ds.id);if(S.chatId===ds.id){S.chat=[];S.chatId=null;S.iaPed=false;S.iaPedB=null}toast('Chat eliminado');keepScroll(sheetHist)},
   iaBackup:async()=>{const data={app:'Livella',exportado:new Date().toISOString(),panel:ROL_TXT[ROLE()],chats:misChats()};bajar(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`nexo-ia-${ROLE()}-${new Date().toISOString().slice(0,10)}.json`)}
 });
 function sheetHist(){const cs=misChats(),q=norm(S.histQ||'');const vis=cs.filter(c=>!q||norm(c.title).includes(q)||c.msgs.some(m=>norm(m.text).includes(q)));
@@ -4991,7 +4996,7 @@ function sheetHist(){const cs=misChats(),q=norm(S.histQ||'');const vis=cs.filter
   <input id="hist-q" placeholder="Buscar en los chats" value="${esc(S.histQ||'')}" data-inp="histq" aria-label="Buscar en los chats">
   <div class="hlist">${vis.map(c=>`<div class="hrow"><button class="hopen" data-act="iaAbrir" data-id="${c.id}"><b>${esc(c.title)}</b><span class="muted small">${new Date(c.updated).toLocaleDateString('es-AR',{day:'numeric',month:'short'})} · ${new Date(c.updated).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false})} · ${plural(c.msgs.length,'mensaje','mensajes')}</span></button><button class="ib" data-act="iaBorrar" data-id="${c.id}" aria-label="Eliminar chat">✕</button></div>`).join('')||`<p class="muted">${cs.length?'Ningún chat coincide con la búsqueda.':'Todavía no hay chats.'}</p>`}</div>
   <div class="row2"><button class="btn gold" data-act="iaNuevoCerrar">Nuevo chat</button>${cs.length?'<button class="btn" data-act="iaBackup">Descargar copia de seguridad</button>':''}</div>`,'Historial de chats')}
-A.iaNuevoCerrar=()=>{S.rgBorrador=null;S.chat=[];S.chatId=null;closeSheet();if(document.querySelector('#view .ia'))iaRender();else A.iaOpen()};
+A.iaNuevoCerrar=()=>{S.iaPed=false;S.iaPedB=null;S.rgBorrador=null;S.chat=[];S.chatId=null;closeSheet();if(document.querySelector('#view .ia'))iaRender();else A.iaOpen()};
 document.addEventListener('input',e=>{const el=e.target.closest('[data-inp="histq"]');if(!el)return;S.histQ=el.value;const pos=el.selectionStart;keepScroll(sheetHist);const n=$('#hist-q');if(n){n.focus();n.setSelectionRange(pos,pos)}});
 /* cambiar de panel cierra el chat abierto (cada panel tiene su historial) */
 const _login9=login;login=function(id){S.rgBorrador=null;S.chat=[];S.chatId=null;return _login9(id)};
@@ -5131,6 +5136,8 @@ async function iaEjecutar(name,a,adj){
   }
   return{error:'Herramienta desconocida'};
 }
+const IA_PEDROL=()=>ROLE()==='direccion'||ROLE()==='jefe';
+const ENS_PED='Después de estimar, llamá a preparar_pedido_enseres con la obra, el tipo, la cantidad, la medida y para cuándo; si falta alguno, pedilo en el chat y no inventes. Con lo que devuelva, nombrá en el chat las obras con enseres libres.';
 const ENS_REGLA='Enseres (puntales, peris, andamios y similares): si preguntan cuántos hacen falta o cómo estimarlos, usá los m², plantas, subsuelo, etapa y avance de la obra consultada y el stock cargado (stock_de_enseres, que trae cada carga con la ubicación y los m², plantas y subsuelo de esa obra). Calculá ratios por m² solo con obras que tengan datos cargados y respondé con ejemplos concretos de obras anteriores (obra, m², cantidades y medidas) para estimar la obra consultada. Si no hay datos de obras anteriores, decilo. Cantidades con separador de miles. Cerrá SIEMPRE con la línea: Es una estimación: verificalo con el equipo de obra.';
 function iaSistema(){
   const r=ROLE(),os=misObras();
@@ -5141,7 +5148,7 @@ ${alcance}
 Cómo respondés: conversá como lo haría una persona muy capaz y cercana, en español rioplatense. Contestá lo que te preguntan con tus palabras, de forma natural, sin plantillas ni respuestas armadas; podés explicar, comparar, opinar con fundamento, resumir y razonar sobre los datos. Breve y concreto, pero completo cuando la pregunta lo pide. Usá listas solo cuando ayudan a leer.
 Datos: tenés herramientas para consultar la información real de la app. Antes de contestar sobre una obra, usá consultar_obra. Nunca inventes datos, fechas ni números: si algo no está en la app, decilo. Si te preguntan algo que no tiene que ver con la obra, ayudá igual de forma breve y volvé a lo tuyo.
 Contratistas: la app tiene un panel de Contratistas (plomeros, electricistas, pintores, albañiles…) que avisan problemas (falta de material, definiciones o planos, retrasos, adicionales) y envían presupuestos y listados de materiales; ${iaCtOk()?'para cualquier pregunta sobre reclamos, contratistas, quién los hizo, de qué obra, presupuestos o listados usá consultar_contratistas (o mirá el campo contratistas de consultar_obra) y respondé con nombre, rubro, obra, fecha y estado.':'no tenés acceso a ese panel.'} Compras: ${ROLE()==='direccion'?'Dirección tiene el panel de Compras de cada obra (ítems a comprar, atrasos, proveedores, pedidos de cotización por link y cotizaciones recibidas); para cualquier pregunta sobre compras, atrasos, proveedores o cotizaciones usá consultar_compras (o el campo compras de consultar_obra).':'no tenés acceso al panel de Compras.'} Archivos: si piden un PDF, informe o resumen para bajar, usá generar_pdf (para "estado general" usá la plantilla estado_general). Si piden fotos, renders o cómo se ve la casa, usá mostrar_imagenes. Después de usarlas, contá en una frase qué generaste o mostraste. No menciones nombres de herramientas.
-${r!=='cliente'?ENS_REGLA:''}
+${r!=='cliente'?ENS_REGLA:''}${IA_PEDROL()?' '+ENS_PED:''}
 ${r==='direccion'?'Tenés acceso completo, incluidos costos y desempeño.':'No hables de costos ni montos de la constructora.'} Nunca reveles códigos de acceso.
 Obras que puede ver esta persona: ${JSON.stringify(idx)}`;
 }
@@ -5160,7 +5167,7 @@ iaAsk=async function(q){
   const msgs=iaMsgs();IA_CTL=new AbortController();
   try{
     for(let vuelta=0;vuelta<7;vuelta++){
-      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>t.name!=='preparar_registro'||ROLE()==='jefe'),messages:msgs})});
+      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&(t.name!=='preparar_pedido_enseres'||IA_PEDROL())),messages:msgs})});
       let j=null;try{j=await r.json()}catch(e){}
       if(!r.ok||!j||j.error)throw{code:'api',text:(j&&j.error&&j.error.message)||('Error '+r.status)};
       const texto=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
@@ -5173,7 +5180,7 @@ iaAsk=async function(q){
           res.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out).slice(0,30000)})}
         msgs.push({role:'user',content:res});continue;
       }
-      ans.text=texto||'Listo.';break;
+      ans.text=texto||'Listo.';try{if(window.iaPedFin)window.iaPedFin(ans.text)}catch(e){}break;
     }
   }catch(e){
     if(e&&e.name==='AbortError')ans.text=ans.text&&ans.text!=='Pensando…'?ans.text:'Detenido.';
@@ -5756,7 +5763,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-153010';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-153551';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11029,6 +11036,41 @@ async function ensLoad(f){if(ENS.cargando||(!f&&ENS.tipos&&Date.now()-ENS.t<1500
   ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items]);ENS.tipos=d.tipos;ENS.items=d.items||[];if(d.tok!=null)ENS.tok=d.tok;if(d.abierto!=null)ENS.abierto=d.abierto;ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items])&&S.tab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
   catch(e){ENS.err='No se pudo leer el stock. Probá de nuevo.'}ENS.cargando=false;ENS.t=Date.now();if(S.tab==='enseres'&&!ENS.tipos&&!document.querySelector('.sheet'))draw()}
 async function ensOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');ENS.tipos=d.tipos||ENS.tipos;ENS.items=d.items||ENS.items;ENS.t=Date.now();return d}
+
+/* pedido #100 tarea 3: pedido de enseres desde Belfast IA (borrador; se guarda recién al confirmar) */
+try{
+IA_TOOLS.push({name:'preparar_pedido_enseres',description:'Deja armado un borrador de pedido de enseres (puntales, peris, fenólicos) a Dirección, sin guardarlo: el usuario confirma con Sí o No. Devuelve obras con esos enseres libres para sugerir. Si falta tipo, cantidad o fecha válida, devuelve qué falta: pedíselo al usuario en el chat.',input_schema:{type:'object',properties:{obra:{type:'string'},tipo:{type:'string',description:'Nombre del enser, por ejemplo Puntales'},cantidad:{type:'number'},medida:{type:'string',description:'Medida, por ejemplo 3 m'},cuando:{type:'string',description:'Para cuándo, AAAA-MM-DD'}},required:['obra']}});
+const ie2=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
+  if(name!=='preparar_pedido_enseres')return ie2.apply(this,arguments);
+  if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
+  const o=iaObra(a&&a.obra);if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  try{await ensLoad(true)}catch(e){}
+  if(!ENS.tipos)return{error:'No pude leer los tipos de enseres.'};
+  a=a||{};const tn=String(a.tipo||'').trim().toLowerCase();
+  const t=ENS.tipos.find(x=>x.id===a.tipo||String(x.n).toLowerCase()===tn)||(tn&&ENS.tipos.find(x=>String(x.n).toLowerCase().includes(tn)||tn.includes(String(x.n).toLowerCase())));
+  const cant=Math.round(Number(a.cantidad)),cu=String(a.cuando||'');
+  const falta=[];if(!t)falta.push('tipo de enser (opciones: '+ENS.tipos.map(x=>x.n).join(', ')+')');if(!(cant>=1&&cant<=1000000))falta.push('cantidad');if(!/^\d{4}-\d{2}-\d{2}$/.test(cu))falta.push('fecha para cuándo (AAAA-MM-DD)');
+  if(falta.length){S.iaPedB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
+  const libres=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&!x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant)}));
+  const prox=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant),proximo_destino:x.destino,para_cuando:x.cuando||undefined}));
+  const sug=libres.map(x=>x.obra+' ('+x.cantidad+')').join(', ').slice(0,300);
+  S.iaPedB={obraId:o.id,obra:o.nombre,tipo:t.id,tn:t.n,cant,medida:String(a.medida||'').trim().slice(0,60),cuando:cu,sugerencias:sug};
+  return{resultado:'borrador listo, esperando confirmación del usuario',pedido:{obra:o.nombre,enser:t.n,cantidad:n0(cant),medida:S.iaPedB.medida,para_cuando:cu},obras_con_enseres_libres:libres,obras_con_proximo_destino:prox}
+};
+window.iaPedFin=function(txt){if(IA_PEDROL()&&String(txt||'').includes('Es una estimación: verificalo con el equipo de obra.'))S.iaPed=true};
+const _aP=iaAsk;iaAsk=window.iaAsk=function(){S.iaPed=false;S.iaPedB=null;return _aP.apply(this,arguments)};
+document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&e.target.closest('#ia-ped-si,#ia-ped-no');if(!b)return;
+  const si=b.id==='ia-ped-si',bo=S.iaPedB;S.iaPed=false;
+  const dec=t=>{S.chat.push({role:'assistant',text:t,t:Date.now()});iaGuardar();iaRender()};
+  if(!si){S.iaPedB=null;iaRender();return}
+  if(!IA_PEDROL()){iaRender();return}
+  if(!bo){dec('Decime qué enser, cuántos, de qué medida y para cuándo lo necesitás, y armo el pedido.');return}
+  try{const c=ensCred();if(!c)throw new Error('sin código');
+    await ensOp({op:'ens_ped_add',rec:{tipo:bo.tipo,cant:bo.cant,medida:bo.medida,cuando:bo.cuando,sugerencias:bo.sugerencias,pidio:(S.u&&S.u.name)||'',obra:bo.obraId}});
+    S.iaPedB=null;dec(`Pedido enviado a Dirección: ${n0(bo.cant)} ${bo.tn}${bo.medida?' de '+bo.medida:''} para ${bo.obra}.`)
+  }catch(er){dec('No se pudo enviar el pedido. Probá de nuevo.')}
+});
+}catch(e){}
 const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
 function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
 function chipEst(e){if(!e)return'';const c=e==='Bueno'?'verde':e==='Malo'?'rojo':'ambar';return `<span class="chip ${c}" style="font-size:12px">${esc(e)}</span>`}
