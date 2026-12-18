@@ -5756,7 +5756,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261218-000804';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261218-003408';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6727,7 +6727,7 @@ const KUN=[['u','Unidad (u)'],['m²','Metro cuadrado (m²)'],['m³','Metro cúbi
 const kUn=u=>{const k=String(u||'').trim().toLowerCase().replace(/\.$/,'');return({u:'u',un:'u',uni:'u',unidad:'u',unidades:'u',m2:'m²','m²':'m²',mt2:'m²',m3:'m³','m³':'m³',mt3:'m³',ml:'ml',m:'ml',mts:'ml',kg:'kg',kilo:'kg',kilos:'kg',tn:'tn',t:'tn',l:'l',lt:'l',litro:'l',litros:'l',bolsa:'bolsa',bolsas:'bolsa',rollo:'rollo',rollos:'rollo',caja:'caja',cajas:'caja',gl:'gl',global:'gl'})[k]||String(u||'').trim()};
 const kUnOpts=u=>{const v=kUn(u);return '<option value=""'+(v?'':' selected')+'>Elegí</option>'+KUN.concat(v&&!KUN.some(z=>z[0]===v)?[[v,v]]:[]).map(([a,b])=>'<option value="'+esc(a)+'"'+(a===v?' selected':'')+'>'+esc(b)+'</option>').join('')};
 function cmHead(OB,sel,v){return `<div><span class="eyebrow">Dirección</span><h1>Compras</h1></div>
- <div class="seg two" role="group" aria-label="Vista"><button type="button" data-act="cmVista" data-v="g" aria-pressed="${v==='g'}">Gasto</button><button type="button" data-act="cmVista" data-v="p" aria-pressed="${v==='p'}">Por comprar</button></div>
+ <div class="seg two" role="group" aria-label="Vista"><button type="button" data-act="cmVista" data-v="g" aria-pressed="${v==='g'}">Gastos</button><button type="button" data-act="cmVista" data-v="p" aria-pressed="${v==='p'}">Por comprar</button></div>
  <select class="btn cm-obsel" data-chg="cmSel" aria-label="Obra">${v==='g'?`<option value="" ${sel?'':'selected'}>Todas las obras</option>`:''}${OB.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select>`}
 const CPAL=['var(--gold)','var(--azul)','var(--verde)','var(--rosa)','var(--naranja)','var(--muted)'];
 const pct=(g,p)=>p>0?Math.round(g*100/p):0;
