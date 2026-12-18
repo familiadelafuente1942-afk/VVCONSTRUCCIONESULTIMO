@@ -415,7 +415,7 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 /* barra inferior */
 nav.bottom{position:fixed;bottom:0;left:0;right:0;z-index:10;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.bottom .in{max-width:640px;width:100%;display:flex}
-nav.bottom button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+nav.bottom button{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:0;background:none;padding:10px 4px 12px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
 nav.bottom button svg{width:20px;height:20px}
 nav.bottom button[aria-current=page]{color:var(--gold)}
 nav.bottom .badge{position:absolute;top:5px;left:calc(50% + 6px);background:var(--rojo);color:#fff;border-radius:999px;font-size:10px;padding:0 5px;font-weight:600;line-height:16px}
@@ -10081,7 +10081,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 /* pedido #61-B · botón «+» de Jefatura: círculo en el centro de la barra de abajo (reemplaza al #regfab flotante del #34) */
 nav.bottom .in{position:relative;overflow:visible}
 body.nx-tieneplus main{padding-bottom:calc(124px + env(safe-area-inset-bottom,0px))!important}
-nav.bottom .nx-plus{flex:1 1 0;min-width:64px;pointer-events:none}
+nav.bottom .nx-plus{flex:1 1 0;min-width:0;pointer-events:none}
 nav.bottom .nx-plus .nx-plus-c{flex:none;pointer-events:auto;position:absolute;left:50%;top:-26px;transform:translateX(-50%);width:56px;height:56px;border-radius:50%;box-sizing:border-box;background:#1f1d1a;border:3px solid var(--bg);box-shadow:0 8px 18px -4px rgba(0,0,0,.45);color:#e8cf9a;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 nav.bottom .nx-plus .nx-plus-c svg{width:26px;height:26px;stroke:#e8cf9a;stroke-width:1.4;fill:none;stroke-linecap:round}
 nav.bottom .nx-plus .nx-plus-c:active{transform:translateX(-50%) scale(.96)}
