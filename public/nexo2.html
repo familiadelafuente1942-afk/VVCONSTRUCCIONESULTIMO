@@ -5656,7 +5656,7 @@ function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${nqCola()+pl===0?nqEtq(nqErr()):nqCola()+pl+' '+(nqCola()+pl===1?'pendiente de subir':'pendientes de subir')}</h2><p class="small soft">${(()=>{const rj=L.filter(x=>x.estado==='rechazado').length,se=L.filter(x=>x.estado!=='rechazado'&&x.motivo==='sesion').length,en=L.length-rj-se,p=[];if(en)p.push(en+' en espera');if(se)p.push(se+' sin sesión');if(rj&&nqCola()+pl>0)p.push(nqEtq(rj));return p.join(' · ')||(rj?'':'Se guardan en este aparato y suben solos.')})()}</p>${L.length?'<button type="button" class="btn sm" data-act="nxColaReTodo">Reintentar todo</button>':''}${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
 A.nxColaReTodo=()=>{window.nxCola.reintentarTodo().then(()=>setTimeout(()=>{if(nqVer()>0)nxColaHoja();else closeSheet();indSync()},300))};
-A.nxColaDes=async ds=>{const q=window.nxCola.lista().find(z=>z.id===ds.id);if(q&&q.op==='pla_doc_put'){if(!confirm('¿Descartar la subida de este plano? Lo ya subido no se toca'))return;if(await window.docDescartarCola(q)===false){nxVuelo();return}if(window.nxCola.lista().some(z=>z.id===ds.id))return;if(nqVer()>0)nxColaHoja();else closeSheet();indSync();return}
+A.nxColaDes=async ds=>{const q=window.nxCola.lista().find(z=>z.id===ds.id);if(q&&q.op==='pla_doc_put'){if(!confirm('¿Descartar la subida de este plano?'))return;if(await window.docDescartarCola(q)===false){nxVuelo();return}if(window.nxCola.lista().some(z=>z.id===ds.id))return;if(nqVer()>0)nxColaHoja();else closeSheet();indSync();return}
   window.nxCola.descartar(ds.id).then(ok=>{if(ok===false){nxVuelo();return}if(nqVer()>0)nxColaHoja();else closeSheet();indSync()})};
 function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='error'||S.fallo,pend=sucio.size>0||S.ocupado>0;let tx,c;
   const nq=nqCola()+((window.nubePendN&&window.nubePendN())||0);
@@ -5819,7 +5819,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-213323';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-214224';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10572,8 +10572,8 @@ nubeDoc=window.nubeDoc=async function(x,i){
     if(f&&f.blob&&cr&&cr.codigo&&window.nxCola&&window.nxCola.enviarA&&!window.__nxBoot){const ci=cidDoc(x);if(ci){if(colaDoc(ci))return;
       try{const o2=x.obra,s2=x.slot?(o2.planos||[]).find(p=>p.id===x.slot):null,ph='nxf:pl'+ci.slice(3,19);
         const r=await window.nxCola.enviarA({op:'pla_doc_put',obra:o2.id,cid:ci,d:{k:dkey(o2,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s2?skey(s2):'',u:ph,re:x._re?1:0}},[{ph,blob:f.blob,name:f.name||'plano.pdf',type:f.blob.type||f.type||'application/pdf',size:f.blob.size}],cr.rol);
-        if(!(r&&r.noCola))return;
-      }catch(e){if(!(e&&e.status>=400&&e.status<500))return;try{await window.nxCola.quitar(ci)}catch(e2){}}}}}
+        if(!(r&&r.noCola)||!DOCS.includes(x))return;
+      }catch(e){if(!(e&&e.status>=400&&e.status<500))return;try{await window.nxCola.quitar(ci)}catch(e2){}if(!DOCS.includes(x))return}}}}
   return _nd.apply(this,arguments)};
 /* id estable por plano (de su clave): el mismo plano nunca entra dos veces en la cola */
 function cidDoc(x){const k=kOf(x);if(!k)return'';let a=5381,b=52711;for(let i=0;i<k.length;i++){const c=k.charCodeAt(i);a=((a*33)^c)>>>0;b=((b*31)+c)>>>0}return'npl'+a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0')+k.length.toString(36).padStart(2,'0')}
@@ -10582,14 +10582,16 @@ function colaDoc(ci,sinRech){try{return window.nxCola.lista().find(q=>q.cid===ci
 try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir(it=>{try{if(!it||it.op!=='pla_doc_put'||!it.arch||!it.arch[0]||!it.arch[0].url)return;const pub=it.arch[0].url,k=it.body&&it.body.d&&it.body.d.k;const x=DOCS.find(d=>d.obra&&d.obra.id===it.body.obra&&dkey(d.obra,d)===k);if(!x)return;x.u=pub;PUT.set(x,pub);const f=x.file&&FILES[x.file];if(f)f.pub=pub;PEND.delete(x);const kk=kOf(x);if(kk)del(kk);try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}catch(e){}})}catch(e){}
 /* pedido #67 (planos): marca «Pendiente de subir» en carpeta y visor; solo estudio, jefe y auditor */
 window.docPend=x=>{try{if(!x||x.u)return'';const ci=cidDoc(x),q=ci&&colaDoc(ci);if(q)return q.estado==='rechazado'?'rech':'cola';return PEND.has(x)?'cola':''}catch(e){return''}};
+/* al descartar la versión nueva, la anterior que quedó «reemplazado» vuelve a vigente (solo si no queda otra vigente); en la nube no hace falta: ahí nunca se marcó */
+function docVuelve(o,n,c,sl){try{const g=DOCS.filter(y=>y.obra===o&&y.nombre===n&&(sl?y.slot===sl:y.cat===c));if(!g.length||g.some(y=>y.estado!=='reemplazado'))return;g.sort((a,b)=>String(b.ver).localeCompare(String(a.ver)));g[0].estado='vigente'}catch(e){}}
 window.docDescartar=async x=>{try{if(!x||x.u||!['estudio','jefe','auditor'].includes(ROLE())||!DOCS.includes(x))return;
   const ci=cidDoc(x);if(ci&&await window.nxCola.quitar(ci)===false){nxVuelo();return}
-  const k=kOf(x);if(k)await del(k);PEND.delete(x);const i=DOCS.indexOf(x);if(i>=0)DOCS.splice(i,1);
+  const k=kOf(x);if(k)await del(k);PEND.delete(x);const i=DOCS.indexOf(x);if(i>=0)DOCS.splice(i,1);docVuelve(x.obra,x.nombre,x.cat,x.slot);
   const f=x.file&&FILES[x.file];if(f){try{if(f.url&&/^blob:/.test(f.url))URL.revokeObjectURL(f.url)}catch(e){}delete FILES[x.file]}
   const m=document.getElementById('plPendMsg');if(m&&m.dataset.pend===x.id)closeSheet();
   try{plRefresh(true)}catch(e){}try{draw()}catch(e){}try{indSync()}catch(e){}toast('Subida descartada')}catch(e){}};
-window.docDescartarCola=async q=>{const d=q.body&&q.body.d,x=d&&DOCS.find(y=>y.obra&&y.obra.id===q.body.obra&&dkey(y.obra,y)===d.k);if(x&&!x.u){await window.docDescartar(x);return}if(await window.nxCola.descartar(q.id)===false)return false;if(d&&d.k)await del(d.k)};
-A.plDescPend=async ds=>{const x=DOCS.find(d=>d.id===ds.doc);if(!x||!confirm('¿Descartar la subida de este plano? Lo ya subido no se toca'))return;await window.docDescartar(x)};
+window.docDescartarCola=async q=>{const d=q.body&&q.body.d,x=d&&DOCS.find(y=>y.obra&&y.obra.id===q.body.obra&&dkey(y.obra,y)===d.k);if(x&&!x.u){await window.docDescartar(x);return}if(await window.nxCola.descartar(q.id)===false)return false;if(d&&d.k)await del(d.k);if(!x&&d){const o=findO(q.body.obra),sl=o&&d.sk&&(o.planos||[]).find(z=>skey(z)===d.sk);if(o){docVuelve(o,d.n,d.cat,sl?sl.id:'');try{plRefresh(true)}catch(e){}}}};
+A.plDescPend=async ds=>{const x=DOCS.find(d=>d.id===ds.doc);if(!x||!confirm('¿Descartar la subida de este plano?'))return;await window.docDescartar(x)};
 let _mpT=0;
 function marcaPend(){_mpT=0;try{const ok=['estudio','jefe','auditor'].includes(ROLE());
   document.querySelectorAll('.plPend[data-pend]').forEach(e=>{const x=ok&&e.dataset.pend?DOCS.find(d=>d.id===e.dataset.pend):null,s=x?window.docPend(x):'';const h=!s,t=s==='rech'?'No se pudo subir':'Pendiente de subir';if(e.hidden!==h)e.hidden=h;if(e.classList.contains('err')!==(s==='rech'))e.classList.toggle('err',s==='rech');if(!h&&e.textContent!==t)e.textContent=t});
