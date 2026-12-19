@@ -31,7 +31,7 @@
   }
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
-  var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', descartados = {}, bases = {};
+  var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', faseEnvio = false, descartados = {}, bases = {};
   var TAB = Math.random().toString(36).slice(2), bc = null;
 
   function esLectura(op, body) {
@@ -88,6 +88,7 @@
     });
   }
   function guardar(it) {
+    if (descartados[it.id]) return Promise.resolve(); /* descartado mientras subía: no se revive */
     return abrir().then(function () {
       if (usaMem) { var i = mem.findIndex(function (x) { return x.id === it.id; }); if (i < 0) mem.push(it); else mem[i] = it; return; }
       return tx('readwrite', function (s) { return s.put(it); }).catch(function () { usaMem = true; mem.push(it); });
@@ -147,6 +148,7 @@
     var L = it.fotos || [];
     function sig() {
       var f = null; for (var i = 0; i < L.length; i++) { if (!L[i].url) { f = L[i]; break; } }
+      if (descartados[it.id]) return Promise.resolve({ t: 'descartado' });
       if (!f) return Promise.resolve({ t: 'ok' });
       var cr = credDe(it);
       if (cr === null) return Promise.resolve({ t: 'espera' });
@@ -155,6 +157,7 @@
         return post({ op: 'av_foto', obra: it.body.obra, cred: cr, data: d, cid: ('f' + L.indexOf(f) + String(it.cid)).slice(0, 64) });
       }).then(function (r) {
         return Promise.resolve(clasif(r)).then(function (c) {
+          if (descartados[it.id]) return { t: 'descartado' };
           if (c.t !== 'ok') { if (c.t === 'reintentar') c.foto = 1; return c; }
           if (!c.j || !c.j.url) return { t: 'reintentar', srv: 1, foto: 1 };
           f.url = c.j.url;
@@ -166,15 +169,17 @@
   }
   function intentar(it) {
     var cuerpo = it.body;
-    enVuelo = it.id;
+    enVuelo = it.id; faseEnvio = false;
     var previo = (it.fotos && it.fotos.length) ? subirFotos(it) : Promise.resolve({ t: 'ok' });
     return previo.then(function (c0) {
       if (c0.t !== 'ok') return c0;
+      if (descartados[it.id]) return { t: 'descartado' };
       var cr = credDe(it);
       if (cr === null) return { t: 'espera' };
       if (it.fotos && it.fotos.length) { var mp = {}; it.fotos.forEach(function (f) { mp[f.ph] = f.url; }); cuerpo = sust(it.body, mp); }
       if (cuerpo.base > 0 && (it.intentos > 0 || Date.now() - Math.floor(it.seq / 1000) > 10000)) { var c2 = {}; for (var k in cuerpo) c2[k] = cuerpo[k]; c2.chk = 1; cuerpo = c2; }
       if (cr) { var c3 = {}; for (var k3 in cuerpo) c3[k3] = cuerpo[k3]; c3.cred = cr; cuerpo = c3; }
+      faseEnvio = true; /* desde acá la op ya salió: no se puede descartar */
       return post(cuerpo).then(clasif, function () { return { t: 'reintentar' }; });
     });
   }
@@ -221,7 +226,12 @@
           if (descartados[it.id]) { soltar(it); return borrar(it.id).then(function () { return paso(); }); }
           if (!forzar && it.prox && it.prox > Date.now()) { saltar[it.id] = 1; bloq[ent(it)] = 1; return paso(); }
           return intentar(it).then(function (r) {
-            enVuelo = '';
+            enVuelo = ''; faseEnvio = false;
+            if (r.t === 'descartado') { /* cortado en la fase de fotos: no sale la op */
+              soltar(it);
+              return borrar(it.id).then(function () { delete descartados[it.id]; resolver(it.id, function (w) { w.ok({ ok: true, descartado: true, cid: it.cid }); }); avisar(true); return paso(); });
+            }
+            delete descartados[it.id];
             if (r.t === 'espera') { /* sin sesión para firmar: no se envía ni se cuenta como intento */
               saltar[it.id] = 1; bloq[ent(it)] = 1; it.motivo = 'sesion'; it.rolSes = it.credRol || '';
               guardar(it); resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
@@ -317,7 +327,12 @@
 
   /* ---------- API ---------- */
   function quitar(id) {
-    if (enVuelo === id) return Promise.resolve(false);
+    if (enVuelo === id) {
+      if (faseEnvio) return Promise.resolve(false);
+      descartados[id] = 1; /* fase fotos: el flujo en vuelo corta antes de la próxima foto o del POST */
+      cache = cache.filter(function (x) { return x.id !== id; });
+      return borrar(id).then(function () { avisar(true); return true; });
+    }
     descartados[id] = 1; var x0 = cache.filter(function (x) { return x.id === id; })[0]; soltar(x0); cache = cache.filter(function (x) { return x.id !== id; });
     return borrar(id).then(function () { delete descartados[id]; avisar(true); return true; });
   }
