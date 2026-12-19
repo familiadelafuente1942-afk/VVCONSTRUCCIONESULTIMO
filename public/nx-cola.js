@@ -29,6 +29,17 @@
     /* un rol que la pantalla no declaró como suyo no se toca: la credencial queda en el ítem como antes */
     if (c && typeof c === 'object' && c.codigo && credRoles[String(c.rol || '')]) { it.credRol = String(c.rol || ''); delete b.cred; }
   }
+  /* migración suave de ítems viejos con el código guardado: se quita del ítem solo si coincide con el de la sesión actual; si no, se deja */
+  function migrar(it) {
+    try {
+      var c = it.body && it.body.cred;
+      if (!c || typeof c !== 'object' || !c.codigo || !credProv) return false;
+      var rol = String(c.rol || ''); if (!credRoles[rol]) return false;
+      var s = credProv(rol, it.body.obra, it.body);
+      if (!s || !s.codigo || String(s.codigo) !== String(c.codigo)) return false;
+      it.credRol = rol; delete it.body.cred; return true;
+    } catch (e) { return false; }
+  }
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', descartados = {}, bases = {};
@@ -219,6 +230,7 @@
           for (var i = 0; i < a.length; i++) { if (a[i].estado === 'pendiente' && !saltar[a[i].id] && !bloq[ent(a[i])]) { it = a[i]; break; } }
           if (!it) return;
           if (descartados[it.id]) { soltar(it); return borrar(it.id).then(function () { return paso(); }); }
+          if (it.body && it.body.cred && migrar(it)) guardar(it);
           if (!forzar && it.prox && it.prox > Date.now()) { saltar[it.id] = 1; bloq[ent(it)] = 1; return paso(); }
           return intentar(it).then(function (r) {
             enVuelo = '';
@@ -234,7 +246,8 @@
             }
             if (r.t === 'rechazo') {
               it.estado = 'rechazado'; it.motivo = ''; it.err = r.srv || String(r.status); it.status = r.status;
-              if (it.body && it.body.cred) { sinCred(it.body, it); }
+              if (it.body && it.body.cred) migrar(it);
+              soltar(it); /* libera las URLs locales; los blobs siguen en el ítem y se recrean si se vuelve a mirar o reintentar */
               return guardar(it).then(function () { resolver(it.id, function (w) { w.ko(mkErr(r.status, r.srv)); }); avisar(true); return paso(); });
             }
             it.intentos = (it.intentos || 0) + 1;
