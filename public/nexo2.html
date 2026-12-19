@@ -5784,7 +5784,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-092904';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-112551';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10530,8 +10530,19 @@ const _nd=nubeDoc;
 nubeDoc=window.nubeDoc=async function(x,i){
   if(!i&&x&&!x.u){const f=x.file&&FILES[x.file];if(f&&f.blob){PEND.set(x,Date.now());const k=kOf(x);if(k)put({k,t:Date.now(),oid:x.obra.id,name:f.name||'plano.pdf',type:f.blob.type||f.type||'',blob:f.blob})}
     const o=x.obra,cr=credDoc(o);
-    if(f&&f.blob&&(!cr||!cr.codigo))toast('No se pudo subir “'+x.nombre+'” a la nube: falta el código de esta obra en este aparato. Salí y volvé a entrar con el código; el archivo queda guardado y se sube solo.')}
+    if(f&&f.blob&&(!cr||!cr.codigo))toast('No se pudo subir “'+x.nombre+'” a la nube: falta el código de esta obra en este aparato. Salí y volvé a entrar con el código; el archivo queda guardado y se sube solo.')
+    /* pedido #67 (planos): el archivo entra en la cola de envíos (nx-cola.js): sube solo, se reintenta y sobrevive a una recarga. Si la cola no puede, sigue el camino de siempre */
+    if(f&&f.blob&&cr&&cr.codigo&&window.nxCola&&window.nxCola.enviarA&&!window.__nxBoot){const ci=cidDoc(x);if(ci){if(colaDoc(ci))return;
+      try{const o2=x.obra,s2=x.slot?(o2.planos||[]).find(p=>p.id===x.slot):null,ph='nxf:pl'+ci.slice(3,19);
+        const r=await window.nxCola.enviarA({op:'pla_doc_put',obra:o2.id,cid:ci,d:{k:dkey(o2,x),cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s2?skey(s2):'',u:ph,re:x._re?1:0}},[{ph,blob:f.blob,name:f.name||'plano.pdf',type:f.blob.type||f.type||'application/pdf',size:f.blob.size}],cr.rol);
+        if(!(r&&r.noCola))return;
+      }catch(e){if(!(e&&e.status>=400&&e.status<500))return;try{await window.nxCola.quitar(ci)}catch(e2){}}}}}
   return _nd.apply(this,arguments)};
+/* id estable por plano (de su clave): el mismo plano nunca entra dos veces en la cola */
+function cidDoc(x){const k=kOf(x);if(!k)return'';let a=5381,b=52711;for(let i=0;i<k.length;i++){const c=k.charCodeAt(i);a=((a*33)^c)>>>0;b=((b*31)+c)>>>0}return'npl'+a.toString(36).padStart(7,'0')+b.toString(36).padStart(7,'0')+k.length.toString(36).padStart(2,'0')}
+function colaDoc(ci,sinRech){try{return window.nxCola.lista().find(q=>q.cid===ci&&(!sinRech||q.estado!=='rechazado'))||null}catch(e){return null}}
+/* la cola ya subió el archivo y anotó el plano en la nube: se completa la url en la lista local y no se vuelve a anotar */
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir(it=>{try{if(!it||it.op!=='pla_doc_put'||!it.arch||!it.arch[0]||!it.arch[0].url)return;const pub=it.arch[0].url,k=it.body&&it.body.d&&it.body.d.k;const x=DOCS.find(d=>d.obra&&d.obra.id===it.body.obra&&dkey(d.obra,d)===k);if(!x)return;x.u=pub;PUT.set(x,pub);const f=x.file&&FILES[x.file];if(f)f.pub=pub;PEND.delete(x);const kk=kOf(x);if(kk)del(kk);try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}catch(e){}})}catch(e){}
 /* mientras sube, la app no se recarga sola */
 const _rY=nxRecargarYa;nxRecargarYa=window.nxRecargarYa=function(){if(window.nubePend())return;return _rY.apply(this,arguments)};
 /* reintenta y retoma lo que quedó a medias (también después de una recarga) */
@@ -10540,6 +10551,7 @@ async function repasar(){try{if(!S||!S.u)return;const L=await all();for(const r 
     if(!x){if(Date.now()-r.t>7*864e5)del(r.k);continue}
     if(x.u){del(r.k);PEND.delete(x);continue}
     if(!x.file||!FILES[x.file]){const f=addFile(r.name,r.type,URL.createObjectURL(r.blob),r.blob);x.file=f.id;try{draw()}catch(e){}}
+    const ci=cidDoc(x),q=ci&&colaDoc(ci);if(q){if(q.estado!=='rechazado'){PEND.set(x,Date.now());continue}try{await window.nxCola.quitar(ci)}catch(e){}}/* en la cola: la cola lo sube; si la cola lo rechazó, sigue el camino de siempre */
     if(!PEND.has(x)||Date.now()-PEND.get(x)>60000){PEND.set(x,Date.now());_nd(x,1)}}}catch(e){}}
 setTimeout(repasar,6000);setInterval(repasar,30000);
 }catch(e){console.error('nube-doc',e)}})();
