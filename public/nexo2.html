@@ -3616,15 +3616,16 @@ function audUp(id,obraId){const f=FILES[id];if(!f)return Promise.resolve(false);
   }catch(e){f.up={st:'err',m:(e&&e.message)||''};audUpUI(id);return false}finally{delete _upP[id]}})()}
 async function audUpVarios(ids,obraId){const q=[...ids];await Promise.all([0,1,2].map(async()=>{while(q.length)await audUp(q.shift(),obraId)}))}
 /* pedido #67: aplica lo que devolvió el servidor al acta local (directo o al subir desde la cola) */
-function audAplicar(a,rec){if(!a||!rec)return;a.ver=rec.ver;a.hist=rec.hist||[];a.log=rec.log||[];if(rec.num)a.num=rec.num;if(rec.data&&rec.data.firma){a.data.firma={...rec.data.firma}}a.pdf='';a.cloud=true;_audSig[a.obra.id]='';audPendDel(a.id)}
+function audOtroEnCola(id,cid){try{return((window.nxCola&&window.nxCola.lista())||[]).some(x=>x.op==='aud_save'&&x.body&&x.body.rec&&x.body.rec.id===id&&x.cid!==cid)}catch(e){return false}}
+function audAplicar(a,rec,cid){if(!a||!rec)return false;const otro=audOtroEnCola(a.id,cid);a.ver=rec.ver;a.hist=rec.hist||[];a.log=rec.log||[];if(rec.num)a.num=rec.num;a.cloud=true;_audSig[a.obra.id]='';if(otro)return false;/* hay un guardado más nuevo en la cola: no se pisa lo local */if(rec.data&&rec.data.firma){a.data.firma={...rec.data.firma}}a.pdf='';audPendDel(a.id);return true}
 const _audEsp={};
 const audEnCola=()=>{try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='aud_save'&&x.body&&x.body.rec).map(x=>x.body.rec.id)}catch(e){return[]}};
-try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;audAplicar(a,j.rec);if(!document.querySelector('.sheet'))draw();pdfAud(a.id)}catch(e){}})}catch(e){}
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
 async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
   const D=a.data,fu=[],fid=[],adj=[],adjId=[];
   const loc=[...(D.fotos||[]),...(D.adjuntos||[])].filter(id=>FILES[id]&&!(FILES[id].cloud||/^https:/.test(FILES[id].url||'')));
   enCola=!loc.length&&!!window.nxCola;
-  if(loc.length&&!quiet&&!reint)toast('Hay fotos o archivos sin subir: se suben ahora y el acta se guarda cuando terminen.');
+  if(loc.length&&!quiet&&!reint)toast('Subiendo archivos del acta…');
   for(const id of (D.fotos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay una foto sin subir')}fu.push(f.cloud||f.url);fid.push(id)}
   for(const id of (D.adjuntos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay un adjunto sin subir ('+f.name+')')}
     adj.push({u:f.cloud||f.url,n:f.name,t:f.type||'',d:(D.adjDesc||{})[id]||''});adjId.push(id)}
@@ -3633,13 +3634,14 @@ async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=
     if(enCola){if(fm.png&&/^https:/.test(fm.png))delete fm.data}/* por la cola: la firma viaja como PNG base64 en firma.data; la sube el servidor */
     else{if(!fm.png||!/^https:/.test(fm.png)){if(D.firma.data){try{const r=await codApi({op:'aud_foto',obra:o.id,cred:cr,data:D.firma.data,pref:'firma'});fm.png=r.url||''}catch(e){}}}delete fm.data}}
   const rec={id:a.id,tipo:a.tipo,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...D,fotos:fu,adjuntos:adj,firma:fm}};delete rec.data.adjDesc;
-  _audEsp[a.id]=1;let r;try{r=await codApi(enCola?{op:'aud_save',obra:o.id,cred:cr,rec}:{op:'aud_save',obra:o.id,cred:cr,rec,nocola:1})}finally{delete _audEsp[a.id]}
+  if(enCola)audPendSave(a);/* marca liviana: si se recarga con el envío en la cola, el acta se sigue viendo */
+  _audEsp[a.id]=1;let r;try{r=await codApi(enCola?{op:'aud_save',obra:o.id,cred:cr,rec}:window.nxCola?{op:'aud_save',obra:o.id,cred:cr,rec,nocola:1}:{op:'aud_save',obra:o.id,cred:cr,rec})}finally{delete _audEsp[a.id]}
   if(r&&r.pendiente&&!r.rec){return 'cola'}/* en la cola sin señal: no se asume r.rec ni cloud hasta alSubir */
   if(!r||!r.ok||!r.rec)throw new Error((r&&r.error)||'guardar');
   (r.rec.data.fotos||[]).forEach((u,k)=>{const id=fid[k];if(id&&FILES[id])FILES[id].cloud=u});
   (r.rec.data.adjuntos||[]).forEach((x,k)=>{const id=adjId[k];if(id&&FILES[id]&&x.u)FILES[id].cloud=x.u});
   audAplicar(a,r.rec);return true}
- catch(e){if(enCola){if(!quiet)toast('No se pudo guardar el acta: '+(e.message||''));return false}audPendSave(a);if(!reint)setTimeout(()=>audGuardar(a,true),4000);else if(!quiet)toast('No se pudo guardar el acta en la nube: '+(e.message||''));return false}}
+ catch(e){if(enCola){audPendSave(a);if(!quiet)toast('No se pudo guardar el acta: '+(e.message||''));return false}audPendSave(a);if(!reint)setTimeout(()=>audGuardar(a,true),4000);else if(!quiet)toast('No se pudo guardar el acta en la nube: '+(e.message||''));return false}}
 const PEND_K='nexo2_aud_pend';
 function audPendLoad(){try{return JSON.parse(localStorage.getItem(PEND_K)||'[]')}catch(e){return[]}}
 function audPendSave(a){try{const D=a.data||{},L=audPendLoad().filter(x=>x.id!==a.id);L.push({id:a.id,tipo:a.tipo,obra:a.obra.id,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...audDatosANube(D),firma:D.firma?{strokes:D.firma.strokes,w:D.firma.w,h:D.firma.h,at:D.firma.at,nombre:D.firma.nombre}:null}});localStorage.setItem(PEND_K,JSON.stringify(L.slice(-30)))}catch(e){}}
@@ -3652,7 +3654,7 @@ async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_a
   await Promise.all(vis.map(async o=>{try{const d=await codApi({op:'aud_list',obra:o.id});if(!d.ok)return;const items=d.items||[],sig=items.map(x=>x.id+':'+x.editado).join('|')+'#'+(d.trash||[]).length;if(sig===_audSig[o.id])return;_audSig[o.id]=sig;
     AUDT=AUDT.filter(x=>x.obra!==o.id).concat((d.trash||[]).map(x=>({...x,obra:o.id})));
     const ids=new Set(items.map(x=>x.id)),tids=new Set((d.trash||[]).map(x=>x.id));for(let i=AUD.length-1;i>=0;i--)if(AUD[i].real&&AUD[i].obra===o&&AUD[i].cloud&&!ids.has(AUD[i].id)){if(tids.has(AUD[i].id)){audRevertPend(AUD[i]);AUD.splice(i,1)}else{AUD[i].cloud=false;audPendSave(AUD[i])}}
-    const pendIds=new Set([...audPendLoad().map(z=>z.id),...audEnCola()]);items.forEach(x=>{let a=AUD.find(y=>y.id===x.id);if(a&&!a.cloud&&pendIds.has(a.id))return;const dat=audDatosDeNube(x.data);if(a){a.data=dat;a.resultado=x.resultado;a.fecha=x.fecha;a.num=x.num}else{a={id:x.id,tipo:x.tipo,num:x.num,obra:o,fecha:x.fecha,resultado:x.resultado,data:dat,nuevo:false,real:true,cloud:true};AUD.push(a)}a.cloud=true;a.auto=false;a.ver=x.ver||1;a.hist=x.hist||[];a.log=x.log||[];a.pdf=(x.pdf&&x.pdfVer===(x.ver||1))?x.pdf:'';audPendDel(a.id);
+    const qe0=new Set(audEnCola()),pendIds=new Set([...audPendLoad().map(z=>z.id),...qe0]);items.forEach(x=>{let a=AUD.find(y=>y.id===x.id);if(a&&((!a.cloud&&pendIds.has(a.id))||qe0.has(a.id)))return;const dat=audDatosDeNube(x.data);if(a){a.data=dat;a.resultado=x.resultado;a.fecha=x.fecha;a.num=x.num}else{a={id:x.id,tipo:x.tipo,num:x.num,obra:o,fecha:x.fecha,resultado:x.resultado,data:dat,nuevo:false,real:true,cloud:true};AUD.push(a)}a.cloud=true;a.auto=false;a.ver=x.ver||1;a.hist=x.hist||[];a.log=x.log||[];a.pdf=(x.pdf&&x.pdfVer===(x.ver||1))?x.pdf:'';audPendDel(a.id);
       if(x.tipo==='sup'&&dat.supId){const s=o.sup.find(z=>z.id===dat.supId);if(s&&s.estado!=='realizada'){s.estado='realizada';s.acta=a.id;s.resultado=a.resultado}}
       if(x.tipo==='cert'&&dat.certId){const c=o.cert.find(z=>z.id===dat.certId);if(c&&c.estado!=='certificada'){c.estado='certificada';c.doc=a.id}}});cambio=true}catch(e){}}));
   try{const pe=new Set(audPendLoad().map(x=>x.id)),qe=new Set(audEnCola());AUD.filter(a=>a.real&&!a.cloud&&pe.has(a.id)&&!qe.has(a.id)).forEach(a=>audGuardar(a,true,true))}catch(e){}
