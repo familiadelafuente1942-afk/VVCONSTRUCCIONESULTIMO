@@ -3622,7 +3622,7 @@ const _audEsp={};
 const audCidNuevo=()=>{let c='';try{c=crypto.randomUUID().replace(/-/g,'')}catch(e){}return(c||(Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9]/g,'').slice(0,40).padEnd(8,'0')};
 function audHashId(k){k=String(k);let x=5381,y=52711;for(let i=0;i<k.length;i++){const c=k.charCodeAt(i);x=((x*33)^c)>>>0;y=((y*31)+c)>>>0}return x.toString(36).padStart(7,'0')+y.toString(36).padStart(7,'0')}
 const audEnCola=()=>{try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='aud_save'&&x.body&&x.body.rec).map(x=>x.body.rec.id)}catch(e){return[]}};
-try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;if(!audOtroEnCola(j.rec.id,it.cid))audPendDel(j.rec.id);const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;if(!audOtroEnCola(j.rec.id,it.cid))audPendDel(j.rec.id);const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(ok){/* #67: las URLs reales quedan en los archivos locales: el acta no vuelve a subirlos */const D=a.data||{},fi=(D.fotos||[]).filter(i=>FILES[i]),ad=(D.adjuntos||[]).filter(i=>FILES[i]),rf=j.rec.data.fotos||[],ra=j.rec.data.adjuntos||[];if(fi.length===rf.length)fi.forEach((i,k)=>{if(/^https:/.test(rf[k]||''))FILES[i].cloud=rf[k]});if(ad.length===ra.length)ad.forEach((i,k)=>{if(ra[k]&&/^https:/.test(ra[k].u||''))FILES[i].cloud=ra[k].u})}if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
 async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
   const D=a.data;
   const loc=[...(D.fotos||[]),...(D.adjuntos||[])].filter(id=>FILES[id]&&!(FILES[id].cloud||/^https:/.test(FILES[id].url||'')));
@@ -3666,7 +3666,7 @@ const PEND_K='nexo2_aud_pend';
 function audPendLoad(){try{return JSON.parse(localStorage.getItem(PEND_K)||'[]')}catch(e){return[]}}
 function audPendSave(a){try{const D=a.data||{},L=audPendLoad().filter(x=>x.id!==a.id);L.push({id:a.id,tipo:a.tipo,obra:a.obra.id,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...audDatosANube(D),firma:D.firma?{strokes:D.firma.strokes,w:D.firma.w,h:D.firma.h,at:D.firma.at,nombre:D.firma.nombre}:null}});localStorage.setItem(PEND_K,JSON.stringify(L.slice(-30)))}catch(e){}}
 function audPendDel(id){try{localStorage.setItem(PEND_K,JSON.stringify(audPendLoad().filter(x=>x.id!==id)))}catch(e){}}
-function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(x.data));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
+function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;let xd=x.data;try{/* #67: acta en la cola con archivos locales (nxf:): se reconstruyen con su blob para ver las miniaturas */const it=((window.nxCola&&window.nxCola.lista())||[]).find(q=>q.op==='aud_save'&&q.body&&q.body.rec&&q.body.rec.id===x.id);if(it&&JSON.stringify(it.body.rec.data).indexOf('nxf:')>=0){const rd=window.nxCola.loc(it.body.rec).data||{};xd={...x.data,fotos:rd.fotos||[],adjuntos:rd.adjuntos||[]}}}catch(e){}const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(xd));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
 
 let _audT=0,_audSig={};
 async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
@@ -5804,7 +5804,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-172607';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-172842';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
