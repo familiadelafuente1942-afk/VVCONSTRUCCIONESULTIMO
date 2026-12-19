@@ -5769,7 +5769,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-000309';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-002353';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11033,7 +11033,7 @@ try{const ie=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
 }catch(e){console.error('nx-bit',e)}})();
 /* ===== Stock de enseres (pedido #89): puntales, fenólicos negros y peris; lo cargan Jefatura y Dirección ===== */
 (function(){try{
-const ENS={tipos:null,items:[],cargando:false,t:0,err:''};window.ENS=ENS;
+const ENS={tipos:null,items:[],cargando:false,t:0,err:'',inv:null,invErr:'',invCargando:false,invT:0};window.ENS=ENS;
 const n0=x=>Number(x||0).toLocaleString('es-AR');
 const ESTADOS=['Bueno','Regular','Malo'];
 const ensObra=()=>{const ab=(typeof OBRAS!=='undefined'&&S.obra)?OBRAS.find(x=>x.id===S.obra):null;if(ab)return ab;const L=(typeof misObras==='function'?misObras():[])||[];return L[0]||(typeof OBRAS!=='undefined'?OBRAS[0]:null)};
@@ -11041,6 +11041,12 @@ function ensCred(){const o=ensObra();if(!o)return null;const cr=credAv(o);return
 async function ensLoad(f){if(ENS.cargando||(!f&&ENS.tipos&&Date.now()-ENS.t<15000))return;const c=ensCred();if(!c){ENS.err='Ingresá con tu código para ver el stock';return}
   ENS.cargando=true;try{const d=await codApi({op:'ens_get',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos]);ENS.tipos=d.tipos;ENS.items=d.items||[];ENS.pedidos=d.pedidos||[];if(d.tok!=null)ENS.tok=d.tok;if(d.abierto!=null)ENS.abierto=d.abierto;ENS.err='';if(antes!==JSON.stringify([ENS.tipos,ENS.items,ENS.pedidos])&&S.otab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
   catch(e){ENS.err='No se pudo leer el stock. Probá de nuevo.'}ENS.cargando=false;ENS.t=Date.now();if(S.otab==='enseres'&&!ENS.tipos&&!document.querySelector('.sheet'))draw()}
+async function ensInvLoad(f){if(ENS.invCargando||(!f&&ENS.inv&&Date.now()-ENS.invT<15000))return;const c=ensCred();if(!c){ENS.invErr='Ingresá con tu código para ver el inventario';return}
+  ENS.invCargando=true;try{const d=await codApi({op:'ens_inv_list',obra:c.obra,cred:c.cred});if(d&&d.ok){const antes=JSON.stringify(ENS.inv);ENS.inv=d.inv||[];ENS.invErr='';if(antes!==JSON.stringify(ENS.inv)&&S.otab==='enseres'&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}}
+  catch(e){ENS.invErr='No se pudo leer el inventario. Probá de nuevo.'}ENS.invCargando=false;ENS.invT=Date.now();if(S.otab==='enseres'&&!ENS.inv&&!document.querySelector('.sheet'))draw()}
+async function ensInvOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');const L=ENS.inv||[];
+  if(body.op==='ens_inv_add'&&d.rec)ENS.inv=L.concat([d.rec]);else if(body.op==='ens_inv_edit'&&d.rec)ENS.inv=L.map(x=>x.id===d.rec.id?d.rec:x);else if(body.op==='ens_inv_del')ENS.inv=L.filter(x=>x.id!==(body.id||(body.rec&&body.rec.id)));
+  ENS.invT=Date.now();return d}
 async function ensOp(body){const c=ensCred();if(!c)throw new Error('sin código');const d=await codApi(Object.assign({obra:c.obra,cred:c.cred},body));if(!d||!d.ok)throw new Error((d&&d.error)||'guardar');ENS.tipos=d.tipos||ENS.tipos;ENS.items=d.items||ENS.items;if(d.pedidos)ENS.pedidos=d.pedidos;ENS.t=Date.now();return d}
 
 /* pedido #100 tarea 3: pedido de enseres desde Belfast IA (borrador; se guarda recién al confirmar) */
@@ -11081,7 +11087,7 @@ const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
 function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
 function chipEst(e){if(!e)return'';const c=e==='Bueno'?'verde':e==='Malo'?'rojo':'ambar';return `<span class="chip ${c}" style="font-size:12px">${esc(e)}</span>`}
 window.vEnseres=function(){const o=OBRAS.find(x=>x.id===S.obra)||((typeof misObras==='function'?misObras():[])||[])[0];if(o){S.tab='obra';S.obra=o.id;S.otab='enseres';return vObra()}return ''};
-window.tabEnseres=function(o){ensLoad();
+window.tabEnseres=function(o){ensLoad();ensInvLoad();
   const h=`<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn gold sm" data-act="ensTipo">+ Nuevo ítem</button></div>${ROLE()==='direccion'?'<button class="btn ghost full" style="margin-bottom:12px" data-act="ensLink">Link del encargado</button>':''}`;
   if(!ENS.tipos)return h+`<section class="sec"><p class="muted">${esc(ENS.err||'Cargando…')}</p></section>`;
   const resu=`<div class="card" style="margin-bottom:12px"><b style="font-size:17px">Resumen</b><div style="margin-top:8px">${ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id),tot=L.reduce((s,x)=>s+(Number(x.cant)||0),0),malo=t.estado?L.filter(x=>x.estado==='Malo').reduce((s,x)=>s+(Number(x.cant)||0),0):0;return `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line,rgba(255,255,255,.15))"><span>${esc(t.n)}${malo?` <span class="chip rojo" style="font-size:12px">${n0(malo)} en mal estado</span>`:''}</span><b class="mono">${n0(tot)}</b></div>`}).join('')}</div></div>`;
@@ -11133,7 +11139,7 @@ SUBMIT.ensSave=async f=>{const t=tipoDe(f.dataset.t);if(!t)return;const cant=par
   const rec={id:f.dataset.id||undefined,tipo:t.id,cant,ubic,estado:t.estado?val('ens-e'):'',nota:val('ens-n'),destino:val('ens-d'),cuando:val('ens-w')};try{await ensOp({op:'ens_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
 SUBMIT.ensTipoSave=async f=>{const n=val('ent-n');if(!n){toast('Poné el nombre');return}try{await ensOp({op:'ens_tipo',nombre:n,estado:!!$('#ent-e')&&$('#ent-e').checked});closeSheet();draw();toast('Ítem creado')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 ICON.enseres='<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>';
-setInterval(()=>{try{if(S.u&&S.otab==='enseres'&&!document.hidden)ensLoad(true)}catch(e){}},20000);
+setInterval(()=>{try{if(S.u&&S.otab==='enseres'&&!document.hidden){ensLoad(true);ensInvLoad(true)}}catch(e){}},20000);
 function ensObraDatos(u){const ob=((typeof misObras==='function'?misObras():[])||[]).find(z=>z.nombre===u);return ob?{m2_obra:ob.m2,plantas_obra:ob.plantas,subsuelo_obra:!!ob.subsuelo}:{}}
 const _ia=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_ia.apply(this,arguments);try{if(r&&typeof r==='object'&&ENS.tipos&&ROLE()!=='cliente'&&ENS.pedidos){const lim=Date.now()-30*864e5;r.pedidos_de_enseres=pedLista().filter(p=>pedObra(p)===o&&(p.estado==='pendiente'||(p.editado||p.creado||0)>lim)).map(p=>{const t=ENS.tipos.find(x=>x.id===p.tipo);return{enser:t?t.n:p.tipo,cantidad:p.cant,medida:p.medida||undefined,para_cuando:p.cuando||undefined,estado:p.estado,pidio:p.pidio||undefined,sugerencias:p.sugerencias||undefined}})}if(r&&typeof r==='object'&&ENS.tipos&&ROLE()!=='cliente')r.stock_de_enseres=ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id);return{enser:t.n,total:L.reduce((s,x)=>s+(Number(x.cant)||0),0),cargas:L.map(x=>{const dir=ROLE()==='direccion',mia=dir||((typeof misObras==='function'?misObras():[])||[]).some(z=>z.nombre===x.ubic);return mia?{cantidad:x.cant,ubicacion:x.ubic,...ensObraDatos(x.ubic),estado:x.estado||undefined,nota:x.nota||undefined,proximo_destino:x.destino||undefined,para_cuando:x.cuando||undefined}:{cantidad:x.cant,ubicacion:x.ubic,estado:x.estado||undefined,con_foto:(x.foto||(x.fotos&&x.fotos.length))?true:undefined}})}})}catch(e){}return r};
 }catch(e){console.error('nx-enseres',e)}})();
