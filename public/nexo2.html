@@ -10576,6 +10576,17 @@ function cidDoc(x){const k=kOf(x);if(!k)return'';let a=5381,b=52711;for(let i=0;
 function colaDoc(ci,sinRech){try{return window.nxCola.lista().find(q=>q.cid===ci&&(!sinRech||q.estado!=='rechazado'))||null}catch(e){return null}}
 /* la cola ya subió el archivo y anotó el plano en la nube: se completa la url en la lista local y no se vuelve a anotar */
 try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir(it=>{try{if(!it||it.op!=='pla_doc_put'||!it.arch||!it.arch[0]||!it.arch[0].url)return;const pub=it.arch[0].url,k=it.body&&it.body.d&&it.body.d.k;const x=DOCS.find(d=>d.obra&&d.obra.id===it.body.obra&&dkey(d.obra,d)===k);if(!x)return;x.u=pub;PUT.set(x,pub);const f=x.file&&FILES[x.file];if(f)f.pub=pub;PEND.delete(x);const kk=kOf(x);if(kk)del(kk);try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}catch(e){}})}catch(e){}
+/* pedido #67 (planos): marca «Pendiente de subir» en carpeta y visor; solo estudio, jefe y auditor */
+window.docPend=x=>{try{if(!x||x.u)return'';const ci=cidDoc(x),q=ci&&colaDoc(ci);if(q)return q.estado==='rechazado'?'rech':'cola';return PEND.has(x)?'cola':''}catch(e){return''}};
+let _mpT=0;
+function marcaPend(){_mpT=0;try{const ok=['estudio','jefe','auditor'].includes(ROLE());
+  document.querySelectorAll('.plPend[data-pend]').forEach(e=>{const x=ok&&e.dataset.pend?DOCS.find(d=>d.id===e.dataset.pend):null,s=x?window.docPend(x):'';const h=!s,t=s==='rech'?'No se pudo subir':'Pendiente de subir';if(e.hidden!==h)e.hidden=h;if(e.classList.contains('err')!==(s==='rech'))e.classList.toggle('err',s==='rech');if(!h&&e.textContent!==t)e.textContent=t});
+  const m=document.getElementById('plPendMsg');if(m){const x=ok&&m.dataset.pend?DOCS.find(d=>d.id===m.dataset.pend):null,s=x?window.docPend(x):'';const t=s==='rech'?'No se pudo subir':s?'Sin señal: sube solo al volver':'';if(m.hidden!==!s)m.hidden=!s;if(m.classList.contains('err')!==(s==='rech'))m.classList.toggle('err',s==='rech');if(m.textContent!==t)m.textContent=t}}catch(e){}}
+const progMarca=()=>{if(!_mpT)_mpT=setTimeout(marcaPend,30)};
+try{new MutationObserver(progMarca).observe(document.body,{childList:true,subtree:true})}catch(e){}
+try{if(window.nxCola&&window.nxCola.onCambio)window.nxCola.onCambio(progMarca)}catch(e){}
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir(progMarca)}catch(e){}
+setInterval(progMarca,3000);setTimeout(progMarca,500);
 /* mientras sube, la app no se recarga sola */
 const _rY=nxRecargarYa;nxRecargarYa=window.nxRecargarYa=function(){if(window.nubePend())return;return _rY.apply(this,arguments)};
 /* reintenta y retoma lo que quedó a medias (también después de una recarga) */
