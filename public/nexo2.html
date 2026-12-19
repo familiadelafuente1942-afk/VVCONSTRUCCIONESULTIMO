@@ -5815,7 +5815,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-202739';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-212420';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10578,6 +10578,12 @@ function colaDoc(ci,sinRech){try{return window.nxCola.lista().find(q=>q.cid===ci
 try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir(it=>{try{if(!it||it.op!=='pla_doc_put'||!it.arch||!it.arch[0]||!it.arch[0].url)return;const pub=it.arch[0].url,k=it.body&&it.body.d&&it.body.d.k;const x=DOCS.find(d=>d.obra&&d.obra.id===it.body.obra&&dkey(d.obra,d)===k);if(!x)return;x.u=pub;PUT.set(x,pub);const f=x.file&&FILES[x.file];if(f)f.pub=pub;PEND.delete(x);const kk=kOf(x);if(kk)del(kk);try{ovFlush()}catch(e){}try{plRefresh()}catch(e){}}catch(e){}})}catch(e){}
 /* pedido #67 (planos): marca «Pendiente de subir» en carpeta y visor; solo estudio, jefe y auditor */
 window.docPend=x=>{try{if(!x||x.u)return'';const ci=cidDoc(x),q=ci&&colaDoc(ci);if(q)return q.estado==='rechazado'?'rech':'cola';return PEND.has(x)?'cola':''}catch(e){return''}};
+window.docDescartar=async x=>{try{if(!x||x.u||!['estudio','jefe','auditor'].includes(ROLE())||!DOCS.includes(x))return;
+  const ci=cidDoc(x);if(ci&&await window.nxCola.quitar(ci)===false){nxVuelo();return}
+  const k=kOf(x);if(k)await del(k);PEND.delete(x);const i=DOCS.indexOf(x);if(i>=0)DOCS.splice(i,1);
+  const f=x.file&&FILES[x.file];if(f){try{if(f.url&&/^blob:/.test(f.url))URL.revokeObjectURL(f.url)}catch(e){}delete FILES[x.file]}
+  const m=document.getElementById('plPendMsg');if(m&&m.dataset.pend===x.id)closeSheet();
+  try{plRefresh(true)}catch(e){}try{draw()}catch(e){}try{indSync()}catch(e){}toast('Subida descartada')}catch(e){}};
 let _mpT=0;
 function marcaPend(){_mpT=0;try{const ok=['estudio','jefe','auditor'].includes(ROLE());
   document.querySelectorAll('.plPend[data-pend]').forEach(e=>{const x=ok&&e.dataset.pend?DOCS.find(d=>d.id===e.dataset.pend):null,s=x?window.docPend(x):'';const h=!s,t=s==='rech'?'No se pudo subir':'Pendiente de subir';if(e.hidden!==h)e.hidden=h;if(e.classList.contains('err')!==(s==='rech'))e.classList.toggle('err',s==='rech');if(!h&&e.textContent!==t)e.textContent=t});
