@@ -227,11 +227,10 @@
           if (!forzar && it.prox && it.prox > Date.now()) { saltar[it.id] = 1; bloq[ent(it)] = 1; return paso(); }
           return intentar(it).then(function (r) {
             enVuelo = ''; faseEnvio = false;
-            if (r.t === 'descartado') { /* cortado en la fase de fotos: no sale la op */
+            if (r.t === 'descartado' || descartados[it.id]) { /* cortado en la fase de fotos: no sale la op */
               soltar(it);
               return borrar(it.id).then(function () { delete descartados[it.id]; resolver(it.id, function (w) { w.ok({ ok: true, descartado: true, cid: it.cid }); }); avisar(true); return paso(); });
             }
-            delete descartados[it.id];
             if (r.t === 'espera') { /* sin sesión para firmar: no se envía ni se cuenta como intento */
               saltar[it.id] = 1; bloq[ent(it)] = 1; it.motivo = 'sesion'; it.rolSes = it.credRol || '';
               guardar(it); resolver(it.id, function (w) { w.ok({ ok: true, pendiente: true, cid: it.cid }); });
