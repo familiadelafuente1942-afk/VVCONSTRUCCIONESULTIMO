@@ -10,7 +10,7 @@
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
   var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, rem_save: 1, snap_save: 1, aud_fotos_save: 1,
     /* pedido #67: actas y firmas de Auditoría (firma como PNG base64 dentro del acta); la pantalla no asume r.rec hasta alSubir */
-    aud_save: 1,
+    aud_save: 1, ct_sem_resp: 1, ct_plan_resp: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1,
     /* pedido #64 B: editar y borrar un registro de la jefatura, y borrar un informe ya subido */

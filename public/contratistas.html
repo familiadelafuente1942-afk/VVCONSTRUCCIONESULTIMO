@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261219-122522"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261219-142643"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -98,7 +98,7 @@ function ckGuardar(){try{if(CT&&CT.codigo)document.cookie='nexo2_ct='+encodeURIC
 if(!CT){const k=ckCod();if(k&&k.codigo)CT={codigo:k.codigo,codigos:k.codigos||[],nombre:'',rubro:'',obra:'',obraNombre:''}}
 /* pedido #49 · 49-5: sin señal, lo que el contratista carga se guarda en el aparato y sube solo al volver (sin duplicar: lleva un id único).
    Solo altas/ediciones por id cuya pantalla muestra el ítem local; login, códigos y lecturas, y lo que devuelve algo que la pantalla usa al instante, van directos. */
-const COLA_CT={ct_new:1,ct_cmt:1,ct_aud_cumplir:1,ct_borr_del:1,ct_pdf:1};
+const COLA_CT={ct_new:1,ct_cmt:1,ct_aud_cumplir:1,ct_borr_del:1,ct_pdf:1,ct_sem_resp:1,ct_plan_resp:1};
 let ULTPEND=0;
 /* quién cargó cada ítem de la cola (id del contratista, NO su código): si sale y entra otro en el aparato, lo ajeno espera sin firmarse */
 const CTQ=()=>CT?String(CT.id||CT.nombre||''):'';
@@ -671,7 +671,7 @@ function dibujaSem(){if(SSEL==='*')return dibujaSemTodas();const w=SEMS.find(x=>
   ${(w.avisos||[]).length&&!RESP?evidencia(w):''}</div>`}
 /* subir la foto de la respuesta a la obra que corresponde */
 async function fotoResp(file,obra){const blob=await _comprime(file).catch(()=>file);return _subeBlob(blob,obra,'foto.jpg',blob.type||'image/jpeg')}
-async function responder(w,tid,de,extra){ENV='';try{const d=await api({op:'ct_sem_resp',cred:cred(),obra:w.obra,sem:w.id,tarea:tid,de,...(extra||{})});if(!d.ok){ENV=d.error||'No se pudo enviar';draw();return}const t=w.tareas.find(x=>x.id===tid);if(t)t.rta=d.rta;RESP=null;draw();try{aviso(de==='ok'?'Respuesta enviada ✓':'Respuesta enviada ✓ La define Dirección')}catch(e){}}catch(e){ENV='No se pudo enviar: revisá la conexión.';draw()}}
+async function responder(w,tid,de,extra){ENV='';try{const d=await api({op:'ct_sem_resp',cred:cred(),obra:w.obra,sem:w.id,tarea:tid,de,...(extra||{})});if(!d.ok){ENV=d.error||'No se pudo enviar';draw();return}if(d.pendiente){RESP=null;ULTPEND=0;draw();try{aviso('Guardado, se envía cuando vuelva la señal')}catch(e){}return}const t=w.tareas.find(x=>x.id===tid);if(t)t.rta=d.rta;RESP=null;draw();try{aviso(de==='ok'?'Respuesta enviada ✓':'Respuesta enviada ✓ La define Dirección')}catch(e){}}catch(e){ENV='No se pudo enviar: revisá la conexión.';draw()}}
 function ligaSem(){const a=document.getElementById('app'),w=SEMS.find(x=>x.obra+'|'+x.id===SSEL);const q=s=>a.querySelector(s);
   a.querySelectorAll('[data-sfob]').forEach(b=>b.onclick=()=>{FOBRA=b.dataset.sfob;SSEL='*';RESP=null;ENV='';draw();scrollTo(0,0)});
   a.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{SSEL=b.dataset.sx;RESP=null;ENV='';draw();scrollTo(0,0)});
@@ -1059,6 +1059,7 @@ async function enviar(w,s,btn,ok,er){if(ENVIANDO)return;const falta=w.tareas.fin
  const gen=String(s.gen||'').trim()?[{id:'0',txt:s.gen}]:[];
  try{const d=await api({op:'ct_plan_resp',cred:cred(),obra:w.obra,sem:w.sem,tareas,generales:gen,presentismo:s.pers===''||s.pers==null?null:s.pers,por:CT.nombre||''});
   if(!d||!d.ok){ERRS=(d&&d.error)||'No se pudo enviar';er.textContent=ERRS;er.hidden=false}
+  else if(d.pendiente){ERRS='';ok.hidden=false;ok.textContent='Guardado, se envía cuando vuelva la señal'}
   else{ERRS='';w.rta=d.rta;w.restricciones=d.restricciones||w.restricciones;ok.hidden=false;ok.textContent='Enviado ✓';try{aviso('Respuesta enviada ✓')}catch(e){}}}
  catch(e){ERRS='No se pudo enviar: revisá la conexión';er.textContent=ERRS;er.hidden=false}
  ENVIANDO=false;btn.disabled=false}
