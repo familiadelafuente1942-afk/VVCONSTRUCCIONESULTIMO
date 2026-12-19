@@ -3233,7 +3233,7 @@ async function audCommit(firma){
   try{localStorage.setItem(firmaClave(),JSON.stringify({strokes:firma.strokes,w:firma.w,h:firma.h}))}catch(e){}
   AF=null;FIRMA=null;closeSheet();draw();
   const okG=await audGuardar(a);
-  toast(okG?`${a.num} firmado y guardado en la nube`:`${a.num} firmado. Pendiente de sincronizar: queda en este equipo y se sube solo`);sheetAudVer(a.id);if(okG)pdfAud(a.id);
+  toast(okG==='cola'?`${a.num} firmado; se sube solo al volver la señal`:okG?`${a.num} firmado y guardado en la nube`:`${a.num} firmado. Pendiente de sincronizar: queda en este equipo y se sube solo`);sheetAudVer(a.id);if(okG===true)pdfAud(a.id);
 }
 /* datos locales → formato de la nube (para el historial) */
 function audDatosANube(D){const x={...D};x.fotos=(D.fotos||[]).map(id=>FILES[id]?(FILES[id].cloud||(/^https:/.test(FILES[id].url)?FILES[id].url:'')):'').filter(Boolean);x.adjuntos=(D.adjuntos||[]).filter(id=>FILES[id]).map(id=>({u:FILES[id].cloud||(/^https:/.test(FILES[id].url)?FILES[id].url:''),n:FILES[id].name,t:FILES[id].type,d:(D.adjDesc||{})[id]||''}));delete x.adjDesc;x.docs=(D.docs||[]).map(d=>({nombre:d.nombre,rev:d.rev,doc:d.doc,res:d.res||'',tx:d.tx||'',adj:(d.adj||[]).map(f=>typeof f==='object'?f:(FILES[f]?{u:FILES[f].cloud||(/^https:/.test(FILES[f].url)?FILES[f].url:''),n:FILES[f].name,t:FILES[f].type}:null)).filter(y=>y&&y.u)}));if(x.firma)x.firma={png:x.firma.png&&/^https:/.test(x.firma.png)?x.firma.png:'',strokes:x.firma.strokes,w:x.firma.w,h:x.firma.h,at:x.firma.at,nombre:x.firma.nombre};return x}
@@ -3446,7 +3446,7 @@ const A={
   verAud:ds=>sheetAudVer(ds.id),
   verAudV:ds=>sheetAudVer(ds.id,ds.v),
   pdfAud:ds=>pdfAud(ds.id,ds.v),
-  audReintentar:async ds=>{const a=AUD.find(x=>x.id===ds.id);if(!a)return;toast('Guardando en la nube…');const ok=await audGuardar(a,true);toast(ok?'Guardado en la nube ✓':'Todavía no se pudo guardar: revisá tu conexión o volvé a ingresar tu código');sheetAudVer(a.id)},
+  audReintentar:async ds=>{const a=AUD.find(x=>x.id===ds.id);if(!a)return;toast('Guardando en la nube…');const ok=await audGuardar(a,true);toast(ok==='cola'?'Firmado; se sube solo al volver la señal':ok?'Guardado en la nube ✓':'Todavía no se pudo guardar: revisá tu conexión o volvé a ingresar tu código');sheetAudVer(a.id)},
   firmaBorrar:()=>{if(FIRMA){FIRMA.strokes=[];FIRMA.cur=null;firmaPintar()}},
   firmaGuardada:()=>{const g=firmaGuardada();if(g&&FIRMA){FIRMA.strokes=g.strokes.map(s=>s.map(p=>[p[0]+20,p[1]+20]));firmaPintar();toast('Firma guardada cargada: revisala y tocá Firmar y generar')}},
   firmaCancelar:()=>{FIRMA=null;sheetAudForm()},
@@ -3615,18 +3615,31 @@ function audUp(id,obraId){const f=FILES[id];if(!f)return Promise.resolve(false);
     f.cloud=url;f.size=bl.size;f.up={st:'ok'};audUpUI(id);return true
   }catch(e){f.up={st:'err',m:(e&&e.message)||''};audUpUI(id);return false}finally{delete _upP[id]}})()}
 async function audUpVarios(ids,obraId){const q=[...ids];await Promise.all([0,1,2].map(async()=>{while(q.length)await audUp(q.shift(),obraId)}))}
-async function audGuardar(a,reint,quiet){try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
-  const D=a.data,fu=[],fid=[];for(const id of (D.fotos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay una foto sin subir')}fu.push(f.cloud||f.url);fid.push(id)}
-  const adj=[];const adjId=[];for(const id of (D.adjuntos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay un adjunto sin subir ('+f.name+')')}
+/* pedido #67: aplica lo que devolvió el servidor al acta local (directo o al subir desde la cola) */
+function audAplicar(a,rec){if(!a||!rec)return;a.ver=rec.ver;a.hist=rec.hist||[];a.log=rec.log||[];if(rec.num)a.num=rec.num;if(rec.data&&rec.data.firma){a.data.firma={...rec.data.firma}}a.pdf='';a.cloud=true;_audSig[a.obra.id]='';audPendDel(a.id)}
+const _audEsp={};
+const audEnCola=()=>{try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='aud_save'&&x.body&&x.body.rec).map(x=>x.body.rec.id)}catch(e){return[]}};
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;audAplicar(a,j.rec);if(!document.querySelector('.sheet'))draw();pdfAud(a.id)}catch(e){}})}catch(e){}
+async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
+  const D=a.data,fu=[],fid=[],adj=[],adjId=[];
+  const loc=[...(D.fotos||[]),...(D.adjuntos||[])].filter(id=>FILES[id]&&!(FILES[id].cloud||/^https:/.test(FILES[id].url||'')));
+  enCola=!loc.length&&!!window.nxCola;
+  if(loc.length&&!quiet&&!reint)toast('Hay fotos o archivos sin subir: se suben ahora y el acta se guarda cuando terminen.');
+  for(const id of (D.fotos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay una foto sin subir')}fu.push(f.cloud||f.url);fid.push(id)}
+  for(const id of (D.adjuntos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay un adjunto sin subir ('+f.name+')')}
     adj.push({u:f.cloud||f.url,n:f.name,t:f.type||'',d:(D.adjDesc||{})[id]||''});adjId.push(id)}
-  let fm=null;if(D.firma){fm={...D.firma};if(!fm.png||!/^https:/.test(fm.png)){if(D.firma.data){try{const r=await codApi({op:'aud_foto',obra:o.id,cred:cr,data:D.firma.data,pref:'firma'});fm.png=r.url||''}catch(e){}}}delete fm.data}
+  let fm=null;
+  if(D.firma){fm={...D.firma};
+    if(enCola){if(fm.png&&/^https:/.test(fm.png))delete fm.data}/* por la cola: la firma viaja como PNG base64 en firma.data; la sube el servidor */
+    else{if(!fm.png||!/^https:/.test(fm.png)){if(D.firma.data){try{const r=await codApi({op:'aud_foto',obra:o.id,cred:cr,data:D.firma.data,pref:'firma'});fm.png=r.url||''}catch(e){}}}delete fm.data}}
   const rec={id:a.id,tipo:a.tipo,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...D,fotos:fu,adjuntos:adj,firma:fm}};delete rec.data.adjDesc;
-  const r=await codApi({op:'aud_save',obra:o.id,cred:cr,rec});if(!r.ok)throw new Error(r.error||'guardar');
+  _audEsp[a.id]=1;let r;try{r=await codApi(enCola?{op:'aud_save',obra:o.id,cred:cr,rec}:{op:'aud_save',obra:o.id,cred:cr,rec,nocola:1})}finally{delete _audEsp[a.id]}
+  if(r&&r.pendiente&&!r.rec){return 'cola'}/* en la cola sin señal: no se asume r.rec ni cloud hasta alSubir */
+  if(!r||!r.ok||!r.rec)throw new Error((r&&r.error)||'guardar');
   (r.rec.data.fotos||[]).forEach((u,k)=>{const id=fid[k];if(id&&FILES[id])FILES[id].cloud=u});
   (r.rec.data.adjuntos||[]).forEach((x,k)=>{const id=adjId[k];if(id&&FILES[id]&&x.u)FILES[id].cloud=x.u});
-  if(r.rec.data.firma){a.data.firma={...r.rec.data.firma}}
-  a.ver=r.rec.ver;a.hist=r.rec.hist||[];a.log=r.rec.log||[];if(r.rec.num)a.num=r.rec.num;a.pdf='';a.cloud=true;_audSig[o.id]='';audPendDel(a.id);return true}
- catch(e){audPendSave(a);if(!reint)setTimeout(()=>audGuardar(a,true),4000);else if(!quiet)toast('No se pudo guardar el acta en la nube: '+(e.message||''));return false}}
+  audAplicar(a,r.rec);return true}
+ catch(e){if(enCola){if(!quiet)toast('No se pudo guardar el acta: '+(e.message||''));return false}audPendSave(a);if(!reint)setTimeout(()=>audGuardar(a,true),4000);else if(!quiet)toast('No se pudo guardar el acta en la nube: '+(e.message||''));return false}}
 const PEND_K='nexo2_aud_pend';
 function audPendLoad(){try{return JSON.parse(localStorage.getItem(PEND_K)||'[]')}catch(e){return[]}}
 function audPendSave(a){try{const D=a.data||{},L=audPendLoad().filter(x=>x.id!==a.id);L.push({id:a.id,tipo:a.tipo,obra:a.obra.id,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...audDatosANube(D),firma:D.firma?{strokes:D.firma.strokes,w:D.firma.w,h:D.firma.h,at:D.firma.at,nombre:D.firma.nombre}:null}});localStorage.setItem(PEND_K,JSON.stringify(L.slice(-30)))}catch(e){}}
@@ -3639,10 +3652,10 @@ async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_a
   await Promise.all(vis.map(async o=>{try{const d=await codApi({op:'aud_list',obra:o.id});if(!d.ok)return;const items=d.items||[],sig=items.map(x=>x.id+':'+x.editado).join('|')+'#'+(d.trash||[]).length;if(sig===_audSig[o.id])return;_audSig[o.id]=sig;
     AUDT=AUDT.filter(x=>x.obra!==o.id).concat((d.trash||[]).map(x=>({...x,obra:o.id})));
     const ids=new Set(items.map(x=>x.id)),tids=new Set((d.trash||[]).map(x=>x.id));for(let i=AUD.length-1;i>=0;i--)if(AUD[i].real&&AUD[i].obra===o&&AUD[i].cloud&&!ids.has(AUD[i].id)){if(tids.has(AUD[i].id)){audRevertPend(AUD[i]);AUD.splice(i,1)}else{AUD[i].cloud=false;audPendSave(AUD[i])}}
-    const pendIds=new Set(audPendLoad().map(z=>z.id));items.forEach(x=>{let a=AUD.find(y=>y.id===x.id);if(a&&!a.cloud&&pendIds.has(a.id))return;const dat=audDatosDeNube(x.data);if(a){a.data=dat;a.resultado=x.resultado;a.fecha=x.fecha;a.num=x.num}else{a={id:x.id,tipo:x.tipo,num:x.num,obra:o,fecha:x.fecha,resultado:x.resultado,data:dat,nuevo:false,real:true,cloud:true};AUD.push(a)}a.cloud=true;a.auto=false;a.ver=x.ver||1;a.hist=x.hist||[];a.log=x.log||[];a.pdf=(x.pdf&&x.pdfVer===(x.ver||1))?x.pdf:'';audPendDel(a.id);
+    const pendIds=new Set([...audPendLoad().map(z=>z.id),...audEnCola()]);items.forEach(x=>{let a=AUD.find(y=>y.id===x.id);if(a&&!a.cloud&&pendIds.has(a.id))return;const dat=audDatosDeNube(x.data);if(a){a.data=dat;a.resultado=x.resultado;a.fecha=x.fecha;a.num=x.num}else{a={id:x.id,tipo:x.tipo,num:x.num,obra:o,fecha:x.fecha,resultado:x.resultado,data:dat,nuevo:false,real:true,cloud:true};AUD.push(a)}a.cloud=true;a.auto=false;a.ver=x.ver||1;a.hist=x.hist||[];a.log=x.log||[];a.pdf=(x.pdf&&x.pdfVer===(x.ver||1))?x.pdf:'';audPendDel(a.id);
       if(x.tipo==='sup'&&dat.supId){const s=o.sup.find(z=>z.id===dat.supId);if(s&&s.estado!=='realizada'){s.estado='realizada';s.acta=a.id;s.resultado=a.resultado}}
       if(x.tipo==='cert'&&dat.certId){const c=o.cert.find(z=>z.id===dat.certId);if(c&&c.estado!=='certificada'){c.estado='certificada';c.doc=a.id}}});cambio=true}catch(e){}}));
-  try{const pe=new Set(audPendLoad().map(x=>x.id));AUD.filter(a=>a.real&&!a.cloud&&pe.has(a.id)).forEach(a=>audGuardar(a,true,true))}catch(e){}
+  try{const pe=new Set(audPendLoad().map(x=>x.id)),qe=new Set(audEnCola());AUD.filter(a=>a.real&&!a.cloud&&pe.has(a.id)&&!qe.has(a.id)).forEach(a=>audGuardar(a,true,true))}catch(e){}
   if(cambio&&!document.querySelector('.sheet'))draw()}
 const audPub=o=>{const pc=o.cert.filter(c=>certEstado(c)==='pendiente'),pr=o.sup.find(x=>x.estado==='programada');return{k:{prox:pr?pr.fecha:0,rev:DOCS.filter(x=>x.obra===o&&docRevisa(x)).length,cert:pc.length?certFecha(pc[0]):0},l:AUD.filter(a=>a.obra===o&&!a.auto).sort((a,b)=>b.fecha-a.fecha).slice(0,60).map(a=>{let d;try{d=audDoc(a)}catch(e){return null}return{id:a.id,tipo:a.tipo,num:a.num,fecha:a.fecha,doc:{titulo:d.titulo,sub:d.sub,obra:d.obra,num:d.num,fecha:d.fecha,resultado:d.resultado,conclusion:d.conclusion||'',intro:d.intro||'',campos:d.campos,fotos:((d.secciones.find(x=>x.fotos)||{fotos:[]}).fotos).map(id=>FILES[id]&&FILES[id].url).filter(u=>/^https:/.test(u||'')).slice(0,8),secciones:d.secciones.filter(x=>!x.fotos).map(x=>({h:x.h,texto:x.texto,lista:x.lista,tabla:x.tabla?{cols:x.tabla.cols,rows:x.tabla.rows}:undefined})),firmas:d.firmas}}}).filter(Boolean)}};
 const _audFH={};
@@ -5602,7 +5615,7 @@ function nxColaMot(x){const it=x.intentos?' · '+x.intentos+(x.intentos===1?' in
   if(x.motivo==='servidor')return 'Error del servidor'+it;
   if(x.motivo==='senal')return 'Sin señal'+it;
   return 'Esperando para subir'+it}
-function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',vis_save:'Visitas de Auditoría',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',rem_save:'Remito',rem_edit:'Remito editado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',sem_rego_edit:'Registro editado',sem_rego_del:'Registro borrado',inf_del:'Informe borrado',av_edit:'Avance',ct_ad_resp:'Respuesta a un adicional',ct_ad_resp_edit:'Respuesta editada',ct_ad_resp_del:'Respuesta borrada',ct_apr:'Aprobación de adicional'};
+function nxColaHoja(){try{const L=window.nxCola.lista().filter(x=>!NQ_AUTO[x.op]),pl=(window.nubePendN&&window.nubePendN())||0;const NOM={reg_nota:'Nota del cronograma',crono_save:'Cronograma',vis_save:'Visitas de Auditoría',cmpr_set:'Compras',pla_doc_put:'Archivo de planos',pla_doc_del:'Borrado de archivo',adic_save:'Certificado',rem_save:'Remito',rem_edit:'Remito editado',snap_save:'Resumen de la obra',aud_fotos_save:'Fotos de auditoría',aud_save:'Acta de Auditoría',sem_save:'Semana de obra',inf_save:'Informe semanal',ges_save:'Registro de obra',sem_rego_add:'Registro de la jefatura',sem_rego_edit:'Registro editado',sem_rego_del:'Registro borrado',inf_del:'Informe borrado',av_edit:'Avance',ct_ad_resp:'Respuesta a un adicional',ct_ad_resp_edit:'Respuesta editada',ct_ad_resp_del:'Respuesta borrada',ct_apr:'Aprobación de adicional'};
   const fila=x=>`<div class="card" style="margin:8px 0;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>${esc(NOM[x.op]||'Cambio')}${(()=>{try{const o=x.body&&x.body.obra&&findO(x.body.obra),n=o&&o.nombre;return n?' · '+esc(String(n).slice(0,40)):''}catch(e){return''}})()}</b><div class="small soft">${nxColaMot(x)}</div></div>${x.estado==='rechazado'?`${x.err==='viejo'?'':`<button type="button" class="btn sm" data-act="nxColaRe" data-id="${esc(x.id)}">Reintentar</button>`}<button type="button" class="btn sm ghost" data-act="nxColaDes" data-id="${esc(x.id)}">Descartar</button>`:''}</div>`;
   openSheet(`<span class="eyebrow">Pendientes</span><h2>${nqCola()+pl===0?nqEtq(nqErr()):nqCola()+pl+' '+(nqCola()+pl===1?'pendiente de subir':'pendientes de subir')}</h2><p class="small soft">${(()=>{const rj=L.filter(x=>x.estado==='rechazado').length,se=L.filter(x=>x.estado!=='rechazado'&&x.motivo==='sesion').length,en=L.length-rj-se,p=[];if(en)p.push(en+' en espera');if(se)p.push(se+' sin sesión');if(rj&&nqCola()+pl>0)p.push(nqEtq(rj));return p.join(' · ')||(rj?'':'Se guardan en este aparato y suben solos.')})()}</p>${L.length?'<button type="button" class="btn sm" data-act="nxColaReTodo">Reintentar todo</button>':''}${L.map(fila).join('')}${pl?`<div class="card" style="margin:8px 0;padding:10px 12px"><b>Planos y archivos</b><div class="small soft">${pl} ${pl===1?'archivo subiendo':'archivos subiendo'}</div></div>`:''}`,'Pendientes de subir')}catch(x){}}
 A.nxColaRe=ds=>{window.nxCola.reintentar(ds.id).then(()=>setTimeout(nxColaHoja,300))};
