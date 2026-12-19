@@ -185,16 +185,45 @@
     }
     return sig();
   }
+  /* pedido #67e · archivos (PDF) dentro de un envío: Blob en el mismo ítem (campo arch, marcador nxf:<ph> en el cuerpo).
+     Por cada uno sin url: ct_up_url con la credencial de la sesión, PUT del blob y se anota f.url (reanudable). Solo corre si el ítem tiene arch. */
+  function subirArch(it) {
+    var L = it.arch || [];
+    function sig() {
+      var f = null; for (var i = 0; i < L.length; i++) { if (!L[i].url) { f = L[i]; break; } }
+      if (descartados[it.id]) return Promise.resolve({ t: 'descartado' });
+      if (!f) return Promise.resolve({ t: 'ok' });
+      var cr = credDe(it);
+      if (cr === null) return Promise.resolve({ t: 'espera' });
+      return post({ op: 'ct_up_url', obra: it.body.obra, cred: cr, name: f.name || 'archivo.pdf', type: f.type || 'application/pdf', size: f.size || (f.blob && f.blob.size) || 0, cid: ('a' + L.indexOf(f) + String(it.cid)).slice(0, 64) })
+        .then(function (r) {
+          return Promise.resolve(clasif(r)).then(function (c) {
+            if (descartados[it.id]) return { t: 'descartado' };
+            if (c.t !== 'ok') return c;
+            if (!c.j || !c.j.up || !c.j.pub) return { t: 'reintentar', srv: 1 };
+            return fetch(c.j.up, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/pdf' }, body: f.blob }).then(function (x) {
+              if (descartados[it.id]) return { t: 'descartado' };
+              if (!x.ok) return x.status >= 500 || x.status === 408 || x.status === 429 ? { t: 'reintentar', srv: 1 } : { t: 'rechazo', status: x.status };
+              f.url = c.j.pub;
+              return guardar(it).then(function () { return sig(); });
+            }, function () { return { t: 'reintentar' }; });
+          });
+        }, function () { return { t: 'reintentar' }; });
+    }
+    return sig();
+  }
   function intentar(it) {
     var cuerpo = it.body;
     enVuelo = it.id; faseEnvio = false;
     var previo = (it.fotos && it.fotos.length) ? subirFotos(it) : Promise.resolve({ t: 'ok' });
+    if (it.arch && it.arch.length) previo = previo.then(function (c) { return c.t === 'ok' ? subirArch(it) : c; });
     return previo.then(function (c0) {
       if (c0.t !== 'ok') return c0;
       if (descartados[it.id]) return { t: 'descartado' };
       var cr = credDe(it);
       if (cr === null) return { t: 'espera' };
       if (it.fotos && it.fotos.length) { var mp = {}; it.fotos.forEach(function (f) { mp[f.ph] = f.url; }); cuerpo = sust(it.body, mp); }
+      if (it.arch && it.arch.length) { var ma = {}; it.arch.forEach(function (f) { ma[f.ph] = f.url; }); cuerpo = sust(cuerpo, ma); }
       if (cuerpo.base > 0 && (it.intentos > 0 || Date.now() - Math.floor(it.seq / 1000) > 10000)) { var c2 = {}; for (var k in cuerpo) c2[k] = cuerpo[k]; c2.chk = 1; cuerpo = c2; }
       if (cr) { var c3 = {}; for (var k3 in cuerpo) c3[k3] = cuerpo[k3]; c3.cred = cr; cuerpo = c3; }
       faseEnvio = true; /* desde acá la op ya salió: no se puede descartar */
@@ -369,6 +398,28 @@
     });
   }
 
+  /* pedido #67e · como enviarF, pero con archivos (PDF): arch = [{ph:'nxf:x', blob, name, type, size, dir?}]. Devuelve {ok:false,noCola:true} si no entra. */
+  function enviarA(body, arch, rol) {
+    body = body || {};
+    if (!arch || !arch.length || esLectura(body.op, body)) return Promise.resolve({ ok: false, noCola: true });
+    var arr = [], tot = 0;
+    for (var i = 0; i < arch.length; i++) {
+      var a = arch[i]; if (!a || !a.blob || !/^nxf:[A-Za-z0-9]+$/.test(String(a.ph))) return Promise.resolve({ ok: false, noCola: true });
+      tot += a.blob.size; arr.push({ ph: a.ph, blob: a.blob, name: a.name || 'archivo.pdf', type: a.type || 'application/pdf', size: a.size || a.blob.size, dir: !!a.dir, url: '' });
+    }
+    if (tot > 40e6) return Promise.resolve({ ok: false, noCola: true, cuota: true });
+    return abrir().then(function () {
+      if (usaMem || !db) return { ok: false, noCola: true };
+      var cid = (typeof body.cid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.cid)) ? body.cid : nuevoCid();
+      var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid; delete b.cred;
+      var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '', arch: arr };
+      it.credRol = String(rol || 'ct');
+      return tx('readwrite', function (s) { return s.put(it); }).then(function () {
+        return new Promise(function (ok, ko) { waiters[cid] = { ok: ok, ko: ko, cid: cid }; avisar(true); vaciar(false); });
+      }, function () { return { ok: false, noCola: true, cuota: true }; });
+    });
+  }
+
   /* ---------- API ---------- */
   function quitar(id) {
     if (enVuelo === id) {
@@ -383,6 +434,7 @@
   window.nxCola = {
     enviar: enviar,
     enviarF: enviarF,
+    enviarA: enviarA,
     sust: sust,
     /* pedido #64 B: la foto local de un envío pendiente (marcador nxf:<id>) como dataURL, para volver a editarla */
     dataDe: function (ph) { for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) return aData(L[j].blob); } } return Promise.resolve(''); },
