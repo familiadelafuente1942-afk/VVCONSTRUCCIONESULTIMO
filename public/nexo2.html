@@ -5784,7 +5784,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-122522';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-162428';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6733,10 +6733,11 @@ const pOk=g=>g&&g.precio!=null&&g.precio!==''&&isFinite(+g.precio)&&+g.precio>0;
 const remFalt=x=>(x.renglones||[]).some(g=>g.estado==='faltó'),remSinP=x=>(x.renglones||[]).some(g=>g.estado!=='faltó'&&!pOk(g));
 /* gasto de un remito aprobado: precio unitario por cantidad que llegó; un renglón sin precio suma 0 (no se inventa) */
 function remGasto(x){let tot=0,sinP=0;const L=[];(x.renglones||[]).forEach(g=>{if(g.estado==='faltó')return;const c=+g.cant||0,ok=pOk(g),m=ok?Math.round(c*(+g.precio)):0;if(!ok)sinP++;tot+=m;L.push({n:String(g.material||'').trim(),u:String(g.unidad||'').trim(),c,m,ok})});return{tot,sinP,L}}
-function gastoDe(ids){const ap=RM_.items.filter(x=>x&&remEst(x)==='aprobado'&&ids.includes(x.obra));let tot=0,sinP=0;const mat={},et={};
+function famMat(n){let w=String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9ñ]+/);w=w?w[0]:'';if(w.length>4&&/[lrndz]es$/.test(w))w=w.slice(0,-2);else if(w.length>3&&/s$/.test(w))w=w.slice(0,-1);return w}
+function gastoDe(ids){const ap=RM_.items.filter(x=>x&&remEst(x)==='aprobado'&&ids.includes(x.obra));let tot=0,sinP=0;const mat={},et={},fam={};
  ap.forEach(x=>{const g=remGasto(x);tot+=g.tot;sinP+=g.sinP;const e=String(x.etapa||'').trim();if(e)et[(x.obra)+'|'+e]=(et[x.obra+'|'+e]||0)+g.tot;
-  g.L.forEach(l=>{if(!l.n)return;const k=l.n.toLowerCase()+'|'+l.u.toLowerCase();const m=mat[k]=mat[k]||{n:l.n,u:l.u,c:0,m:0};if(l.ok)m.c+=l.c;m.m+=l.m})});
- return{n:ap.length,tot,sinP,mat:Object.values(mat).filter(m=>m.m>0).sort((a,b)=>b.m-a.m),et}}
+  g.L.forEach(l=>{if(!l.n)return;const fm=famMat(l.n);if(fm){const f=fam[fm]=fam[fm]||{familia:fm,gastado:0,cant:{},sinP:0,rs:new Set()};f.gastado+=l.m;f.rs.add(x);if(!l.ok)f.sinP++;const u=l.u||'sin unidad';f.cant[u]=(f.cant[u]||0)+l.c}const k=l.n.toLowerCase()+'|'+l.u.toLowerCase();const m=mat[k]=mat[k]||{n:l.n,u:l.u,c:0,m:0};if(l.ok)m.c+=l.c;m.m+=l.m})});
+ return{n:ap.length,tot,sinP,mat:Object.values(mat).filter(m=>m.m>0).sort((a,b)=>b.m-a.m).map(m=>Object.assign(m,{familia:famMat(m.n)})),fam:Object.values(fam).sort((a,b)=>b.gastado-a.gastado),et}}
 function presDe(ids){let t=0;const porRub={};ids.forEach(id=>{const o=findO(id);if(!o)return;D(o).items.forEach(x=>{if(x.mon==='USD')return;const v=kTot(x);t+=v;if(x.r)porRub[id+'|'+x.r]=(porRub[id+'|'+x.r]||0)+v})});return{tot:t,porRub}}
 /* gasto por etapa (panel y Nexo IA usan esta misma cuenta): solo etapas con gasto o presupuesto + «Sin etapa» para lo aprobado que no cae en el cronograma de su obra */
 function gastoEtapas(ids,G,P){const E={},orden=[];let asig=0;ids.map(findO).filter(Boolean).forEach(o=>{const {L,rub}=etapasDe(o),mias=new Set(L);L.forEach(e=>{if(!E[e]){E[e]={g:0,p:0};orden.push(e)}});
@@ -7112,7 +7113,8 @@ window.iaRem=o=>{if(ROLE()!=='direccion')return null;if(!RM_.ok)return{nota:'Tod
   precios_unitarios_guardados:Object.entries((RM_.pm||{})[o.id]||{}).map(([k,v])=>({material_y_unidad:k.replace('|',' · ').replace(/ · $/,''),precio_unitario:v})),
   materiales_recibidos:{remitos_aprobados:G.n,total:G.tot,presupuestado:P.tot,porcentaje_del_presupuesto:pct(G.tot,P.tot),renglones_sin_precio:G.sinP},
   gasto_por_etapa:gastoEtapas(ids,G,P).map(x=>({etapa:x.e,gastado:x.g,presupuestado:x.p})),
-  gasto_por_material:G.mat.map(m=>({material:m.n,unidad:m.u,cantidad:m.c,gastado:m.m}))}};
+  gasto_por_material:G.mat.map(m=>({material:m.n,familia:m.familia,unidad:m.u,cantidad:m.c,gastado:m.m})),
+  gasto_por_familia:G.fam.map(f=>({familia:f.familia,gastado:Math.round(f.gastado),cantidades_por_unidad:f.cant,renglones_sin_precio:f.sinP,remitos:f.rs.size}))}};
 window.iaCm=o=>{const a=CM[o.id];if(!a||!a.ok)return{nota:'Todavía no se cargó el panel de Compras de esta obra.'};const d=D(o),hoy=hoyL();
  const it=d.items.map((x,i)=>({n:i+1,item:x.n||'(sin nombre)',cantidad:x.q||0,unidad:x.u||'',rubro:x.r||'',estado:KES[E(x)],encargado:x.resp||'sin encargado',proveedor:x.prov||'',necesario_en_obra:x.fn||'sin fecha',fecha_de_pago:x.fp||'sin fecha',pagado:x.pg==='1'?'sí':'no',atrasado:kAtr(x)?dif(hoy,x.fn)+' días':'no',presupuesto_unitario:x.pu||0,presupuesto_total:kTot(x),tamanos_o_modelos:(x.var||[]).map(v=>({modelo:v.d,cantidad:v.q,precio_unitario:v.pu,subtotal:(+v.q||0)*(+v.pu||0)})),fotos_y_planos:(x.adj||[]).length}));
  const sem=d.items.filter(x=>E(x)!=='r'&&x.fn&&x.fn>=hoy&&dif(x.fn,hoy)<=7).length;
