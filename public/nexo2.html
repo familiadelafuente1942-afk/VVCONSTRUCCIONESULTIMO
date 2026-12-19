@@ -5769,7 +5769,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-002353';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-012804';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11005,7 +11005,37 @@ function sheetRem(o,id){const x=((RMB[o.id]||{}).items||[]).find(z=>z.id===id);i
   <span class="nxb-s">Cargó: ${esc(porNom(x.por))} · ${fAR(x.t)} · ${hAR(x.t)}${x.etapa?' · '+esc(x.etapa):''}</span>
   ${imgs[0]?`<img class="nxb-big" src="${esc(imgs[0])}" alt="Remito">`:''}
   ${F.length?`<div class="row2">${imgs.map((u,i)=>`<button class="btn" data-act="verFotoAv" data-u="${esc(u)}">Ver foto${imgs.length>1?' '+(i+1):''}</button>`).join('')}${pdfs.map((u,i)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">PDF${pdfs.length>1?' '+(i+1):''}</a>`).join('')}${pdfs.length?'':`<button class="btn" data-act="nxbRemPdf" data-o="${o.id}" data-id="${esc(x.id)}">PDF</button>`}</div>`:`<div class="row2"><button class="btn" data-act="nxbRemPdf" data-o="${o.id}" data-id="${esc(x.id)}">PDF</button></div>`}
-  <div>${R.map(g=>`<div class="nxb-rn" style="padding:8px 0;border-top:1px solid var(--line)"><span>${esc(g.material)}${Number(g.cant)>0?' · '+qf(g.cant)+(g.unidad?' '+esc(g.unidad):''):''}</span>${estTag(g)}</div>`).join('')}</div></div>`,'Remito')}
+  <div>${R.map(g=>`<div class="nxb-rn" style="padding:8px 0;border-top:1px solid var(--line)"><span>${esc(g.material)}${Number(g.cant)>0?' · '+qf(g.cant)+(g.unidad?' '+esc(g.unidad):''):''}</span>${estTag(g)}</div>`).join('')}</div>${remEditable(x)?`<button type="button" class="btn gold" data-act="nxeAbrir" data-o="${o.id}" data-id="${esc(x.id)}">Editar remito</button>`:''}</div>`,'Remito')}
+/* pedido #83 · tarea 4: la jefatura corrige su remito mientras siga «enviado» (la Dirección no edita) */
+const remEditable=x=>ROLE()==='jefe'&&!!x&&(x.por==='jefe'||x.pend)&&(x.estado==='enviado'||!x.estado);
+A.nxeAbrir=ds=>{const o=findO(ds.o),x=o&&((RMB[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(!o||!remEditable(x))return;
+  const rens=(x.renglones||[]).map(g=>`<div class="nxr-ren" data-id="${esc(g.id)}" data-m="${esc(g.material)}" data-u="${esc(g.unidad||'')}"><b>${esc(g.material)}</b><div class="nxr-r2"><input class="nxe-c" value="${esc(g.cant==null?'':g.cant)}" inputmode="decimal" placeholder="Cant." maxlength="12" autocomplete="off" aria-label="Cantidad"><span class="small soft">${esc(g.unidad||'')}</span><button type="button" class="nxr-est ${g.estado==='faltó'?'no':'si'}" data-act="nxeEst" data-e="${g.estado==='faltó'?'faltó':'llegó'}">${g.estado==='faltó'?'Faltó':'✓ Llegó'}</button></div></div>`).join('');
+  openSheet(`<div id="nxe" style="display:flex;flex-direction:column;gap:14px"><div><span class="eyebrow">${esc(o.nombre)}</span><h2>Editar remito</h2></div>
+  <div class="nxr-card"><label class="f">Proveedor<input id="nxe-prov" value="${esc(x.proveedor||'')}" maxlength="120" autocomplete="off"></label>
+  <div class="row2"><label class="f">N.º de remito<input id="nxe-nro" value="${esc(x.nro||'')}" maxlength="40" autocomplete="off"></label><label class="f">Fecha<input id="nxe-fecha" type="date" value="${esc(x.fecha||'')}"></label></div></div>
+  <div class="nxr-lista">${rens}</div>
+  <button type="button" class="btn gold nxr-send" data-act="nxeGuardar" data-o="${o.id}" data-id="${esc(x.id)}">Guardar cambios</button></div>`,'Editar remito')};
+A.nxeEst=(ds,el)=>{if(!el)return;const f=el.dataset.e!=='faltó';el.dataset.e=f?'faltó':'llegó';el.className='nxr-est '+(f?'no':'si');el.textContent=f?'Faltó':'✓ Llegó'};
+A.nxeGuardar=async ds=>{const o=findO(ds.o),id=ds.id,x=o&&((RMB[o.id]||{}).items||[]).find(z=>z.id===id);if(!o||!remEditable(x))return;
+  const bt=document.querySelector('#nxe [data-act="nxeGuardar"]');if(!bt||bt.disabled)return;
+  const q=i=>(document.getElementById(i)||{}).value||'';
+  const ren=[...document.querySelectorAll('#nxe .nxr-ren')].map(el=>({id:el.dataset.id,material:el.dataset.m,cant:String(el.querySelector('.nxe-c').value||'').trim().replace(',','.'),unidad:el.dataset.u,estado:el.querySelector('.nxr-est').dataset.e==='faltó'?'faltó':'llegó'}));
+  if(!ren.length){toast('El remito tiene que tener al menos un renglón');return}
+  if(!q('nxe-prov').trim()){toast('Falta el proveedor');return}
+  const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo) para guardar.');return}
+  const campos={proveedor:q('nxe-prov').trim(),nro:q('nxe-nro').trim(),fecha:q('nxe-fecha')||x.fecha||'',etapa:x.etapa||'',renglones:ren};
+  bt.disabled=true;
+  try{let r;const sv=nxQ('rem_save',o.id).find(z=>(z.body.rec||{}).id===id),ed=nxQ('rem_edit',o.id).find(z=>(z.body.rec||{}).id===id);
+    if(sv){/* todavía no subió: se reemplaza el remito en cola (con sus fotos) en vez de encolar una edición */
+      const rec0=sv.body.rec||{},fm={};for(const u of (rec0.fotos||[])){if(/^nxf:/.test(u)){let d='';try{d=await window.nxCola.dataDe(u)}catch(e){}if(!d)throw new Error('foto');fm[u]=d}}
+      const pq=await nxQuitarPend('rem_save',o.id,id,b=>(b.rec||{}).id);if(pq==='vuelo'){bt.disabled=false;nxVuelo();return}
+      r=await codApiF({op:'rem_save',obra:o.id,obraNombre:o.nombre,cred:cr,cid:sv.body.cid||sv.cid,rec:{...rec0,...campos}},fm)}
+    else{const base=ed?(+ed.body.base||0):(+(x.editado&&x.editado.t)||+x.t||0);
+      if(ed){const pq=await nxQuitarPend('rem_edit',o.id,id,b=>(b.rec||{}).id);if(pq==='vuelo'){bt.disabled=false;nxVuelo();return}}
+      r=await codApi({op:'rem_edit',obra:o.id,cred:cr,id,rec:{id,...campos},base,chk:1})}
+    if(!r||!r.ok)throw new Error((r&&r.error)||'editar');
+    closeSheet();toast(r.pendiente?'Cambios guardados en el aparato':'Remito editado');window.__nxbInv(o);remLoad(o,true)}
+  catch(e){bt.disabled=false;toast(e&&e.message==='409'?'Ese remito cambió en el servidor. Cerrá y volvé a abrirlo.':(e&&e.srv)||'No se pudo guardar los cambios. Probá de nuevo.')}};
 A.nxbRemPdf=async ds=>{const o=findO(ds.o),x=o&&((RMB[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(!x)return;toast('Generando PDF…');
   try{const ids=(x.fotos||[]).filter(esImg).slice(0,4).map(u=>addFile('Remito','image/jpeg',u).id);
     const doc={titulo:'Remito',sub:'Registro de obra · '+ORG,obra:o.nombre,num:x.nro||'—',fecha:fAR(x.t),campos:[['Proveedor',x.proveedor||'—'],['Cargó',porNom(x.por)+' · '+hAR(x.t)]],
