@@ -199,16 +199,16 @@
         .then(function (r) {
           return Promise.resolve(clasif(r)).then(function (c) {
             if (descartados[it.id]) return { t: 'descartado' };
-            if (c.t !== 'ok') return c;
-            if (!c.j || !c.j.up || !c.j.pub) return { t: 'reintentar', srv: 1 };
+            if (c.t !== 'ok') { if (c.t === 'reintentar') { c.srv = 1; c.foto = 1; } return c; }
+            if (!c.j || !c.j.up || !c.j.pub) return { t: 'reintentar', srv: 1, foto: 1 };
             return fetch(c.j.up, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/pdf' }, body: f.blob }).then(function (x) {
               if (descartados[it.id]) return { t: 'descartado' };
-              if (!x.ok) return x.status >= 500 || x.status === 408 || x.status === 429 ? { t: 'reintentar', srv: 1 } : { t: 'rechazo', status: x.status };
+              if (!x.ok) return x.status >= 500 || x.status === 408 || x.status === 429 ? { t: 'reintentar', srv: 1, foto: 1 } : { t: 'rechazo', status: x.status };
               f.url = c.j.pub;
               return guardar(it).then(function () { return sig(); });
-            }, function () { return { t: 'reintentar' }; });
+            }, function () { return { t: 'reintentar', srv: 1, foto: 1 }; });
           });
-        }, function () { return { t: 'reintentar' }; });
+        }, function () { return { t: 'reintentar', srv: 1, foto: 1 }; });
     }
     return sig();
   }
@@ -425,6 +425,7 @@
     if (enVuelo === id) {
       if (faseEnvio) return Promise.resolve(false);
       descartados[id] = 1; /* fase fotos: el flujo en vuelo corta antes de la próxima foto o del POST */
+      soltar(cache.filter(function (x) { return x.id === id; })[0]);
       cache = cache.filter(function (x) { return x.id !== id; });
       return borrar(id).then(function () { avisar(true); return true; });
     }
