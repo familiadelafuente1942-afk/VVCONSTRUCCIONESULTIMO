@@ -3619,23 +3619,43 @@ async function audUpVarios(ids,obraId){const q=[...ids];await Promise.all([0,1,2
 function audOtroEnCola(id,cid){try{return((window.nxCola&&window.nxCola.lista())||[]).some(x=>x.op==='aud_save'&&x.body&&x.body.rec&&x.body.rec.id===id&&x.cid!==cid)}catch(e){return false}}
 function audAplicar(a,rec,cid){if(!a||!rec)return false;const otro=audOtroEnCola(a.id,cid);a.ver=rec.ver;a.hist=rec.hist||[];a.log=rec.log||[];if(rec.num)a.num=rec.num;a.cloud=true;_audSig[a.obra.id]='';if(otro)return false;/* hay un guardado más nuevo en la cola: no se pisa lo local */if(rec.data&&rec.data.firma){a.data.firma={...rec.data.firma}}a.pdf='';audPendDel(a.id);return true}
 const _audEsp={};
+const audCidNuevo=()=>{let c='';try{c=crypto.randomUUID().replace(/-/g,'')}catch(e){}return(c||(Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9]/g,'').slice(0,40).padEnd(8,'0')};
+function audHashId(k){k=String(k);let x=5381,y=52711;for(let i=0;i<k.length;i++){const c=k.charCodeAt(i);x=((x*33)^c)>>>0;y=((y*31)+c)>>>0}return x.toString(36).padStart(7,'0')+y.toString(36).padStart(7,'0')}
 const audEnCola=()=>{try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='aud_save'&&x.body&&x.body.rec).map(x=>x.body.rec.id)}catch(e){return[]}};
-try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;if(!audOtroEnCola(j.rec.id,it.cid))audPendDel(j.rec.id);const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;if(!audOtroEnCola(j.rec.id,it.cid))audPendDel(j.rec.id);const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(ok){/* #67: las URLs reales quedan en los archivos locales: el acta no vuelve a subirlos */const D=a.data||{},fi=(D.fotos||[]).filter(i=>FILES[i]),ad=(D.adjuntos||[]).filter(i=>FILES[i]),rf=j.rec.data.fotos||[],ra=j.rec.data.adjuntos||[];if(fi.length===rf.length)fi.forEach((i,k)=>{if(/^https:/.test(rf[k]||''))FILES[i].cloud=rf[k]});if(ad.length===ra.length)ad.forEach((i,k)=>{if(ra[k]&&/^https:/.test(ra[k].u||''))FILES[i].cloud=ra[k].u})}if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
 async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
-  const D=a.data,fu=[],fid=[],adj=[],adjId=[];
+  const D=a.data;
   const loc=[...(D.fotos||[]),...(D.adjuntos||[])].filter(id=>FILES[id]&&!(FILES[id].cloud||/^https:/.test(FILES[id].url||'')));
-  enCola=!loc.length&&!!window.nxCola;
-  if(loc.length&&!quiet&&!reint)toast('Subiendo archivos del acta…');
-  for(const id of (D.fotos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay una foto sin subir')}fu.push(f.cloud||f.url);fid.push(id)}
-  for(const id of (D.adjuntos||[])){const f=FILES[id];if(!f)continue;if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay un adjunto sin subir ('+f.name+')')}
-    adj.push({u:f.cloud||f.url,n:f.name,t:f.type||'',d:(D.adjDesc||{})[id]||''});adjId.push(id)}
-  let fm=null;
-  if(D.firma){fm={...D.firma};
-    if(enCola){if(fm.png&&/^https:/.test(fm.png))delete fm.data}/* por la cola: la firma viaja como PNG base64 en firma.data; la sube el servidor */
-    else{if(!fm.png||!/^https:/.test(fm.png)){if(D.firma.data){try{const r=await codApi({op:'aud_foto',obra:o.id,cred:cr,data:D.firma.data,pref:'firma'});fm.png=r.url||''}catch(e){}}}delete fm.data}}
-  const rec={id:a.id,tipo:a.tipo,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...D,fotos:fu,adjuntos:adj,firma:fm}};delete rec.data.adjDesc;
+  /* pedido #67 (acta): con archivos locales y cola disponible, el acta entra en la cola con sus archivos (sube sola al volver la señal) */
+  let arch=null,phs={};
+  if(loc.length&&!window.__nxBoot&&cr.codigo&&window.nxCola&&window.nxCola.enviarA){
+    try{arch=[];for(const id of loc){const f=FILES[id],bl=await audBlob(f);if(!bl||!bl.size||bl.size>AUD_MAXB){arch=null;break}
+      const ph='nxf:aud'+audHashId(id);phs[id]=ph;arch.push({ph,blob:bl,name:f.name||'archivo',type:bl.type||f.type||'application/octet-stream',size:bl.size,upOp:'aud_up_url'})}}catch(e){arch=null}
+    if(arch&&!arch.length)arch=null}
+  let fu,fid,adj,adjId,fm;
+  const armar=async via=>{fu=[];fid=[];adj=[];adjId=[];
+    enCola=(via||!loc.length)&&!!window.nxCola;
+    if(!via&&loc.length&&!quiet&&!reint)toast('Subiendo archivos del acta…');
+    for(const id of (D.fotos||[])){const f=FILES[id];if(!f)continue;if(via&&phs[id]){fu.push(phs[id]);fid.push(id);continue}if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay una foto sin subir')}fu.push(f.cloud||f.url);fid.push(id)}
+    for(const id of (D.adjuntos||[])){const f=FILES[id];if(!f)continue;const dd=(D.adjDesc||{})[id]||'';if(via&&phs[id]){adj.push({u:phs[id],n:f.name,t:f.type||'',d:dd});adjId.push(id);continue}if(!(f.cloud||/^https:/.test(f.url||''))){if(!await audUp(id,o.id))throw new Error('hay un adjunto sin subir ('+f.name+')')}
+      adj.push({u:f.cloud||f.url,n:f.name,t:f.type||'',d:dd});adjId.push(id)}
+    fm=null;
+    if(D.firma){fm={...D.firma};
+      if(enCola){if(fm.png&&/^https:/.test(fm.png))delete fm.data}/* por la cola: la firma viaja como PNG base64 en firma.data; la sube el servidor */
+      else{if(!fm.png||!/^https:/.test(fm.png)){if(D.firma.data){try{const r=await codApi({op:'aud_foto',obra:o.id,cred:cr,data:D.firma.data,pref:'firma'});fm.png=r.url||''}catch(e){}}}delete fm.data}}
+    const rec={id:a.id,tipo:a.tipo,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...D,fotos:fu,adjuntos:adj,firma:fm}};delete rec.data.adjDesc;return rec};
+  let rec=await armar(!!arch),r=null;
+  if(arch){
+    if(!reint||!a._cidG)a._cidG=audCidNuevo();/* un cid por guardado; si se reintenta el mismo, se reutiliza */
+    audPendSave(a);_audEsp[a.id]=1;
+    try{r=await window.nxCola.enviarA({op:'aud_save',obra:o.id,cid:a._cidG,rec},arch,cr.rol)}
+    catch(e){delete _audEsp[a.id];const st=e&&e.status;if(st>=400&&st<500){audPendDel(a.id);try{await window.nxCola.quitar(a._cidG)}catch(x){}a._cidG='';if(!quiet)toast('No se pudo guardar el acta: '+(e.srv||('error '+st)));return false}throw e}
+    delete _audEsp[a.id];
+    if(r&&r.noCola){r=null;arch=null;rec=await armar(false)}/* sin cola o sin cuota (incluye >40 MB): camino directo de siempre */
+    else if(r&&r.pendiente&&!r.rec)return 'cola'}
+  if(!r){
   if(enCola)audPendSave(a);/* marca liviana: si se recarga con el envío en la cola, el acta se sigue viendo */
-  _audEsp[a.id]=1;let r;try{r=await codApi(enCola?{op:'aud_save',obra:o.id,cred:cr,rec}:window.nxCola?{op:'aud_save',obra:o.id,cred:cr,rec,nocola:1}:{op:'aud_save',obra:o.id,cred:cr,rec})}finally{delete _audEsp[a.id]}
+  _audEsp[a.id]=1;try{r=await codApi(enCola?{op:'aud_save',obra:o.id,cred:cr,rec}:window.nxCola?{op:'aud_save',obra:o.id,cred:cr,rec,nocola:1}:{op:'aud_save',obra:o.id,cred:cr,rec})}finally{delete _audEsp[a.id]}}
   if(r&&r.pendiente&&!r.rec){return 'cola'}/* en la cola sin señal: no se asume r.rec ni cloud hasta alSubir */
   if(!r||!r.ok||!r.rec)throw new Error((r&&r.error)||'guardar');
   (r.rec.data.fotos||[]).forEach((u,k)=>{const id=fid[k];if(id&&FILES[id])FILES[id].cloud=u});
@@ -3646,7 +3666,7 @@ const PEND_K='nexo2_aud_pend';
 function audPendLoad(){try{return JSON.parse(localStorage.getItem(PEND_K)||'[]')}catch(e){return[]}}
 function audPendSave(a){try{const D=a.data||{},L=audPendLoad().filter(x=>x.id!==a.id);L.push({id:a.id,tipo:a.tipo,obra:a.obra.id,num:a.num,fecha:a.fecha,resultado:a.resultado,data:{...audDatosANube(D),firma:D.firma?{strokes:D.firma.strokes,w:D.firma.w,h:D.firma.h,at:D.firma.at,nombre:D.firma.nombre}:null}});localStorage.setItem(PEND_K,JSON.stringify(L.slice(-30)))}catch(e){}}
 function audPendDel(id){try{localStorage.setItem(PEND_K,JSON.stringify(audPendLoad().filter(x=>x.id!==id)))}catch(e){}}
-function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(x.data));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
+function audPendRestore(){audPendLoad().forEach(x=>{if(AUD.some(a=>a.id===x.id))return;const o=findO(x.obra);if(!o)return;let xd=x.data;try{/* #67: acta en la cola con archivos locales (nxf:): se reconstruyen con su blob para ver las miniaturas */const it=((window.nxCola&&window.nxCola.lista())||[]).find(q=>q.op==='aud_save'&&q.body&&q.body.rec&&q.body.rec.id===x.id);if(it&&JSON.stringify(it.body.rec.data).indexOf('nxf:')>=0){const rd=window.nxCola.loc(it.body.rec).data||{};xd={...x.data,fotos:rd.fotos||[],adjuntos:rd.adjuntos||[]}}}catch(e){}const a=addAud(x.tipo,o,x.fecha,audDatosDeNube(xd));a.id=x.id;a.num=x.num;a.resultado=x.resultado;a.real=true;a.auto=false;a.cloud=false;a.ver=1})}
 
 let _audT=0,_audSig={};
 async function audSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-_audT<60000))return;_audT=Date.now();let cambio=false;try{audPendRestore()}catch(e){}
@@ -5784,7 +5804,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-162726';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-172842';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
