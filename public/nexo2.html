@@ -5769,7 +5769,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261219-052844';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261219-053122';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -8770,6 +8770,12 @@ async function guardar(est,extra){const o=findO(SW.o),W=SW.W;if(!o||!W)return fa
   if(q.est!=='plan'&&!(q.prox||[]).length)q.prox=proxAuto(o,W);
   SW.sub='Guardando…';pinta();
   try{if(q.est==='cerrada'||(extra&&extra.reabrir)){try{await window.nxCola.vaciar()}catch(e){}}
+    const dat={};for(const ph of (JSON.stringify(q).match(/nxf:[A-Za-z0-9]+/g)||[])){if(ph in dat)continue;let d=(SW.fm||{})[ph]||'';if(!d){try{d=await window.nxCola.dataDe(ph)}catch(e){}}dat[ph]=d}
+    {let quit=0;const sin=u=>{const s=typeof u==='string'?u:(u&&u.u);return /^nxf:[A-Za-z0-9]+$/.test(String(s||''))&&!dat[s]};
+     q.fotos=(q.fotos||[]).filter(f=>{if(sin(f)){quit++;return false}return true});
+     if(q.prop&&Array.isArray(q.prop.fotos))q.prop.fotos=q.prop.fotos.filter(f=>{if(sin(f)){quit++;return false}return true});
+     (q.avisos||[]).forEach(a=>{if(a&&sin(a.foto)){a.foto=typeof a.foto==='string'?'':null;quit++}});
+     if(quit)toast('Se quitó una foto que no llegó a guardarse')}
     const fm={};for(const ph of (JSON.stringify(q).match(/nxf:[A-Za-z0-9]+/g)||[])){if(fm[ph])continue;let d=(SW.fm||{})[ph]||'';if(!d){try{d=await window.nxCola.dataDe(ph)}catch(e){}}if(d)fm[ph]=d}
     const cuerpo={op:'sem_save',obra:o.id,cred:cr,semana:q,base:+W.editado||0,build:typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:'',...(extra||{})};
     const r=Object.keys(fm).length?await codApiF(cuerpo,fm):await codApi(cuerpo);SW.sub='';
@@ -8845,7 +8851,6 @@ function vCierre(o,W){const ed=puedeCierre(o,W),cal=K.calendarioEn(o,W.desde,W),
   <div class="sx-card"><span class="sx-lab">Resumen para el propietario</span><textarea rows="3" data-sw="resumen" placeholder="Dos o tres oraciones simples" ${ed?'':'disabled'}>${esc(W.resumen||'')}</textarea>${ed?`<div class="sx-row"><button class="sx-btn sec sm" data-act="semIA">Redactar con la IA</button><button class="sx-btn sec sm" data-act="semTxtAuto">Usar el texto automático</button></div>`:''}${W.sinIA&&ed?'<span class="sx-mut">La IA no está disponible: quedó el texto automático. Lo podés corregir a mano.</span>':''}</div>
   ${ed?`<div class="sx-az"><b>Este cierre marca:</b> terminadas: ${R.term.map(t=>esc(t.txt)).join('; ')||'ninguna'} · en curso: ${R.curso.map(t=>esc(t.txt)+' '+avCierre(t)+' %').join('; ')||'ninguna'} · hitos: ${R.hit.map(h=>esc(h.txt)+(h.fecha?' '+dm2(h.fecha):'')).join('; ')||'ninguno'} · tareas sin vincular: ${R.sin.length}.</div>
   ${F.length?`<div class="sx-amb">Para cerrar falta: ${F.join(', ')}.</div>`:''}
-  ${W.fotos.some(f=>/^(nxf|blob):/.test(String(f.u||'')))?'<div style="text-align:center"><span class="pendmk" role="status" style="margin:0 0 6px">Cerrada · falta subir fotos (se sube sola)</span></div>':''}
   <button class="sx-btn full" data-act="semCerrar" ${F.length?'disabled':''}>Cerrar la semana y generar el informe</button>`:''}
   ${cerr?`<button class="sx-btn sec full" data-act="semPdf">Descargar el informe semanal (PDF)</button>`:''}`}
 function tabSemana(o){try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}const a=K.SEM[o.id];if(!a||Date.now()-a.t>30000)K.semLoad(o).then(x=>{if(SW.o===o.id&&SW.W&&SW.W._nueva&&!SW.dirty&&(x.items||[]).some(w=>w.desde===SW.desde)){abrir(o,SW.desde);pinta()}});
