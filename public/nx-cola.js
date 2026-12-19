@@ -156,7 +156,7 @@
   var locales = {};
   function urlLocal(ph) {
     if (locales[ph]) return locales[ph];
-    for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) { try { locales[ph] = URL.createObjectURL(L[j].blob); } catch (e) {} return locales[ph] || ph; } } }
+    for (var i = 0; i < cache.length; i++) { var L = (cache[i].fotos || []).concat(cache[i].arch || []); for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) { try { locales[ph] = URL.createObjectURL(L[j].blob); } catch (e) {} return locales[ph] || ph; } } }
     return ph;
   }
   function soltar(it) {
