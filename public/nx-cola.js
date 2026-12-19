@@ -42,6 +42,9 @@
   }
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
+  /* ops que reemplazan al envío pendiente anterior de la misma obra (y misma semana en sem_save) */
+  var REEMP = { snap_save: 1, aud_fotos_save: 1, sem_save: 1 };
+  function mismoDe(b) { return function (x) { return x.body && x.body.obra === b.obra && (b.op !== 'sem_save' || (x.body.semana && b.semana && x.body.semana.id === b.semana.id && !x.body.reabrir)); }; }
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', faseEnvio = false, descartados = {}, bases = {};
   var TAB = Math.random().toString(36).slice(2), bc = null;
 
@@ -250,7 +253,8 @@
             }
             if (r.t === 'ok') {
               subio(it, r.j); soltar(it); it.motivo = '';
-              okOyentes.forEach(function (f) { try { f(it, r.j); } catch (e) {} });
+              var mpU = {}; (it.fotos || []).forEach(function (f) { if (f.url) mpU[f.ph] = f.url; });
+              okOyentes.forEach(function (f) { try { f(it, r.j, mpU); } catch (e) {} });
               return borrar(it.id).then(function () { resolver(it.id, function (w) { w.ok(r.j); }); avisar(true); return paso(); });
             }
             if (r.t === 'rechazo') {
@@ -294,8 +298,7 @@
     if (b.base > 0) { var lk = llave(b); if (lk && bases[lk] > b.base) b.base = bases[lk]; }
     var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '' };
     sinCred(b, it);
-    var REEMP = { snap_save: 1, aud_fotos_save: 1, sem_save: 1 };
-    var mismo = function (x) { return x.body && x.body.obra === b.obra && (b.op !== 'sem_save' || (x.body.semana && b.semana && x.body.semana.id === b.semana.id && !x.body.reabrir)); };
+    var mismo = mismoDe(b);
     var previo = REEMP[b.op] ? cargar().then(function (a) {
       /* un automático nuevo reemplaza al anterior pendiente de la misma obra */
       return Promise.all(a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && mismo(x); })
@@ -326,8 +329,27 @@
       if (b.base > 0) { var lk = llave(b); if (lk && bases[lk] > b.base) b.base = bases[lk]; }
       var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '', fotos: arr };
       sinCred(b, it);
+      /* mismo reemplazo que enviar: el pendiente de la misma obra/semana (si no está en vuelo) se reemplaza y el nuevo hereda sus fotos */
+      var viejos = [];
+      var prep = REEMP[b.op] ? cargar().then(function (a) {
+        var mismo = mismoDe(b), txt = JSON.stringify(b);
+        viejos = a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && enVuelo !== x.id && mismo(x); });
+        viejos.forEach(function (x) {
+          (x.fotos || []).forEach(function (f) {
+            if (txt.indexOf(f.ph) >= 0) { if (!arr.some(function (n) { return n.ph === f.ph; })) arr.unshift(f); }
+            else if (locales[f.ph]) { try { URL.revokeObjectURL(locales[f.ph]); } catch (e) {} delete locales[f.ph]; }
+          });
+        });
+      }) : Promise.resolve();
       /* sin respaldo en memoria: si no se puede guardar de verdad, no se encola */
-      return tx('readwrite', function (s) { return s.put(it); }).then(function () {
+      return prep.then(function () { return tx('readwrite', function (s) { return s.put(it); }); }).then(function () {
+        /* recién con el nuevo guardado se borran los viejos (si red o disco fallan, no se pierde ninguna foto) */
+        return Promise.all(viejos.map(function (x) {
+          if (enVuelo === x.id) return null; /* arrancó a enviarse mientras tanto: sigue su curso */
+          resolver(x.id, function (w) { w.ok({ ok: true, pendiente: true, cid: x.cid }); });
+          return borrar(x.id);
+        }));
+      }).then(function () {
         arr.forEach(function (f) { try { locales[f.ph] = URL.createObjectURL(f.blob); } catch (e) {} });
         return new Promise(function (ok, ko) {
           waiters[cid] = { ok: ok, ko: ko, cid: cid };
@@ -386,7 +408,7 @@
     permitir: function (ops) { (ops || []).forEach(function (o) { if (typeof o === 'string') ESCRIBE[o] = 1; }); },
     /* la pantalla da la credencial de la sesión: fn(rol, obra) → {rol, codigo} o null */
     setCred: function (fn, roles) { credProv = typeof fn === 'function' ? fn : null; credRoles = {}; (roles || []).forEach(function (r) { credRoles[String(r)] = 1; }); },
-    /* avisa cuando un envío de la cola subió bien: fn(item, respuesta) */
+    /* avisa cuando un envío de la cola subió bien: fn(item, respuesta, {nxf:id: url}) */
     alSubir: function (fn) { if (typeof fn === 'function') okOyentes.push(fn); },
     onCambio: function (fn) { if (typeof fn === 'function') oyentes.push(fn); return function () { oyentes = oyentes.filter(function (f) { return f !== fn; }); }; }
   };
