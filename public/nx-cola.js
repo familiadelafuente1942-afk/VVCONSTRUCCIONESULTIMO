@@ -160,7 +160,7 @@
     return ph;
   }
   function soltar(it) {
-    try { (it && it.fotos || []).forEach(function (f) { if (locales[f.ph]) { try { URL.revokeObjectURL(locales[f.ph]); } catch (e) {} delete locales[f.ph]; } }); } catch (e) {}
+    try { (it && it.fotos || []).concat(it && it.arch || []).forEach(function (f) { if (locales[f.ph]) { try { URL.revokeObjectURL(locales[f.ph]); } catch (e) {} delete locales[f.ph]; } }); } catch (e) {}
   }
   function subirFotos(it) {
     var L = it.fotos || [];
@@ -195,7 +195,10 @@
       if (!f) return Promise.resolve({ t: 'ok' });
       var cr = credDe(it);
       if (cr === null) return Promise.resolve({ t: 'espera' });
-      return post({ op: 'ct_up_url', obra: it.body.obra, cred: cr, name: f.name || 'archivo.pdf', type: f.type || 'application/pdf', size: f.size || (f.blob && f.blob.size) || 0, cid: ('a' + L.indexOf(f) + String(it.cid)).slice(0, 64) })
+      var upOp = f.upOp === 'aud_up_url' ? 'aud_up_url' : 'ct_up_url';
+      var pq = { op: upOp, obra: it.body.obra, cred: cr, name: f.name || 'archivo.pdf', type: f.type || 'application/pdf', size: f.size || (f.blob && f.blob.size) || 0, cid: ('a' + L.indexOf(f) + String(it.cid)).slice(0, 64) };
+      if (upOp === 'aud_up_url') pq.pref = /^image\//.test(String(f.type || '')) ? 'foto' : 'adj';
+      return post(pq)
         .then(function (r) {
           return Promise.resolve(clasif(r)).then(function (c) {
             if (descartados[it.id]) return { t: 'descartado' };
@@ -405,7 +408,7 @@
     var arr = [], tot = 0;
     for (var i = 0; i < arch.length; i++) {
       var a = arch[i]; if (!a || !a.blob || !/^nxf:[A-Za-z0-9]+$/.test(String(a.ph))) return Promise.resolve({ ok: false, noCola: true });
-      tot += a.blob.size; arr.push({ ph: a.ph, blob: a.blob, name: a.name || 'archivo.pdf', type: a.type || 'application/pdf', size: a.size || a.blob.size, dir: !!a.dir, url: '' });
+      tot += a.blob.size; arr.push({ ph: a.ph, blob: a.blob, name: a.name || 'archivo.pdf', type: a.type || 'application/pdf', size: a.size || a.blob.size, dir: !!a.dir, upOp: a.upOp === 'aud_up_url' ? 'aud_up_url' : 'ct_up_url', url: '' });
     }
     if (tot > 40e6) return Promise.resolve({ ok: false, noCola: true, cuota: true });
     return abrir().then(function () {
