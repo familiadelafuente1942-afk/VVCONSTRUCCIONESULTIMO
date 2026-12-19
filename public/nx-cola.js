@@ -9,6 +9,8 @@
   /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
   var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, rem_save: 1, snap_save: 1, aud_fotos_save: 1,
+    /* pedido #67: actas y firmas de Auditoría (firma como PNG base64 dentro del acta); la pantalla no asume r.rec hasta alSubir */
+    aud_save: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
     sem_save: 1, inf_save: 1, ges_save: 1, sem_rego_add: 1, av_edit: 1,
     /* pedido #64 B: editar y borrar un registro de la jefatura, y borrar un informe ya subido */
@@ -51,6 +53,8 @@
   function esLectura(op, body) {
     if (!(typeof op === 'string' && ESCRIBE[op] === 1)) return true;
     /* cerrar o reabrir una semana calcula datos en el servidor que la pantalla necesita: va directo, como siempre */
+    /* nocola: la pantalla necesita la respuesta ya (acta con fotos locales que se suben antes): va directo */
+    if (body && body.nocola) return true;
     if (op === 'sem_save' && body && (body.reabrir || (body.semana && body.semana.est === 'cerrada'))) return true;
     return false;
   }
@@ -62,7 +66,7 @@
   }
   /* 49-1b · sem_save / inf_save / ges_save pisan el documento entero: el aparato manda `base` (el `editado` de la copia del servidor que vio)
      y, si el envío esperó en la cola, el servidor lo compara (chk) y rechaza con «viejo» en vez de pisar lo más nuevo. */
-  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'], sem_rego_edit: ['reg', 'item'], rem_edit: ['rec', 'rec'] };
+  var ENT = { sem_save: ['semana', 'semana'], inf_save: ['informe', 'informe'], ges_save: ['registro', 'registro'], sem_rego_edit: ['reg', 'item'], rem_edit: ['rec', 'rec'], aud_save: ['rec', 'rec'] };
   function entId(b) { var e = ENT[b && b.op]; var o = e && b[e[0]]; return o && o.id ? String(o.id) : ''; }
   function edDe(x) { var e = x && x.editado; return e && typeof e === 'object' ? Number(e.t) || 0 : Number(e) || 0; }
   function llave(b) { var i = entId(b); return i ? b.op + '|' + b.obra + '|' + i : ''; }
@@ -229,7 +233,7 @@
       var saltar = {}, bloq = {};
       /* un ítem que falla o espera no frena a los demás: solo quedan detrás los de su misma entidad (mismo orden) */
       function ent(x) { /* obra + id del registro, sin la op: alta, edición y borrado del mismo registro van en orden */
-        var b = x.body || {}, o = b.semana || b.informe || b.registro || b.reg || b.d || {}, id = o.id || o.k || b.id || b.k || '';
+        var b = x.body || {}, o = b.semana || b.informe || b.registro || b.reg || b.d || (x.op === 'aud_save' && b.rec) || {}, id = o.id || o.k || b.id || b.k || '';
         return String(b.obra || '') + '|' + String(id);
       }
       function paso() {
@@ -288,6 +292,7 @@
   function enviar(body) {
     body = body || {};
     if (esLectura(body.op, body)) {
+      if (body.nocola) { var bd = {}; for (var kd in body) if (kd !== 'nocola') bd[kd] = body[kd]; body = bd; }
       return post(body).then(function (r) {
         if (!r.ok) { return r.json().catch(function () { return null; }).then(function (j) { throw mkErr(r.status, j && j.error); }); }
         return r.json();
@@ -299,7 +304,12 @@
     var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '' };
     sinCred(b, it);
     var mismo = mismoDe(b);
-    var previo = REEMP[b.op] ? cargar().then(function (a) {
+    var previo = b.op === 'aud_save' ? cargar().then(function (a) {
+      /* pedido #67: un guardado nuevo de la MISMA acta reemplaza al pendiente no enviado (el que está en vuelo no se toca); otras actas no se tocan */
+      var k = llave(b);
+      return Promise.all(a.filter(function (x) { return x.op === 'aud_save' && x.estado === 'pendiente' && enVuelo !== x.id && k && llave(x.body) === k; })
+        .map(function (x) { resolver(x.id, function (w) { w.ok({ ok: true, pendiente: true, cid: x.cid }); }); return borrar(x.id); }));
+    }) : REEMP[b.op] ? cargar().then(function (a) {
       /* un automático nuevo reemplaza al anterior pendiente de la misma obra */
       return Promise.all(a.filter(function (x) { return x.op === b.op && x.estado === 'pendiente' && mismo(x); })
         .map(function (x) { resolver(x.id, function (w) { w.ok({ ok: true, pendiente: true, cid: x.cid }); }); return borrar(x.id); }));
