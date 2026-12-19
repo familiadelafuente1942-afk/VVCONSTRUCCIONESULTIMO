@@ -3620,7 +3620,7 @@ function audOtroEnCola(id,cid){try{return((window.nxCola&&window.nxCola.lista())
 function audAplicar(a,rec,cid){if(!a||!rec)return false;const otro=audOtroEnCola(a.id,cid);a.ver=rec.ver;a.hist=rec.hist||[];a.log=rec.log||[];if(rec.num)a.num=rec.num;a.cloud=true;_audSig[a.obra.id]='';if(otro)return false;/* hay un guardado más nuevo en la cola: no se pisa lo local */if(rec.data&&rec.data.firma){a.data.firma={...rec.data.firma}}a.pdf='';audPendDel(a.id);return true}
 const _audEsp={};
 const audEnCola=()=>{try{return((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='aud_save'&&x.body&&x.body.rec).map(x=>x.body.rec.id)}catch(e){return[]}};
-try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
+try{if(window.nxCola&&window.nxCola.alSubir)window.nxCola.alSubir((it,j)=>{try{if(!it||it.op!=='aud_save'||!j||!j.rec||_audEsp[j.rec.id])return;if(!audOtroEnCola(j.rec.id,it.cid))audPendDel(j.rec.id);const a=AUD.find(x=>x.id===j.rec.id);if(!a)return;const ok=audAplicar(a,j.rec,it.cid);if(!document.querySelector('.sheet'))draw();if(ok)pdfAud(a.id)}catch(e){}})}catch(e){}
 async function audGuardar(a,reint,quiet){let enCola=false;try{const o=a.obra,cr=credAud(o);if(!cr||!cr.codigo){audPendSave(a);if(!quiet)toast('Para guardar el acta en la nube volvé a ingresar tu código (Salir y entrar de nuevo).');return false}
   const D=a.data,fu=[],fid=[],adj=[],adjId=[];
   const loc=[...(D.fotos||[]),...(D.adjuntos||[])].filter(id=>FILES[id]&&!(FILES[id].cloud||/^https:/.test(FILES[id].url||'')));
