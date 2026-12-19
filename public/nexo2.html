@@ -10333,6 +10333,7 @@ window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.envia
 .nxr-lista{display:flex;flex-direction:column;gap:8px}
 .nxr-ren{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--raise)}
 .nxr-r2{display:grid;grid-template-columns:68px 70px 1fr 34px;gap:6px;align-items:center}
+#nxe .nxr-r2{grid-template-columns:minmax(64px,88px) auto 1fr}#nxe .nxr-r2 .nxr-est{justify-self:end;min-width:96px;white-space:nowrap}#nxe .nxr-r2 .small{min-width:0;overflow-wrap:anywhere}
 .nxr-est{height:40px;border-radius:999px;border:1px solid;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;padding:0 8px}
 .nxr-est.si{background:rgba(63,166,107,.16);border-color:var(--verde);color:var(--verde)}
 .nxr-est.no{background:rgba(226,73,62,.16);border-color:var(--rojo);color:var(--rojo)}
@@ -10971,7 +10972,7 @@ function fila(o,e,own){const r=e.r,hr=r.t?hAR(r.t):'',pend=r.pend?'<span class="
   if(e.k==='remito'){const R=r.renglones||[];tit=r.proveedor||'Sin proveedor';sec=[r.nro?'Nº '+r.nro:'',R.length+(R.length===1?' renglón':' renglones')].filter(Boolean).join(' · ');
     cuerpo=R.slice(0,3).map(g=>`<div class="nxb-rn"><span>${esc(g.material)}${Number(g.cant)>0?' · '+qf(g.cant)+(g.unidad?' '+esc(g.unidad):''):''}</span>${estTag(g)}</div>`).join('')+(R.length>3?`<span class="nxb-s">+${R.length-3} más</span>`:'');
     fo=(r.fotos||[]);
-    if(own&&ROLE()==='jefe'&&(r.pend||(r.por==='jefe'&&(r.estado==='enviado'||!r.estado))))acts=`<span class="nxb-acts"><button class="ib" data-act="nxbRemDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`}
+    if(own&&ROLE()==='jefe'&&(r.pend||(r.por==='jefe'&&(r.estado==='enviado'||!r.estado))))acts=`<span class="nxb-acts">${remEditable(r)?`<button class="ib" data-act="nxeAbrir" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Editar" title="Editar">${LAPIZ}</button>`:''}<button class="ib" data-act="nxbRemDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`}
   else{const tx=String(r.txt||'').trim();tit=corto(tx.split(/\n/)[0],80);
     const p=[];if(r.quien)p.push('Lo provocó: '+r.quien+(r.dias?' · '+r.dias+(r.dias===1?' día':' días'):''));else if(r.dias)p.push('Afecta '+r.dias+(r.dias===1?' día':' días'));
     if(r.falta)p.push(r.falta);if(r.ctN)p.push('Para: '+r.ctN);
@@ -10979,7 +10980,7 @@ function fila(o,e,own){const r=e.r,hr=r.t?hAR(r.t):'',pend=r.pend?'<span class="
     sec=p.join(' · ');if(!sec&&tx.length>tit.length)sec=corto(tx.slice(tit.length).replace(/^[\s…]+/,''),110);
     fo=(r.fotos||[]);
     if(own)acts=`<span class="nxb-acts"><button class="ib" data-act="rgoEdit" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Editar" title="Editar">${LAPIZ}</button><button class="ib" data-act="rgoDel" data-o="${o.id}" data-id="${esc(r.id)}" aria-label="Eliminar">✕</button></span>`}
-  return `<div class="nxb-it" role="button" tabindex="0" data-act="nxbAbrir" data-o="${o.id}" data-k="${e.k}" data-id="${esc(e.id)}"><span class="nxb-ic">${IC[ICK[e.k]]}</span><div class="nxb-m"><div class="nxb-h"><span class="nxb-t">${NOMT[e.k]}</span><span class="nxb-hr">${hr}</span>${pend}${r.editado&&r.editado.t?'<span class="nxb-hr">editado</span>':''}${acts}</div><b class="nxb-tit">${esc(tit)}</b>${sec?`<span class="nxb-s">${esc(sec)}</span>`:''}${cuerpo}${fo.length?thumbs(o,e.k,e.id,fo):''}</div></div>`}
+  return `<div class="nxb-it" role="button" tabindex="0" data-act="nxbAbrir" data-o="${o.id}" data-k="${e.k}" data-id="${esc(e.id)}"><span class="nxb-ic">${IC[ICK[e.k]]}</span><div class="nxb-m"><div class="nxb-h"><span class="nxb-t">${NOMT[e.k]}</span><span class="nxb-hr">${hr}</span>${pend}${r.editado&&r.editado.t?'<span class="nxb-hr">'+(e.k==='remito'?'Editado · '+fAR(r.editado.t):'editado')+'</span>':''}${acts}</div><b class="nxb-tit">${esc(tit)}</b>${sec?`<span class="nxb-s">${esc(sec)}</span>`:''}${cuerpo}${fo.length?thumbs(o,e.k,e.id,fo):''}</div></div>`}
 function bitacora(o){try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}remLoad(o);
   const own=ROLE()==='jefe',F=S.nxbF||'todo',E=entradas(o),V=F==='todo'?E:E.filter(e=>e.k===F);
   let h=`<div class="nxb-chips" role="group" aria-label="Filtrar">${CHIPS.map(([k,l])=>`<button type="button" data-act="nxbF" data-f="${k}" aria-pressed="${F===k}">${l}</button>`).join('')}</div>`;
@@ -11002,7 +11003,7 @@ function sheetRem(o,id){const x=((RMB[o.id]||{}).items||[]).find(z=>z.id===id);i
   let fe='';if(/^\d{4}-\d{2}-\d{2}$/.test(x.fecha||'')){const p=x.fecha.split('-');fe=(+p[2])+' '+MESC[+p[1]-1]+(+p[0]!==new Date(Date.now()-108e5).getUTCFullYear()?' '+p[0]:'')}
   openSheet(`<div class="nxb-rv"><div><span class="eyebrow">${esc(o.nombre)} · Remito</span><h2>${esc(x.proveedor||'Sin proveedor')}</h2></div>
   <span class="nxb-s">${[x.nro?'Nº '+esc(x.nro):'',fe].filter(Boolean).join(' · ')}</span>
-  <span class="nxb-s">Cargó: ${esc(porNom(x.por))} · ${fAR(x.t)} · ${hAR(x.t)}${x.etapa?' · '+esc(x.etapa):''}</span>
+  <span class="nxb-s">Cargó: ${esc(porNom(x.por))} · ${fAR(x.t)} · ${hAR(x.t)}${x.etapa?' · '+esc(x.etapa):''}${x.editado&&x.editado.t?' · Editado · '+fAR(x.editado.t):''}</span>
   ${imgs[0]?`<img class="nxb-big" src="${esc(imgs[0])}" alt="Remito">`:''}
   ${F.length?`<div class="row2">${imgs.map((u,i)=>`<button class="btn" data-act="verFotoAv" data-u="${esc(u)}">Ver foto${imgs.length>1?' '+(i+1):''}</button>`).join('')}${pdfs.map((u,i)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">PDF${pdfs.length>1?' '+(i+1):''}</a>`).join('')}${pdfs.length?'':`<button class="btn" data-act="nxbRemPdf" data-o="${o.id}" data-id="${esc(x.id)}">PDF</button>`}</div>`:`<div class="row2"><button class="btn" data-act="nxbRemPdf" data-o="${o.id}" data-id="${esc(x.id)}">PDF</button></div>`}
   <div>${R.map(g=>`<div class="nxb-rn" style="padding:8px 0;border-top:1px solid var(--line)"><span>${esc(g.material)}${Number(g.cant)>0?' · '+qf(g.cant)+(g.unidad?' '+esc(g.unidad):''):''}</span>${estTag(g)}</div>`).join('')}</div>${remEditable(x)?`<button type="button" class="btn gold" data-act="nxeAbrir" data-o="${o.id}" data-id="${esc(x.id)}">Editar remito</button>`:''}</div>`,'Remito')}
