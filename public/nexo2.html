@@ -5820,7 +5820,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-172433';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-172523';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11259,7 +11259,7 @@ IA_TOOLS.push({name:'preparar_item_inventario',description:'Deja armado un borra
 const ie3=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   if(name!=='preparar_item_inventario')return ie3.apply(this,arguments);
   if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
-  a=a||{};const o=ROLE()==='jefe'?ensObra():iaObra(a.obra);
+  a=a||{};let o=ROLE()==='jefe'?ensObra():iaObra(a.obra);if(o&&!misObras().some(x=>x.id===o.id))o=null;
   if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
   const nom=String(a.nombre||'').trim().slice(0,120);let cl=String(a.clase||'').trim().toLowerCase();if(cl==='maquina')cl='máquina';
   const falta=[];if(!nom)falta.push('nombre');if(!['herramienta','máquina','sobrante','enser'].includes(cl))falta.push('clase (herramienta, máquina, sobrante o enser)');
