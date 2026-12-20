@@ -1278,6 +1278,23 @@ async function handlerInner(req, res) {
         if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
         res.status(200).json({ ok: true, inv: inv.map((x) => ({ id: x.id, obra: x.obra, clase: x.clase, nombre: x.nombre, cantidad: x.cantidad, estado: x.estado, foto: x.foto, disponible: x.disponible })) }); return;
       }
+      if (b.op === "ens_inv_up_url") { // URL firmada para subir la foto de un ítem del inventario (solo imágenes, hasta 10 MB)
+        if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
+        const nm = txt(b.name, 120), sz = Number(b.size) || 0, tipoF = txt(b.tipo, 60);
+        if (sz <= 0 || sz > 10e6) { res.status(400).json({ error: "La foto debe pesar hasta 10 MB" }); return; }
+        if (tipoF && !/^image\//i.test(tipoF)) { res.status(400).json({ error: "Solo imágenes" }); return; }
+        const ext = ((/\.([A-Za-z0-9]{1,5})$/.exec(nm) || [])[1] || "jpg").toLowerCase();
+        const obraF = quien === "jefe" ? obra : (/^[A-Za-z0-9_-]{1,40}$/.test(obra) ? obra : "inv");
+        const path = `${obraF}/inv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const firmar = () => fetch(`${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}`, { method: "POST", headers: H, body: "{}" });
+        let r = await firmar();
+        if (!r.ok) { await fetch(`${URL_BASE}/storage/v1/bucket`, { method: "POST", headers: H, body: JSON.stringify({ id: "nexo2-fotos", name: "nexo2-fotos", public: true }) }); r = await firmar(); }
+        if (!r.ok) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
+        const j = await r.json(); const rel = String(j.url || "");
+        const up = rel.startsWith("http") ? rel : rel ? `${URL_BASE}/storage/v1${rel.startsWith("/") ? "" : "/"}${rel}` : j.token ? `${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}?token=${j.token}` : "";
+        if (!up) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
+        res.status(200).json({ ok: true, up, pub: NEW_PUB + path }); return;
+      }
       if (b.op === "ens_inv_add" || b.op === "ens_inv_edit" || b.op === "ens_inv_del") {
         if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Sin permiso" }); return; }
         const guardar = async (L) => { await escribir(H, "enseres", { tipos, items, pedidos, inv: L, tok: v.tok, abierto: v.abierto }); };
