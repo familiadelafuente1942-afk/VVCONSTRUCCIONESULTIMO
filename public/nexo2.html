@@ -5819,7 +5819,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-042435';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-042525';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6809,7 +6809,7 @@ function vGasto(OB){const sel=S.cmG||'',ids=sel?[sel]:OB.map(x=>x.id),obs=ids.ma
  const G=gastoDe(ids),P=presDe(ids);
  /* por etapa: cronograma de cada obra; presupuestado = ítems de Compras cuyo rubro cae en la etapa */
  const ER=gastoEtapas(ids,G,P);
- const top=G.mat.slice(0,5),rest=G.mat.slice(5),otros=rest.reduce((a,m)=>a+m.m,0),otSp=rest.reduce((a,m)=>a+(m.sp||0),0),sl=top.map(m=>({n:m.n,sub:f0(m.c)+(m.u?' '+m.u:''),m:m.m,u:m.u,sp:m.sp||0,sc:m.sc||0}));if(otros>0||otSp)sl.push({n:'Otros',sub:'',m:otros,sp:otSp,sc:0});const spT=sl.reduce((a,x)=>a+x.sp,0);
+ const top=G.mat.slice(0,5),rest=G.mat.slice(5),otros=rest.reduce((a,m)=>a+m.m,0),otSp=rest.reduce((a,m)=>a+(m.sp||0),0),sl=top.map(m=>({n:m.n,sub:m.c>0?f0(m.c)+(m.u?' '+m.u:''):'',m:m.m,u:m.u,sp:m.sp||0,sc:m.sc||0}));if(otros>0||otSp)sl.push({n:'Otros',sub:'',m:otros,sp:otSp,sc:0});const spT=sl.reduce((a,x)=>a+x.sp,0);
  const st=sl.reduce((a,x)=>a+x.m,0);let acc=0;const cg=sl.map((x,i)=>{const a=acc/st*100;acc+=x.m;return CPAL[i%CPAL.length]+' '+a+'% '+(acc/st*100)+'%'}).join(',');
  return `<section class="sec cm"><style>${CSS}</style>${cmHead(OB,sel,'g')}
  <button type="button" class="card cm-rev" data-act="cmRemLista"><span class="cm-rt">Remitos por revisar</span><b class="${rv.length?'neg':''}">${rv.length}</b>${det?`<span class="muted sm cm-rd">${det}</span>`:''}</button>
