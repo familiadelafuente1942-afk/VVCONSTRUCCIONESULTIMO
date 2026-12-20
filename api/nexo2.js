@@ -494,6 +494,9 @@ async function handlerInner(req, res) {
       // «Pidió»: Nico / Sebastián. Si no viene, se deduce de quién lo cargó («Claude de Nico» = Nico, «Claude (Sebastián)» = Sebastián).
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
+      // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
+      if (b.op === "dev_wa_aut_get") { res.status(200).json({ ok: true, items: await waAutGet(H) }); return; }
+      if (b.op === "dev_wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
       // Control rápido de sincronización (lo usa Sofía): latidos de la base y de Storage, ida y vuelta con una fila propia
       // «devped_sincro_<ts>» (queda fuera de las copias, igual que el buzón) (no es de ninguna obra; se borra al terminar) y datos recientes. Solo lectura sobre las obras.
