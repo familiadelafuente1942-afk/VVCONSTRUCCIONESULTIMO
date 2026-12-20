@@ -495,6 +495,7 @@ async function handlerInner(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
+      if (b.op === "dev_wa_log") { res.status(200).json({ ok: true, items: (await waLogGet(H)).slice(0, 30) }); return; }
       if (b.op === "dev_wa_aut_get") { res.status(200).json({ ok: true, items: await waAutGet(H) }); return; }
       if (b.op === "dev_wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
