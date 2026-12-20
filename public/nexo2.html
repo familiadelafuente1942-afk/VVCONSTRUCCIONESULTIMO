@@ -392,6 +392,22 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 .ia-ped-x{font-size:14px;line-height:1.4;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
 .ia-ped-b{display:flex;gap:8px}
 .ia-ped-b .btn{flex:1;min-width:0;padding:8px 12px}
+.ia-inv{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:12px;background:var(--surface);color:var(--fg);min-width:0}
+.ia-inv-x{font-size:14px;line-height:1.4;font-weight:600;color:var(--fg);overflow-wrap:anywhere}
+.ia-inv-l{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:13px;line-height:1.35}
+.ia-inv-l dt{color:var(--muted)}
+.ia-inv-l dd{margin:0;color:var(--fg);overflow-wrap:anywhere;min-width:0}
+.ia-inv-f{display:block;max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);object-fit:cover}
+.ia-inv-b{display:flex;gap:8px}
+.ia-inv-b .btn{flex:1;min-width:0;padding:8px 12px}
+.btn.ia-foto{flex:none;width:44px;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
+.btn.ia-foto svg{width:20px;height:20px}
+.btn.ia-foto.on{border-color:var(--gold);color:var(--gold)}
+.ia-foto-in{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.ia-adj-prev{display:flex;gap:6px;align-items:center;min-width:0}
+.ia-adj-prev:empty{display:none}
+.ia-adj-prev img{width:40px;height:40px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+.ia-adj-prev button{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
 
 /* propietario */
 .gallery{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
@@ -1029,7 +1045,7 @@ input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.9;
 .ia-form{gap:6px}
 .ia-form input{padding:7px 10px;font-size:14px;min-height:0}
 .ia-form .btn{padding:6px 12px;font-size:13px;min-height:0}
-.btn.mic{width:36px;height:36px}
+.btn.mic,.btn.ia-foto{width:36px;height:36px}
 .ia-log{max-height:260px}
 .msg{font-size:13.5px;padding:8px 10px}
 @media (min-width:1100px){#view .ia{max-width:880px}.ia-log{max-height:300px}}
@@ -4990,8 +5006,10 @@ function vIA(){
   <div class="ia-log" id="ia-log">${S.chat.map((m,i)=>`<div class="msg ${m.role}" ${i===S.chat.length-1?'id="ia-last"':''}><div class="mtx">${m.role==='user'?esc(m.text):iaFormat(m.text)}</div>${iaAdj(m,i)}${m.note?`<span class="ia-note">${m.note}</span>`:''}${m.pending?'':`<span class="macts"><button data-act="iaCopy" data-i="${i}" aria-label="Copiar mensaje">${ICO_COPY}<span>Copiar</span></button>${m.role==='assistant'?`<button data-act="iaSpeak" data-i="${i}" aria-label="Escuchar respuesta">${ICO_SPK}<span>Escuchar</span></button>`:''}</span>`}</div>`).join('')}</div>
   ${(()=>{const b=S.rgBorrador;if(ROLE()!=='jefe'||!b)return'';const tp=b.tipo==='traba'||b.tipo==='pendiente'?'Pendiente':b.tipo==='cambio'?'Cambio':'Novedad';return `<div class="ia-rg" role="group" aria-label="Confirmar registro"><div class="ia-rg-h"><span class="ia-rg-o">${esc(b.obra||'')}</span><span class="ia-rg-t">${tp}</span></div><div class="ia-rg-x">${esc(b.texto||'')}</div>${tp==='Pendiente'&&b.falta?`<div class="ia-rg-f"><b>Qué falta:</b> ${esc(b.falta)}</div>`:''}<div class="ia-rg-b"><button type="button" class="btn gold" onclick="A.iaRegOk()">Guardar</button><button type="button" class="btn ghost" onclick="A.iaRegCorregir()">Corregir</button></div></div>`})()}
   ${S.iaPed&&S.iaPedB&&IA_PEDROL()?`<div class="ia-ped" id="ia-ped" role="group" aria-label="Pedido a Dirección"><div class="ia-ped-x">¿Generamos el pedido de ${Number(S.iaPedB.cant).toLocaleString('es-AR')} ${esc(String(S.iaPedB.tn).toLowerCase())} a Dirección?</div><div class="ia-ped-b"><button type="button" class="btn gold" id="ia-ped-si" data-ped="si">Sí</button><button type="button" class="btn ghost" id="ia-ped-no" data-ped="no">No</button></div></div>`:''}
+  ${S.iaInvB&&IA_PEDROL()?`<div class="ia-inv" id="ia-inv" role="group" aria-label="Confirmar ítem de inventario"><div class="ia-inv-x">¿Cargamos este ítem al inventario?</div><dl class="ia-inv-l"><dt>Nombre</dt><dd data-inv="nombre">${esc(String(S.iaInvB.nombre||''))}</dd><dt>Clase</dt><dd data-inv="clase">${esc(String(S.iaInvB.clase||''))}</dd><dt>Cantidad</dt><dd data-inv="cantidad">${esc(String(S.iaInvB.cantidad==null?'':S.iaInvB.cantidad))}</dd><dt>Estado</dt><dd data-inv="estado">${esc(String(S.iaInvB.estado||''))}</dd><dt>Obra</dt><dd data-inv="obra">${esc(String(S.iaInvB.obra||''))}</dd></dl>${S.iaInvB.foto?`<img class="ia-inv-f" id="ia-inv-foto" src="${esc(String(S.iaInvB.foto))}" alt="Foto del ítem">`:''}<div class="ia-inv-b"><button type="button" class="btn gold" id="ia-inv-si" data-inv-resp="si">Sí</button><button type="button" class="btn ghost" id="ia-inv-no" data-inv-resp="no">No</button></div></div>`:''}
   ${S.chat.length?'':`<div class="ia-sug">${sug.map(s=>`<button data-act="iaSug" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
-  <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
+  <div class="ia-adj-prev" id="ia-adj-prev" data-ia-adj-prev></div>
+  <form class="ia-form" data-submit="ia"><button type="button" class="btn mic ${S.escuchando?'on':''}" data-act="iaMic" aria-label="Hablarle por voz">${ICO_MIC}</button><button type="button" class="btn ia-foto" id="ia-foto" data-act="iaFoto" aria-label="Adjuntar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input type="file" id="ia-foto-in" class="ia-foto-in" accept="image/*" tabindex="-1" aria-hidden="true"><input id="ia-q" autocomplete="off" placeholder="${S.escuchando?'Te escucho…':r==='cliente'?'¿Cuándo colocan las aberturas?':'Escribí tu pregunta'}" aria-label="Pregunta para Belfast IA"><button class="btn gold" type="submit">${IA_BUSY?'Detener':'Preguntar'}</button></form></section>`;
 }
 async function iaAsk(q){
   q=(q||'').trim();if(!q||IA_BUSY)return;
@@ -5820,7 +5838,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-172549';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-182623';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10504,6 +10522,7 @@ window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.envia
 #iarow .ia-form input:focus,#iarow .ia-form input:focus-visible{outline:none!important;box-shadow:none!important;border-color:var(--muted,#999)!important}
 #iarow .ia-form input::placeholder{color:var(--muted,#777)!important;opacity:1}
 #iarow .ia-form .btn.mic{flex:none;width:40px;height:40px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent!important;color:var(--fg,#111)!important;border:1px solid var(--line)!important}
+#iarow .ia-form .btn.ia-foto{flex:none;width:40px;height:40px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent!important;color:var(--fg,#111)!important;border:1px solid var(--line)!important}
 #iarow .ia-form .btn.gold{flex:none;width:40px;height:40px;padding:0!important;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#8a5a22!important;background-image:none!important;color:#fff!important;border:0!important}
 #iarow .ia-form .btn.gold svg{width:18px;height:18px}
 /* burbujas de chat: usuario negra con texto blanco, Belfast IA clara con texto negro (en oscuro, al revés) */
@@ -11265,9 +11284,33 @@ const ie3=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   const falta=[];if(!nom)falta.push('nombre');if(!['herramienta','máquina','sobrante','enser'].includes(cl))falta.push('clase (herramienta, máquina, sobrante o enser)');
   if(falta.length){S.iaInvB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
   const cant=Math.round(Number(a.cantidad))||1;
-  S.iaInvB={obraId:o.id,obra:o.nombre,clase:cl,nombre:nom,cantidad:cant>=1?cant:1,estado:String(a.estado||'').trim().slice(0,60),fotoFile:a.foto&&adj&&adj[0]?adj[0]:null};
+  S.iaInvB={obraId:o.id,obra:o.nombre,clase:cl,nombre:nom,cantidad:cant>=1?cant:1,estado:String(a.estado||'').trim().slice(0,60),foto:S.iaFotoAdj||''};
   return{resultado:'borrador listo, esperando confirmación del usuario',item:{obra:o.nombre,nombre:nom,clase:cl,cantidad:n0(S.iaInvB.cantidad),estado:S.iaInvB.estado}}
 };
+/* pedido #101 tarea 3: foto y confirmación del borrador de inventario desde Belfast IA */
+const iaPintaFoto=()=>{const pv=document.getElementById('ia-adj-prev');if(pv){pv.innerHTML=S.iaFotoAdj?`<img src="${esc(S.iaFotoAdj)}" alt="Foto adjunta"><button type="button" data-act="iaFotoQuitar" aria-label="Quitar foto">×</button>`:''}const f=document.getElementById('ia-foto');if(f)f.classList.toggle('on',!!S.iaFotoAdj)};
+const _ir=iaRender;iaRender=window.iaRender=function(){const r=_ir.apply(this,arguments);try{iaPintaFoto()}catch(e){}return r};
+Object.assign(A,{iaFoto:()=>{const i=document.getElementById('ia-foto-in');if(i){i.value='';i.click()}},iaFotoQuitar:()=>{S.iaFotoAdj=null;if(S.iaInvB)S.iaInvB.foto='';iaRender()}});
+document.addEventListener('change',async e=>{const i=e.target;if(!i||i.id!=='ia-foto-in')return;const f=i.files&&i.files[0];i.value='';if(!f)return;if(!/^image\//.test(f.type||'')){toast('Elegí una imagen');return}
+  const u=URL.createObjectURL(f);try{const im=await new Promise(r=>{const x=new Image();x.onload=()=>r(x);x.onerror=()=>r(null);x.src=u});if(!im){toast('No se pudo leer la imagen');return}
+    const k=Math.min(1,1280/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    S.iaFotoAdj=c.toDataURL('image/jpeg',.85);if(S.iaInvB)S.iaInvB.foto=S.iaFotoAdj;iaRender()}finally{URL.revokeObjectURL(u)}});
+const _aI=iaAsk;iaAsk=window.iaAsk=function(){S.iaInvB=null;return _aI.apply(this,arguments)};
+let INV_BUSY=false;
+document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&e.target.closest('#ia-inv-si,#ia-inv-no');if(!b||INV_BUSY)return;
+  const si=b.id==='ia-inv-si',bo=S.iaInvB;
+  const dec=t=>{S.iaInvB=null;S.iaFotoAdj=null;S.chat.push({role:'assistant',text:t,t:Date.now()});iaGuardar();iaRender()};
+  if(!si){S.iaInvB=null;S.iaFotoAdj=null;iaRender();return}
+  if(!IA_PEDROL()||!bo){S.iaInvB=null;iaRender();return}
+  if(!misObras().some(x=>x.id===bo.obraId)){dec('No puedo cargarlo: esa obra no está entre las que podés ver.');return}
+  INV_BUSY=true;
+  try{let foto='';
+    if(bo.foto){try{const bl=await (await fetch(bo.foto)).blob();foto=await invSubir(new File([bl],'foto.jpg',{type:'image/jpeg'}))}catch(er){toast('No se pudo subir la foto')}}
+    await ensInvOp({op:'ens_inv_add',rec:{clase:bo.clase,nombre:bo.nombre,cantidad:bo.cantidad,estado:bo.estado,disponible:true,foto,obra:bo.obraId}});
+    dec(`Cargado al inventario: ${n0(bo.cantidad)} ${bo.nombre} en ${bo.obra}.`)
+  }catch(er){dec('No se pudo cargar al inventario. Probá de nuevo.')}
+  INV_BUSY=false
+});
 }catch(e){}
 const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
 function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
