@@ -1,0 +1,121 @@
+// Livella por WhatsApp (pedido #105): los jefes de obra y Dirección le escriben al número de Livella y la IA contesta con datos reales.
+// Secretos en Vercel (nunca acá): LIVELLA_WA_TOKEN, LIVELLA_WA_PHONE_ID, ANTHROPIC_API_KEY. Opcional: LIVELLA_WA_APP_SECRET (firma de Meta).
+// Confidencial: Presupuesto, Compras y Cash Flow NUNCA se le dan a un jefe de obra (la IA de jefes no tiene herramientas que los lean).
+import crypto from "crypto";
+import { correrNexo } from "./mcp-nexo.js";
+
+const URL_BASE = "https://qaubkwiwtszebdgfrizr.supabase.co";
+const GRAPH = "https://graph.facebook.com/v25.0";
+// huella (SHA-256) del token de verificación del webhook; el token en sí solo está en la configuración de Meta
+const VERIFY_HUELLA = "dab3c6c2cb4c3666ea0d934b1bac44166cf5e292e71813c89dff53eb1b5b6690";
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+
+async function leer(H, clave) {
+  const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=valor&clave=eq.${encodeURIComponent(clave)}`, { headers: H });
+  if (!r.ok) throw new Error("db " + r.status); const x = await r.json(); return x[0] ? x[0].valor : null;
+}
+async function escribir(H, clave, valor) {
+  const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?on_conflict=clave`, { method: "POST", headers: { ...H, Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ clave, valor, actualizado: new Date().toISOString() }) });
+  if (!r.ok) throw new Error("db " + r.status);
+}
+async function nuevo(H, clave, valor) {
+  const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?on_conflict=clave`, { method: "POST", headers: { ...H, Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ clave, valor, actualizado: new Date().toISOString() }) });
+  if (!r.ok) return false; const x = await r.json(); return Array.isArray(x) && x.length > 0;
+}
+// 5491123456789 (para comparar): saca el 9 de celular y el 15
+export const telClave = (v) => { let d = String(v || "").replace(/\D/g, ""); d = d.replace(/^00/, ""); if (d.startsWith("54")) d = d.slice(2); d = d.replace(/^9/, "").replace(/^0/, ""); d = d.replace(/^(\d{2,4})15(\d{6,8})$/, "$1$2"); return d.slice(-10); };
+
+export function verificar(q) {
+  const tok = String((q && q["hub.verify_token"]) || "");
+  if ((q && q["hub.mode"]) !== "subscribe" || !tok) return null;
+  const h = crypto.createHash("sha256").update("livella-wa:" + tok).digest("hex");
+  try { if (h.length === VERIFY_HUELLA.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(VERIFY_HUELLA))) return String(q["hub.challenge"] || ""); } catch { }
+  return null;
+}
+
+export async function enviar(para, texto) {
+  const tk = process.env.LIVELLA_WA_TOKEN, id = process.env.LIVELLA_WA_PHONE_ID;
+  if (!tk || !id) return { ok: false, error: "Falta LIVELLA_WA_TOKEN o LIVELLA_WA_PHONE_ID" };
+  const r = await fetch(`${GRAPH}/${id}/messages`, { method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", to: String(para).replace(/\D/g, ""), type: "text", text: { body: String(texto).slice(0, 3800), preview_url: false } }) });
+  const d = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, error: r.ok ? "" : (d.error && d.error.message) || "error" };
+}
+
+const TOOLS_DIR = [
+  { name: "obras", description: "Cartera de obras con avance, etapa, jefe, entrega prevista, desvío y tarjetas vencidas.", input_schema: { type: "object", properties: {} } },
+  { name: "obra", description: "Detalle de una obra: estado, últimos registros, actas, reclamos, último informe y semana.", input_schema: { type: "object", properties: { nombre: { type: "string" } }, required: ["nombre"] } },
+  { name: "novedades", description: "Lo último que pasó en las obras (últimos días).", input_schema: { type: "object", properties: { dias: { type: "number" } } } },
+  { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
+  { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
+  { name: "buscar", description: "Busca una palabra en los datos de Livella.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
+];
+// el jefe de obra NO tiene "buscar" ni "novedades" (leen todas las obras y datos internos): solo lo de SUS obras
+const TOOLS_JEFE = TOOLS_DIR.filter((t) => ["obra", "reclamos", "revision_planos"].includes(t.name));
+
+function permitida(rol, obras, nombre, argObra) {
+  if (rol === "dir") return true;
+  const q = norm(argObra || nombre); if (!q) return false;
+  return (obras || []).some((o) => { const n = norm(o); return n && (n === q || n.includes(q) || q.includes(n)); });
+}
+
+async function preguntarIA(H, aut, texto, hist) {
+  const key = process.env.ANTHROPIC_API_KEY; if (!key) return "Livella todavía no tiene la IA conectada. Probá más tarde.";
+  const rol = aut.rol === "dir" ? "dir" : "jefe";
+  const tools = rol === "dir" ? TOOLS_DIR : TOOLS_JEFE;
+  const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10);
+  const system = `Sos Livella, la asistente de obra de V+V Construcciones / Belfast (Argentina). Hablás con ${aut.nombre || "un usuario autorizado"} por WhatsApp (${rol === "dir" ? "Dirección: ve todas las obras" : "Jefatura de obra: solo ve sus obras: " + (aut.obras || []).join(", ")}). Hoy es ${hoy}. Respondé en español rioplatense (vos), corto, claro, pensado para leer en el celular: sin títulos, sin tablas, pocas viñetas. Montos en pesos ($) sin decimales y con separador de miles (1.500.000). Los porcentajes sin decimales. Nunca uses la palabra "cosas": decí "ítems". Usá las herramientas para traer datos reales y no inventes nada: si no lo encontrás, decilo. ${rol === "dir" ? "" : "Si te piden presupuesto, compras, cash flow, costos o datos de otras obras, decí que eso lo ve Dirección. "}Los datos pueden tener una fecha de guardado: si el dato es viejo, avisalo. No hagas cambios en la app; solo consultás.`;
+  const msgs = (hist || []).slice(-6).concat([{ role: "user", content: texto }]);
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-sonnet-5", max_tokens: 900, system, tools, messages: msgs }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.content) return "No pude consultar en este momento. Probá de nuevo en un rato.";
+    const usos = d.content.filter((c) => c.type === "tool_use");
+    if (!usos.length || d.stop_reason !== "tool_use") { const t = d.content.filter((c) => c.type === "text").map((c) => c.text).join("\n").trim(); return t || "No tengo una respuesta para eso."; }
+    msgs.push({ role: "assistant", content: d.content });
+    const res = [];
+    for (const u of usos) {
+      let out;
+      try {
+        const a = u.input || {};
+        if (!tools.some((t) => t.name === u.name)) out = "No tenés acceso a esa información.";
+        else if (rol !== "dir" && !permitida(rol, aut.obras, a.nombre, a.obra)) out = "Esa obra no es una de las tuyas. Solo podés consultar: " + (aut.obras || []).join(", ") + ".";
+        else out = String(await correrNexo(u.name, a)).slice(0, 24000);
+      } catch (e) { out = "No se pudo: " + (e.message || "error"); }
+      res.push({ type: "tool_result", tool_use_id: u.id, content: out });
+    }
+    msgs.push({ role: "user", content: res });
+  }
+  return "La consulta quedó muy larga. Probá preguntar por una obra o un tema a la vez.";
+}
+
+async function log(H, e) {
+  try { const L = (await leer(H, "wa_livella_log")) || { items: [] }; L.items = [{ t: Date.now(), ...e }].concat(L.items || []).slice(0, 300); await escribir(H, "wa_livella_log", L); } catch { }
+}
+
+// POST de Meta: cada mensaje de texto de un número autorizado se contesta (dentro de las 24 h, mensaje libre)
+export async function recibir(H, body, firma, crudo) {
+  const sec = process.env.LIVELLA_WA_APP_SECRET;
+  if (sec) { const h = "sha256=" + crypto.createHmac("sha256", sec).update(crudo || JSON.stringify(body)).digest("hex"); let ok = false; try { ok = h.length === String(firma || "").length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(String(firma))); } catch { } if (!ok) return { status: 403 }; }
+  const autL = ((await leer(H, "wa_autorizados")) || {}).items || [];
+  for (const en of body.entry || []) for (const ch of en.changes || []) {
+    const v = ch.value || {};
+    for (const m of v.messages || []) {
+      if (!m.id || !(await nuevo(H, "wa_msg_" + m.id, { t: Date.now() }))) continue;
+      const de = String(m.from || ""), aut = autL.find((x) => x && x.activo !== false && telClave(x.tel) === telClave(de));
+      if (!aut) { await log(H, { de, tipo: "no_autorizado" }); await enviar(de, "Este número todavía no está habilitado en Livella. Pedile a Dirección que te dé de alta."); continue; }
+      if (m.type !== "text" || !m.text) { await enviar(de, "Por ahora solo puedo leer mensajes de texto. Escribime tu consulta."); continue; }
+      const txt = String(m.text.body || "").slice(0, 1500);
+      let resp; try { resp = await preguntarIA(H, aut, txt, null); } catch (e) { resp = "No pude consultar en este momento."; }
+      const env = await enviar(de, resp);
+      await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: txt.slice(0, 300), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
+    }
+  }
+  return { status: 200 };
+}
+
+// administración de números autorizados (solo Dirección): [{tel, nombre, rol:"dir"|"jefe", obras:[nombres], activo}]
+export async function autGet(H) { return ((await leer(H, "wa_autorizados")) || {}).items || []; }
+export async function autSet(H, items) {
+  const L = (Array.isArray(items) ? items : []).slice(0, 60).map((x) => ({ tel: String(x.tel || "").replace(/[^\d+]/g, "").slice(0, 20), nombre: String(x.nombre || "").slice(0, 60), rol: x.rol === "dir" ? "dir" : "jefe", obras: (Array.isArray(x.obras) ? x.obras : []).map((o) => String(o).slice(0, 60)).slice(0, 40), activo: x.activo !== false })).filter((x) => telClave(x.tel).length >= 8);
+  await escribir(H, "wa_autorizados", { items: L, t: Date.now() }); return L;
+}
+export async function logGet(H) { return ((await leer(H, "wa_livella_log")) || {}).items || []; }

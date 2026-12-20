@@ -9,6 +9,7 @@
 import crypto from "crypto";
 import { leerCfg, escribirCfg, horaCfg, cfgDeFilas, tamanos, aplicarOps } from "./_cfg.js";
 import { NEXO_BUILD } from "./_build.js";
+import { verificar as waVerificar, recibir as waRecibir, autGet as waAutGet, autSet as waAutSet, logGet as waLogGet } from "./_wa_livella.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const OLD_URL = "https://bxhjgxzvayszfqwlwinq.supabase.co"; // app anterior (fotos de avance ya cargadas)
@@ -355,6 +356,16 @@ async function handlerInner(req, res) {
   const CX = { leer, escribir, H, URL_BASE };
   res.setHeader("Cache-Control", "no-store");
   try {
+    // pedido #105 · WhatsApp de Livella: verificación y mensajes entrantes de Meta (el POST de Meta no trae "op")
+    if (req.method === "GET" && req.query && req.query["hub.mode"]) {
+      const ch = waVerificar(req.query);
+      if (ch === null) { res.status(403).send("No autorizado"); return; }
+      res.setHeader("Content-Type", "text/plain"); res.status(200).send(ch); return;
+    }
+    if (req.method === "POST" && req.body && typeof req.body === "object" && req.body.object === "whatsapp_business_account") {
+      const r = await waRecibir(H, req.body, req.headers["x-hub-signature-256"], null);
+      res.status(r.status || 200).json({ ok: r.status === 200 }); return;
+    }
     if (req.method === "GET" && req.query && req.query.stats) {
       // solo conteos (sin nombres ni contenido) para el panel NEXO Control
       res.setHeader("Access-Control-Allow-Origin", "*");
@@ -858,6 +869,14 @@ async function handlerInner(req, res) {
 
     const cods = await leerCodigos(H);
     const dirOk = (c) => { if (MODO_PRUEBAS && norm(c) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(c) === d; };
+
+    // pedido #105 · números autorizados del WhatsApp de Livella (solo Dirección)
+    if (b.op === "wa_aut_get" || b.op === "wa_aut_set" || b.op === "wa_log") {
+      const cr = b.cred || {}; if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Solo Dirección" }); return; }
+      if (b.op === "wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
+      if (b.op === "wa_log") { res.status(200).json({ ok: true, items: (await waLogGet(H)).slice(0, 100) }); return; }
+      res.status(200).json({ ok: true, items: await waAutGet(H) }); return;
+    }
 
     if (b.op === "reg_nota") {
       // CTL-01 · acciones explícitas de la app que tienen que quedar en el historial de cambios (quién, cuándo, qué)
