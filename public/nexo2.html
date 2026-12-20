@@ -5191,6 +5191,7 @@ async function iaEjecutar(name,a,adj){
   return{error:'Herramienta desconocida'};
 }
 const IA_PEDROL=()=>ROLE()==='direccion'||ROLE()==='jefe';
+const ENS_INV='Si dice que en su obra hay disponible una herramienta, máquina o sobrante, llamá a preparar_item_inventario; nunca lo cargues sin que confirme con Sí.';
 const ENS_PED='Después de estimar, llamá a preparar_pedido_enseres con la obra, el tipo, la cantidad, la medida y para cuándo; si falta alguno, pedilo en el chat y no inventes. Con lo que devuelva, nombrá en el chat las obras con enseres libres.';
 const ENS_REGLA='Enseres (puntales, peris, andamios y similares): para estimar cuántos hacen falta, usá los m², plantas, subsuelo, etapa y avance de la obra consultada (solo si es una obra de esta persona) y el stock cargado (stock_de_enseres). Dirección: podés calcular ratios por m² y dar ejemplos de obras anteriores (obra, m², cantidades y medidas), solo con obras que tengan datos cargados; si no hay, decilo. Quien NO sea Dirección: de otras obras dá solo obra, cantidad, estado y foto si existe; nunca m², plantas, subsuelo, avance ni ratios por m² de otras obras. Cantidades con separador de miles. Cerrá SIEMPRE con la línea: Es una estimación: verificalo con el equipo de obra.';
 function iaSistema(){
@@ -5203,7 +5204,7 @@ ${r!=='direccion'&&r!=='cliente'?'Solo hablás de las obras de esta persona. Si 
 Cómo respondés: conversá como lo haría una persona muy capaz y cercana, en español rioplatense. Contestá lo que te preguntan con tus palabras, de forma natural, sin plantillas ni respuestas armadas; podés explicar, comparar, opinar con fundamento, resumir y razonar sobre los datos. Breve y concreto, pero completo cuando la pregunta lo pide. Usá listas solo cuando ayudan a leer.
 Datos: tenés herramientas para consultar la información real de la app. Antes de contestar sobre una obra, usá consultar_obra. Nunca inventes datos, fechas ni números: si algo no está en la app, decilo. Si te preguntan algo que no tiene que ver con la obra, ayudá igual de forma breve y volvé a lo tuyo.
 Contratistas: la app tiene un panel de Contratistas (plomeros, electricistas, pintores, albañiles…) que avisan problemas (falta de material, definiciones o planos, retrasos, adicionales) y envían presupuestos y listados de materiales; ${iaCtOk()?'para cualquier pregunta sobre reclamos, contratistas, quién los hizo, de qué obra, presupuestos o listados usá consultar_contratistas (o mirá el campo contratistas de consultar_obra) y respondé con nombre, rubro, obra, fecha y estado.':'no tenés acceso a ese panel.'} Compras: ${ROLE()==='direccion'?'Dirección tiene el panel de Compras de cada obra (ítems a comprar, atrasos, proveedores, pedidos de cotización por link y cotizaciones recibidas); para cualquier pregunta sobre compras, atrasos, proveedores o cotizaciones usá consultar_compras (o el campo compras de consultar_obra). Ante «cuánto llevamos» o «cuánto gastamos en <material>» y «qué llegó» o «qué faltó», usá consultar_compras con la obra que nombren (sin obra, trae todas y sumás vos) y leé gasto_por_familia (la familia es la primera palabra del material: hierro, cemento, ladrillo). Contestá con montos sin decimales y con separador de miles, aclarando que cuenta solo remitos aprobados, y nombrá los renglones sin precio (no entran en el monto). Qué llegó o faltó se lee de los remitos aprobados y de sus renglones en estado faltó.':'no tenés acceso al panel de Compras.'} Archivos: si piden un PDF, informe o resumen para bajar, usá generar_pdf (para "estado general" usá la plantilla estado_general). Si piden fotos, renders o cómo se ve la casa, usá mostrar_imagenes. Después de usarlas, contá en una frase qué generaste o mostraste. No menciones nombres de herramientas.
-${r!=='cliente'?ENS_REGLA:''}${IA_PEDROL()?' '+ENS_PED:''}
+${r!=='cliente'?ENS_REGLA:''}${IA_PEDROL()?' '+ENS_PED+' '+ENS_INV:''}
 ${r==='direccion'?'Tenés acceso completo, incluidos costos y desempeño.':'No hables de costos ni montos de la constructora.'} Nunca reveles códigos de acceso.
 Obras que puede ver esta persona: ${JSON.stringify(idx)}`;
 }
@@ -5222,7 +5223,7 @@ iaAsk=async function(q){
   const msgs=iaMsgs();IA_CTL=new AbortController();
   try{
     for(let vuelta=0;vuelta<7;vuelta++){
-      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&(t.name!=='preparar_pedido_enseres'||IA_PEDROL())),messages:msgs})});
+      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&((t.name!=='preparar_pedido_enseres'&&t.name!=='preparar_item_inventario')||IA_PEDROL())),messages:msgs})});
       let j=null;try{j=await r.json()}catch(e){}
       if(!r.ok||!j||j.error)throw{code:'api',text:(j&&j.error&&j.error.message)||('Error '+r.status)};
       const texto=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
@@ -5819,7 +5820,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-163021';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-172523';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11252,6 +11253,21 @@ document.addEventListener('click',async e=>{const b=e.target&&e.target.closest&&
     S.iaPedB=null;dec(`Pedido enviado a Dirección: ${n0(bo.cant)} ${bo.tn}${bo.medida?' de '+bo.medida:''} para ${bo.obra}.`)
   }catch(er){dec('No se pudo enviar el pedido. Probá de nuevo.')}
 });
+}catch(e){}
+try{
+IA_TOOLS.push({name:'preparar_item_inventario',description:'Deja armado un borrador para cargar al inventario de la obra una herramienta, máquina o sobrante, sin guardarlo: el usuario confirma con Sí o No. Si falta nombre o clase, devuelve qué falta: pedíselo al usuario en el chat.',input_schema:{type:'object',properties:{nombre:{type:'string'},clase:{type:'string',enum:['herramienta','máquina','sobrante','enser']},cantidad:{type:'number'},estado:{type:'string'},obra:{type:'string'},foto:{type:'boolean',description:'true si usa la foto adjunta del mensaje'}},required:['nombre','clase']}});
+const ie3=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
+  if(name!=='preparar_item_inventario')return ie3.apply(this,arguments);
+  if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
+  a=a||{};let o=ROLE()==='jefe'?ensObra():iaObra(a.obra);if(o&&!misObras().some(x=>x.id===o.id))o=null;
+  if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  const nom=String(a.nombre||'').trim().slice(0,120);let cl=String(a.clase||'').trim().toLowerCase();if(cl==='maquina')cl='máquina';
+  const falta=[];if(!nom)falta.push('nombre');if(!['herramienta','máquina','sobrante','enser'].includes(cl))falta.push('clase (herramienta, máquina, sobrante o enser)');
+  if(falta.length){S.iaInvB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
+  const cant=Math.round(Number(a.cantidad))||1;
+  S.iaInvB={obraId:o.id,obra:o.nombre,clase:cl,nombre:nom,cantidad:cant>=1?cant:1,estado:String(a.estado||'').trim().slice(0,60),fotoFile:a.foto&&adj&&adj[0]?adj[0]:null};
+  return{resultado:'borrador listo, esperando confirmación del usuario',item:{obra:o.nombre,nombre:nom,clase:cl,cantidad:n0(S.iaInvB.cantidad),estado:S.iaInvB.estado}}
+};
 }catch(e){}
 const tipoDe=id=>(ENS.tipos||[]).find(t=>t.id===id);
 function ubicSug(){const s=new Set();ENS.items.forEach(x=>x.ubic&&s.add(x.ubic));((typeof misObras==='function'?misObras():[])||[]).forEach(o=>s.add(o.nombre));s.add('Depósito');return[...s]}
