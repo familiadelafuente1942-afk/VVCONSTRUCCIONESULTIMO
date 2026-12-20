@@ -1222,7 +1222,10 @@ async function handlerInner(req, res) {
       const pedidos = Array.isArray(v.pedidos) ? v.pedidos : [];
       let inv = Array.isArray(v.inv) ? v.inv : []; // inventario compartido (pedido #101 t2): se conserva en todos los ens_*
       const txt = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
-      if (b.op === "ens_get") { res.status(200).json({ ok: true, tipos, items, pedidos, ...(quien === "dir" ? { tok: v.tok || "", abierto: v.abierto !== false } : {}) }); return; }
+      // pedido #101 T6: los pedidos de enseres de otras obras no son stock compartido: la jefatura solo recibe los de sus obras
+      const obrasJefe = quien === "jefe" ? Object.keys(cods.obras || {}).filter((o) => norm((cods.obras[o] || {}).j) === norm(cr.codigo)) : null;
+      const pedV = (L) => (obrasJefe ? L.filter((p) => p && obrasJefe.includes(p.obra)) : L);
+      if (b.op === "ens_get") { res.status(200).json({ ok: true, tipos, items, pedidos: pedV(pedidos), ...(quien === "dir" ? { tok: v.tok || "", abierto: v.abierto !== false } : {}) }); return; }
       if (b.op === "ens_link") { // solo Dirección: crea (o cambia, invalidando el anterior) el código del link del encargado
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
         const tok = !v.tok || b.nuevo ? crypto.randomBytes(18).toString("base64url") : v.tok;
@@ -1263,7 +1266,7 @@ async function handlerInner(req, res) {
         const id = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const rec = { id, obra: ob, tipo: tipo.id, cant, medida: txt(r.medida, 60), cuando: /^\d{4}-\d{2}-\d{2}$/.test(String(r.cuando || "")) ? String(r.cuando) : "", sugerencias: txt(r.sugerencias, 300), pidio: txt(r.pidio, 60), estado: "pendiente", creado: Date.now(), por: quien };
         const P2 = pedidos.concat([rec]).slice(-500);
-        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos: P2 }); res.status(200).json({ ok: true, rec, pedidos: P2 }); return;
+        await escribir(H, "enseres", { tipos, items, tok: v.tok, abierto: v.abierto, inv, pedidos: P2 }); res.status(200).json({ ok: true, rec, pedidos: pedV(P2) }); return;
       }
       if (b.op === "ens_ped_estado") { // solo Dirección
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }

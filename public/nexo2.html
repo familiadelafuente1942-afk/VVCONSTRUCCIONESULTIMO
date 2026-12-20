@@ -11254,7 +11254,7 @@ const ie2=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   const falta=[];if(!t)falta.push('tipo de enser (opciones: '+ENS.tipos.map(x=>x.n).join(', ')+')');if(!(cant>=1&&cant<=1000000))falta.push('cantidad');if(!/^\d{4}-\d{2}-\d{2}$/.test(cu))falta.push('fecha para cuándo (AAAA-MM-DD)');
   if(falta.length){S.iaPedB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
   const libres=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&!x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant)}));
-  const prox=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&x.destino&&Number(x.cant)>0).map(x=>({obra:x.ubic,cantidad:n0(x.cant),proximo_destino:x.destino,para_cuando:x.cuando||undefined}));
+  const prox=ENS.items.filter(x=>x.tipo===t.id&&x.ubic!==o.nombre&&x.destino&&Number(x.cant)>0).map(x=>ROLE()==='direccion'?{obra:x.ubic,cantidad:n0(x.cant),proximo_destino:x.destino,para_cuando:x.cuando||undefined}:{obra:x.ubic,cantidad:n0(x.cant)});/* #101 T6: a quien no es Dirección no se le cuenta a qué otra obra va después ni cuándo */
   const sug=libres.map(x=>x.obra+' ('+x.cantidad+')').join(', ').slice(0,300);
   S.iaPedB={obraId:o.id,obra:o.nombre,tipo:t.id,tn:t.n,cant,medida:String(a.medida||'').trim().slice(0,60),cuando:cu,sugerencias:sug};
   return{resultado:'borrador listo, esperando confirmación del usuario',pedido:{obra:o.nombre,enser:t.n,cantidad:n0(cant),medida:S.iaPedB.medida,para_cuando:cu},obras_con_enseres_libres:libres,obras_con_proximo_destino:prox}
