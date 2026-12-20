@@ -5241,7 +5241,7 @@ iaAsk=async function(q){
   const msgs=iaMsgs();IA_CTL=new AbortController();
   try{
     for(let vuelta=0;vuelta<7;vuelta++){
-      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&((t.name!=='preparar_pedido_enseres'&&t.name!=='preparar_item_inventario')||IA_PEDROL())),messages:msgs})});
+      const r=await fetch(IA_API,{method:'POST',headers:{'Content-Type':'application/json','x-nexo-origen':'nexo2-ia'},signal:IA_CTL.signal,body:JSON.stringify({model:IA_MODEL,max_tokens:2500,thinking:{type:'disabled'},system:iaSistema(),tools:IA_TOOLS.filter(t=>(t.name!=='preparar_registro'||ROLE()==='jefe')&&((t.name!=='preparar_pedido_enseres'&&t.name!=='preparar_item_inventario'&&t.name!=='consultar_inventario')||IA_PEDROL())),messages:msgs})});
       let j=null;try{j=await r.json()}catch(e){}
       if(!r.ok||!j||j.error)throw{code:'api',text:(j&&j.error&&j.error.message)||('Error '+r.status)};
       const texto=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
@@ -5838,7 +5838,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-182738';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-192343';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11286,6 +11286,18 @@ const ie3=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   const cant=Math.round(Number(a.cantidad))||1;
   S.iaInvB={obraId:o.id,obra:o.nombre,clase:cl,nombre:nom,cantidad:cant>=1?cant:1,estado:String(a.estado||'').trim().slice(0,60),foto:S.iaFotoAdj||''};
   return{resultado:'borrador listo, esperando confirmación del usuario',item:{obra:o.nombre,nombre:nom,clase:cl,cantidad:n0(S.iaInvB.cantidad),estado:S.iaInvB.estado}}
+};
+/* pedido #101 tarea 4: lectura del inventario compartido de todas las obras (única excepción entre obras) */
+IA_TOOLS.push({name:'consultar_inventario',description:'Trae el inventario compartido de todas las obras: herramientas, máquinas, materiales sobrantes y enseres, con obra, cantidad, estado, si está disponible y foto (URL) si hay. Solo Dirección y Jefatura. No trae ningún otro dato de las otras obras.',input_schema:{type:'object',properties:{clase:{type:'string',enum:['herramienta','máquina','sobrante','enser']},texto:{type:'string',description:'Opcional: parte del nombre'}}}});
+const ie4=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
+  if(name!=='consultar_inventario')return ie4.apply(this,arguments);
+  if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
+  try{await ensInvLoad(true)}catch(e){}
+  if(!ENS.inv)return{error:'No pude leer el inventario.'};
+  a=a||{};const cl=String(a.clase||'').trim().toLowerCase().replace('maquina','máquina'),tx=String(a.texto||'').trim().toLowerCase();
+  const nom=id=>{const o=typeof OBRAS!=='undefined'?OBRAS.find(x=>x.id===id):null;return o?o.nombre:id};
+  const L=ENS.inv.filter(x=>(!cl||x.clase===cl)&&(!tx||String(x.nombre||'').toLowerCase().includes(tx))).slice(0,300).map(x=>({obra:nom(x.obra),clase:x.clase,nombre:x.nombre,cantidad:n0(x.cantidad),estado:x.estado||'',disponible:x.disponible!==false,...(x.foto?{foto:x.foto}:{})}));
+  return L.length?{inventario:L}:{resultado:'No hay ítems cargados con ese criterio.'}
 };
 /* pedido #101 tarea 3: foto y confirmación del borrador de inventario desde Belfast IA */
 const iaPintaFoto=()=>{const pv=document.getElementById('ia-adj-prev');if(pv){pv.innerHTML=S.iaFotoAdj?`<img src="${esc(S.iaFotoAdj)}" alt="Foto adjunta"><button type="button" data-act="iaFotoQuitar" aria-label="Quitar foto">×</button>`:''}const f=document.getElementById('ia-foto');if(f)f.classList.toggle('on',!!S.iaFotoAdj)};
