@@ -5131,7 +5131,7 @@ const iaTxtCorto=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f]/g,' ').sli
 function iaObra(txt){
   const os=misObras();if(!os.length)return null;if(os.length===1&&!txt)return os[0];
   const n=norm(String(txt||''));
-  return os.find(o=>norm(o.nombre)===n)||os.find(o=>{const num=(o.nombre.match(/\d+/)||[''])[0];return num&&n.includes(num)&&n.split(/\s+/).some(w=>norm(o.nombre).includes(w)&&w.length>2&&!/^\d+$/.test(w))})||os.find(o=>n&&(norm(o.nombre).includes(n)||n.includes(norm(o.nombre))))||(os.length===1?os[0]:null);
+  return os.find(o=>norm(o.nombre)===n)||os.find(o=>{const num=(o.nombre.match(/\d+/)||[''])[0];return num&&n.includes(num)&&n.split(/\s+/).some(w=>norm(o.nombre).includes(w)&&w.length>2&&!/^\d+$/.test(w))})||os.find(o=>n&&(norm(o.nombre).includes(n)||n.includes(norm(o.nombre))))||(os.length===1&&ROLE()==='cliente'?os[0]:null);/* #101 T5: un solo-obra no cae en su obra si nombran otra */
 }
 const iaFotosObra=o=>o.informes.flatMap(i=>(i.fotos||[]).filter(id=>FILES[id]).map(id=>({id,src:FILES[id].url,cap:`Obra · semana del ${fmt(i.desde)}`})));
 const iaRendersObra=o=>{const l=rendersItems(o).map((x,k)=>({id:null,src:x.u,cap:'Render '+(k+1)+' · '+o.nombre}));if(!l.length&&o===OBRAS[0])return GAL.map((g,k)=>({id:null,src:g,cap:['Fachada principal','Acceso','Contrafachada','Vista desde la laguna','Living'][k]||'Render'}));return l};
@@ -5187,10 +5187,10 @@ const IA_TOOLS=[
  {name:'preparar_registro',description:'Solo Jefatura. Deja armado un borrador de registro de obra (novedad, cambio o traba) con las palabras del dictado, sin guardarlo: la Jefatura lo confirma o corrige.',input_schema:{type:'object',properties:{obra:{type:'string'},tipo:{type:'string',enum:['novedad','cambio','traba']},texto:{type:'string'},falta:{type:'string',description:'Dato que falta, si lo hay'}},required:['obra','tipo','texto']}}
 ];
 async function iaEjecutar(name,a,adj){
-  if(name==='consultar_compras'){if(ROLE()!=='direccion')return{error:'El panel de Compras es solo para Dirección.'};const o1=a&&a.obra?iaObra(a.obra):null;if(a&&a.obra&&!o1)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};if(window.cmCargaTodo)await cmCargaTodo();return{obras:(o1?[o1]:misObras()).map(x=>({obra:x.nombre,...iaCm(x)}))}}
-  if(name==='consultar_contratistas'){if(!iaCtOk())return{error:'Este panel no tiene acceso a los contratistas.'};const o1=a&&a.obra?iaObra(a.obra):null;if(a&&a.obra&&!o1)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};await ctAsegura(o1);return{obras:(o1?[o1]:misObras()).map(x=>({obra:x.nombre,...iaCt(x)}))}}
+  if(name==='consultar_compras'){if(ROLE()!=='direccion')return{error:'El panel de Compras es solo para Dirección.'};const o1=a&&a.obra?iaObra(a.obra):null;if(a&&a.obra&&!o1)return{error:ROLE()==='direccion'?`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`:'No tengo acceso a esa obra.'};if(window.cmCargaTodo)await cmCargaTodo();return{obras:(o1?[o1]:misObras()).map(x=>({obra:x.nombre,...iaCm(x)}))}}
+  if(name==='consultar_contratistas'){if(!iaCtOk())return{error:'Este panel no tiene acceso a los contratistas.'};const o1=a&&a.obra?iaObra(a.obra):null;if(a&&a.obra&&!o1)return{error:ROLE()==='direccion'?`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`:'No tengo acceso a esa obra.'};await ctAsegura(o1);return{obras:(o1?[o1]:misObras()).map(x=>({obra:x.nombre,...iaCt(x)}))}}
   const o=iaObra(a&&a.obra);
-  if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  if(!o)return{error:ROLE()==='direccion'?`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`:'No tengo acceso a esa obra.'};
   if(name==='preparar_registro'){if(ROLE()!=='jefe')return{error:'Solo la Jefatura puede preparar registros.'};if(!a||!['novedad','cambio','traba'].includes(a.tipo)||!String(a.texto||'').trim())return{error:'Falta el tipo o el texto.'};S.rgBorrador={obra:o.id,tipo:a.tipo,texto:String(a.texto).trim(),falta:a.falta?String(a.falta):''};return{resultado:'borrador listo, esperando confirmación'}}
   if(name==='consultar_obra'){if(iaCtOk())await ctAsegura(o);return iaDatosObra(o)}
   if(name==='mostrar_imagenes'){
@@ -11245,7 +11245,7 @@ IA_TOOLS.push({name:'preparar_pedido_enseres',description:'Deja armado un borrad
 const ie2=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   if(name!=='preparar_pedido_enseres')return ie2.apply(this,arguments);
   if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
-  const o=iaObra(a&&a.obra);if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  const o=iaObra(a&&a.obra);if(!o)return{error:ROLE()==='direccion'?`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`:'No tengo acceso a esa obra.'};
   try{await ensLoad(true)}catch(e){}
   if(!ENS.tipos)return{error:'No pude leer los tipos de enseres.'};
   a=a||{};const tn=String(a.tipo||'').trim().toLowerCase();
@@ -11279,7 +11279,7 @@ const ie3=iaEjecutar;iaEjecutar=window.iaEjecutar=async function(name,a,adj){
   if(name!=='preparar_item_inventario')return ie3.apply(this,arguments);
   if(!IA_PEDROL())return{error:'No disponible para este perfil.'};
   a=a||{};let o=ROLE()==='jefe'?ensObra():iaObra(a.obra);if(o&&!misObras().some(x=>x.id===o.id))o=null;
-  if(!o)return{error:`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`};
+  if(!o)return{error:ROLE()==='direccion'?`No encontré esa obra entre las que podés ver (${misObras().map(x=>x.nombre).join(', ')||'ninguna'}).`:'No tengo acceso a esa obra.'};
   const nom=String(a.nombre||'').trim().slice(0,120);let cl=String(a.clase||'').trim().toLowerCase();if(cl==='maquina')cl='máquina';
   const falta=[];if(!nom)falta.push('nombre');if(!['herramienta','máquina','sobrante','enser'].includes(cl))falta.push('clase (herramienta, máquina, sobrante o enser)');
   if(falta.length){S.iaInvB=null;return{falta,instruccion:'Pedile estos datos al usuario en el chat. No se guardó nada.'}}
