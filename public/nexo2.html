@@ -2652,6 +2652,19 @@ function codCtRow(o,c){
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="flex:1;min-width:150px;letter-spacing:.08em;font-size:18px">${esc(c.cod)}</b>
   <button class="btn sm ghost" data-act="ctCopiarCod" data-c="${c.id}">Copiar</button><button class="btn sm gold" data-act="ctEnviar" data-c="${c.id}" data-o="${o.id}">Enviar acceso</button><button class="btn sm ghost" data-act="ctMenu" data-c="${c.id}" data-o="${o.id}" aria-label="Más opciones">⋯</button></div></div>`}
 function codDupCts(){const m={};(CTALL.cts||[]).forEach(c=>{const k=String(c.nombre||'').toLowerCase().replace(/[^a-z0-9+]/g,'');if(k){(m[k]=m[k]||new Set()).add(normClave(c.cod))}});return Object.values(m).filter(x=>x.size>1).length}
+/* pedido #105 · WhatsApp de Livella: el número de cada jefe (y el de Dirección) se carga junto a los códigos de acceso */
+const WAA={items:null,t:0,cargando:false};
+async function waFetch(op,extra){const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,cred:{rol:'dir',codigo:dirAuthGet()},...(extra||{})})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Error '+r.status));return j}
+function waCargar(){if(WAA.cargando||(WAA.items&&Date.now()-WAA.t<20000))return;WAA.cargando=true;waFetch('wa_aut_get').then(j=>{WAA.items=j.items||[];WAA.t=Date.now()}).catch(()=>{WAA.items=WAA.items||[]}).finally(()=>{WAA.cargando=false;if(S.tab==='claves')draw()})}
+const waNorm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const waTelDe=o=>{const e=(WAA.items||[]).find(x=>x.rol==='jefe'&&(x.obras||[]).some(n=>waNorm(n)===waNorm(o.nombre)));return e?e.tel:''};
+function waDirCard(){waCargar();const e=(WAA.items||[]).find(x=>x.rol==='dir');
+  return `<div class="card" style="gap:8px"><span class="eyebrow">Tu WhatsApp (Dirección)</span><span class="muted small">Con este número Livella te reconoce por WhatsApp y te contesta sobre todas las obras.</span>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="wa-dir" type="tel" inputmode="tel" value="${esc(e?e.tel:'')}" placeholder="+54 9 11 ..." style="flex:1;min-width:150px"><button class="btn sm gold" data-act="waGuardarDir">Guardar</button></div></div>`}
+function waObraRow(o){const t=waTelDe(o);
+  return `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><span class="eyebrow">WhatsApp de la Jefatura</span><span class="muted small">Con este número el jefe de obra le consulta a Livella solo por esta obra.</span>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="wa-${esc(o.id)}" type="tel" inputmode="tel" value="${esc(t)}" placeholder="+54 9 11 ..." style="flex:1;min-width:150px"><button class="btn sm gold" data-act="waGuardarObra" data-o="${esc(o.id)}">Guardar</button></div></div>`}
+async function waGuardar(fn){try{const j=await waFetch('wa_aut_get');let L=(j.items||[]).map(x=>({...x,obras:[...(x.obras||[])]}));L=fn(L);const r=await waFetch('wa_aut_set',{items:L});WAA.items=r.items||L;WAA.t=Date.now();toast('WhatsApp guardado');draw()}catch(e){toast('No se pudo guardar: '+(e.message||'revisá la conexión'))}}
 function vClaves(){
   if(esDir()&&(!CTALL.t||Date.now()-CTALL.t>15000))ctLoadAll();
   const fil=S.codFil||'todos',ver=k=>fil==='todos'||fil===k,dup=esDir()?codDupCts():0;
@@ -2659,9 +2672,10 @@ function vClaves(){
   <label class="f">Mostrar<select data-chg="codFil">${[['todos','Todos'],['jefe','Jefatura'],['aud','Auditoría'],['est','Estudio'],['prop','Propietario'],['ct','Contratistas']].map(([k,n])=>`<option value="${k}" ${fil===k?'selected':''}>${n}</option>`).join('')}</select></label>
   ${ver('dir')&&fil==='todos'?`<div class="card" style="gap:8px"><span class="eyebrow">Tu código de Dirección</span>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="ck-dir" value="${esc(DIRCOD)}" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:150px;letter-spacing:.08em;text-transform:uppercase;font-weight:600"><button class="btn sm gold" data-act="guardarDir">Guardar</button><button class="btn sm" data-act="genDir">Generar</button></div></div>`:''}
+  ${esDir()&&(fil==='todos'||fil==='jefe')?waDirCard():''}
   ${dup&&ver('ct')?`<div class="infobox" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:140px">${dup===1?'1 contratista con varios códigos':dup+' contratistas con varios códigos'}</b> <button class="btn sm gold" data-act="ctUnificar">Unificar</button></div>`:''}
   ${esDir()&&fil==='todos'&&obrasOrg().some(o=>!o.codEst||!o.codJefe||!o.codAud||!o.clave)?'<button class="btn gold full" data-act="codFaltan">Generar los códigos que faltan (Estudio y demás)</button>':''}
-  <div class="list">${obrasOrg().map(o=>`<div class="card" style="gap:12px"><div><b>${esc(o.nombre)}</b><br><span class="muted small">${esc(o.ubic)}</span></div>${['jefe','aud','est','prop'].filter(ver).map(r=>codRow(o,r,esDir())).join('')}${ver('ct')?`${(CTALL.cts||[]).filter(c=>c.obra===o.id).map(c=>codCtRow(o,c)).join('')}${esDir()?`<div style="padding-top:12px;border-top:1px solid var(--line)"><button class="btn sm" data-act="ctSumar" data-o="${o.id}">+ Sumar contratista</button></div>`:''}`:''}</div>`).join('')}</div></section>`;
+  <div class="list">${obrasOrg().map(o=>`<div class="card" style="gap:12px"><div><b>${esc(o.nombre)}</b><br><span class="muted small">${esc(o.ubic)}</span></div>${['jefe','aud','est','prop'].filter(ver).map(r=>codRow(o,r,esDir())).join('')}${esDir()&&ver('jefe')?waObraRow(o):''}${ver('ct')?`${(CTALL.cts||[]).filter(c=>c.obra===o.id).map(c=>codCtRow(o,c)).join('')}${esDir()?`<div style="padding-top:12px;border-top:1px solid var(--line)"><button class="btn sm" data-act="ctSumar" data-o="${o.id}">+ Sumar contratista</button></div>`:''}`:''}</div>`).join('')}</div></section>`;
 }
 function vConfig(){
   const sel=leerFuentes();
@@ -4408,6 +4422,11 @@ A.ctEnviar=ds=>{const o=findO(ds.o),c=(CTALL.cts||[]).find(x=>x.id===ds.c);if(!o
 A.ctMenu=ds=>{const c=(CTALL.cts||[]).find(x=>x.id===ds.c);if(!c)return;openSheet(`<span class="eyebrow">Contratista · ${esc((findO(ds.o)||{}).nombre||'')}</span><h2>${esc(c.nombre)}</h2><div class="fbtns" style="flex-direction:column;align-items:stretch"><button class="btn" data-act="ctEdit" data-c="${c.id}">Editar nombre y rubro</button><button class="btn" data-act="ctCambiar" data-c="${c.id}">Cambiar código</button><button class="btn ghost" data-act="ctBaja" data-c="${c.id}" data-o="${ds.o}">Quitar de la obra</button></div>`)};
 A.ctCambiar=async ds=>{const c=(CTALL.cts||[]).find(x=>x.id===ds.c);if(!c)return;if(!confirm(`¿Cambiar el código de ${c.nombre}? Vale para todas sus obras y el código anterior deja de servir.`))return;
   try{const r=await codApi({op:'ct_cod_cambiar',id:c.id,obra:c.obra,cred:ctCredD()});if(!r.ok)throw new Error(r.error||'error');CTALL.cts=r.cts||CTALL.cts;OBRAS.forEach(o=>{const a=CTR[o.id];if(a)a.cts=(CTALL.cts||[]).filter(x=>x.obra===o.id)});closeSheet();toast('Código nuevo: '+r.cod);draw()}catch(e){toast('No se pudo cambiar: '+(e.message||'revisá la conexión'))}};
+A.waGuardarDir=()=>{const v=val('wa-dir');if(v&&v.replace(/\D/g,'').length<8){toast('Número incompleto');return}waGuardar(L=>{L=L.filter(x=>x.rol!=='dir');if(v)L.push({tel:v,nombre:'Dirección',rol:'dir',obras:[],activo:true});return L})};
+A.waGuardarObra=b=>{const o=findO(b.dataset.o),v=val('wa-'+b.dataset.o);if(!o)return;if(v&&v.replace(/\D/g,'').length<8){toast('Número incompleto');return}
+  const tk=x=>String(x||'').replace(/\D/g,'').slice(-10);
+  waGuardar(L=>{L.forEach(x=>{if(x.rol==='jefe')x.obras=(x.obras||[]).filter(n=>waNorm(n)!==waNorm(o.nombre))});L=L.filter(x=>x.rol!=='jefe'||(x.obras||[]).length);
+    if(v){const e=L.find(x=>x.rol==='jefe'&&tk(x.tel)===tk(v));if(e)e.obras.push(o.nombre);else L.push({tel:v,nombre:o.jefe||'Jefe de obra',rol:'jefe',obras:[o.nombre],activo:true})}return L})};
 A.ctUnificar=async()=>{try{const p=await codApi({op:'ct_unificar',solo:true,cred:ctCredD()});if(!p.ok)throw new Error(p.error||'error');if(!(p.plan||[]).length){toast('Ya tienen un solo código');return}
   const tx=p.plan.map(x=>`• ${x.nombre}: queda ${x.principal} (también siguen entrando ${x.alias.join(', ')})`).join('\n');
   if(!confirm('Se unifica el código de cada contratista. Nadie pierde el acceso: los códigos anteriores siguen entrando hasta que cambies el código.\n\n'+tx))return;
@@ -5838,7 +5857,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-232419';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-233808';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
