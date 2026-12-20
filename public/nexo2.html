@@ -5819,7 +5819,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-142514';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261220-142613';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11266,16 +11266,17 @@ window.tabEnseres=function(o){ensLoad();ensInvLoad();
   return h+`<section class="sec">${ENS.err?`<p class="muted small">${esc(ENS.err)}</p>`:''}${resu}${ensPedSec()}${ENS.tipos.map(t=>{const L=ENS.items.filter(x=>x.tipo===t.id&&x.ubic===o.nombre&&(Number(x.cant)||0)>0);const tot=L.reduce((s,x)=>s+(Number(x.cant)||0),0);
     return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b style="font-size:17px">${esc(t.n)}</b><div class="muted small">Total: <b class="mono">${n0(tot)}</b></div></div><span style="display:flex;gap:6px;align-items:center"><input type="text" inputmode="numeric" value="${ENS.tipos.indexOf(t)+1}" aria-label="Posición de ${esc(t.n)}" data-chg="ensPos" data-id="${t.id}" style="width:48px;margin:0;text-align:center;padding:8px 4px"><button class="btn sm ghost" data-act="ensNuevo" data-t="${t.id}">+ Cargar</button></span></div>
     <div class="list" style="margin-top:8px">${L.map(fila).join('')||'<p class="muted small" style="margin:8px 0 0">Sin cargas.</p>'}</div></div>`}).join('')}${otras.length?`<h2 style="margin:18px 0 10px">Stock en otras obras</h2>${otras.join('')}`:''}${invSec(o)}</section>`};
-const INV_CL={herramienta:'Herramienta',maquina:'Máquina',sobrante:'Sobrante'};
+const INV_CL={herramienta:'Herramienta',maquina:'Máquina',sobrante:'Sobrante',enser:'Enser'};
+const invCl=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function invSec(o){if(ROLE()!=='jefe'&&ROLE()!=='direccion')return'';
-  const fil=ENS.invFil||'todas',L=(ENS.inv||[]).filter(x=>fil==='todas'||x.clase===fil);
-  const btn=[['todas','Todas'],['herramienta','Herramientas'],['maquina','Máquinas'],['sobrante','Sobrantes']].map(([c,t])=>`<button type="button" data-act="invFil" data-c="${c}" aria-pressed="${fil===c}">${t}</button>`).join('');
+  const fil=ENS.invFil||'todas',L=(ENS.inv||[]).filter(x=>fil==='todas'||invCl(x.clase)===fil);
+  const btn=[['todas','Todas'],['herramienta','Herramientas'],['maquina','Máquinas'],['sobrante','Sobrantes'],['enser','Enseres']].map(([c,t])=>`<button type="button" data-act="invFil" data-c="${c}" aria-pressed="${fil===c}">${t}</button>`).join('');
   const nom=v=>{const ob=(typeof OBRAS!=='undefined'?OBRAS:[]).find(z=>z.id===v);return ob?ob.nombre:v};
   const card=x=>{const mia=!!o&&!!x.obra&&(x.obra===o.id||x.obra===o.nombre),nm=String(x.nombre||''),est=x.estado,ce=est==='Bueno'?'inv-ok':est==='Malo'?'inv-mal':'inv-reg';
-    return `<div class="card inv-it${mia?' mia':''}${x.disponible===false?' nodisp':''}"><div class="inv-foto">${x.foto?`<img src="${esc(x.foto)}" loading="lazy" alt="">`:esc(nm.trim().charAt(0).toUpperCase())}</div><div class="inv-cuerpo"><div class="inv-nom">${esc(nm)}</div><div class="inv-chips">${est?`<span class="chip ${ce}">${esc(est)}</span>`:''}${x.obra?`<span class="chip">${esc(nom(x.obra))}</span>`:''}${INV_CL[x.clase]?`<span class="chip">${INV_CL[x.clase]}</span>`:''}${mia?'<span class="chip inv-mia">Mi obra</span>':''}</div></div><b class="mono inv-cant">${n0(x.cantidad)}</b></div>`};
-  const cuerpo=ENS.invErr&&!ENS.inv?`<div class="inv-vacio">${esc(ENS.invErr)}</div>`:L.length?`<div class="inv-grid">${L.map(card).join('')}</div>`:'<div class="inv-vacio">Todavía no hay ítems</div>';
+    return `<div class="card inv-it${mia?' mia':''}${x.disponible===false?' nodisp':''}"><div class="inv-foto">${x.foto?`<img src="${esc(x.foto)}" loading="lazy" alt="">`:esc(nm.trim().charAt(0).toUpperCase())}</div><div class="inv-cuerpo"><div class="inv-nom">${esc(nm)}</div><div class="inv-chips">${est?`<span class="chip ${ce}">${esc(est)}</span>`:''}${x.obra?`<span class="chip">${esc(nom(x.obra))}</span>`:''}${INV_CL[invCl(x.clase)]?`<span class="chip">${INV_CL[invCl(x.clase)]}</span>`:''}${mia?'<span class="chip inv-mia">Mi obra</span>':''}</div></div><b class="mono inv-cant">${n0(x.cantidad)}</b></div>`};
+  const cuerpo=ENS.invErr&&!ENS.inv?`<div class="inv-vacio">${esc(ENS.invErr)}</div>`:!ENS.inv?'':L.length?`<div class="inv-grid">${L.map(card).join('')}</div>`:'<div class="inv-vacio">Todavía no hay ítems</div>';
   return `<div class="inv-sec"><h2>Inventario compartido</h2><div class="inv-filtros">${btn}</div>${cuerpo}</div>`}
-Object.assign(A,{invFil:ds=>{ENS.invFil=['todas','herramienta','maquina','sobrante'].includes(ds.c)?ds.c:'todas';if(S.otab==='enseres'&&!document.querySelector('.sheet'))draw()}});
+Object.assign(A,{invFil:ds=>{ENS.invFil=['todas','herramienta','maquina','sobrante','enser'].includes(ds.c)?ds.c:'todas';if(S.otab==='enseres'&&!document.querySelector('.sheet'))draw()}});
 /* pedido #100 tarea 4: pedidos de enseres (los carga Belfast IA; Dirección cambia el estado) */
 const pedObra=p=>OBRAS.find(x=>x.id===p.obra||x.nombre===p.obra)||null;
 const pedLista=()=>{const dir=ROLE()==='direccion',mis=(typeof misObras==='function'?misObras():[])||[];return(ENS.pedidos||[]).filter(p=>{const ob=pedObra(p);return dir||(ob&&mis.includes(ob))})};
