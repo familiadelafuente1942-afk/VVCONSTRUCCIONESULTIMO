@@ -495,6 +495,7 @@ async function handlerInner(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
+      if (b.op === "dev_nubelog") { const v = (await leer(H, "nubelog")) || {}; res.status(200).json({ ok: true, l: v.l || [] }); return; }
       if (b.op === "dev_wa_keys") {
         const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&limit=3000&clave=not.like.audfot_*&clave=not.like.wa_*&clave=not.like.devped_*&clave=not.like.reg_*&clave=not.like.bk_*`, { headers: H }); const L = r.ok ? await r.json() : [];
         const pref = {}; const urls = {};
