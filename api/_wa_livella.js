@@ -40,12 +40,22 @@ export async function enviar(para, texto) {
   const d = await r.json().catch(() => ({})); return { ok: r.ok, status: r.status, error: r.ok ? "" : (d.error && d.error.message) || "error" };
 }
 
+export async function enviarArchivo(para, url, nombre) {
+  const tk = process.env.LIVELLA_WA_TOKEN, pid = process.env.LIVELLA_WA_PHONE_ID; if (!tk || !pid) return { ok: false, error: "sin credenciales" };
+  const pdf = /\.pdf(\?|$)/i.test(url), vid = /\.mp4(\?|$)/i.test(url);
+  const body = pdf ? { type: "document", document: { link: url, filename: (nombre || "documento").replace(/[^A-Za-z0-9._ -]/g, "").slice(0, 60) + ".pdf" } } : vid ? { type: "video", video: { link: url } } : { type: "image", image: { link: url } };
+  const r = await fetch("https://graph.facebook.com/v25.0/" + pid + "/messages", { method: "POST", headers: { Authorization: "Bearer " + tk, "Content-Type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", to: para, ...body }) });
+  const d = await r.json().catch(() => ({})); return { ok: r.ok, error: r.ok ? "" : (d.error && d.error.message) || "error" };
+}
+
 const TOOLS_DIR = [
   { name: "obras", description: "Cartera de obras con avance, etapa, jefe, entrega prevista, desvío y tarjetas vencidas.", input_schema: { type: "object", properties: {} } },
   { name: "obra", description: "Detalle de una obra: estado, últimos registros, actas, reclamos, último informe y semana.", input_schema: { type: "object", properties: { nombre: { type: "string" } }, required: ["nombre"] } },
   { name: "novedades", description: "Las «Novedades» del Inicio de Dirección, exactamente la misma lista (y la misma cantidad) que ve Sebastián en la app. Usala siempre para 'novedades'. Devuelve cantidad y la lista completa.", input_schema: { type: "object", properties: { obra: { type: "string", description: "opcional: filtrar por obra" } } } },
   { name: "para_resolver", description: "Lo que «espera una acción» de Dirección en el Inicio: adicionales, avisos de contratistas, tarjetas vencidas, definiciones. La misma lista que ve Sebastián.", input_schema: { type: "object", properties: { obra: { type: "string" } } } },
   { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo SIEMPRE para preguntas de fechas (hormigón, platea, losa, etc.). Filtrá con texto, ej. platea.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" } }, required: ["obra"] } },
+  { name: "archivos", description: "Fotos y PDF cargados en una obra (informes, actas de auditoría, avances, planos, remitos, adicionales). Devuelve lista con url, tipo y de qué es. Filtrá con texto (ej. losa, informe, acta) o tipo (foto|pdf). Si el usuario pide ver fotos o un PDF, buscalos con esto y mandáselos con mandar_archivo.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" }, tipo: { type: "string", enum: ["foto", "pdf"] } }, required: ["obra"] } },
+  { name: "mandar_archivo", description: "Manda por este WhatsApp una foto o un PDF que salió de la herramienta archivos (pasá su url exacta). Hasta 5 por vez. Después contale en una línea qué le mandaste.", input_schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } }, required: ["urls"] } },
   { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
   { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
   { name: "buscar", description: "Busca una palabra en los datos de Livella.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
@@ -99,7 +109,7 @@ async function transcribirAudio(id) {
   } catch { return ""; }
 }
 
-async function preguntarIA(H, aut, texto, hist, img) {
+async function preguntarIA(H, aut, texto, hist, img, de) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) return "Livella todavía no tiene la IA conectada. Probá más tarde.";
   const rol = aut.rol === "dir" ? "dir" : "jefe";
   const tools = rol === "dir" ? TOOLS_DIR : TOOLS_JEFE;
@@ -120,6 +130,11 @@ async function preguntarIA(H, aut, texto, hist, img) {
         const a = u.input || {};
         if (!tools.some((t) => t.name === u.name)) out = "No tenés acceso a esa información.";
         else if (rol !== "dir" && !permitida(rol, aut.obras, a.nombre, a.obra)) out = "Esa obra no es una de las tuyas. Solo podés consultar: " + (aut.obras || []).join(", ") + ".";
+        else if (u.name === "mandar_archivo") {
+          const L = (Array.isArray(a.urls) ? a.urls : []).map(String).filter((x) => /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(x)).slice(0, 5); let n = 0, fal = 0;
+          for (const x of L) { const e = await enviarArchivo(de, x, "Livella"); if (e.ok) n++; else fal++; }
+          out = L.length ? `Mandé ${n} archivo(s)${fal ? "; " + fal + " no se pudo(ieron) enviar" : ""}.` : "Esas direcciones no son archivos de Livella.";
+        }
         else if (u.name === "novedades" || u.name === "para_resolver") out = await listaInicio(H, u.name, a);
         else out = String(await correrNexo(u.name, a)).slice(0, 24000);
       } catch (e) { out = "No se pudo: " + (e.message || "error"); }
@@ -155,7 +170,7 @@ export async function recibir(H, body, firma, crudo) {
         if (!txt) { await enviar(de, "No pude entender el audio. Probá mandarlo de nuevo o escribime la consulta."); continue; }
       } else if (m.type === "text" && m.text) txt = String(m.text.body || "").slice(0, 1500);
       else { await enviar(de, "Puedo leer texto, notas de voz y fotos. Escribime o mandame un audio o una imagen."); continue; }
-      let resp; try { resp = await preguntarIA(H, aut, txt, null, img); } catch (e) { resp = "No pude consultar en este momento."; }
+      let resp; try { resp = await preguntarIA(H, aut, txt, null, img, de); } catch (e) { resp = "No pude consultar en este momento."; }
       const env = await enviar(de, resp);
       await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: (img ? "[foto] " : m.type === "audio" ? "[audio] " : "") + txt.slice(0, 290), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
     }

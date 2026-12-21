@@ -71,6 +71,26 @@ async function ejecutar(name, a, H) {
     out.sort((p, q) => ts(q.cuando.split("/").reverse().join("-")) - ts(p.cuando.split("/").reverse().join("-")));
     return JSON.stringify({ periodo: "últimos " + dias + " días", cantidad: out.length, novedades: out.slice(0, 80) });
   }
+  if (name === "archivos") {
+    const o = buscarObra(O, a.obra || a.nombre); if (!o) return "No encontré esa obra. Las obras son: " + O.map((x) => x.nombre).join(", ");
+    const id = String(o.id).replace(/[^A-Za-z0-9_-]/g, "");
+    const EXCL = /compras|presup|cash|remprecio|ctcods|codigo|token|hash|sesion|^cfgo_|^audfot_|^audtrash_|^bk_|^cid_|^push_|^cotped_|^cad_google/i;
+    const rows = (await filas(H, "clave=like." + encodeURIComponent("*" + id + "*"))).filter((r) => !EXCL.test(r.clave));
+    const out = [], visto = new Set(), q = nrm(a.texto || "");
+    const esArch = (u) => /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(u) && /\.(jpe?g|png|webp|pdf|mp4)(\?|$|\.)/i.test(u);
+    const lab = (n) => ["titulo", "tarea", "nombre", "n", "txt", "desc", "tipo", "num", "proveedor", "resultado"].map((k) => (n && typeof n[k] === "string" ? n[k] : (n && typeof n[k] === "number" && k === "num" ? "N° " + n[k] : ""))).filter(Boolean).join(" · ").slice(0, 140);
+    const fecha = (n) => { const f = n && (n.fecha || n.t || n.creado || n.editado); return f ? fl(f) : ""; };
+    const walk = (v, key, ctx, dep) => {
+      if (dep > 8 || v == null) return;
+      if (typeof v === "string") { if (esArch(v) && !visto.has(v)) { visto.add(v); out.push({ tipo: /\.pdf(\?|$)/i.test(v) ? "pdf" : /\.mp4/i.test(v) ? "video" : "foto", de: key.replace(/_?[A-Za-z0-9]*\d[A-Za-z0-9]*$/, ""), que: ctx.l, fecha: ctx.f, url: v }); } return; }
+      if (Array.isArray(v)) { v.slice(0, 400).forEach((x) => walk(x, key, ctx, dep + 1)); return; }
+      if (typeof v === "object") { const l = lab(v), f = fecha(v), c = { l: l || ctx.l, f: f || ctx.f }; Object.values(v).slice(0, 120).forEach((x) => walk(x, key, c, dep + 1)); }
+    };
+    rows.forEach((r) => walk(r.valor, r.clave, { l: "", f: "" }, 0));
+    let L = out.filter((x) => (!a.tipo || x.tipo === a.tipo) && (!q || nrm(x.que + " " + x.de).includes(q)));
+    const total = L.length; L = L.slice(0, 60);
+    return JSON.stringify({ obra: o.nombre, total, mostrando: L.length, nota: "Para mandarle uno al usuario por WhatsApp usá mandar_archivo con la url.", archivos: L });
+  }
   if (name === "cronograma") {
     const o = buscarObra(O, a.obra || a.nombre); if (!o) return "No encontré esa obra. Las obras son: " + O.map((x) => x.nombre).join(", ");
     const C = await leer(H, "crono_" + o.id);
@@ -126,6 +146,7 @@ async function ejecutar(name, a, H) {
 }
 
 const TOOLS = [
+  { name: "archivos", description: "Fotos y PDF cargados en una obra (informes, actas de auditoría, avances, planos, remitos, adicionales). Devuelve la lista con url, tipo y de qué es. Filtrá con texto (ej. losa, informe, acta) o tipo (foto|pdf).", inputSchema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" }, tipo: { type: "string", enum: ["foto", "pdf"] } }, required: ["obra"] } },
   { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo para cualquier pregunta de fechas (hormigón, platea, losa, etc.). Podés filtrar por texto.", inputSchema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string", description: "palabra de la tarea, ej. platea" } }, required: ["obra"] } },
   { name: "novedades", description: "Lo último que pasó en las obras de Livella (V+V / Belfast): registros y retrasos, adicionales, actas de auditoría, reclamos y auditorías de contratistas (con si Dirección respondió). Usalo para 'contame las novedades', 'qué pasó hoy', 'los últimos detalles'.", inputSchema: { type: "object", properties: { dias: { type: "number", description: "Cuántos días para atrás (por defecto 2)" } } } },
   { name: "obras", description: "Cartera de obras de Livella con avance, etapa, jefe de obra, entrega prevista, desvío en semanas, tarjetas vencidas y lo que nos deben (materiales/documentación).", inputSchema: { type: "object", properties: {} } },
