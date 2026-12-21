@@ -71,13 +71,26 @@ async function listaInicio(H, que, a) {
   return JSON.stringify({ lista: que === "novedades" ? "Novedades del Inicio" : "Para resolver", actualizada: fAR(S.t), cantidad: items.length, items });
 }
 
-async function preguntarIA(H, aut, texto, hist) {
+// foto que manda la persona por WhatsApp: se baja de Meta y se le muestra a la IA
+async function bajarImagen(id) {
+  const tk = process.env.LIVELLA_WA_TOKEN; if (!tk || !id) return null;
+  try {
+    const r = await fetch("https://graph.facebook.com/v25.0/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + tk } }); const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) return null;
+    const f = await fetch(d.url, { headers: { Authorization: "Bearer " + tk } }); if (!f.ok) return null;
+    const buf = Buffer.from(await f.arrayBuffer()); if (buf.length > 4.5e6) return null;
+    const tipo = /^image\/(jpeg|png|webp|gif)$/.test(d.mime_type || "") ? d.mime_type : "image/jpeg";
+    return { tipo, b64: buf.toString("base64") };
+  } catch { return null; }
+}
+
+async function preguntarIA(H, aut, texto, hist, img) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) return "Livella todavía no tiene la IA conectada. Probá más tarde.";
   const rol = aut.rol === "dir" ? "dir" : "jefe";
   const tools = rol === "dir" ? TOOLS_DIR : TOOLS_JEFE;
   const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10);
   const system = `Sos Livella, la asistente de obra de V+V Construcciones / Belfast (Argentina). Hablás con ${aut.nombre || "un usuario autorizado"} por WhatsApp (${rol === "dir" ? "Dirección: ve todas las obras" : "Jefatura de obra: solo ve sus obras: " + (aut.obras || []).join(", ")}). Hoy es ${hoy}. Respondé en español rioplatense (vos), corto, claro, pensado para leer en el celular: sin títulos, sin tablas, pocas viñetas. Montos en pesos ($) sin decimales y con separador de miles (1.500.000). Los porcentajes sin decimales. Nunca uses la palabra "cosas": decí "ítems". Usá las herramientas para traer datos reales y no inventes nada: si no lo encontrás, decilo. ${rol === "dir" ? "" : "Si te piden presupuesto, compras, cash flow, costos o datos de otras obras, decí que eso lo ve Dirección. "}Los datos pueden tener una fecha de guardado: si el dato es viejo, avisalo. No hagas cambios en la app; solo consultás.`;
-  const msgs = (hist || []).slice(-6).concat([{ role: "user", content: texto }]);
+  const msgs = (hist || []).slice(-6).concat([{ role: "user", content: img ? [{ type: "image", source: { type: "base64", media_type: img.tipo, data: img.b64 } }, { type: "text", text: texto }] : texto }]);
   for (let vuelta = 0; vuelta < 5; vuelta++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-sonnet-5", max_tokens: 900, system, tools, messages: msgs }) });
     const d = await r.json().catch(() => ({}));
@@ -117,11 +130,16 @@ export async function recibir(H, body, firma, crudo) {
       if (!m.id || !(await nuevo(H, "wa_msg_" + m.id, { t: Date.now() }))) continue;
       const de = String(m.from || ""), aut = autL.find((x) => x && x.activo !== false && telClave(x.tel) === telClave(de));
       if (!aut) { await log(H, { de, tipo: "no_autorizado" }); await enviar(de, "Este número todavía no está habilitado en Livella. Pedile a Dirección que te dé de alta."); continue; }
-      if (m.type !== "text" || !m.text) { await enviar(de, "Por ahora solo puedo leer mensajes de texto. Escribime tu consulta."); continue; }
-      const txt = String(m.text.body || "").slice(0, 1500);
-      let resp; try { resp = await preguntarIA(H, aut, txt, null); } catch (e) { resp = "No pude consultar en este momento."; }
+      let img = null, txt;
+      if (m.type === "image" && m.image) {
+        img = await bajarImagen(m.image.id);
+        if (!img) { await enviar(de, "No pude abrir esa foto. Probá mandarla de nuevo."); continue; }
+        txt = String(m.image.caption || "").slice(0, 1500) || "Mirá esta imagen y decime qué ves; si es de una obra o de la app de Livella, compará con los datos reales y avisame si algo no coincide.";
+      } else if (m.type === "text" && m.text) txt = String(m.text.body || "").slice(0, 1500);
+      else { await enviar(de, "Por ahora puedo leer texto y fotos. Escribime tu consulta o mandame una imagen."); continue; }
+      let resp; try { resp = await preguntarIA(H, aut, txt, null, img); } catch (e) { resp = "No pude consultar en este momento."; }
       const env = await enviar(de, resp);
-      await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: txt.slice(0, 300), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
+      await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: (img ? "[foto] " : "") + txt.slice(0, 290), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
     }
   }
   return { status: 200 };
