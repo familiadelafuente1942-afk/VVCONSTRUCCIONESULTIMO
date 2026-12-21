@@ -56,13 +56,14 @@ const TOOLS_DIR = [
   { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo SIEMPRE para preguntas de fechas (hormigón, platea, losa, etc.). Filtrá con texto, ej. platea.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" } }, required: ["obra"] } },
   { name: "archivos", description: "Fotos y PDF cargados en una obra (informes, actas de auditoría, avances, planos, remitos, adicionales). Devuelve lista con url, tipo y de qué es. Filtrá con texto (ej. losa, informe, acta) o tipo (foto|pdf). Si el usuario pide ver fotos o un PDF, buscalos con esto y mandáselos con mandar_archivo.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" }, tipo: { type: "string", enum: ["foto", "pdf"] } }, required: ["obra"] } },
   { name: "ver_fotos", description: "Mirá vos mismo hasta 4 fotos guardadas en Livella (urls que salen de archivos) para compararlas con la foto que mandó el usuario o con lo que reportan los registros. Usalo cuando haya que decidir si una foto es de una obra o si el avance coincide.", input_schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } }, required: ["urls"] } },
+  { name: "cargar_fotos_en_registro", description: "Carga en el REGISTRO de una obra las fotos que la persona mandó por este WhatsApp en la última hora (hasta 10). Usala cuando pida cargar, subir o guardar la foto en una obra. Solo agrega: no borra ni cambia nada. 'texto' = descripción corta opcional. Si te pide Auditoría, decile que por ahora solo se puede cargar en el Registro y ofrecé hacerlo ahí.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" } }, required: ["obra"] } },
   { name: "mandar_archivo", description: "Manda por este WhatsApp una foto o un PDF que salió de la herramienta archivos (pasá su url exacta). Hasta 5 por vez. Después contale en una línea qué le mandaste.", input_schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } }, required: ["urls"] } },
   { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
   { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
   { name: "buscar", description: "Busca una palabra en los datos de Livella.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
 ];
 // el jefe de obra NO tiene "buscar" ni "novedades" (leen todas las obras y datos internos): solo lo de SUS obras
-const TOOLS_JEFE = TOOLS_DIR.filter((t) => ["obra", "reclamos", "revision_planos", "cronograma"].includes(t.name));
+const TOOLS_JEFE = TOOLS_DIR.filter((t) => ["obra", "reclamos", "revision_planos", "cronograma", "cargar_fotos_en_registro"].includes(t.name));
 
 function permitida(rol, obras, nombre, argObra) {
   if (rol === "dir") return true;
@@ -110,6 +111,34 @@ async function transcribirAudio(id) {
   } catch { return ""; }
 }
 
+// guarda fotos en el Registro de la obra (avances_<obra>): solo agrega un renglón, nunca borra ni pisa nada
+export async function guardarEnRegistro(H, obraId, autor, texto, fotos) {
+  const urls = [];
+  for (const f of fotos) {
+    const ext = f.tipo === "image/png" ? "png" : f.tipo === "image/webp" ? "webp" : "jpg", path = `${obraId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const r = await fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, { method: "POST", headers: { apikey: H.apikey, Authorization: H.Authorization, "Content-Type": f.tipo, "x-upsert": "true" }, body: Buffer.from(f.b64, "base64") });
+    if (r.ok) urls.push(`${URL_BASE}/storage/v1/object/public/nexo2-fotos/${path}`);
+  }
+  if (!urls.length) return { ok: false, n: 0 };
+  const clave = "avances_" + obraId, v = await leer(H, clave);
+  const item = { id: "av" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), fecha: Date.now(), sector: "", txt: String(texto || "").slice(0, 2000), autor: String(autor || "WhatsApp").slice(0, 80), fotos: urls, man: true };
+  await escribir(H, clave, { items: [...((v && v.items) || []), item].slice(-500) });
+  return { ok: true, n: urls.length, item };
+}
+async function cargarDesdeWhatsApp(H, aut, de, a) {
+  let O = []; try { O = JSON.parse(await correrNexo("obras", {})).obras || []; } catch { }
+  const q = norm(a.obra), o = O.find((x) => norm(x.nombre) === q || norm(x.id) === q) || O.find((x) => norm(x.nombre).includes(q) || (q.length > 3 && q.includes(norm(x.nombre))));
+  if (!o) return "No encontré esa obra. Las obras son: " + O.map((x) => x.nombre).join(", ") + ".";
+  const pk = "wa_foto_" + telClave(de), P = (await leer(H, pk)) || {}, ids = (P.ids || []).filter((x) => x && Date.now() - (x.t || 0) < 36e5).slice(-10);
+  if (!ids.length) return "No tengo ninguna foto tuya de la última hora. Mandala de nuevo y la cargo.";
+  const fotos = []; for (const x of ids) { const g = await bajarImagen(x.id); if (g) fotos.push(g); }
+  if (!fotos.length) return "No pude abrir las fotos. Mandalas de nuevo.";
+  const r = await guardarEnRegistro(H, o.id, (aut.nombre || "WhatsApp") + " · por WhatsApp", a.texto, fotos);
+  if (!r.ok) return "No se pudo guardar la foto. Probá de nuevo.";
+  try { await escribir(H, pk, { ids: [] }); } catch { }
+  return `Listo: cargué ${r.n} foto(s) en el Registro de ${o.nombre}.`;
+}
+
 async function preguntarIA(H, aut, texto, hist, img, de) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) return "Livella todavía no tiene la IA conectada. Probá más tarde.";
   const rol = aut.rol === "dir" ? "dir" : "jefe";
@@ -131,6 +160,7 @@ async function preguntarIA(H, aut, texto, hist, img, de) {
         const a = u.input || {};
         if (!tools.some((t) => t.name === u.name)) out = "No tenés acceso a esa información.";
         else if (rol !== "dir" && !permitida(rol, aut.obras, a.nombre, a.obra)) out = "Esa obra no es una de las tuyas. Solo podés consultar: " + (aut.obras || []).join(", ") + ".";
+        else if (u.name === "cargar_fotos_en_registro") out = await cargarDesdeWhatsApp(H, aut, de, a);
         else if (u.name === "ver_fotos") {
           const L = (Array.isArray(a.urls) ? a.urls : []).map(String).filter((x) => /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/.+\.(jpe?g|png|webp)(\?|$)/i.test(x)).slice(0, 4); const blocks = [];
           for (const x of L) { try { const f = await fetch(x); if (!f.ok) continue; const buf = Buffer.from(await f.arrayBuffer()); if (buf.length > 3.5e6) continue; const ct = /png/i.test(x) ? "image/png" : /webp/i.test(x) ? "image/webp" : "image/jpeg"; blocks.push({ type: "image", source: { type: "base64", media_type: ct, data: buf.toString("base64") } }); } catch { } }
@@ -168,6 +198,7 @@ export async function recibir(H, body, firma, crudo) {
       if (!aut) { await log(H, { de, tipo: "no_autorizado" }); await enviar(de, "Este número todavía no está habilitado en Livella. Pedile a Dirección que te dé de alta."); continue; }
       let img = null, txt;
       if (m.type === "image" && m.image) {
+        try { const pk = "wa_foto_" + telClave(de), P0 = (await leer(H, pk)) || {}; await escribir(H, pk, { ids: (P0.ids || []).filter((x) => Date.now() - (x.t || 0) < 36e5).concat([{ id: m.image.id, t: Date.now() }]).slice(-10) }); } catch { }
         img = await bajarImagen(m.image.id);
         if (!img) { await enviar(de, "No pude abrir esa foto. Probá mandarla de nuevo."); continue; }
         txt = String(m.image.caption || "").slice(0, 1500) || "Mirá esta imagen y decime qué ves. Si es de una obra y no me dije cuál, NO adivines por el paisaje: buscá fotos recientes de las obras con archivos, mirá algunas con ver_fotos y compará; si no podés estar seguro, decime qué obras se le parecen y preguntame de cuál es. Si es de la app de Livella, compará con los datos reales y avisame si algo no coincide.";

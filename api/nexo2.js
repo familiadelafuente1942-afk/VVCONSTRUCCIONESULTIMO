@@ -9,7 +9,7 @@
 import crypto from "crypto";
 import { leerCfg, escribirCfg, horaCfg, cfgDeFilas, tamanos, aplicarOps } from "./_cfg.js";
 import { NEXO_BUILD } from "./_build.js";
-import { verificar as waVerificar, recibir as waRecibir, autGet as waAutGet, autSet as waAutSet, logGet as waLogGet } from "./_wa_livella.js";
+import { guardarEnRegistro as waGuardarReg, verificar as waVerificar, recibir as waRecibir, autGet as waAutGet, autSet as waAutSet, logGet as waLogGet } from "./_wa_livella.js";
 
 const URL_BASE = process.env.SUPABASE_URL || "https://qaubkwiwtszebdgfrizr.supabase.co";
 const OLD_URL = "https://bxhjgxzvayszfqwlwinq.supabase.co"; // app anterior (fotos de avance ya cargadas)
@@ -495,6 +495,13 @@ async function handlerInner(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
+      if (b.op === "dev_wa_cargar_test") {
+        if (String(b.obra) !== "o5189") { res.status(400).json({ error: "Solo la OBRA DE PRUEBA (o5189)" }); return; }
+        const f = await fetch(String(b.url)); if (!f.ok) { res.status(400).json({ error: "no pude bajar la foto" }); return; }
+        const buf = Buffer.from(await f.arrayBuffer());
+        const r = await waGuardarReg(H, "o5189", "Prueba Clara · por WhatsApp", "Prueba de carga por WhatsApp", [{ tipo: "image/jpeg", b64: buf.toString("base64") }]);
+        res.status(200).json({ ok: r.ok, n: r.n, item: r.item }); return;
+      }
       if (b.op === "dev_nubelog") { const v = (await leer(H, "nubelog")) || {}; res.status(200).json({ ok: true, l: v.l || [] }); return; }
       if (b.op === "dev_wa_keys") {
         const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&limit=3000&clave=not.like.audfot_*&clave=not.like.wa_*&clave=not.like.devped_*&clave=not.like.reg_*&clave=not.like.bk_*`, { headers: H }); const L = r.ok ? await r.json() : [];
