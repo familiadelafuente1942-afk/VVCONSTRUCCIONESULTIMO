@@ -134,6 +134,14 @@ const TOOLS = [
   { name: "buscar", description: "Busca una palabra en todos los datos de Livella (obras, registros, reclamos, compras, etc.).", inputSchema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },  { name: "revision_planos", description: "CAD Check: la última revisión de planos de una obra (qué documentación falta, qué les falta a los planos como cotas, ejes o niveles, inconsistencias, cómputo preliminar y el pedido al estudio).", inputSchema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
 ];
 // para MiAsistente (api/asistente-apps.js)
+// Resuelve una obra por nombre/id usando buscarObra: {id,nombre}, {ambigua:[{id,nombre}]} si varias coinciden, o null (pedido #106)
+export async function resolverObra(H, q) {
+  const O = await cartera(H); const o = buscarObra(O, q); if (!o) return null;
+  const n = nrm(q); if (nrm(o.id) === n || nrm(o.nombre) === n) return { id: o.id, nombre: o.nombre };
+  const c = O.filter((x) => nrm(x.nombre).includes(n) || coincideTok(x.nombre, q));
+  if (c.length > 1) return { ambigua: c.map((x) => ({ id: x.id, nombre: x.nombre })) };
+  return { id: o.id, nombre: o.nombre };
+}
 export async function correrNexo(name, args) { const sk = process.env.SUPABASE_SERVICE_KEY; return ejecutar(name, args || {}, { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "application/json" }); }
 export const CATALOGO_NEXO = TOOLS.map((t) => ({ name: t.name, description: t.description, args: Object.keys((t.inputSchema && t.inputSchema.properties) || {}) }));
 const ok = (id, result) => ({ jsonrpc: "2.0", id, result });

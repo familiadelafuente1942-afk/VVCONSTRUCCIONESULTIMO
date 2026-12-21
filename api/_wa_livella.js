@@ -2,7 +2,7 @@
 // Secretos en Vercel (nunca acá): LIVELLA_WA_TOKEN, LIVELLA_WA_PHONE_ID, ANTHROPIC_API_KEY. Opcional: LIVELLA_WA_APP_SECRET (firma de Meta).
 // Confidencial: Presupuesto, Compras y Cash Flow NUNCA se le dan a un jefe de obra (la IA de jefes no tiene herramientas que los lean).
 import crypto from "crypto";
-import { correrNexo } from "./mcp-nexo.js";
+import { correrNexo, resolverObra } from "./mcp-nexo.js";
 
 const URL_BASE = "https://qaubkwiwtszebdgfrizr.supabase.co";
 const GRAPH = "https://graph.facebook.com/v25.0";
@@ -80,8 +80,34 @@ async function bajarImagen(id) {
     const f = await fetch(d.url, { headers: { Authorization: "Bearer " + tk } }); if (!f.ok) return null;
     const buf = Buffer.from(await f.arrayBuffer()); if (buf.length > 4.5e6) return null;
     const tipo = /^image\/(jpeg|png|webp|gif)$/.test(d.mime_type || "") ? d.mime_type : "image/jpeg";
-    return { tipo, b64: buf.toString("base64") };
+    return { tipo, b64: buf.toString("base64"), buf };
   } catch { return null; }
+}
+
+// pedido #106: sube una foto de WhatsApp al bucket público nexo2-fotos (mismo patrón que av_foto de nexo2.js). Devuelve la URL pública o "".
+export async function subirFotoWa(buf, tipo, obraId) {
+  const sk = process.env.SUPABASE_SERVICE_KEY; const obra = String(obraId || "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (!sk || !obra || !buf || !buf.length || buf.length > 4.5e6) return "";
+  const ini = (a) => buf.length > a.length && a.every((v, i) => buf[i] === v);
+  const jpg = ini([0xff, 0xd8, 0xff]), png = ini([0x89, 0x50, 0x4e, 0x47]), webp = ini([0x52, 0x49, 0x46, 0x46]) && buf.slice(8, 12).toString() === "WEBP";
+  if (!(jpg || png || webp)) return "";
+  const mime = jpg ? "image/jpeg" : png ? "image/png" : "image/webp"; const ext = jpg ? "jpg" : png ? "png" : "webp";
+  const path = `${obra}/wa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const H = { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": "application/json" };
+  const subir = () => fetch(`${URL_BASE}/storage/v1/object/nexo2-fotos/${path}`, { method: "POST", headers: { apikey: sk, Authorization: "Bearer " + sk, "Content-Type": mime, "x-upsert": "true" }, body: buf });
+  try {
+    let r = await subir();
+    if (!r.ok) { await fetch(`${URL_BASE}/storage/v1/bucket`, { method: "POST", headers: H, body: JSON.stringify({ id: "nexo2-fotos", name: "nexo2-fotos", public: true }) }); r = await subir(); }
+    return r.ok ? `${URL_BASE}/storage/v1/object/public/nexo2-fotos/${path}` : "";
+  } catch { return ""; }
+}
+
+// obra por nombre según el rol: Dirección cualquiera; el jefe solo si está en sus obras. {obra:{id,nombre}} | {ambigua:[...]} | {error:"no_encontrada"|"no_permitida"}
+export async function obraParaWa(H, aut, q) {
+  const dir = aut && aut.rol === "dir"; const r = await resolverObra(H, q); if (!r) return { error: "no_encontrada" };
+  const ok = (o) => dir || permitida("jefe", aut && aut.obras, o.nombre, "");
+  if (r.ambigua) { const L = r.ambigua.filter(ok); return L.length === 1 ? { obra: L[0] } : L.length ? { ambigua: L } : { error: "no_permitida" }; }
+  return ok(r) ? { obra: r } : { error: "no_permitida" };
 }
 
 async function preguntarIA(H, aut, texto, hist, img) {
