@@ -5690,7 +5690,7 @@ function fusion(viejo,nuevo){
     {const dn=new Set([...(A.delN||[]),...(B.delN||[])]);B.nuevas=B.nuevas||[];(A.nuevas||[]).forEach(x=>{if(x&&x.id&&!dn.has(x.id)&&!B.nuevas.some(y=>y&&y.id===x.id)){B.nuevas.push(x);ch=true}});if(dn.size&&JSON.stringify([...dn])!==JSON.stringify(B.delN||[])){B.delN=[...dn];ch=true}}
     return ch?JSON.stringify(B):nuevo}catch(e){return nuevo}}
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
-const NQ_AUTO={snap_save:1,inicio_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
+const NQ_AUTO={snap_save:1,inicio_save:1,crono_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const NQ_X=x=>!!(NQ_AUTO[x.op]||(x.body&&x.body.auto));/* lo que la app sube sola por detrás (resúmenes, cronogramas, visitas) no cuenta como «pendiente» */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_X(x)&&x.estado!=='rechazado').length;
 /* #77: lo rechazado por el servidor no vuelve a subir solo: no cuenta como «pendiente»; queda guardado y Dirección lo ve aparte como «con error» */
@@ -5872,7 +5872,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261221-031410';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261221-031737';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
