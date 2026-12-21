@@ -502,6 +502,7 @@ async function handlerInner(req, res) {
         const out = { env: { tk: !!tk, waba: !!W, phone: !!P } };
         if (tk && W) {
           if (b.subscribe) out.subscribe = await g(`/${W}/subscribed_apps`, { method: "POST" });
+          if (b.cfg) out.cfg = await g(`/${P}?fields=webhook_configuration,is_official_business_account,messaging_limit_tier,health_status`);
           if (b.owned) { out.owned = await g(`/1657059819530809/owned_whatsapp_business_accounts?fields=id,name,account_review_status`); out.client = await g(`/1657059819530809/client_whatsapp_business_accounts?fields=id,name`); out.me = await g(`/me/assigned_whatsapp_business_accounts?fields=id,name`); }
           if (b.scopes) { const d = await g(`/debug_token?input_token=${encodeURIComponent(tk)}&access_token=${encodeURIComponent(tk)}`); out.scopes = d.d && d.d.data ? { app: d.d.data.app_id, type: d.d.data.type, scopes: d.d.data.scopes, gran: d.d.data.granular_scopes } : d; out.wabaEnv = W; }
           out.subscribed = await g(`/${W}/subscribed_apps`);
