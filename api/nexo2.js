@@ -497,11 +497,12 @@ async function handlerInner(req, res) {
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
       if (b.op === "dev_wa_msgs") { const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&clave=like.wa_msg_*&order=actualizado.desc&limit=10`, { headers: H }); res.status(200).json({ ok: true, items: r.ok ? await r.json() : [] }); return; }
       if (b.op === "dev_wa_diag") {
-        const tk = process.env.LIVELLA_WA_TOKEN, W = process.env.LIVELLA_WA_WABA_ID, P = process.env.LIVELLA_WA_PHONE_ID, G = "https://graph.facebook.com/v25.0", hh = { Authorization: "Bearer " + tk };
+        const tk = process.env.LIVELLA_WA_TOKEN, W = (/^\d{10,20}$/.test(String(b.waba || "")) ? String(b.waba) : process.env.LIVELLA_WA_WABA_ID), P = process.env.LIVELLA_WA_PHONE_ID, G = "https://graph.facebook.com/v25.0", hh = { Authorization: "Bearer " + tk };
         const g = async (u, o) => { try { const r = await fetch(G + u, { ...(o || {}), headers: hh }); return { st: r.status, d: await r.json() }; } catch (e) { return { err: String(e.message) }; } };
         const out = { env: { tk: !!tk, waba: !!W, phone: !!P } };
         if (tk && W) {
           if (b.subscribe) out.subscribe = await g(`/${W}/subscribed_apps`, { method: "POST" });
+          if (b.owned) out.owned = await g(`/${P}?fields=whatsapp_business_account`);
           if (b.scopes) { const d = await g(`/debug_token?input_token=${encodeURIComponent(tk)}&access_token=${encodeURIComponent(tk)}`); out.scopes = d.d && d.d.data ? { app: d.d.data.app_id, type: d.d.data.type, scopes: d.d.data.scopes, gran: d.d.data.granular_scopes } : d; out.wabaEnv = W; }
           out.subscribed = await g(`/${W}/subscribed_apps`);
           out.phone = await g(`/${P}?fields=display_phone_number,verified_name,status,name_status,quality_rating,platform_type,code_verification_status,account_mode,throughput`);
