@@ -45,12 +45,13 @@ const TOOLS_DIR = [
   { name: "obra", description: "Detalle de una obra: estado, últimos registros, actas, reclamos, último informe y semana.", input_schema: { type: "object", properties: { nombre: { type: "string" } }, required: ["nombre"] } },
   { name: "novedades", description: "Las «Novedades» del Inicio de Dirección, exactamente la misma lista (y la misma cantidad) que ve Sebastián en la app. Usala siempre para 'novedades'. Devuelve cantidad y la lista completa.", input_schema: { type: "object", properties: { obra: { type: "string", description: "opcional: filtrar por obra" } } } },
   { name: "para_resolver", description: "Lo que «espera una acción» de Dirección en el Inicio: adicionales, avisos de contratistas, tarjetas vencidas, definiciones. La misma lista que ve Sebastián.", input_schema: { type: "object", properties: { obra: { type: "string" } } } },
+  { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo SIEMPRE para preguntas de fechas (hormigón, platea, losa, etc.). Filtrá con texto, ej. platea.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" } }, required: ["obra"] } },
   { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
   { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
   { name: "buscar", description: "Busca una palabra en los datos de Livella.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
 ];
 // el jefe de obra NO tiene "buscar" ni "novedades" (leen todas las obras y datos internos): solo lo de SUS obras
-const TOOLS_JEFE = TOOLS_DIR.filter((t) => ["obra", "reclamos", "revision_planos"].includes(t.name));
+const TOOLS_JEFE = TOOLS_DIR.filter((t) => ["obra", "reclamos", "revision_planos", "cronograma"].includes(t.name));
 
 function permitida(rol, obras, nombre, argObra) {
   if (rol === "dir") return true;

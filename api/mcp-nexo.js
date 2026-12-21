@@ -71,6 +71,15 @@ async function ejecutar(name, a, H) {
     out.sort((p, q) => ts(q.cuando.split("/").reverse().join("-")) - ts(p.cuando.split("/").reverse().join("-")));
     return JSON.stringify({ periodo: "últimos " + dias + " días", cantidad: out.length, novedades: out.slice(0, 80) });
   }
+  if (name === "cronograma") {
+    const o = buscarObra(O, a.obra || a.nombre); if (!o) return "No encontré esa obra. Las obras son: " + O.map((x) => x.nombre).join(", ");
+    const C = await leer(H, "crono_" + o.id);
+    const T = C && (Array.isArray(C.tareas) ? C.tareas.map((t) => ({ n: t.n, ini: t.s, fin: t.e, bini: t.bs, bfin: t.be, av: t.av })) : Array.isArray(C.tasks) ? C.tasks.map((t) => ({ n: t.n, etapa: t.e, ini: t.s, fin: t.f, bini: t.bs, bfin: t.bf, av: t.av })) : null);
+    if (!T || !T.length) return "Esa obra no tiene el cronograma guardado todavía: se actualiza cuando Dirección abre la app.";
+    const q = nrm(a.texto || ""); const L = q ? T.filter((t) => nrm(t.n).includes(q) || nrm(t.etapa || "").includes(q)) : T;
+    const f = (x) => (x ? fl(x) : "");
+    return JSON.stringify({ obra: o.nombre, actualizado: fh(C.t), nota: "inicio/fin = fechas del cronograma vigente; base = plan original", cantidad: L.length, tareas: L.slice(0, 120).map((t) => ({ tarea: t.n, etapa: t.etapa || undefined, inicio: f(t.ini), fin: f(t.fin), base_inicio: f(t.bini), base_fin: f(t.bfin), avance: t.av == null ? undefined : Math.round(t.av) + "%" })) });
+  }
   if (name === "obra") {
     const o = buscarObra(O, a.nombre); if (!o) return "No encontré esa obra. Las obras son: " + O.map((x) => x.nombre).join(", ");
     const [regs, act, rec] = await Promise.all([leer(H, "seg_registros"), leer(H, "audreg_" + o.id), reclamos(H, O)]);
@@ -116,6 +125,7 @@ async function ejecutar(name, a, H) {
 }
 
 const TOOLS = [
+  { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo para cualquier pregunta de fechas (hormigón, platea, losa, etc.). Podés filtrar por texto.", inputSchema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string", description: "palabra de la tarea, ej. platea" } }, required: ["obra"] } },
   { name: "novedades", description: "Lo último que pasó en las obras de Livella (V+V / Belfast): registros y retrasos, adicionales, actas de auditoría, reclamos y auditorías de contratistas (con si Dirección respondió). Usalo para 'contame las novedades', 'qué pasó hoy', 'los últimos detalles'.", inputSchema: { type: "object", properties: { dias: { type: "number", description: "Cuántos días para atrás (por defecto 2)" } } } },
   { name: "obras", description: "Cartera de obras de Livella con avance, etapa, jefe de obra, entrega prevista, desvío en semanas, tarjetas vencidas y lo que nos deben (materiales/documentación).", inputSchema: { type: "object", properties: {} } },
   { name: "obra", description: "Detalle de una obra: estado, últimos registros, últimas actas y reclamos/auditorías de contratistas.", inputSchema: { type: "object", properties: { nombre: { type: "string", description: "Nombre de la obra, ej: Golf 293, Los Puentes 246" } }, required: ["nombre"] } },
