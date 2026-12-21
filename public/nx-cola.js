@@ -8,7 +8,7 @@
   var SUF = DB === 'nx_cola' ? '' : '_' + DB;
   /* Solo se encolan estas operaciones de escritura (la pantalla no necesita la respuesta al instante, o solo mira r.ok).
      Todo lo demás (login, mas_cod, lecturas, ops que devuelven url/id/item/rec…) va directo, como siempre. */
-  var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, rem_save: 1, snap_save: 1, aud_fotos_save: 1,
+  var ESCRIBE = { reg_nota: 1, crono_save: 1, vis_save: 1, cmpr_set: 1, pla_doc_put: 1, pla_doc_del: 1, adic_save: 1, rem_save: 1, snap_save: 1, inicio_save: 1, aud_fotos_save: 1,
     /* pedido #67: actas y firmas de Auditoría (firma como PNG base64 dentro del acta); la pantalla no asume r.rec hasta alSubir */
     aud_save: 1, ct_sem_resp: 1, ct_plan_resp: 1,
     /* 49-1b: la pantalla arma el ítem local con lo que mandó (id propio en el cuerpo); el servidor sigue siendo la fuente de verdad */
@@ -45,7 +45,7 @@
   var BACKOFF = [2, 5, 15, 30, 60];
   var RECHAZO = { 400: 1, 401: 1, 403: 1, 404: 1, 413: 1, 422: 1 };
   /* ops que reemplazan al envío pendiente anterior de la misma obra (y misma semana en sem_save) */
-  var REEMP = { snap_save: 1, aud_fotos_save: 1, sem_save: 1 };
+  var REEMP = { snap_save: 1, inicio_save: 1, aud_fotos_save: 1, sem_save: 1 };
   function mismoDe(b) { return function (x) { return x.body && x.body.obra === b.obra && (b.op !== 'sem_save' || (x.body.semana && b.semana && x.body.semana.id === b.semana.id && !x.body.reabrir)); }; }
   var db = null, mem = [], usaMem = false, cache = [], oyentes = [], waiters = {}, corriendo = false, otra = false, seqN = 0, enVuelo = '', faseEnvio = false, descartados = {}, bases = {};
   var TAB = Math.random().toString(36).slice(2), bc = null;
