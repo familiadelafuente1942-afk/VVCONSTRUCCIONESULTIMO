@@ -115,7 +115,7 @@ async function preguntarIA(H, aut, texto, hist, img, de) {
   const tools = rol === "dir" ? TOOLS_DIR : TOOLS_JEFE;
   const hoy = new Date(Date.now() - 108e5).toISOString().slice(0, 10);
   const system = `Sos Livella, la asistente de obra de V+V Construcciones / Belfast (Argentina). Hablás con ${aut.nombre || "un usuario autorizado"} por WhatsApp (${rol === "dir" ? "Dirección: ve todas las obras" : "Jefatura de obra: solo ve sus obras: " + (aut.obras || []).join(", ")}). Hoy es ${hoy}. Respondé en español rioplatense (vos), corto, claro, pensado para leer en el celular: sin títulos, sin tablas, pocas viñetas. Montos en pesos ($) sin decimales y con separador de miles (1.500.000). Los porcentajes sin decimales. Nunca uses la palabra "cosas": decí "ítems". Usá las herramientas para traer datos reales y no inventes nada: si no lo encontrás, decilo. ${rol === "dir" ? "" : "Si te piden presupuesto, compras, cash flow, costos o datos de otras obras, decí que eso lo ve Dirección. "}Los datos pueden tener una fecha de guardado: si el dato es viejo, avisalo. No hagas cambios en la app; solo consultás.`;
-  const msgs = (hist || []).slice(-6).concat([{ role: "user", content: img ? [{ type: "image", source: { type: "base64", media_type: img.tipo, data: img.b64 } }, { type: "text", text: texto }] : texto }]);
+  const msgs = (hist || []).slice(-10).concat([{ role: "user", content: img ? [{ type: "image", source: { type: "base64", media_type: img.tipo, data: img.b64 } }, { type: "text", text: texto }] : texto }]);
   for (let vuelta = 0; vuelta < 5; vuelta++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model: "claude-sonnet-5", max_tokens: 900, system, tools, messages: msgs }) });
     const d = await r.json().catch(() => ({}));
@@ -170,7 +170,10 @@ export async function recibir(H, body, firma, crudo) {
         if (!txt) { await enviar(de, "No pude entender el audio. Probá mandarlo de nuevo o escribime la consulta."); continue; }
       } else if (m.type === "text" && m.text) txt = String(m.text.body || "").slice(0, 1500);
       else { await enviar(de, "Puedo leer texto, notas de voz y fotos. Escribime o mandame un audio o una imagen."); continue; }
-      let resp; try { resp = await preguntarIA(H, aut, txt, null, img, de); } catch (e) { resp = "No pude consultar en este momento."; }
+      // memoria de la charla: los últimos mensajes de esta persona (hasta 12 h), para que no pierda de qué obra hablan
+      const hk = "wa_hist_" + telClave(de); let hist = []; try { const h0 = await leer(H, hk); if (h0 && Date.now() - (h0.t || 0) < 432e5) hist = (h0.items || []).slice(-10); } catch { }
+      let resp; try { resp = await preguntarIA(H, aut, txt, hist, img, de); } catch (e) { resp = "No pude consultar en este momento."; }
+      try { await escribir(H, hk, { t: Date.now(), items: hist.concat([{ role: "user", content: (img ? "[mandó una foto] " : "") + txt }, { role: "assistant", content: resp }]).slice(-10) }); } catch { }
       const env = await enviar(de, resp);
       await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: (img ? "[foto] " : m.type === "audio" ? "[audio] " : "") + txt.slice(0, 290), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
     }
