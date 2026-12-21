@@ -496,6 +496,17 @@ async function handlerInner(req, res) {
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
       if (b.op === "dev_wa_msgs") { const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&clave=like.wa_msg_*&order=actualizado.desc&limit=10`, { headers: H }); res.status(200).json({ ok: true, items: r.ok ? await r.json() : [] }); return; }
+      if (b.op === "dev_wa_diag") {
+        const tk = process.env.LIVELLA_WA_TOKEN, W = process.env.LIVELLA_WA_WABA_ID, P = process.env.LIVELLA_WA_PHONE_ID, G = "https://graph.facebook.com/v25.0", hh = { Authorization: "Bearer " + tk };
+        const g = async (u, o) => { try { const r = await fetch(G + u, { ...(o || {}), headers: hh }); return { st: r.status, d: await r.json() }; } catch (e) { return { err: String(e.message) }; } };
+        const out = { env: { tk: !!tk, waba: !!W, phone: !!P } };
+        if (tk && W) {
+          if (b.subscribe) out.subscribe = await g(`/${W}/subscribed_apps`, { method: "POST" });
+          out.subscribed = await g(`/${W}/subscribed_apps`);
+          out.phone = await g(`/${P}?fields=display_phone_number,verified_name,status,name_status,quality_rating,platform_type,code_verification_status,account_mode,throughput`);
+        }
+        res.status(200).json({ ok: true, ...out }); return;
+      }
       if (b.op === "dev_wa_log") { res.status(200).json({ ok: true, items: (await waLogGet(H)).slice(0, 30) }); return; }
       if (b.op === "dev_wa_aut_get") { res.status(200).json({ ok: true, items: await waAutGet(H) }); return; }
       if (b.op === "dev_wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
