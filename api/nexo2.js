@@ -502,6 +502,7 @@ async function handlerInner(req, res) {
         const out = { env: { tk: !!tk, waba: !!W, phone: !!P } };
         if (tk && W) {
           if (b.subscribe) out.subscribe = await g(`/${W}/subscribed_apps`, { method: "POST" });
+          if (b.scopes) { const d = await g(`/debug_token?input_token=${encodeURIComponent(tk)}&access_token=${encodeURIComponent(tk)}`); out.scopes = d.d && d.d.data ? { app: d.d.data.app_id, type: d.d.data.type, scopes: d.d.data.scopes, gran: d.d.data.granular_scopes } : d; out.wabaEnv = W; }
           out.subscribed = await g(`/${W}/subscribed_apps`);
           out.phone = await g(`/${P}?fields=display_phone_number,verified_name,status,name_status,quality_rating,platform_type,code_verification_status,account_mode,throughput`);
         }
