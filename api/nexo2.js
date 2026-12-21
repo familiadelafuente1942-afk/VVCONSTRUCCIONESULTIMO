@@ -2876,7 +2876,7 @@ async function handlerInner(req, res) {
         const kk = "regobra_" + obra; const v = await leer(H, kk); let items = (v && v.items) || [];
         const sx = (x, n) => String(x == null ? "" : x).slice(0, n);
         if (b.op === "sem_rego_add") {
-          const q = b.reg || {}; const tipo = ["novedad", "traba", "cambio"].includes(q.tipo) ? q.tipo : "novedad"; const txt = sx(q.txt, 1200).trim();
+          const q = b.reg || {}; const tipo = ["novedad", "traba", "cambio", "nota"].includes(q.tipo) ? q.tipo : "novedad"; const txt = sx(q.txt, 1200).trim();
           if (!txt) { res.status(400).json({ ok: false, error: "Escribí qué pasó" }); return; }
           const id = sx(q.id, 40).replace(/[^A-Za-z0-9_-]/g, "") || ("g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
           if (items.some((x) => x.id === id)) { res.status(200).json({ ok: true, item: items.find((x) => x.id === id) }); return; }
@@ -2894,7 +2894,7 @@ async function handlerInner(req, res) {
           const exEd = Number(it0.editado && it0.editado.t) || Number(it0.t) || 0;
           if (b.chk && Number(b.base) > 0 && exEd > Number(b.base)) { res.status(409).json({ ok: false, error: "viejo", msg: "El servidor ya tiene una copia más nueva. Revisala antes de volver a subir este cambio." }); return; }
           const txt = sx(q.txt, 1200).trim(); if (!txt) { res.status(400).json({ ok: false, error: "Escribí qué pasó" }); return; }
-          const tipo = ["novedad", "traba", "cambio"].includes(q.tipo) ? q.tipo : it0.tipo;
+          const tipo = ["novedad", "traba", "cambio", "nota"].includes(q.tipo) ? q.tipo : it0.tipo;
           const quitar = new Set((Array.isArray(b.quitar) ? b.quitar : []).filter((f) => typeof f === "string").map((f) => f.slice(0, 600)));
           const keep = (Array.isArray(it0.fotos) ? it0.fotos : []).filter((f) => !quitar.has(f));
           const nuevas = (Array.isArray(q.fotos) ? q.fotos : []).filter((f) => typeof f === "string" && (f.startsWith(NEW_PUB) || f.startsWith(OLD_PUB)) && !keep.includes(f));
