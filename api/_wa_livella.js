@@ -43,7 +43,8 @@ export async function enviar(para, texto) {
 const TOOLS_DIR = [
   { name: "obras", description: "Cartera de obras con avance, etapa, jefe, entrega prevista, desvío y tarjetas vencidas.", input_schema: { type: "object", properties: {} } },
   { name: "obra", description: "Detalle de una obra: estado, últimos registros, actas, reclamos, último informe y semana.", input_schema: { type: "object", properties: { nombre: { type: "string" } }, required: ["nombre"] } },
-  { name: "novedades", description: "Lo último que pasó en las obras (últimos días).", input_schema: { type: "object", properties: { dias: { type: "number" } } } },
+  { name: "novedades", description: "Las «Novedades» del Inicio de Dirección, exactamente la misma lista (y la misma cantidad) que ve Sebastián en la app. Usala siempre para 'novedades'. Devuelve cantidad y la lista completa.", input_schema: { type: "object", properties: { obra: { type: "string", description: "opcional: filtrar por obra" } } } },
+  { name: "para_resolver", description: "Lo que «espera una acción» de Dirección en el Inicio: adicionales, avisos de contratistas, tarjetas vencidas, definiciones. La misma lista que ve Sebastián.", input_schema: { type: "object", properties: { obra: { type: "string" } } } },
   { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
   { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
   { name: "buscar", description: "Busca una palabra en los datos de Livella.", input_schema: { type: "object", properties: { texto: { type: "string" } }, required: ["texto"] } },
@@ -55,6 +56,18 @@ function permitida(rol, obras, nombre, argObra) {
   if (rol === "dir") return true;
   const q = norm(argObra || nombre); if (!q) return false;
   return (obras || []).some((o) => { const n = norm(o); return n && (n === q || n.includes(q) || q.includes(n)); });
+}
+
+
+const fAR = (t) => { const d = new Date((t || 0) - 108e5); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+// la misma lista que muestra el Inicio de Dirección (la app la guarda en "dir_inicio" cada vez que se abre)
+async function listaInicio(H, que, a) {
+  const S = await leer(H, "dir_inicio");
+  if (!S || !Array.isArray(S.nov)) return que === "novedades" ? String(await correrNexo("novedades", { dias: 30 })).slice(0, 24000) : "Todavía no tengo esa lista: abrí la app de Livella una vez para que se actualice.";
+  let L = (que === "novedades" ? S.nov : S.res) || [];
+  const q = norm(a && a.obra); if (q) L = L.filter((x) => norm(x.obra).includes(q));
+  const items = L.map((x) => ({ cuando: x.f ? fAR(x.f) : "", obra: x.obra, de: x.og, tipo: x.ty, que: x.t, detalle: x.sec || (x.tags || []).join(" · "), estado: x.est || undefined }));
+  return JSON.stringify({ lista: que === "novedades" ? "Novedades del Inicio" : "Para resolver", actualizada: fAR(S.t), cantidad: items.length, items });
 }
 
 async function preguntarIA(H, aut, texto, hist) {
@@ -78,6 +91,7 @@ async function preguntarIA(H, aut, texto, hist) {
         const a = u.input || {};
         if (!tools.some((t) => t.name === u.name)) out = "No tenés acceso a esa información.";
         else if (rol !== "dir" && !permitida(rol, aut.obras, a.nombre, a.obra)) out = "Esa obra no es una de las tuyas. Solo podés consultar: " + (aut.obras || []).join(", ") + ".";
+        else if (u.name === "novedades" || u.name === "para_resolver") out = await listaInicio(H, u.name, a);
         else out = String(await correrNexo(u.name, a)).slice(0, 24000);
       } catch (e) { out = "No se pudo: " + (e.message || "error"); }
       res.push({ type: "tool_result", tool_use_id: u.id, content: out });

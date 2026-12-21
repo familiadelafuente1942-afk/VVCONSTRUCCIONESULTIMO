@@ -3727,12 +3727,25 @@ const audPub=o=>{const pc=o.cert.filter(c=>certEstado(c)==='pendiente'),pr=o.sup
 const _audFH={};
 async function audFotoMini(url){return new Promise(r=>{const im=new Image();im.onload=()=>{try{const k=Math.min(1,560/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.55))}catch(e){r('')}};im.onerror=()=>r('');im.src=url})}
 async function audFotosPub(o){try{const L=AUD.filter(a=>a.obra===o&&(a.data.fotos||[]).some(id=>FILES[id])).sort((a,b)=>b.fecha-a.fecha).slice(0,12);const key=L.map(a=>a.id+':'+a.data.fotos.join(',')).join('|');if(key===_audFH[o.id])return;_audFH[o.id]=key;const m={};for(const a of L){const u=[];for(const id of a.data.fotos.slice(0,4)){const f=FILES[id];if(f&&f.url&&/^image/.test(f.type||'image')){const d=await audFotoMini(f.url);if(d)u.push(d)}}if(u.length)m[a.id]=u}codApi({op:'aud_fotos_save',obra:o.id,fotos:m,cred:{rol:'dir',codigo:dirAuthGet()}}).catch(()=>{_audFH[o.id]=''})}catch(e){}}
+
+/* WhatsApp de Livella: la IA lee la MISMA lista de «Novedades» y «Para resolver» que ve Dirección en su Inicio (se arma acá, en el aparato) */
+let _inicioH='';
+function inicioPublicar(cod){
+  if(window.__nxBoot||typeof window.nxNovedades!=='function'||!cod)return;
+  const cut=(x,n)=>String(x==null?'':x).replace(/<[^>]+>/g,'').slice(0,n);
+  const mapN=x=>({f:x.f||0,obra:cut(x.obra,80),og:cut(x.og,30),ty:cut(x.tn||x.ty,30),t:cut(x.t,200),sec:cut(x.sec,200),est:cut(x.est,30)});
+  const mapR=x=>({f:x.f||0,obra:cut(x.obra||String(x.d||'').split(' · ')[0],80),og:cut(x.og,30),ty:cut(x.ty,30),t:cut(x.t,200),tags:(x.tags||[]).map(h=>cut(h,60)).slice(0,5)});
+  const nov=window.nxNovedades().slice(0,150).map(mapN),res=(typeof nxResolver==='function'?nxResolver():[]).slice(0,150).map(mapR);
+  const h=JSON.stringify([nov,res]);if(h===_inicioH)return;_inicioH=h;
+  codApi({op:'inicio_save',nov,res,cred:{rol:'dir',codigo:cod}}).catch(()=>{_inicioH=''});
+}
 function snapPublicar(){
   if(window.__nxBoot)return;
   try{
     /* CON-02: la foto que lee el conector la actualizan Dirección (todas las obras) y también la Jefatura (las suyas) */
     const esD=(ROLE()==='direccion'||MODO_PRUEBAS)&&!!dirAuthGet(),esJ=ROLE()==='jefe';
     if((!esD&&!esJ)||Date.now()-_snapT<30000)return;
+    if(esD)try{inicioPublicar(dirAuthGet())}catch(e){}
     const credDe=o=>{if(esD)return{rol:'dir',codigo:dirAuthGet()};try{const c=credAv(o);return c&&c.rol==='jefe'&&c.codigo?c:null}catch(e){return null}};
     const out=[];
     for(const o of (esD?OBRAS:misObras())){if(!credDe(o))continue;
@@ -5676,7 +5689,7 @@ function fusion(viejo,nuevo){
     {const dn=new Set([...(A.delN||[]),...(B.delN||[])]);B.nuevas=B.nuevas||[];(A.nuevas||[]).forEach(x=>{if(x&&x.id&&!dn.has(x.id)&&!B.nuevas.some(y=>y&&y.id===x.id)){B.nuevas.push(x);ch=true}});if(dn.size&&JSON.stringify([...dn])!==JSON.stringify(B.delN||[])){B.delN=[...dn];ch=true}}
     return ch?JSON.stringify(B):nuevo}catch(e){return nuevo}}
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
-const NQ_AUTO={snap_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
+const NQ_AUTO={snap_save:1,inicio_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]&&x.estado!=='rechazado').length;
 /* #77: lo rechazado por el servidor no vuelve a subir solo: no cuenta como «pendiente»; queda guardado y Dirección lo ve aparte como «con error» */
 const nqErr=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_AUTO[x.op]&&x.estado==='rechazado').length;
@@ -5857,7 +5870,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261220-233808';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261221-015646';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};

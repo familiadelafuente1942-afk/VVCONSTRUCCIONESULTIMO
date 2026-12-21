@@ -2717,6 +2717,16 @@ async function handlerInner(req, res) {
       } else await escribir(H, "vis_" + obra, val);
       res.status(200).json({ ok: true, t: val.t, visitas }); return;
     }
+    if (b.op === "inicio_save") {
+      const cr = b.cred || {};
+      if (!(cr.rol === "dir" && dirOk(cr.codigo))) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
+      const str = (x, n) => String(x == null ? "" : x).slice(0, n);
+      const num = (x) => Math.min(4e12, Math.max(0, Number(x) || 0));
+      const nov = (Array.isArray(b.nov) ? b.nov : []).slice(0, 150).map((x) => ({ f: num(x.f), obra: str(x.obra, 80), og: str(x.og, 30), ty: str(x.ty, 30), t: str(x.t, 200), sec: str(x.sec, 200), est: str(x.est, 30) }));
+      const rs = (Array.isArray(b.res) ? b.res : []).slice(0, 150).map((x) => ({ f: num(x.f), obra: str(x.obra, 80), og: str(x.og, 30), ty: str(x.ty, 30), t: str(x.t, 200), tags: (Array.isArray(x.tags) ? x.tags : []).slice(0, 5).map((g) => str(g, 60)) }));
+      await escribir(H, "dir_inicio", { t: Date.now(), nov, res: rs });
+      res.status(200).json({ ok: true }); return;
+    }
     if (b.op === "snap_save") {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
