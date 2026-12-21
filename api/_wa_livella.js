@@ -84,6 +84,21 @@ async function bajarImagen(id) {
   } catch { return null; }
 }
 
+// nota de voz de WhatsApp: se baja de Meta y se pasa a texto con Whisper (OPENAI_API_KEY, la misma de la app)
+async function transcribirAudio(id) {
+  const tk = process.env.LIVELLA_WA_TOKEN, ok = process.env.OPENAI_API_KEY; if (!tk || !ok || !id) return "";
+  try {
+    const r = await fetch("https://graph.facebook.com/v25.0/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + tk } }); const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.url) return "";
+    const f = await fetch(d.url, { headers: { Authorization: "Bearer " + tk } }); if (!f.ok) return "";
+    const buf = Buffer.from(await f.arrayBuffer()); if (!buf.length || buf.length > 20e6) return "";
+    const fd = new FormData(); fd.append("file", new Blob([buf], { type: "audio/ogg" }), "nota.ogg"); fd.append("model", "whisper-1"); fd.append("language", "es");
+    fd.append("prompt", "Consulta por WhatsApp sobre obras en Argentina: Golf 274, Castores 475, Los Puentes, Saenz Peña, platea, losa, hormigón, cronograma, novedades, reclamos, Livella, V+V, Belfast.");
+    const t = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + ok }, body: fd }); const j = await t.json().catch(() => ({}));
+    return t.ok ? String(j.text || "").trim().slice(0, 1500) : "";
+  } catch { return ""; }
+}
+
 async function preguntarIA(H, aut, texto, hist, img) {
   const key = process.env.ANTHROPIC_API_KEY; if (!key) return "Livella todavía no tiene la IA conectada. Probá más tarde.";
   const rol = aut.rol === "dir" ? "dir" : "jefe";
@@ -135,11 +150,14 @@ export async function recibir(H, body, firma, crudo) {
         img = await bajarImagen(m.image.id);
         if (!img) { await enviar(de, "No pude abrir esa foto. Probá mandarla de nuevo."); continue; }
         txt = String(m.image.caption || "").slice(0, 1500) || "Mirá esta imagen y decime qué ves; si es de una obra o de la app de Livella, compará con los datos reales y avisame si algo no coincide.";
+      } else if ((m.type === "audio" || m.type === "voice") && m.audio) {
+        txt = await transcribirAudio(m.audio.id);
+        if (!txt) { await enviar(de, "No pude entender el audio. Probá mandarlo de nuevo o escribime la consulta."); continue; }
       } else if (m.type === "text" && m.text) txt = String(m.text.body || "").slice(0, 1500);
-      else { await enviar(de, "Por ahora puedo leer texto y fotos. Escribime tu consulta o mandame una imagen."); continue; }
+      else { await enviar(de, "Puedo leer texto, notas de voz y fotos. Escribime o mandame un audio o una imagen."); continue; }
       let resp; try { resp = await preguntarIA(H, aut, txt, null, img); } catch (e) { resp = "No pude consultar en este momento."; }
       const env = await enviar(de, resp);
-      await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: (img ? "[foto] " : "") + txt.slice(0, 290), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
+      await log(H, { de, nombre: aut.nombre, rol: aut.rol, p: (img ? "[foto] " : m.type === "audio" ? "[audio] " : "") + txt.slice(0, 290), r: resp.slice(0, 300), env: env.ok ? "ok" : env.error });
     }
   }
   return { status: 200 };
