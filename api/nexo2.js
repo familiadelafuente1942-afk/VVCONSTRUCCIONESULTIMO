@@ -3093,6 +3093,29 @@ async function handlerInner(req, res) {
       }
       if (b.op.startsWith("sem_")) { res.status(400).json({ error: "Operación inválida" }); return; }
       if (quien === "aud") { res.status(403).json({ error: "No autorizado" }); return; }
+      if (b.op === "inf_up_url") {
+        const nm = String(b.name || "").slice(0, 120), sz = Number(b.size) || 0;
+        if (sz <= 0 || sz > 40e6) { res.status(400).json({ error: "El archivo debe pesar entre 1 byte y 40 MB" }); return; }
+        const ext = ((/\.([A-Za-z0-9]{1,5})$/.exec(nm) || [])[1] || "pdf").toLowerCase();
+        const path = `${obra}/infpdf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const firmar = () => fetch(`${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}`, { method: "POST", headers: H, body: "{}" });
+        let r = await firmar();
+        if (!r.ok) { await fetch(`${URL_BASE}/storage/v1/bucket`, { method: "POST", headers: H, body: JSON.stringify({ id: "nexo2-fotos", name: "nexo2-fotos", public: true }) }); r = await firmar(); }
+        if (!r.ok) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
+        const j = await r.json(); const rel = String(j.url || "");
+        const up = rel.startsWith("http") ? rel : rel ? `${URL_BASE}/storage/v1${rel.startsWith("/") ? "" : "/"}${rel}` : j.token ? `${URL_BASE}/storage/v1/object/upload/sign/nexo2-fotos/${path}?token=${j.token}` : "";
+        if (!up) { res.status(502).json({ error: "No se pudo preparar la subida" }); return; }
+        res.status(200).json({ ok: true, up, pub: NEW_PUB + path }); return;
+      }
+      if (b.op === "inf_pdf") {
+        const id = String(b.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), u = String(b.url || "");
+        if (!id || !u.startsWith(NEW_PUB)) { res.status(400).json({ error: "PDF inválido" }); return; }
+        const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
+        if (!it) { res.status(404).json({ error: "Informe inexistente" }); return; }
+        it.pdf = u.slice(0, 600); it.pdfEd = Number(it.editado) || 0;
+        await escribir(H, clave, { items });
+        res.status(200).json({ ok: true }); return;
+      }
       if (b.op === "inf_save") {
         const q = b.informe || {};
         const id = String(q.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
