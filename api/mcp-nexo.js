@@ -77,7 +77,8 @@ async function ejecutar(name, a, H) {
     const T = C && (Array.isArray(C.tareas) ? C.tareas.map((t) => ({ n: t.n, ini: t.s, fin: t.e, bini: t.bs, bfin: t.be, av: t.av })) : Array.isArray(C.tasks) ? C.tasks.map((t) => ({ n: t.n, etapa: t.e, ini: t.s, fin: t.f, bini: t.bs, bfin: t.bf, av: t.av })) : null);
     if (!T || !T.length) return "Esa obra no tiene el cronograma guardado todavía: se actualiza cuando Dirección abre la app.";
     const q = nrm(a.texto || ""); const L = q ? T.filter((t) => nrm(t.n).includes(q) || nrm(t.etapa || "").includes(q)) : T;
-    const f = (x) => (x ? fl(x) : "");
+    /* las fechas del cronograma se guardan a las 00:00 UTC: se leen en UTC (con fl() salía un día antes) */
+    const f = (x) => { if (!x) return ""; const d = new Date(Number(x)); return isNaN(d) ? "" : String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + d.getUTCFullYear(); };
     return JSON.stringify({ obra: o.nombre, actualizado: fh(C.t), nota: "inicio/fin = fechas del cronograma vigente; base = plan original", cantidad: L.length, tareas: L.slice(0, 120).map((t) => ({ tarea: t.n, etapa: t.etapa || undefined, inicio: f(t.ini), fin: f(t.fin), base_inicio: f(t.bini), base_fin: f(t.bfin), avance: t.av == null ? undefined : Math.round(t.av) + "%" })) });
   }
   if (name === "obra") {
