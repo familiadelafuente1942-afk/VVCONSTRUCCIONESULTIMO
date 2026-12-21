@@ -495,6 +495,12 @@ async function handlerInner(req, res) {
       const normPidio = (v) => { const t = String(v || "").toLowerCase(); return /sebasti/.test(t) ? "Sebastián" : /nico/.test(t) ? "Nico" : ""; };
       const conPidio = (x) => ({ ...x, pidio: normPidio(x.pidio) || normPidio(x.por) });
       // pedido #105 · números autorizados del WhatsApp de Livella cargados por el equipo de desarrollo (con el código de desarrollo)
+      if (b.op === "dev_wa_keys") {
+        const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&limit=3000&clave=not.like.audfot_*&clave=not.like.wa_*&clave=not.like.devped_*&clave=not.like.reg_*&clave=not.like.bk_*`, { headers: H }); const L = r.ok ? await r.json() : [];
+        const pref = {}; const urls = {};
+        for (const x of L) { const k = String(x.clave).replace(/[A-Za-z0-9]{6,}$/, "*").replace(/_o?\d+.*$/, "_*"); pref[k] = (pref[k] || 0) + 1; const j = JSON.stringify(x.valor || ""); const m = j.match(/https:\/\/[^"\\]+/g) || []; if (m.length) { urls[k] = (urls[k] || 0) + m.length; urls[k + "#ej"] = urls[k + "#ej"] || m[0].slice(0, 140); } }
+        res.status(200).json({ ok: true, pref, urls }); return;
+      }
       if (b.op === "dev_wa_msgs") { const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,actualizado&clave=like.wa_msg_*&order=actualizado.desc&limit=10`, { headers: H }); res.status(200).json({ ok: true, items: r.ok ? await r.json() : [] }); return; }
       if (b.op === "dev_wa_diag") {
         const tk = process.env.LIVELLA_WA_TOKEN, W = (/^\d{10,20}$/.test(String(b.waba || "")) ? String(b.waba) : process.env.LIVELLA_WA_WABA_ID), P = process.env.LIVELLA_WA_PHONE_ID, G = "https://graph.facebook.com/v25.0", hh = { Authorization: "Bearer " + tk };
