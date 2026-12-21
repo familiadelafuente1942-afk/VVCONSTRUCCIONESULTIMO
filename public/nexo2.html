@@ -3299,7 +3299,13 @@ async function audRestaurar(oid,id){const o=findO(oid),cr=credAud(o);if(!cr||!cr
   catch(e){toast('No se pudo restaurar: '+(e.message||''))}}
 const audPapBtn=o=>{if(ROLE()!=='direccion'&&ROLE()!=='auditor')return'';const n=AUDT.filter(x=>x.obra===o.id).length;return`<button class="btn sm ghost" data-act="audPapelera" data-o="${o.id}">🗑 Papelera${n?' ('+n+')':''}</button>`};
 
-async function pdfInforme(id){const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===id);toast('Generando PDF…');try{const b=await docPDF(informeDoc(i));bajar(b,nombrePdf({tipo:'Informe semanal Jefatura',obra:i.obra.nombre,fecha:i.desde,fechaPref:'Semana'}))}catch(e){toast('No se pudo generar el PDF')}}
+function infPdfOk(i){return !!(i&&i.pdf&&(i.pdfEd==null||+i.pdfEd===(+i.editado||0)))}
+async function infPdfBajado(i){if(!infPdfOk(i))return null;try{const r=await fetch(i.pdf);if(r.ok)return await r.blob()}catch(e){}return null}
+async function infPdfNube(i,blob){try{if(!i||!i.nube||i.pend||!blob)return;const cr=credAv(i.obra);if(!cr||!cr.codigo)return;let url='';
+  try{const r=await codApi({op:'inf_up_url',obra:i.obra.id,cred:cr,name:'informe.pdf',type:'application/pdf',size:blob.size});if(r.ok&&r.up){const x=await fetch(r.up,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:blob});if(x.ok)url=r.pub}}catch(e){}
+  if(!url)return;const r=await codApi({op:'inf_pdf',obra:i.obra.id,cred:cr,id:i.id,url});if(r.ok){i.pdf=url;i.pdfEd=+i.editado||0}}catch(e){}}
+async function infPdfGen(i){const b=await docPDF(informeDoc(i));infPdfNube(i,b);return b}
+async function pdfInforme(id){const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===id);toast('Generando PDF…');try{const b=(await infPdfBajado(i))||await infPdfGen(i);bajar(b,nombrePdf({tipo:'Informe semanal Jefatura',obra:i.obra.nombre,fecha:i.desde,fechaPref:'Semana'}))}catch(e){toast('No se pudo generar el PDF')}}
 
 /* --- Dirección: accesos, modelo de cada obra y biblioteca de modelos --- */
 function sheetMatriz(){
@@ -5872,7 +5878,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261221-031737';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261221-032455';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6066,11 +6072,14 @@ SUBMIT.informe=async()=>{readInf();const o=findO(INFD.obra);if(INFD.sub)return;i
     try{localStorage.removeItem(infDK())}catch(e){}
     if(INFL[o.id])INFL[o.id].sig='';
     if(!prev)notify('cliente',o,'Nuevo resumen semanal de tu obra',{t:'inf',id:i.id});notify('direccion',o,`Informe semanal N° ${i.n} de ${o.nombre}`,{t:'inf',id:i.id});
+    infPdfSegundoPlano(i);
     INFD=null;toast('Informe guardado: Avances, el cronograma y el propietario ya ven lo nuevo');
     avLoad(o,true);
     avLoad(o,true);draw();sheetInformeVer(i.id)}
   catch(e){D.sub='';if(INFD===D)sheetInformeForm();toast('No se pudo guardar el informe: no se guardó nada. Revisá la conexión y probá de nuevo.')}
 };
+async function infPdfSegundoPlano(i){try{await new Promise(r=>setTimeout(r,1500));i.pdf='';const b=i.sw?(window.semPdfBlob&&await infSemBlob(i)):await docPDF(informeDoc(i));if(b)await infPdfNube(i,b)}catch(e){}}
+async function infSemBlob(i){const K=window.semK,o=i.obra;await K.semLoad(o);const W=((K.SEM[o.id]||{}).items||[]).find(w=>w.id===i.sw);return W?await window.semPdfBlob(o,W):null}
 A.infBorrar=async ds=>{const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===ds.id);if(!i||!i.nube)return;const o=i.obra,cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código para borrar');return}
   if(!(await nxConfirm('¿Borrar este informe? También se quitan sus fotos de Avances. No se puede deshacer.')))return;
   const pq=await nxQuitarPend('inf_save',o.id,i.id,b=>(b.informe||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq==='alta'){o.informes=o.informes.filter(x=>x.id!==i.id);infRenum(o);infDerivar(o);if(INFL[o.id])INFL[o.id].sig='';toast('Informe borrado');draw();return}
@@ -9217,9 +9226,9 @@ async function semPdfBlob(o,W){await carga('/vendor/jspdf/jspdf.umd.min.js');con
   return d.output('blob')}
 const nombre=(o,W)=>nombrePdf({tipo:'Informe semanal',num:K.semNum(o,W.desde),obra:o.nombre,fecha:W.desde+4*DAY+12*36e5});
 window.semPdfBlob=semPdfBlob;
-window.semPdf=async(o,W)=>{try{toast('Generando el PDF…');const b=await semPdfBlob(o,W);bajar(b,nombre(o,W))}catch(e){console.error(e);toast('No se pudo generar el PDF')}};
+window.semPdf=async(o,W,inf)=>{try{toast('Generando el PDF…');let b=inf?await infPdfBajado(inf):null;if(!b){b=await semPdfBlob(o,W);if(inf)infPdfNube(inf,b)}bajar(b,nombre(o,W))}catch(e){console.error(e);toast('No se pudo generar el PDF')}};
 /* los informes que salen de una Semana de obra bajan con este formato */
-try{const _p=pdfInforme;pdfInforme=window.pdfInforme=async function(id){const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===id);if(i&&i.sw){const o=i.obra;await K.semLoad(o);const W=((K.SEM[o.id]||{}).items||[]).find(w=>w.id===i.sw);if(W)return window.semPdf(o,W)}return _p.apply(this,arguments)}}catch(e){}
+try{const _p=pdfInforme;pdfInforme=window.pdfInforme=async function(id){const i=OBRAS.flatMap(o=>o.informes).find(x=>x.id===id);if(i&&i.sw){const o=i.obra;await K.semLoad(o);const W=((K.SEM[o.id]||{}).items||[]).find(w=>w.id===i.sw);if(W)return window.semPdf(o,W,i)}return _p.apply(this,arguments)}}catch(e){}
 /* logo de la constructora: se sube una vez y queda para todas sus obras; se cambia desde Dirección */
 try{const f=A.editarObra;A.editarObra=function(ds){const r=f.apply(this,arguments);try{const o=findO(ds.o);if(!o||!esDir())return r;const sh=document.querySelector('.sheet');if(!sh||document.getElementById('sem-logo'))return r;
   const b=document.createElement('div');b.className='sec boxed';b.id='sem-logo';b.innerHTML=`<span class="eyebrow">Logo de la constructora en el informe semanal</span><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img src="${esc(logoDe(o))}" alt="Logo" style="max-height:56px;max-width:160px;background:#fff;border-radius:8px;padding:4px"><label class="btn sm" style="cursor:pointer">Cambiar el logo (PNG o JPG)<input type="file" accept="image/png,image/jpeg" hidden data-chg="semLogo" data-o="${o.id}"></label></div><p class="muted small" style="margin:0">Queda para todas las obras de ${esc(o.constructora||'la constructora')}.</p>`;
