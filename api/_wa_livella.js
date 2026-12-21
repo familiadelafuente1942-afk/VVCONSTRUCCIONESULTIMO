@@ -55,6 +55,7 @@ const TOOLS_DIR = [
   { name: "para_resolver", description: "Lo que «espera una acción» de Dirección en el Inicio: adicionales, avisos de contratistas, tarjetas vencidas, definiciones. La misma lista que ve Sebastián.", input_schema: { type: "object", properties: { obra: { type: "string" } } } },
   { name: "cronograma", description: "Cronograma de una obra: cada tarea con fecha de inicio y fin vigentes, plan base y avance. Usalo SIEMPRE para preguntas de fechas (hormigón, platea, losa, etc.). Filtrá con texto, ej. platea.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" } }, required: ["obra"] } },
   { name: "archivos", description: "Fotos y PDF cargados en una obra (informes, actas de auditoría, avances, planos, remitos, adicionales). Devuelve lista con url, tipo y de qué es. Filtrá con texto (ej. losa, informe, acta) o tipo (foto|pdf). Si el usuario pide ver fotos o un PDF, buscalos con esto y mandáselos con mandar_archivo.", input_schema: { type: "object", properties: { obra: { type: "string" }, texto: { type: "string" }, tipo: { type: "string", enum: ["foto", "pdf"] } }, required: ["obra"] } },
+  { name: "ver_fotos", description: "Mirá vos mismo hasta 4 fotos guardadas en Livella (urls que salen de archivos) para compararlas con la foto que mandó el usuario o con lo que reportan los registros. Usalo cuando haya que decidir si una foto es de una obra o si el avance coincide.", input_schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } }, required: ["urls"] } },
   { name: "mandar_archivo", description: "Manda por este WhatsApp una foto o un PDF que salió de la herramienta archivos (pasá su url exacta). Hasta 5 por vez. Después contale en una línea qué le mandaste.", input_schema: { type: "object", properties: { urls: { type: "array", items: { type: "string" } } }, required: ["urls"] } },
   { name: "reclamos", description: "Reclamos y auditorías de contratistas.", input_schema: { type: "object", properties: { obra: { type: "string" }, solo_sin_respuesta: { type: "boolean" } } } },
   { name: "revision_planos", description: "Revisión de planos de una obra.", input_schema: { type: "object", properties: { obra: { type: "string" } }, required: ["obra"] } },
@@ -130,6 +131,11 @@ async function preguntarIA(H, aut, texto, hist, img, de) {
         const a = u.input || {};
         if (!tools.some((t) => t.name === u.name)) out = "No tenés acceso a esa información.";
         else if (rol !== "dir" && !permitida(rol, aut.obras, a.nombre, a.obra)) out = "Esa obra no es una de las tuyas. Solo podés consultar: " + (aut.obras || []).join(", ") + ".";
+        else if (u.name === "ver_fotos") {
+          const L = (Array.isArray(a.urls) ? a.urls : []).map(String).filter((x) => /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/.+\.(jpe?g|png|webp)(\?|$)/i.test(x)).slice(0, 4); const blocks = [];
+          for (const x of L) { try { const f = await fetch(x); if (!f.ok) continue; const buf = Buffer.from(await f.arrayBuffer()); if (buf.length > 3.5e6) continue; const ct = /png/i.test(x) ? "image/png" : /webp/i.test(x) ? "image/webp" : "image/jpeg"; blocks.push({ type: "image", source: { type: "base64", media_type: ct, data: buf.toString("base64") } }); } catch { } }
+          out = blocks.length ? blocks.concat([{ type: "text", text: "Esas son las " + blocks.length + " foto(s), en el mismo orden de las urls." }]) : "No pude abrir esas fotos.";
+        }
         else if (u.name === "mandar_archivo") {
           const L = (Array.isArray(a.urls) ? a.urls : []).map(String).filter((x) => /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(x)).slice(0, 5); let n = 0, fal = 0;
           for (const x of L) { const e = await enviarArchivo(de, x, "Livella"); if (e.ok) n++; else fal++; }
@@ -164,7 +170,7 @@ export async function recibir(H, body, firma, crudo) {
       if (m.type === "image" && m.image) {
         img = await bajarImagen(m.image.id);
         if (!img) { await enviar(de, "No pude abrir esa foto. Probá mandarla de nuevo."); continue; }
-        txt = String(m.image.caption || "").slice(0, 1500) || "Mirá esta imagen y decime qué ves; si es de una obra o de la app de Livella, compará con los datos reales y avisame si algo no coincide.";
+        txt = String(m.image.caption || "").slice(0, 1500) || "Mirá esta imagen y decime qué ves. Si es de una obra y no me dije cuál, NO adivines por el paisaje: buscá fotos recientes de las obras con archivos, mirá algunas con ver_fotos y compará; si no podés estar seguro, decime qué obras se le parecen y preguntame de cuál es. Si es de la app de Livella, compará con los datos reales y avisame si algo no coincide.";
       } else if ((m.type === "audio" || m.type === "voice") && m.audio) {
         txt = await transcribirAudio(m.audio.id);
         if (!txt) { await enviar(de, "No pude entender el audio. Probá mandarlo de nuevo o escribime la consulta."); continue; }
