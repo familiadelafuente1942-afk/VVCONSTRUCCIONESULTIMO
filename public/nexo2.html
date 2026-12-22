@@ -127,6 +127,7 @@ p{margin:0}
 .dots{display:flex;gap:6px;flex-wrap:wrap}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .c-rojo{background:var(--rojo)} .c-naranja{background:var(--naranja)} .c-amarillo{background:var(--amarillo)} .c-verde{background:var(--verde)} .c-ok{background:var(--ok)} .c-futuro{background:var(--futuro)}
+.c-cerr{background:#a07a3e} .t-cerr{color:#a07a3e} :root[data-tema="claro"] .c-cerr{background:#8a6a36} :root[data-tema="claro"] .t-cerr{color:#7a5c2e}
 .t-rojo{color:var(--rojo)} .t-naranja{color:var(--naranja)} .t-amarillo{color:var(--amarillo)} .t-verde{color:var(--verde)} .t-ok,.t-futuro{color:var(--muted)}.t-futuro{color:var(--verde)} .t-azul{color:var(--azul)}
 .status{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;background:none}
 .tag{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
@@ -1576,7 +1577,7 @@ const cProg=c=>{const n=c.items.length,k=c.items.filter(iDone).length;return{n,k
 function timing(c){if(c.plazo!=null){const s=c.prev&&c.obra?Math.min(c.task.start,inicioObraDe(c.obra)):c.task.start,pedir=s-c.plazo*7*DAY,open=Math.min(s-(c.apert||0)*7*DAY,pedir);return{limit:s,open,amar:Math.max(open,pedir-14*DAY),nar:pedir}}const limit=subWork(c.task.start,3);let open,span;if(c.origen==='manual'){open=Math.min(c.created,limit);span=Math.max(DAY,limit-open)}else{span=c.antic*7*DAY;open=limit-span}return{limit,open,amar:open+span/3,nar:open+2*span/3}}
 function color(c){if(cDone(c))return'ok';try{const o=c.obra,ini=o&&(o.mod2&&o.mod2.inicio?d(o.mod2.inicio):o.inicio?d(o.inicio):0);if(ini&&TODAY<ini)return TODAY<timing(c).open?'futuro':'verde'}catch(e){}/* obra que todavía no arrancó: nada está vencido */const k=timing(c);if(TODAY<k.open)return'futuro';if(TODAY<k.open)return'futuro';if(TODAY<k.amar)return'verde';if(TODAY<k.nar)return'amarillo';if(TODAY<=k.limit)return'naranja';return'rojo'}
 const ORDEN={rojo:0,naranja:1,amarillo:2,verde:3,futuro:4,ok:5};
-const NOMBRE={rojo:'Vencida',naranja:'Urgente',amarillo:'Urgente',verde:'Ventana abierta',futuro:'Todavía no abre',ok:'Completa'};
+const NOMBRE={rojo:'Vencida',naranja:'Urgente',amarillo:'Urgente',verde:'Ventana abierta',futuro:'Todavía no abre',ok:'Tarea cerrada'};
 const doneFecha=c=>cDone(c)?Math.max(...c.items.filter(i=>i.estado==='ok').map(i=>i.fecha||0),0)||null:null;
 const cLate=c=>{const f=doneFecha(c);return f?f>timing(c).limit:color(c)==='rojo'};
 const nuevoResp=i=>i.respuesta&&i.respuesta.nuevo&&!iDone(i);
@@ -2206,10 +2207,10 @@ function cardHTML(c,showObra=true,mini=false){
   let when='';
   if(col==='rojo')when=`<b class="t-rojo">${diasRojo(c)} d</b><span class="muted">en rojo</span>`;
   else if(col==='futuro')when=`<span class="muted">abre</span><b>${fmt(k.open)}</b>`;
-  else if(col==='ok')when=`<b class="t-verde">✓</b><span class="muted">completa</span>`;
+  else if(col==='ok')when=`<b class="t-cerr">✓</b><span class="muted">cerrada</span>`;
   else when=`<b class="t-${col}">${workBetween(TODAY,k.limit)} d</b><span class="muted">al rojo</span>`;
   const cst=verCostos()?costo(c):0;
-  return `<button class="tcard ${nv?'nuevo':''} ${mini?'mini':''}" data-act="card" data-id="${c.id}"><span class="stripe ${nv?'c-gold':'c-'+col}"></span><span class="tc-ico t-${nv?'gold':col==='futuro'?'ok':col}">${cico(c.tipo)}</span><span class="txt"><span class="tag t-${nv?'gold':col}">${nv?`${plural(cNuevos(c),'respuesta nueva','respuestas nuevas')} · revisar`:NOMBRE[col]}</span><span class="t1">${CARD[c.tipo].n}</span><span class="t2">${showObra?esc(c.obra.nombre)+' · ':''}${esc(c.task.name)} · arranca ${fmt(c.task.start)}${cst?' · <span class="t-rojo">'+money(cst)+'</span>':''}</span><span class="prog"><i style="width:${pe.n?Math.round(pe.k/pe.n*100):100}%" class="c-${col==='ok'?'verde':col==='futuro'?'ok':col}"></i></span><span class="t2">${pe.k} de ${pe.n} ${c.tipo==='doc'?'definidos':c.tipo==='mat'?'en obra':'listos'}</span></span><span class="when">${when}</span></button>`;
+  return `<button class="tcard ${nv?'nuevo':''} ${mini?'mini':''}" data-act="card" data-id="${c.id}"><span class="stripe ${nv?'c-gold':col==='ok'?'c-cerr':'c-'+col}"></span><span class="tc-ico t-${nv?'gold':col==='futuro'?'ok':col}">${cico(c.tipo)}</span><span class="txt"><span class="tag t-${nv?'gold':col==='ok'?'cerr':col}">${nv?`${plural(cNuevos(c),'respuesta nueva','respuestas nuevas')} · revisar`:(col==='ok'?'✓ ':'')+NOMBRE[col]}</span><span class="t1">${CARD[c.tipo].n}</span><span class="t2">${showObra?esc(c.obra.nombre)+' · ':''}${esc(c.task.name)} · arranca ${fmt(c.task.start)}${cst?' · <span class="t-rojo">'+money(cst)+'</span>':''}</span><span class="prog"><i style="width:${pe.n?Math.round(pe.k/pe.n*100):100}%" class="c-${col==='ok'?'cerr':col==='futuro'?'ok':col}"></i></span><span class="t2">${pe.k} de ${pe.n} ${c.tipo==='doc'?'definidos':c.tipo==='mat'?'en obra':'listos'}</span></span><span class="when">${when}</span></button>`;
 }
 function tareaBlock(o,t,cards,showObra){return `<div class="tblock"><div class="tb-h"><span><b>${esc(t.name)}</b><span class="muted small">${showObra?esc(o.nombre)+' · ':''}arranca ${fmt(t.start)}</span></span><button class="btn sm ghost" data-act="tarea" data-o="${o.id}" data-id="${t.id}">Ver tarea</button></div><div class="tb-cards">${cards.map(c=>cardHTML(c,false,true)).join('')}</div></div>`}
 function obrasStrip(obras){
@@ -3428,7 +3429,7 @@ const A={
   obsItem:ds=>{const c=findC(ds.c),i=c.items.find(x=>x.id===ds.i);openSheet(`<span class="eyebrow">${esc(c.obra.nombre)}</span><h2>Observar respuesta</h2><p class="muted small">${esc(i.txt)}</p><form class="sec" data-submit="obsItem" data-c="${c.id}" data-i="${i.id}"><label class="f">Qué falta o qué hay que corregir<textarea id="ob-txt" rows="3"></textarea></label><button class="btn red" type="submit">Enviar observación</button></form>`,'Observar')},
   responderItem:ds=>{RESPF=null;sheetRespItem(ds.c,ds.i)},
   editItem:ds=>sheetEditItem(ds.c,ds.i),
-  delItem:ds=>{const c=findC(ds.c);c.items=c.items.filter(x=>x.id!==ds.i);toast('Ítem eliminado');draw();sheetCard(c.id)},
+  delItem:ds=>{const c=findC(ds.c);c.items=c.items.filter(x=>x.id!==ds.i);toast('Ítem eliminado');const gone=window.podaCard(c);if(gone)try{ovFlush()}catch(e){}draw();gone?sheetTarjeta(c.obra.id,c.task.id,null):sheetCard(c.id)},
   delCard:ds=>{const c=findC(ds.c);openSheet(`<h2>¿Eliminar esta tarjeta?</h2><p>${esc(titulo(c))} · ${esc(c.obra.nombre)}</p><p class="muted small">Se quita con sus ${c.items.length} ítems${c.tipo==='doc'?' y deja de verse en el panel del estudio':''}.</p><div class="row2"><button class="btn" data-act="card" data-id="${c.id}">Cancelar</button><button class="btn red" data-act="delCardOk" data-c="${c.id}">Eliminar</button></div>`,'Eliminar')},
   delCardOk:ds=>{const c=findC(ds.c);c.obra.cards=c.obra.cards.filter(x=>x!==c);closeSheet();toast('Tarjeta eliminada');draw()},
   impacto:ds=>{const c=findC(ds.c);c.impactoTxt=val('imp-txt')||c.impactoTxt;c.impacto=ds.v;draw();sheetCard(c.id)},
@@ -3772,7 +3773,10 @@ function formRestaurar(k){if(!k)return;k.L.forEach(x=>{const el=document.getElem
   if(k.foco){const el=document.getElementById(k.foco.id);if(el&&el.closest('#view')){try{el.focus({preventScroll:true});if(k.foco.s!=null)el.setSelectionRange(k.foco.s,k.foco.e)}catch(e){}}}}
 /* barras de pestañas deslizables: no se resetean al redibujar y dejan visible la pestaña elegida (pedido #43) */
 function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role=tablist]').forEach((bar,i)=>{if(bar.scrollWidth<=bar.clientWidth+2)return;if(prev&&prev[i]>0)bar.scrollLeft=prev[i];const a=bar.querySelector('[aria-selected="true"],[aria-current="true"]');if(!a)return;const br=bar.getBoundingClientRect(),ar=a.getBoundingClientRect();if(ar.left<br.left+8||ar.right>br.right-8)bar.scrollLeft=Math.max(0,bar.scrollLeft+(ar.left-br.left)-(br.width-ar.width)/2)})}catch(e){}}
-function draw(){
+/* pedido #110 · una sección sin ítems no existe: se quita (el pedido a la Dirección pasa a otra sección de la tarea) */
+window.podaCard=function(c){try{if(!c||!c.obra||c.items.length)return false;const o=c.obra,otras=o.cards.filter(x=>x!==c&&x.task===c.task);if(c.esc){const d=otras.find(x=>!x.esc);if(!d)return false;d.esc=c.esc}o.cards=o.cards.filter(x=>x!==c);return true}catch(e){return false}};
+window.podaVacias=function(){let n=0;try{OBRAS.forEach(o=>(o.cards||[]).filter(c=>c&&c.items&&!c.items.length).forEach(c=>{if(window.podaCard(c))n++}));if(n)try{ovFlush()}catch(e){}}catch(e){}return n};
+function draw(){try{window.podaVacias()}catch(e){}
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
   const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente,semana:(r==='jefe'&&window.vSemanaJ?window.vSemanaJ:vInicio),enseres:((r==='jefe'||r==='direccion')&&window.vEnseres?window.vEnseres:vInicio)}[S.tab]||vInicio)();
@@ -3802,12 +3806,12 @@ function cardHTML(c,showObra=true,mini=false){
   let when='';
   if(col==='rojo')when=`<b class="t-rojo">${diasRojo(c)} d</b><span class="muted">en rojo</span>`;
   else if(col==='futuro')when=`<span class="muted">abre</span><b>${fmt(k.open)}</b>`;
-  else if(col==='ok')when=`<b class="t-verde">✓</b><span class="muted">completa</span>`;
+  else if(col==='ok')when=`<b class="t-cerr">✓</b><span class="muted">cerrada</span>`;
   else when=`<b class="t-${col}">${workBetween(TODAY,k.limit)} d</b><span class="muted">al rojo</span>`;
-  const cst=verCostos()?costo(c):0;const ic=nv?'gold':col==='futuro'?'ok':col;
+  const cst=verCostos()?costo(c):0;const ic=nv?'gold':col==='futuro'?'ok':col==='ok'?'cerr':col;
   const title=mini?CARD[c.tipo].n:c.task.name;
   const sub=mini?'':`<span class="t2 sub"><b>${CARD[c.tipo].n}</b>${showObra?' · '+esc(c.obra.nombre):''} · arranca ${fmt(c.task.start)}${cst?' · <span class="t-rojo">'+money(cst)+'</span>':''}</span>`;
-  return `<button class="tcard ${nv?'nuevo':''} ${mini?'mini':''}" data-act="card" data-id="${c.id}"><span class="stripe ${nv?'c-gold':'c-'+col}"></span><span class="tc-ico t-${ic}" title="${CARD[c.tipo].n}">${cico(c.tipo,mini?16:20)}</span><span class="txt"><span class="tag t-${nv?'gold':col}">${nv?`${plural(cNuevos(c),'respuesta nueva','respuestas nuevas')} · revisar`:NOMBRE[col]}</span><span class="t1">${esc(title)}</span>${sub}<span class="prog"><i style="width:${pe.n?Math.round(pe.k/pe.n*100):100}%" class="c-${col==='ok'?'verde':col==='futuro'?'ok':col}"></i></span><span class="t2">${pe.k} de ${pe.n} ${c.tipo==='doc'?'definidos':c.tipo==='mat'?'en obra':'listos'}</span></span><span class="when">${when}</span></button>`;
+  return `<button class="tcard ${nv?'nuevo':''} ${mini?'mini':''}" data-act="card" data-id="${c.id}"><span class="stripe ${nv?'c-gold':col==='ok'?'c-cerr':'c-'+col}"></span><span class="tc-ico t-${ic}" title="${CARD[c.tipo].n}">${cico(c.tipo,mini?16:20)}</span><span class="txt"><span class="tag t-${nv?'gold':col==='ok'?'cerr':col}">${nv?`${plural(cNuevos(c),'respuesta nueva','respuestas nuevas')} · revisar`:(col==='ok'?'✓ ':'')+NOMBRE[col]}</span><span class="t1">${esc(title)}</span>${sub}<span class="prog"><i style="width:${pe.n?Math.round(pe.k/pe.n*100):100}%" class="c-${col==='ok'?'cerr':col==='futuro'?'ok':col}"></i></span><span class="t2">${pe.k} de ${pe.n} ${c.tipo==='doc'?'definidos':c.tipo==='mat'?'en obra':'listos'}</span></span><span class="when">${when}</span></button>`;
 }
 function tareaBlock(o,t,cards,showObra){return `<div class="tblock"><div class="tb-h"><span class="tb-t"><b>${esc(t.name)}</b><span class="muted small">${showObra?esc(o.nombre)+' · ':''}arranca ${fmt(t.start)}</span></span><button class="btn sm ghost" data-act="tarea" data-o="${o.id}" data-id="${t.id}">Ver tarea</button></div><div class="tb-cards">${cards.map(c=>cardHTML(c,false,true)).join('')}</div></div>`}
 
@@ -4679,7 +4683,7 @@ Object.assign(A,{
   responderItem:ds=>{RESPF=null;RESPI=ds.i;keepScroll(()=>sheetCard(ds.c));const el=$('#it-'+ds.i);if(el)el.scrollIntoView({block:'center'});const t=$('#resp-txt');if(t)t.focus()},
   respCancel:ds=>{RESPI=null;RESPF=null;keepScroll(()=>sheetCard(ds.c))},
   istate:ds=>{const c=findC(ds.c),i=c.items.find(x=>x.id===ds.i);setItem(c,i,ds.v);draw();keepScroll(()=>sheetCard(c.id))},
-  delItem:ds=>{const c=findC(ds.c);c.items=c.items.filter(x=>x.id!==ds.i);toast('Ítem eliminado');draw();keepScroll(()=>sheetCard(c.id))},
+  delItem:ds=>{const c=findC(ds.c);c.items=c.items.filter(x=>x.id!==ds.i);toast('Ítem eliminado');const gone=window.podaCard(c);if(gone)try{ovFlush()}catch(e){}draw();gone?sheetTarjeta(c.obra.id,c.task.id,null):keepScroll(()=>sheetCard(c.id))},
   impacto:ds=>{const c=findC(ds.c);c.impactoTxt=val('imp-txt')||c.impactoTxt;c.impacto=ds.v;draw();keepScroll(()=>sheetCard(c.id))},
   card:ds=>{RESPI=null;sheetCard(ds.id)},
   adicDesde:ds=>{const r=REGISTRO.find(x=>x.id===ds.id);const n=String(ADIC.filter(a=>a.obra===r.obra).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:r.obra,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fmt(r.fecha),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);r.adic=a.id;
@@ -5873,7 +5877,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261221-124447';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261222-190014';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6606,9 +6610,9 @@ const SECC=[['doc','Planos y definiciones',c=>c.tipo==='doc',RESP_DOC],['mat','M
 const diasH=n=>n===1?'1 día hábil':n+' días hábiles';
 const telLimpio=x=>String(x||'').replace(/\D/g,'');
 function waLink(tel,txt){const t=telLimpio(tel);return t.length>=10?`https://wa.me/${t}?text=${encodeURIComponent(txt)}`:''}
-function sheetTarjeta(oid,tid,foco){const o=findO(oid);if(!o)return;const t=o.tasks.find(x=>x.id===tid);if(!t)return;
+function sheetTarjeta(oid,tid,foco,solo){const o=findO(oid);if(!o)return;const t=o.tasks.find(x=>x.id===tid);if(!t)return;
   const r=ROLE(),own=puedePedir(o),est=r==='estudio',cli=r==='cliente';
-  let cs=o.cards.filter(c=>c.task===t);
+  let cs=o.cards.filter(c=>c.task===t);const SS=solo?SECC.find(x=>x[0]===solo):null;if(SS)cs=cs.filter(SS[2]);
   const visItem=(c,i)=>est?(c.tipo==='doc'&&i.resp===E):cli?i.resp===P:true;
   const its=cs.flatMap(c=>c.items.filter(i=>visItem(c,i)).map(i=>({c,i})));
   const prep=its.length,listos=its.filter(x=>iDone(x.i)).length;
@@ -6627,19 +6631,21 @@ function sheetTarjeta(oid,tid,foco){const o=findO(oid);if(!o)return;const t=o.ta
     const waE='';/* pedido #13 · 1: sin WhatsApp del Estudio en la tarjeta; el estudio recibe todo en su panel (acceso E-…) */
     const info=tp==='doc'&&c0&&!est?`<p class="muted small">${c0.enviada||timing(c0).open<=TODAY?`Le llegó al estudio el ${fmt(c0.enviada||timing(c0).open)}.`:`Le va a llegar al estudio el ${fmt(timing(c0).open)}.`} La jefatura marca "Definido" cuando lo verificó.</p>`:'';
     const add=own?`<form class="addi" data-submit="addItemT" data-o="${o.id}" data-t="${t.id}" data-tp="${tp}"><input name="txt" placeholder="+ Agregar ${tp==='doc'?'plano o definición':tp==='mat'?'material':'condición o servicio'}"><select name="resp" aria-label="Responsable">${resps.map(x=>`<option>${x}</option>`).join('')}</select><button class="btn sm" type="submit">Agregar</button></form>`:'';
-    return `<details class="tsec tsec-pleg" ${pend.length||!lista.length?'open':''}><summary class="tsec-h"><b>${nom}</b><span class="muted small">${lista.length?(pend.length?`faltan ${pend.length} · ${k} de ${lista.length}`:`${k} de ${lista.length} · todo listo`):'sin ítems'}</span></summary>${info}<div class="items">${extra}</div>${waE}${add}</details>`};/* pedido #13 · 3: secciones plegadas, abierta solo la que tiene pendientes */
+    return `<details class="tsec tsec-pleg" ${pend.length||!lista.length||SS?'open':''}><summary class="tsec-h"><b>${nom}</b><span class="muted small">${lista.length?(pend.length?`faltan ${pend.length} · ${k} de ${lista.length}`:`${k} de ${lista.length} · todo listo`):'sin ítems'}</span></summary>${info}<div class="items">${extra}</div>${waE}${add}</details>`};/* pedido #13 · 3: secciones plegadas, abierta solo la que tiene pendientes */
   const G=ctrlDe(o,t);
-  const ctrlH=(!est&&!cli&&G.length)?`<div class="tsec"><div class="tsec-h"><b>Control en obra</b><span class="muted small">Control en obra · ${G.filter(g=>ctrlEstado(t,g).lleno).length} de ${G.length} · obligatorio para cerrar</span></div>
+  const ctrlH=(!est&&!cli&&G.length&&!SS)?`<div class="tsec"><div class="tsec-h"><b>Control en obra</b><span class="muted small">Control en obra · ${G.filter(g=>ctrlEstado(t,g).lleno).length} de ${G.length} · obligatorio para cerrar</span></div>
     ${G.map(g=>{const c=(t.ctl||{})[g.k]||{},e=ctrlEstado(t,g);return `<div class="cgrp ${e.lleno?'ok':''}"><span class="eyebrow">${esc(g.et)} · ${esc(g.t)}</span>${g.i.map((x,n)=>`<label class="cchk"><input type="checkbox" data-chg="ctlTick" data-o="${o.id}" data-t="${t.id}" data-k="${g.k}" data-n="${n}" ${(c.ok||[]).includes(n)?'checked':''} ${own?'':'disabled'}><span>${esc(x)}</span></label>`).join('')}
       <div class="cfotos">${(c.f||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto del control"></a>`).join('')}${own?`<label class="btn sm ${e.foto?'ghost':'gold'}" style="cursor:pointer">${e.foto?'+ Otra foto':'📷 Subir foto (obligatoria)'}<input type="file" accept="image/*" capture="environment" hidden data-chg="ctlFoto" data-o="${o.id}" data-t="${t.id}" data-k="${g.k}"></label>`:''}${!e.foto?'<span class="small t-rojo">Falta la foto</span>':''}</div>${c.por?`<span class="muted small">${esc(c.por)} · ${fmt(c.t)}</span>`:''}</div>`}).join('')}</div>`:'';
-  openSheet(`${prep?`<span class="tag t-${tagCol}">${NOMBRE[peor]||''}</span>`:''}<h2>${esc(t.name)}</h2><p class="muted small">${esc(o.nombre)} · Arranca ${fmt(t.start)} · tener todo listo antes del ${fmt(lim)}${peor==='rojo'?' · '+diasH(Math.max(...cs.map(diasRojo)))+' en rojo':''}</p>
-   ${prep?`<p style="margin:6px 0 2px;font-weight:600">${(()=>{const f=(fn)=>its.filter(x=>fn(x.c)&&!iDone(x.i)).length,n=[[f(c=>c.tipo==='doc'),'plano','planos'],[f(c=>c.tipo==='mat'),'material','materiales'],[f(c=>c.tipo==='ope'||c.tipo==='ser'),'servicio','servicios']].filter(x=>x[0]).map(x=>x[0]+' '+(x[0]===1?x[1]:x[2]));return n.length?'Falta '+n.join(' · '):'Todo listo para arrancar'})()}</p><div class="avc"><span><b>Listo para arrancar: ${listos} de ${prep}</b></span></div><div class="bar"><i class="c-${listos===prep?'verde':tagCol}" style="width:${Math.round(listos/prep*100)}%"></i></div>`:''}
+  openSheet(`${prep?`<span class="tag t-${peor==='ok'?'cerr':tagCol}">${peor==='ok'?'✓ ':''}${NOMBRE[peor]||''}</span>`:''}<h2>${esc(t.name)}</h2><p class="muted small">${esc(o.nombre)} · Arranca ${fmt(t.start)} · tener todo listo antes del ${fmt(lim)}${peor==='rojo'?' · '+diasH(Math.max(...cs.map(diasRojo)))+' en rojo':''}</p>
+   ${prep?`<p style="margin:6px 0 2px;font-weight:600">${(()=>{const f=(fn)=>its.filter(x=>fn(x.c)&&!iDone(x.i)).length,n=[[f(c=>c.tipo==='doc'),'plano','planos'],[f(c=>c.tipo==='mat'),'material','materiales'],[f(c=>c.tipo==='ope'||c.tipo==='ser'),'servicio','servicios']].filter(x=>x[0]).map(x=>x[0]+' '+(x[0]===1?x[1]:x[2]));return n.length?'Falta '+n.join(' · '):'Todo listo para arrancar'})()}</p><div class="avc"><span><b>Listo para arrancar: ${listos} de ${prep}</b></span></div><div class="bar"><i class="c-${listos===prep?'cerr':tagCol}" style="width:${Math.round(listos/prep*100)}%"></i></div>`:''}
    ${typeof window.escBox==='function'&&!est&&!cli?window.escBox(cs.find(c=>c.esc&&!c.esc.ok&&!cDone(c))||cs.find(c=>!cDone(c))):''}
-   <span class="eyebrow" style="margin-top:10px">Antes de empezar</span>${SECC.map(sec).join('')}
+   <span class="eyebrow" style="margin-top:10px">${SS?SS[1]:'Antes de empezar'}</span>${(SS?[SS]:SECC).map(sec).join('')}
+   ${SS?`<button type="button" class="btn ghost full" data-act="verTarea" data-o="${o.id}" data-t="${t.id}">Ver tarea</button>`:''}
    ${ctrlH?`<span class="eyebrow" style="margin-top:14px">Al terminar</span>${ctrlH}`:''}
    ${r==='direccion'?'':''}`,t.name);
   if(foco)setTimeout(()=>{const el=document.querySelector(`.sheet [data-c="${foco}"]`);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'})},60)}
-window.sheetCard=function(id){const c=findC(id);if(!c)return;sheetTarjeta(c.obra.id,c.task.id,c.id)};
+window.sheetCard=function(id){const c=findC(id);if(!c)return;sheetTarjeta(c.obra.id,c.task.id,c.id,c.tipo==='ser'?'ope':c.tipo)};
+A.verTarea=ds=>{sheetTarjeta(ds.o,ds.t,null)};
 A.certCtrl=ds=>{const o=findO(ds.o),c=(o.cert||[]).find(x=>x.id===ds.c);if(!c||!c.task)return;const T=c.task;
   const ts=o.tasks.filter(t=>t.start<=T.end&&(t.etapaCod===T.etapaCod||t.fase===T.fase)&&(!T.nivel||!t.nivel||t.nivel===T.nivel)&&ctrlDe(o,t).length);
   openSheet(`<span class="eyebrow">${esc(o.nombre)} · evidencia para certificar</span><h2>${esc(c.etapa)}</h2>${ts.map(t=>{const G=ctrlDe(o,t);return `<div class="tsec"><div class="tsec-h"><b>${esc(t.name)}</b><span class="muted small">${G.filter(g=>ctrlEstado(t,g).lleno).length} de ${G.length} con foto</span></div>${G.map(g=>{const k=(t.ctl||{})[g.k]||{},e=ctrlEstado(t,g);return `<div class="cgrp ${e.lleno?'ok':''}"><span class="eyebrow">${esc(g.t)} · ${e.ok} de ${e.n}</span>${g.i.map((x,n)=>`<div class="cchk"><span>${(k.ok||[]).includes(n)?'✓':'○'}</span><span>${esc(x)}</span></div>`).join('')}<div class="cfotos">${(k.f||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto"></a>`).join('')||'<span class="small t-rojo">Sin foto</span>'}</div></div>`}).join('')}</div>`}).join('')||'<p class="muted">Todavía no hay controles cargados para esta etapa.</p>'}`,'Controles en obra')};
@@ -7598,7 +7604,7 @@ const _di=dirItems;dirItems=window.dirItems=function(){const P=_di.apply(this,ar
 const _eb=window.escBox;window.escBox=function(c){const h=_eb.apply(this,arguments);if(!c||!c.esc)return h;const e=c.esc,dir=ROLE()==='direccion';let x='';
   if(e.resp)x+=`<div class="infobox"><b>Respuesta de la Dirección</b><span class="small"><br>${esc(e.resp.por||'Dirección')} · ${fmt(e.resp.t)}<br>${esc(e.resp.txt||'')}</span></div>`;
   else if(!e.ok)x+=`<p class="muted small">Estado: enviado a la Dirección el ${fmt(e.t)}, todavía sin respuesta.</p>`;
-  if(e.ok)x+=`<p class="muted small">La Dirección marcó este pedido como destrabado${e.okt?' el '+fmt(e.okt):''}.</p>`;
+  if(e.ok)x+=`<p class="muted small">La ${e.okpor==='Jefatura'?'Jefatura':'Dirección'} marcó este pedido como destrabado${e.okt?' el '+fmt(e.okt):''}.</p>`;
   if(e.est)x+=`<div class="infobox"><b>Reenviado al estudio</b><span class="small"><br>${esc(e.est.por||'Dirección')} · ${fmt(e.est.t)}${e.est.txt?'<br>'+esc(e.est.txt):''}</span></div>`;
   if(dir&&!e.ok)x+=`<button class="btn sm gold" data-act="escResp" data-c="${c.id}" style="align-self:flex-start">Responder a la jefatura</button><button class="btn sm" data-act="escEst" data-c="${c.id}" style="align-self:flex-start">${e.est?'Volver a reclamar al estudio':'Reenviar al estudio'}</button>`;
   return x+h};
@@ -7611,7 +7617,7 @@ SUBMIT.escResp=f=>{const c=findC(f.dataset.c);if(!c||!c.esc)return;const t=val('
   if(t)c.esc.resp={t:Date.now(),txt:t,por:(S.u&&S.u.name)||'Dirección'};if(ok){c.esc.ok=true;c.esc.okt=Date.now()}
   try{notify('jefe',c.obra,`${c.obra.nombre}: la Dirección ${ok?'destrabó':'respondió'} tu pedido de ${c.task.name}${t?' — '+t.slice(0,80):''}`,{t:'card',id:c.id})}catch(e){}
   try{ovFlush()}catch(e){}toast('Respuesta enviada a la jefatura');draw();sheetCard(c.id)};
-const _ec=A.escCerrar;A.escCerrar=ds=>{const c=findC(ds.c);if(c&&c.esc&&ROLE()==='direccion'){c.esc.ok=true;c.esc.okt=Date.now();try{notify('jefe',c.obra,`${c.obra.nombre}: la Dirección destrabó tu pedido de ${c.task.name}`,{t:'card',id:c.id})}catch(e){}try{ovFlush()}catch(e){}toast('Marcado como destrabado');draw();sheetCard(c.id);return}return _ec.apply(this,arguments)};
+A.escCerrar=ds=>{const c=findC(ds.c);if(!c||!c.esc){toast('No se encontró el pedido. Cerrá la ventana y probá de nuevo.');return}const dir=ROLE()==='direccion',quien=dir?'Dirección':'Jefatura';c.esc.ok=true;c.esc.okt=Date.now();c.esc.okpor=quien;try{notify(dir?'jefe':'direccion',c.obra,`${c.obra.nombre}: ${dir?'la Dirección destrabó tu pedido de':'la Jefatura marcó como destrabado el pedido de'} ${c.task.name}`,{t:'card',id:c.id})}catch(e){}try{ovFlush()}catch(e){toast('No se pudo guardar el cambio. Probá de nuevo.');return}toast('Marcado como destrabado');draw();sheetCard(c.id)};
 /* Nexo IA: ve la respuesta de la Dirección */
 const _iaP=iaDatosObra;window.iaDatosObra=iaDatosObra=function(o){const d=_iaP.apply(this,arguments);try{d.estado_y_respuesta_de_la_Direccion_a_pedidos_de_la_jefatura=(o.cards||[]).filter(c=>c.esc&&(!c.esc.ok||c.esc.resp)).map(c=>({tarea:c.task.name,motivo:mot(c),detalle:c.esc.txt||'',fecha:iso(c.esc.t),por:c.esc.por||'',estado:c.esc.ok?'destrabado':c.esc.resp?'respondido':'sin respuesta de la Dirección',respuesta_direccion:(c.esc.resp&&c.esc.resp.txt)||''}))}catch(e){}return d};
 }catch(e){console.error('ped-esc',e)}})();
