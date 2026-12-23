@@ -2825,7 +2825,10 @@ async function handlerInner(req, res) {
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
       if (b.op === "inf_list") {
         const v = await leer(H, clave);
-        res.status(200).json({ items: (v && v.items) || [] });
+        let its = (v && v.items) || [];
+        // pedido #113 · 8.1: con código de propietario solo sale la versión para él (sin resumen interno, análisis ni autor)
+        if ((b.cred || {}).rol === "cli") its = its.map((x) => ({ id: x.id, fecha: x.fecha, editado: x.editado, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null }));
+        res.status(200).json({ items: its });
         return;
       }
       const cr = b.cred || {};
@@ -3178,7 +3181,10 @@ async function handlerInner(req, res) {
       const clave = "avances_" + obra;
       if (b.op === "av_list") {
         const v = await leer(H, clave);
-        res.status(200).json({ items: (v && v.items) || [] });
+        let its = (v && v.items) || [];
+        // pedido #113 · 8.1: con código de propietario solo sale lo preparado para él (texto corto y hasta 4 fotos)
+        if ((b.cred || {}).rol === "cli") its = its.filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, sw: x.sw ? 1 : 0, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) }));
+        res.status(200).json({ items: its });
         return;
       }
       // el resto exige código de Dirección o de la jefatura de esa obra
