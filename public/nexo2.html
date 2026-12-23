@@ -5495,7 +5495,7 @@ function semDeAv(x){const DAY=864e5,d0=Math.floor((x.fecha-108e5)/DAY)*DAY,dw=ne
 function semTxtProp(x){const DAY=864e5,d=semDeAv(x),a=new Date(d),b=new Date(d+4*DAY),M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   return 'Semana del '+a.getUTCDate()+(a.getUTCMonth()!==b.getUTCMonth()?' de '+M[a.getUTCMonth()]:'')+' al '+b.getUTCDate()+' de '+M[b.getUTCMonth()]}
 function etapaAv(x,o){try{const E=window.semK.etapaAuto(o,semDeAv(x));if(E&&E.etapa)return E.etapa}catch(e){}return x.sector||''}
-function avItem(x,o,borrar,cli){
+function avItem(x,o,borrar,cli){if(ROLE()==='direccion')borrar=false;
   if(cli){x={...x,sector:etapaAv(x,o)}}
   return `<div class="card avc"><div class="top"><b>${fAR(x.fecha)} · ${hAR(x.fecha)}</b>${x.sector?`<span class="chip">${esc(x.sector)}</span>`:''}</div>
   ${x.txt?`<p style="margin:6px 0">${esc(x.txt)}</p>`:''}
@@ -5566,7 +5566,7 @@ Object.assign(A,{
     catch(e){toast('No se pudo traer. Probá de nuevo.')}
   },
   avNuevo:ds=>{AVF={obra:ds.o,sector:'',txt:'',fotos:[],sub:'',fecha:isoAR(Date.now())};avSheet()},
-  avEditar:ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!x)return;AVF={obra:o.id,id:x.id,fecha:isoAR(x.fecha),fechaOrig:isoAR(x.fecha),sector:x.sector||'',txt:x.txt||'',resumen:x.resumen||'',fotos:(x.fotos||[]).slice(),sub:''};avSheet()},
+  avEditar:ds=>{if(ROLE()==='direccion')return;const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!x)return;AVF={obra:o.id,id:x.id,fecha:isoAR(x.fecha),fechaOrig:isoAR(x.fecha),sector:x.sector||'',txt:x.txt||'',resumen:x.resumen||'',fotos:(x.fotos||[]).slice(),sub:''};avSheet()},
   avComparar:async ds=>{const o=findO(ds.o),cr=credAv(o);if(!cr||!cr.codigo){toast('Para comparar volvé a ingresar tu código (Salir y entrar de nuevo).');return}
     AVCMP[ds.id]={cargando:true};draw();
     try{const r=await codApi({op:'av_comparar',obra:o.id,cred:cr,id:ds.id});AVCMP[ds.id]=r.ok?{texto:r.texto,previo:r.previo,actual:r.actual}:{error:r.error||'No se pudo comparar las fotos.'}}
@@ -5577,7 +5577,7 @@ Object.assign(A,{
   avQuitarFoto:ds=>{avLeer();AVF.fotos.splice(+ds.i,1);avSheet()},
   verFotoAv:(ds,el)=>{const L=[...((el&&el.closest('.sheet'))||document).querySelectorAll('.avph[data-u]')].map(b=>b.dataset.u);let i=L.indexOf(ds.u);if(i<0){L.length=0;L.push(ds.u);i=0}avVisor(L,i)},
   avVerInf:ds=>{const o=findO(ds.o),i=o.informes.find(x=>x.id===ds.id);if(i)sheetInformeVer(i.id);else toast('Ese informe ya no está')},
-  avBorrar:async ds=>{const o=findO(ds.o),cr=credAv(o);if(!cr)return;if(!confirm('¿Borrar este avance?'))return;try{await codApi({op:'av_del',obra:o.id,cred:cr,id:ds.id});toast('Avance borrado');avLoad(o,true)}catch(e){toast('No se pudo borrar. Volvé a ingresar tu código.')}},
+  avBorrar:async ds=>{if(ROLE()==='direccion')return;const o=findO(ds.o),cr=credAv(o);if(!cr)return;if(!confirm('¿Borrar este avance?'))return;try{await codApi({op:'av_del',obra:o.id,cred:cr,id:ds.id});toast('Avance borrado');avLoad(o,true)}catch(e){toast('No se pudo borrar. Volvé a ingresar tu código.')}},
   avGuardar:async()=>{
     avLeer();const o=findO(AVF.obra),cr=credAv(o);
     if(AVF.fecha&&AVF.fecha>isoAR(Date.now())){toast('La fecha no puede ser futura');return}
@@ -5880,7 +5880,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-162359';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-193702';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};

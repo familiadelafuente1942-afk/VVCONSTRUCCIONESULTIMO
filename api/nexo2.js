@@ -3312,6 +3312,7 @@ async function handlerInner(req, res) {
         return;
       }
       if (b.op === "av_edit") {
+        if (quien === "dir") { res.status(403).json({ error: "Dirección no edita ni borra avances." }); return; }
         const it = b.item || {};
         const v = await leer(H, clave);
         const items = (v && v.items) || [];
@@ -3328,6 +3329,7 @@ async function handlerInner(req, res) {
         return;
       }
       if (b.op === "av_del") {
+        if (quien === "dir") { res.status(403).json({ error: "Dirección no edita ni borra avances." }); return; }
         const v = await leer(H, clave);
         const items = ((v && v.items) || []).filter((x) => x.id !== b.id);
         await escribir(H, clave, { items });
