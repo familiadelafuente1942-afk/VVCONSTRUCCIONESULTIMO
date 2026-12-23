@@ -3222,7 +3222,7 @@ async function handlerInner(req, res) {
       }
       // SEM-01 · paso 6: Avances sale solo del cierre semanal. Ya no hay carga suelta de fotos ni análisis de fotos con IA; lo cargado antes queda como historial.
       // pedido #92: la carga suelta de avances (fotos de visita a obra) vuelve en todas las obras; el cierre semanal sigue aparte.
-      if (b.op === "av_resumen" || b.op === "av_comparar") { res.status(200).json({ ok: true, off: true, resumen: "", texto: "" }); return; }
+      if (b.op === "av_comparar") { res.status(200).json({ ok: true, off: true, resumen: "", texto: "" }); return; }
       if (b.op === "av_add") {
         const it = b.item || {};
         const fotos = (Array.isArray(it.fotos) ? it.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB)).slice(0, 30);

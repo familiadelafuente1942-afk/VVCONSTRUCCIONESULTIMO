@@ -5881,7 +5881,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-194728';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-195045';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6651,6 +6651,10 @@ function sheetTarjeta(oid,tid,foco,solo){const o=findO(oid);if(!o)return;const t
 window.sheetCard=function(id){const c=findC(id);if(!c)return;sheetTarjeta(c.obra.id,c.task.id,c.id,c.tipo==='ser'?'ope':c.tipo)};
 A.verTarea=ds=>{sheetTarjeta(ds.o,ds.t,null)};
 /* pedido #115 · análisis breve de la foto del avance (contra la anterior) y PDF del avance para guardar o mandar por WhatsApp */
+async function avEntregar(blob,filename){
+  try{if(ES_APPLE_TACTIL()&&navigator.canShare){const f=new File([blob],filename,{type:'application/pdf'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:filename});return}}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('PDF listo: '+filename)
+}
 A.avAnalizar=async ds=>{if(ROLE()==='direccion')return;const o=findO(ds.o),cr=credAv(o);if(!o||!cr)return;AVPEND.add(ds.id);toast('Analizando la foto…');try{await codApi({op:'av_resumen',obra:o.id,cred:cr,id:ds.id})}catch(e){toast('No se pudo analizar la foto. Probá de nuevo.')}AVPEND.delete(ds.id);avLoad(o,true)};
 A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!o||!x)return;toast('Generando PDF…');try{await carga('/vendor/jspdf/jspdf.umd.min.js');const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
   d.setFont('helvetica','bold');d.setFontSize(16);d.text('Avance de obra',M,y+5);y+=9;d.setFontSize(11);d.setFont('helvetica','normal');d.text(`${o.nombre} · ${fAR(x.fecha)} ${hAR(x.fecha)}${x.sector?' · '+x.sector:''}`,M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
@@ -6659,7 +6663,7 @@ A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.i
   if(x.resumen){par('Análisis de las fotos',1);par(x.resumen)}
   const fs=(x.fotos||[]).filter(u=>/\.(jpe?g|png|webp)(\?|$)/i.test(u)).slice(0,6);
   if(fs.length){par('Fotos',1);const W=(CW-4)/2;let col=0,rowH=0;for(const u of fs){try{const b=await (await fetch(u)).blob(),bm=await createImageBitmap(b),sc=Math.min(1,1400/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);const h=Math.min(75,W*cv.height/cv.width),w=h===75?75*cv.width/cv.height:W;if(col===0)need(h+4);d.addImage(cv.toDataURL('image/jpeg',.8),'JPEG',M+col*(W+4),y,w,h);rowH=Math.max(rowH,h);if(col===1){y+=rowH+4;rowH=0;col=0}else col=1}catch(e){}}if(col===1)y+=rowH+4}
-  const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim(),dt=fAR(x.fecha).replace(/[^0-9]/g,'-');await bajar(d.output('blob'),`Avance ${nm} ${dt}.pdf`)}catch(e){toast('No se pudo generar el PDF. Probá de nuevo.')}};
+  const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim(),dt=fAR(x.fecha).replace(/[^0-9]/g,'-');await avEntregar(d.output('blob'),`Avance ${nm} ${dt}.pdf`)}catch(e){toast('No se pudo generar el PDF: '+String((e&&e.message)||e).slice(0,60))}};
 
 A.certCtrl=ds=>{const o=findO(ds.o),c=(o.cert||[]).find(x=>x.id===ds.c);if(!c||!c.task)return;const T=c.task;
   const ts=o.tasks.filter(t=>t.start<=T.end&&(t.etapaCod===T.etapaCod||t.fase===T.fase)&&(!T.nivel||!t.nivel||t.nivel===T.nivel)&&ctrlDe(o,t).length);
