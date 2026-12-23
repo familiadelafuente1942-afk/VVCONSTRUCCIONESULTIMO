@@ -2746,7 +2746,7 @@ function vCons(){
    Base: la fija la Dirección (sale del modelo de obra). La jefatura la ve con candado.
    Conforme a obra: lo que pasó y lo que se prevé; lo edita la jefatura (y la Dirección).
    Contractual: la base con margen, es lo que ven el estudio y el propietario. */
-const CAPAS=[['hitos','Hitos'],['pedidos','Tarjetas y semáforo'],['base','Comparar con la base'],['audit','Auditorías']];
+const CAPAS=[['hitos','Hitos'],['pedidos','Tarjetas y semáforo'],['base','Comparar con la base'],['audit','Auditorías'],['prop','Compras y definiciones del propietario']];
 function tabCrono(o){
   const r=ROLE(),est=r==='estudio';
   if(est)return `<p class="small muted">Cronograma contractual.</p><div class="legend"><span><i class="sw sw-plan"></i>tarea</span><span><i class="sw sw-hito"></i>hito</span></div>${gantt(o,contractual(o),{hitos:true})}${modelBox(o)}`;
@@ -4040,7 +4040,7 @@ function tlCard(c){
    Con las dos prendidas, la base se dibuja punteada debajo para comparar.
    Encabezado con meses, quincenas y días (lunes de cada semana). */
 S.capas={obra:true,base:false,hitos:true,pedidos:false,audit:false};
-const CAPAS6=[['obra','Conforme a obra'],['base','Base'],['hitos','Hitos'],['pedidos','Tarjetas y semáforo'],['audit','Auditorías']];
+const CAPAS6=[['obra','Conforme a obra'],['base','Base'],['hitos','Hitos'],['pedidos','Tarjetas y semáforo'],['audit','Auditorías'],['prop','Compras y definiciones del propietario']];
 
 /* ===== vistas del cronograma por fase (DIR-08 · E) ===== */
 S.vsel=S.vsel||{};S.colap=S.colap||{};
@@ -5880,7 +5880,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-113938';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-134218';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7802,7 +7802,7 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
 /* pedido #112 · definiciones y compras a cargo del propietario, con su fecha límite (hito) */
 function propItems(o){const L=[];(o.cards||[]).forEach(c=>c.items.forEach(i=>{if(i.resp!==P)return;let t=0;try{t=timing(c).limit}catch(e){}if(!t)return;L.push({i,c,t,k:c.tipo==='doc'?'def':'compra',done:iDone(i)})}));return L.sort((a,b)=>a.t-b.t)}
 function propLista(o){const L=propItems(o),row=x=>`<button type="button" class="cvl-t" data-act="card" data-id="${x.c.id}"><span class="cvl-d ${!x.done&&x.t<TODAY?'t-rojo':''}"><b>${dm(x.t)}</b></span><span class="cvl-n"><i class="cvl-hi"></i>${esc(x.i.txt)} · ${esc(x.c.task.name)}</span><span class="cvl-s ${x.done?'t-verde':'t-gold'}">${x.done?'Resuelto':'Pendiente'}</span></button>`,sec=(n,A)=>A.length?`<section class="cvl-e ab"><div class="cvl-h" style="cursor:default"><span class="cvl-ht"><b>${n}</b><span>${A.length}</span></span></div><div class="cvl-b">${A.map(row).join('')}</div></section>`:'';return L.length?`<div class="cvl">${sec('Definiciones del propietario',L.filter(x=>x.k==='def'))}${sec('Compras y servicios del propietario',L.filter(x=>x.k==='compra'))}</div>`:'<p class="muted small">No hay definiciones ni compras a cargo del propietario en esta obra.</p>'}
-{const _tcp=tabCrono;tabCrono=window.tabCrono=function(o){if(ROLE()==='estudio')return _tcp.apply(this,arguments);const on=!!(S.capas&&S.capas.prop),chip=`<div class="capas" style="margin-bottom:8px"><button data-act="capa" data-k="prop" aria-pressed="${on}">Compras y definiciones del propietario</button></div>`;return chip+(on?propLista(o):_tcp.apply(this,arguments))}}
+{const _tcp=tabCrono;tabCrono=window.tabCrono=function(o){if(ROLE()==='estudio')return _tcp.apply(this,arguments);const on=!!(S.capas&&S.capas.prop),chip=`<div class="capas" style="margin-bottom:8px"><button data-act="capa" data-k="prop" aria-pressed="${on}">Compras y definiciones del propietario</button></div>`;const h=_tcp.apply(this,arguments),fila=h.includes('data-act="capa"');if(!on)return fila?h:chip+h;const C=S.capas,row=fila?`<div class="capas">${CAPAS6.map(([k,l])=>`<button data-act="capa" data-k="${k}" aria-pressed="${!!C[k]}">${l}</button>`).join('')}</div>`:chip;return row+propLista(o)}}
 A.gpCard=ds=>{try{window.sheetCard(ds.id)}catch(e){}};
 
 /* pedidos de gestión previa: entran en la ventana toma de la obra → inicio en el lote (nunca vencidos antes de tomar la obra) */
