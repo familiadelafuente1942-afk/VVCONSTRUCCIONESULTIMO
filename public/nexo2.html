@@ -5499,8 +5499,9 @@ function avItem(x,o,borrar,cli){if(ROLE()==='direccion')borrar=false;
   if(cli){x={...x,sector:etapaAv(x,o)}}
   return `<div class="card avc"><div class="top"><b>${fAR(x.fecha)} · ${hAR(x.fecha)}</b>${x.sector?`<span class="chip">${esc(x.sector)}</span>`:''}</div>
   ${x.txt?`<p style="margin:6px 0">${esc(x.txt)}</p>`:''}
-  ${x.resumen?`<div class="avres"><span class="eyebrow">${x.sw?'Lo que se hizo':'Análisis cargado antes (historial)'}</span>${esc(x.resumen)}</div>`:''}
+  ${x.resumen?`<div class="avres"><span class="eyebrow">${x.sw?'Lo que se hizo':'Análisis de las fotos'}</span>${esc(x.resumen)}</div>`:''}
   ${x.fotos&&x.fotos.length?`<div class="avgrid">${x.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Avance de obra" loading="lazy"></button>`).join('')}</div>`:''}
+  ${!cli?`<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${x.fotos&&x.fotos.length&&!x.resumen&&!x.sw?`<button class="btn sm ghost" data-act="avAnalizar" data-o="${o.id}" data-id="${x.id}">${AVPEND.has(x.id)?'Analizando…':'Analizar foto'}</button>`:''}<button class="btn sm ghost" data-act="avPdf" data-o="${o.id}" data-id="${x.id}">PDF del avance</button></div>`:''}
   <span class="muted small">${cli?esc(x.sw?semTxtProp(x):''):esc(x.autor||'')+(x.sw?' · del cierre de la Semana de obra':x.inf?' · del informe semanal':x.man?' · cargado en la visita a obra':' · cargado antes (historial)')}</span>${borrar&&x.inf?`<button class="btn sm ghost" data-act="avVerInf" data-o="${o.id}" data-id="${x.inf}" style="margin-left:8px">Ver informe</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${x.inf}" style="margin-left:8px">Enviar informe</button>`:borrar?`${x.inf?'':`<button class="btn sm ghost" data-act="avEditar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Editar</button>`}<button class="btn sm ghost" data-act="avBorrar" data-o="${o.id}" data-id="${x.id}" style="margin-left:8px">Borrar</button>`:''}</div>`;
 }
 function tabAvances(o){
@@ -5880,7 +5881,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-193702';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-194353';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6649,6 +6650,17 @@ function sheetTarjeta(oid,tid,foco,solo){const o=findO(oid);if(!o)return;const t
   if(foco)setTimeout(()=>{const el=document.querySelector(`.sheet [data-c="${foco}"]`);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'})},60)}
 window.sheetCard=function(id){const c=findC(id);if(!c)return;sheetTarjeta(c.obra.id,c.task.id,c.id,c.tipo==='ser'?'ope':c.tipo)};
 A.verTarea=ds=>{sheetTarjeta(ds.o,ds.t,null)};
+/* pedido #115 · análisis breve de la foto del avance (contra la anterior) y PDF del avance para guardar o mandar por WhatsApp */
+A.avAnalizar=async ds=>{const o=findO(ds.o),cr=credAv(o);if(!o||!cr)return;AVPEND.add(ds.id);toast('Analizando la foto…');try{await codApi({op:'av_resumen',obra:o.id,cred:cr,id:ds.id})}catch(e){toast('No se pudo analizar la foto. Probá de nuevo.')}AVPEND.delete(ds.id);avLoad(o,true)};
+A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!o||!x)return;toast('Generando PDF…');try{await carga('/vendor/jspdf/jspdf.umd.min.js');const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
+  d.setFont('helvetica','bold');d.setFontSize(16);d.text('Avance de obra',M,y+5);y+=9;d.setFontSize(11);d.setFont('helvetica','normal');d.text(`${o.nombre} · ${fAR(x.fecha)} ${hAR(x.fecha)}${x.sector?' · '+x.sector:''}`,M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
+  const par=(t,b)=>{if(!t)return;d.setFont('helvetica',b?'bold':'normal');d.setFontSize(10.5);d.splitTextToSize(String(t),CW).forEach(l=>{need(5.5);d.text(l,M,y+4);y+=5.5});y+=3};
+  if(x.txt){par('Lo que se cargó',1);par(x.txt)}
+  if(x.resumen){par('Análisis de las fotos',1);par(x.resumen)}
+  const fs=(x.fotos||[]).filter(u=>/\.(jpe?g|png|webp)(\?|$)/i.test(u)).slice(0,6);
+  if(fs.length){par('Fotos',1);const W=(CW-4)/2;let col=0,rowH=0;for(const u of fs){try{const b=await (await fetch(u)).blob(),bm=await createImageBitmap(b),sc=Math.min(1,1400/Math.max(bm.width,bm.height)),cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);const h=Math.min(75,W*cv.height/cv.width),w=h===75?75*cv.width/cv.height:W;if(col===0)need(h+4);d.addImage(cv.toDataURL('image/jpeg',.8),'JPEG',M+col*(W+4),y,w,h);rowH=Math.max(rowH,h);if(col===1){y+=rowH+4;rowH=0;col=0}else col=1}catch(e){}}if(col===1)y+=rowH+4}
+  const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim(),dt=fAR(x.fecha).replace(/[^0-9]/g,'-');await bajar(d.output('blob'),`Avance ${nm} ${dt}.pdf`)}catch(e){toast('No se pudo generar el PDF. Probá de nuevo.')}};
+
 A.certCtrl=ds=>{const o=findO(ds.o),c=(o.cert||[]).find(x=>x.id===ds.c);if(!c||!c.task)return;const T=c.task;
   const ts=o.tasks.filter(t=>t.start<=T.end&&(t.etapaCod===T.etapaCod||t.fase===T.fase)&&(!T.nivel||!t.nivel||t.nivel===T.nivel)&&ctrlDe(o,t).length);
   openSheet(`<span class="eyebrow">${esc(o.nombre)} · evidencia para certificar</span><h2>${esc(c.etapa)}</h2>${ts.map(t=>{const G=ctrlDe(o,t);return `<div class="tsec"><div class="tsec-h"><b>${esc(t.name)}</b><span class="muted small">${G.filter(g=>ctrlEstado(t,g).lleno).length} de ${G.length} con foto</span></div>${G.map(g=>{const k=(t.ctl||{})[g.k]||{},e=ctrlEstado(t,g);return `<div class="cgrp ${e.lleno?'ok':''}"><span class="eyebrow">${esc(g.t)} · ${e.ok} de ${e.n}</span>${g.i.map((x,n)=>`<div class="cchk"><span>${(k.ok||[]).includes(n)?'✓':'○'}</span><span>${esc(x)}</span></div>`).join('')}<div class="cfotos">${(k.f||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Foto"></a>`).join('')||'<span class="small t-rojo">Sin foto</span>'}</div></div>`}).join('')}</div>`}).join('')||'<p class="muted">Todavía no hay controles cargados para esta etapa.</p>'}`,'Controles en obra')};
