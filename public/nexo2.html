@@ -2371,12 +2371,13 @@ const OSEC_IC={
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion','enseres']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','enseres']}
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
   if(k==='reg'&&r==='direccion')k='gestion';else if(k==='gestion'&&r!=='direccion')k=r==='jefe'?'reg':'crono';
   if(L.includes(k))return k;
+  if(k==='enseres'&&(r==='jefe'||r==='direccion'))return k;/* Enseres ya no es un mosaico: se entra desde la ruedita */
   if(k==='semana')return k;
   if(k==='reclamos'&&(r==='direccion'||r==='jefe'))return k;
   return 'home'}
@@ -5883,7 +5884,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-225539';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-225903';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6653,13 +6654,15 @@ function sheetTarjeta(oid,tid,foco,solo){const o=findO(oid);if(!o)return;const t
 window.sheetCard=function(id){const c=findC(id);if(!c)return;sheetTarjeta(c.obra.id,c.task.id,c.id,c.tipo==='ser'?'ope':c.tipo)};
 A.verTarea=ds=>{sheetTarjeta(ds.o,ds.t,null)};
 /* pedido #115 · análisis breve de la foto del avance (contra la anterior) y PDF del avance para guardar o mandar por WhatsApp */
+/* logo de Belfast para los PDF (círculo negro sobre fondo blanco); devuelve null si no se pudo cargar */
+async function pdfLogoBelfast(){try{const b=await (await fetch('/belfast-logo-barracas.png')).blob(),bm=await createImageBitmap(b),c=document.createElement('canvas');c.width=c.height=300;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,300,300);g.drawImage(bm,0,0,300,300);return c.toDataURL('image/jpeg',.9)}catch(e){return null}}
 async function avEntregar(blob,filename){
   try{if(ES_APPLE_TACTIL()&&navigator.canShare){const f=new File([blob],filename,{type:'application/pdf'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:filename});return}}}catch(e){if(e&&e.name==='AbortError')return}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('PDF listo: '+filename)
 }
 A.avAnalizar=async ds=>{if(ROLE()==='direccion')return;const o=findO(ds.o),cr=credAv(o);if(!o||!cr)return;AVPEND.add(ds.id);toast('Analizando la foto…');try{await codApi({op:'av_resumen',obra:o.id,cred:cr,id:ds.id})}catch(e){toast('No se pudo analizar la foto. Probá de nuevo.')}AVPEND.delete(ds.id);avLoad(o,true)};
 A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!o||!x)return;toast('Generando PDF…');try{if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('no cargó jsPDF'));document.head.appendChild(sc)});const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
-  d.setFont('helvetica','bold');d.setFontSize(16);d.text('Avance de obra',M,y+5);y+=9;d.setFontSize(11);d.setFont('helvetica','normal');d.text(`${o.nombre} · ${fAR(x.fecha)} ${hAR(x.fecha)}${x.sector?' · '+x.sector:''}`,M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
+  {const lg=await pdfLogoBelfast();if(lg)d.addImage(lg,'JPEG',PW-M-18,M-4,18,18)}d.setFont('helvetica','bold');d.setFontSize(16);d.text('Avance de obra',M,y+5);y+=9;d.setFontSize(11);d.setFont('helvetica','normal');d.text(`${o.nombre} · ${fAR(x.fecha)} ${hAR(x.fecha)}${x.sector?' · '+x.sector:''}`,M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
   const par=(t,b)=>{if(!t)return;d.setFont('helvetica',b?'bold':'normal');d.setFontSize(10.5);d.splitTextToSize(String(t),CW).forEach(l=>{need(5.5);d.text(l,M,y+4);y+=5.5});y+=3};
   if(x.txt){par('Lo que se cargó',1);par(x.txt)}
   if(x.resumen){par('Análisis de las fotos',1);par(x.resumen)}
@@ -10957,6 +10960,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
   dd.innerHTML='<div class="nx-r nx-n"><b>'+e(R[0])+'</b><small>'+e(emp)+'</small></div>'
    +(push?fila('push','Avisos en este aparato',on?'Encendidos':'Apagados'):'')
    +fila('modo','Aspecto',(()=>{const q=window.__temaPref?window.__temaPref():'auto';return /^nivel:/.test(q)?'Personalizado':q==='claro'?'Claro':q==='oscuro'?'Oscuro':'Autom\u00e1tico'})())
+   +((r==='jefe'||r==='direccion')?fila('ens','Enseres',''):'')
    +(r==='jefe'?fila('config','Configuración de la app',''):'')
    +(r==='direccion'&&esDir()&&!S.verComo?fila('vc','Ver como…','otro rol'):'')
    
@@ -10975,6 +10979,7 @@ A.nxMenu=()=>{const old=document.getElementById('nx-dd');if(old){old.remove();re
    else if(k==='modo'){const q=window.__temaPref?window.__temaPref():'auto';openSheet('<span class="eyebrow">Aspecto</span><div class="tema-seg" role="group" aria-label="Aspecto">'+[['claro','Claro','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],['oscuro','Oscuro','<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'],['auto','Autom\u00e1tico','<circle cx="12" cy="12" r="8"/><path d="M12 4v16" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>']].map(([k2,n,ic])=>'<button class="btn" data-act="close" data-tema="'+k2+'" aria-pressed="'+(q===k2)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ic+'</svg>'+n+'</button>').join('')+'</div>','Aspecto')}
    else if(k==='vc')A.verComo();
    else if(k==='config')A.config();
+   else if(k==='ens'){const o=OBRAS.find(x=>x.id===S.obra)||((typeof misObras==='function'?misObras():[])||[])[0];if(o){S.tab='obra';S.obra=o.id;S.otab='enseres';draw()}else toast('Entrá a una obra para ver los enseres.')}
    else if(k==='cons')A.cambiarCons();
    else if(k==='ayuda')openSheet('<span class="eyebrow">Ayuda</span><h2>Ayuda y manuales</h2><div class="list"><button class="entry" style="text-align:left" data-act="manualTarjetas"><b>Manual: Las tarjetas</b><span class="muted small">Cómo se generan, el semáforo y qué ve cada panel</span></button><button class="entry" style="text-align:left" data-act="manualRoles"><b>Manual: Paso a paso por rol</b><span class="muted small">De la creación de la obra a la entrega, y qué hace cada panel</span></button></div>','Ayuda y manuales');
    else if(k==='acerca'){const ver=window.NEXO_BUILD_V||(typeof NEXO_BUILD!=='undefined'?NEXO_BUILD:''),ok=window.__sync&&window.__sync.ok,nube=ok?new Date(ok).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
@@ -11420,7 +11425,7 @@ Object.assign(A,{ensPdf:async()=>{if(!ENS.tipos){toast('Todavía está cargando 
   try{if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('no cargó jsPDF'));document.head.appendChild(sc)});
     const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
     const o=ensObra(),hoy=new Date().toLocaleDateString('es-AR');
-    d.setFont('helvetica','bold');d.setFontSize(16);d.text('Planilla de enseres',M,y+5);y+=9;d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);d.text(`${o?o.nombre+' · ':''}al ${hoy}`,M,y+3);d.setTextColor(0);y+=9;
+    {const lg=await pdfLogoBelfast();if(lg)d.addImage(lg,'JPEG',PW-M-18,M-4,18,18)}d.setFont('helvetica','bold');d.setFontSize(16);d.text('Planilla de enseres',M,y+5);y+=9;d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);d.text(`${o?o.nombre+' · ':''}al ${hoy}`,M,y+3);d.setTextColor(0);y+=9;
     const cols=(a,x0)=>a.forEach((t,i)=>d.text(String(t),x0[i],y,i===1?{align:'right'}:{}));
     for(const t of ENS.tipos){const L=ENS.items.filter(x=>x.tipo===t.id&&(Number(x.cant)||0)>0).sort((a,b)=>String(a.ubic).localeCompare(String(b.ubic),'es'));if(!L.length)continue;
       const tot=L.reduce((a,x)=>a+(Number(x.cant)||0),0);need(16);d.setFont('helvetica','bold');d.setFontSize(12);d.text(t.n,M,y+4);d.text('Total: '+n0(tot),PW-M,y+4,{align:'right'});y+=7;d.setDrawColor(170);d.line(M,y,PW-M,y);y+=4.5;
