@@ -1835,7 +1835,9 @@ function tplAvisos(o,t){const out=[];if(!t.cod)return out;const T=tplT(o).tareas
     ps.forEach(q=>{const lg=tplLagD(p,FTo,(o.mod2&&o.mod2.ritmo)||1)/5*7*DAY,req=p.tipo==='CC'?q.start+lg:fEnd(q.end)+lg;if(t.start<req-2*DAY)out.push(`depende de «${q.name}» (${p.tipo==='CC'?'comienzo':'fin'}${p.desfase_semanas?' + '+p.desfase_semanas+' sem':''}): hoy queda comprometida`)})});
   return out.slice(0,3)}
 
-OBRAS.forEach(buildObra);
+/* una obra con datos rotos (sin inicio, m², etc.) no puede impedir que la app abra: se saltea */
+OBRAS.forEach(o=>{try{buildObra(o)}catch(e){o.__roto=1;try{console.error('obra con datos incompletos, se saltea:',o&&o.id,e&&e.message)}catch(_){}}});
+for(let i=OBRAS.length-1;i>=0;i--)if(OBRAS[i].__roto)OBRAS.splice(i,1);
 /* cronograma base editado por la Dirección: se guarda aparte y se vuelve a aplicar sobre el que arma el modelo */
 OBRAS.forEach(o=>{BASE_DEF[o.id]=JSON.stringify(o.base);const ov=BASE_OV[o.id];if(Array.isArray(ov)&&ov.length&&!o.sinCrono){o.tasks.forEach(t=>{const b=o.base.find(x=>x.id===t.id);if(b)t._b=[b.start,b.end,b.weeks]});o.base=ov;if(o.tpl)tplResync(o);else baseSync(o)}});
 const baseOvDe=o=>{const k=BASE_DEF[o.id];if(k===undefined){BASE_DEF[o.id]=JSON.stringify(o.base);return null}return JSON.stringify(o.base)!==k?o.base:null};
@@ -5881,7 +5883,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-201510';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-201822';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
