@@ -1466,8 +1466,8 @@ const CAUSAS=['Clima','Falta de definiciones','Rendimiento del equipo','Material
 /* ================= modelo paramétrico ================= */
 function nivelesDe(o){return [...(o.subsuelo?['Subsuelo']:[]),...['PB','PA','2° piso'].slice(0,o.plantas)]}
 function modeloTxt(o){const n=nivelesDe(o);return `${n.length} ${n.length>1?'losas':'losa'} · ${n.join(' + ')}${o.pileta?' · pileta':''}`}
-function modeloFull(o){return `${modeloTxt(o)} · ${o.m2} m² · ${NIVEL[o.nivel].n}`}
-function factores(o){const n=nivelesDe(o).length;return{pl:clamp(o.m2/n/150,.7,2.2)**.6,tot:clamp(o.m2/300,.7,3)**.6,nv:NIVEL[o.nivel].f}}
+function modeloFull(o){return `${modeloTxt(o)} · ${o.m2} m² · ${(NIVEL[o.nivel]||NIVEL.estandar).n}`}
+function factores(o){const n=nivelesDe(o).length;return{pl:clamp(o.m2/n/150,.7,2.2)**.6,tot:clamp(o.m2/300,.7,3)**.6,nv:(NIVEL[o.nivel]||NIVEL.estandar).f}}
 function semanas(r,o){const L=LIB[r],f=factores(o);return Math.max(1,Math.round(L.w*(L.sc==='planta'?f.pl:L.sc==='total'?f.tot:1)*(L.nv?f.nv:1)))}
 function plantilla(o){
   const t=[];const add=(r,name,ov=0,par=false,w=null)=>t.push({id:'t'+(++uid),rubro:r,name,weeks:w||semanas(r,o),ov,par});
@@ -2806,7 +2806,7 @@ function desvios(o){
   <div class="dvq-row">${DV_RANGOS.map(([c,l])=>`<button type="button" class="dvq c-${c}${c===sel?' on':''}" data-act="dvSel" data-o="${o.id}" data-c="${c}" aria-pressed="${c===sel}"><b>${por[c].length}</b><span>${l}</span></button>`).join('')}</div>
   <div class="dvq-lista">${filas||'<p class="muted small">Ninguna tarea en este rango.</p>'}${base5.length>5?`<button type="button" class="btn sm ghost" data-act="dvTodas" data-o="${o.id}">${todas?'Ver solo las 5 más desviadas':'Ver todas ('+base5.length+')'}</button>`:''}</div></div>`;
 }
-function modelBox(o){const f=factores(o),dir=esDir();return `<div class="modelbox"><div class="top"><span class="eyebrow" style="color:var(--gold)">Modelo de la obra</span>${dir?`<button class="btn sm" data-act="modeloObra" data-o="${o.id}">Editar modelo de obra</button>${esDir()?'<button class="btn sm" data-act="plantillas">Plantillas</button>':''}`:`<span class="lockmsg">${LOCKSVG} Definido por la Dirección</span>`}</div><div class="params"><div><span>Tipología</span><b>${modeloTxt(o)}</b></div><div><span>Superficie</span><b>${o.m2} m²</b></div><div><span>Terminación</span><b>${NIVEL[o.nivel].n}</b></div><div><span>Inicio</span><b>${fmt(d(o.inicio))}</b></div></div>${o.tpl?`<p class="small soft">Plantilla «Vivienda unifamiliar» (${o.mod2?NIV_TXT[Math.min(4,o.mod2.niveles)-1]:''}${o.mod2&&o.mod2.subsuelo?' + subsuelo':''}${o.mod2&&o.mod2.piscina?' · piscina':''} · ${o.mod2?o.mod2.term:''}).</p>`:''}<details style="${o.tpl?'display:none':''}"><summary class="small muted">Cómo sale la base</summary><p class="formula">factor por planta ×${f.pl.toFixed(2)} · por superficie ×${f.tot.toFixed(2)} · terminación ×${f.nv.toFixed(2)} · margen contractual ${o.margen||0}%</p></details></div>`}
+function modelBox(o){const f=factores(o),dir=esDir();return `<div class="modelbox"><div class="top"><span class="eyebrow" style="color:var(--gold)">Modelo de la obra</span>${dir?`<button class="btn sm" data-act="modeloObra" data-o="${o.id}">Editar modelo de obra</button>${esDir()?'<button class="btn sm" data-act="plantillas">Plantillas</button>':''}`:`<span class="lockmsg">${LOCKSVG} Definido por la Dirección</span>`}</div><div class="params"><div><span>Tipología</span><b>${modeloTxt(o)}</b></div><div><span>Superficie</span><b>${o.m2} m²</b></div><div><span>Terminación</span><b>${(NIVEL[o.nivel]||NIVEL.estandar).n}</b></div><div><span>Inicio</span><b>${fmt(d(o.inicio))}</b></div></div>${o.tpl?`<p class="small soft">Plantilla «Vivienda unifamiliar» (${o.mod2?NIV_TXT[Math.min(4,o.mod2.niveles)-1]:''}${o.mod2&&o.mod2.subsuelo?' + subsuelo':''}${o.mod2&&o.mod2.piscina?' · piscina':''} · ${o.mod2?o.mod2.term:''}).</p>`:''}<details style="${o.tpl?'display:none':''}"><summary class="small muted">Cómo sale la base</summary><p class="formula">factor por planta ×${f.pl.toFixed(2)} · por superficie ×${f.tot.toFixed(2)} · terminación ×${f.nv.toFixed(2)} · margen contractual ${o.margen||0}%</p></details></div>`}
 
 /* --- hoja de una tarea --- */
 function sheetTarea(oid,id){
@@ -5881,7 +5881,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-200226';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-201510';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
