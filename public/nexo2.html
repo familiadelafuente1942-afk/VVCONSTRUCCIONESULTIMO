@@ -1561,10 +1561,13 @@ const docAudChip=x=>{const a=docAud(x);return a?`<span class="status ${a[2]}" st
 let _sv=null,_svT=0;const slotsVig=()=>{const n=Date.now();if(!_sv||n-_svT>700){_sv=new Set();DOCS.forEach(x=>{if(x.slot&&x.estado!=='reemplazado')_sv.add(x.slot)});_svT=n}return _sv};
 const slotItems=s=>s.obra.cards.flatMap(c=>c.items.filter(i=>i.slot===s.id));
 const slotTareas=s=>[...new Set(slotItems(s).map(i=>i.card.task))].sort((a,b)=>a.start-b.start);
+/* pedido #111 · un plano subido en la carpeta de Planos con otro nombre que el de la tarjeta (ej. «Pileta» vs «Plano de pileta») igual cumple el ítem de la tarjeta */
+function vincularPorNombre(s){try{const o=s.obra,STOP=new Set(['plano','planos','proyecto','definicion','definiciones','obra','instalacion','general','nuevo','ejecutivo']),tk=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!STOP.has(w)),mine=new Set(tk(s.nombre));if(!mine.size)return 0;let n=0;o.cards.forEach(c=>{if(c.tipo!=='doc')return;c.items.forEach(i=>{if(i.tipo!==PL||iDone(i)||i.slot===s.id)return;if(!tk(i.txt).some(w=>mine.has(w)))return;const old=i.slot&&o.planos.find(p=>p.id===i.slot);if(old&&slotDocs(old).some(d=>d.estado!=='reemplazado'))return;i.slot=s.id;n++;if(old&&old!==s&&!old.manual&&!slotItems(old).length&&!slotDocs(old).length)o.planos=o.planos.filter(p=>p!==old)})});return n}catch(e){return 0}}
+window.vincularHuerfanos=function(){let n=0;try{OBRAS.forEach(o=>(o.planos||[]).slice().forEach(sl=>{const v=slotDocs(sl).filter(d=>d.estado!=='reemplazado');if(!v.length||slotItems(sl).length)return;if(!vincularPorNombre(sl))return;const x=v[v.length-1];slotItems(sl).filter(i=>!iDone(i)).forEach(i=>{i.estado='recibido';i.obs='';i.respuesta={txt:`Subido a la carpeta ${FN(o,sl.folder)}, rev ${x.ver}.`,fecha:TODAY,file:x.file,doc:x.id,nuevo:false,por:x.por||'Jefatura'}});n++}));if(n)try{ovFlush()}catch(e){}}catch(e){}return n};
 /* se sube una versión nueva de un plano: le llega a la jefatura y a la auditoría y actualiza las tarjetas */
 function subirPlano(s,fileId,por,txt){const o=s.obra;const prev=slotDocs(s).filter(x=>x.estado!=='reemplazado');const ver=prev.length?String.fromCharCode(Math.max(...prev.map(x=>x.ver.charCodeAt(0)))+1):'A';prev.forEach(x=>x.estado='reemplazado');
   const x=addDoc(o,s.folder,s.nombre,ver,'en revisión',por,TODAY,{file:fileId,slot:s.id,nuevo:true});
-  nubeDoc(x);
+  nubeDoc(x);if(!slotItems(s).length)vincularPorNombre(s);
   slotItems(s).filter(i=>!iDone(i)).forEach(i=>{i.estado='recibido';i.obs='';i.respuesta={txt:txt||`Subido a la carpeta ${FN(o,s.folder)}, rev ${ver}.`,fecha:TODAY,file:fileId,doc:x.id,nuevo:true,por}});
   notify('auditor',o,`Plano nuevo para revisar: ${s.nombre} rev ${ver}`,{t:'doc',id:x.id});
   if(ROLE()!=='jefe')notify('jefe',o,`${ver==='A'?'Se subió':'Nueva versión de'} ${s.nombre} (rev ${ver})`,{t:'doc',id:x.id});
@@ -3776,7 +3779,7 @@ function tabsAnclar(prev){try{document.querySelectorAll('#view .tabs,#view [role
 /* pedido #110 · una sección sin ítems no existe: se quita (el pedido a la Dirección pasa a otra sección de la tarea) */
 window.podaCard=function(c){try{if(!c||!c.obra||c.items.length)return false;const o=c.obra,otras=o.cards.filter(x=>x!==c&&x.task===c.task);if(c.esc){const d=otras.find(x=>!x.esc);if(!d)return false;d.esc=c.esc}o.cards=o.cards.filter(x=>x!==c);return true}catch(e){return false}};
 window.podaVacias=function(){let n=0;try{OBRAS.forEach(o=>(o.cards||[]).filter(c=>c&&c.items&&!c.items.length).forEach(c=>{if(window.podaCard(c))n++}));if(n)try{ovFlush()}catch(e){}}catch(e){}return n};
-function draw(){try{window.podaVacias()}catch(e){}
+function draw(){try{window.vincularHuerfanos()}catch(e){}try{window.podaVacias()}catch(e){}
   const r=ROLE();
   setTimeout(snapPublicar,1500);setTimeout(audSync,1800);setTimeout(adicSync,2200);
   const view=(window.__nxBoot&&(S.u||S.step==='obras'||S.step==='obrasAud'||S.step==='cons'))?vBoot():!S.u?(S.step==='roles'?vRoles():S.step==='obras'||S.step==='obrasAud'?vSelObras():S.step==='cons'?(S.codRol='est',vClave()):S.step==='clave'?vClave():vLogin()):({inicio:vInicio,obras:vObras,obra:vObra,pedidos:vPedidos,registro:vRegistro,mas:vMas,config:vConfig,claves:vClaves,claude:(window.vClaude||vInicio),cad:(r==='direccion'?(masOk()?(window.vCad||vInicio):vMasBloq):vInicio),desempeno:vDesempeno,compras:(r==='direccion'?(window.COMPRAS_CON_CODIGO&&!masOk()?vMasBloq:(window.vCompras||vInicio)):vInicio),docs:vDocs,cliente:vCliente,semana:(r==='jefe'&&window.vSemanaJ?window.vSemanaJ:vInicio),enseres:((r==='jefe'||r==='direccion')&&window.vEnseres?window.vEnseres:vInicio)}[S.tab]||vInicio)();
@@ -5877,7 +5880,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261222-190014';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-113025';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
