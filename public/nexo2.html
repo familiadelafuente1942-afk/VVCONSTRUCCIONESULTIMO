@@ -5881,7 +5881,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-195733';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261223-200002';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6656,7 +6656,7 @@ async function avEntregar(blob,filename){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('PDF listo: '+filename)
 }
 A.avAnalizar=async ds=>{if(ROLE()==='direccion')return;const o=findO(ds.o),cr=credAv(o);if(!o||!cr)return;AVPEND.add(ds.id);toast('Analizando la foto…');try{await codApi({op:'av_resumen',obra:o.id,cred:cr,id:ds.id})}catch(e){toast('No se pudo analizar la foto. Probá de nuevo.')}AVPEND.delete(ds.id);avLoad(o,true)};
-A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!o||!x)return;toast('Generando PDF…');try{await carga('/vendor/jspdf/jspdf.umd.min.js');const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
+A.avPdf=async ds=>{const o=findO(ds.o),x=((AVS[o.id]||{}).items||[]).find(y=>y.id===ds.id);if(!o||!x)return;toast('Generando PDF…');try{if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('no cargó jsPDF'));document.head.appendChild(sc)});const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
   d.setFont('helvetica','bold');d.setFontSize(16);d.text('Avance de obra',M,y+5);y+=9;d.setFontSize(11);d.setFont('helvetica','normal');d.text(`${o.nombre} · ${fAR(x.fecha)} ${hAR(x.fecha)}${x.sector?' · '+x.sector:''}`,M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
   const par=(t,b)=>{if(!t)return;d.setFont('helvetica',b?'bold':'normal');d.setFontSize(10.5);d.splitTextToSize(String(t),CW).forEach(l=>{need(5.5);d.text(l,M,y+4);y+=5.5});y+=3};
   if(x.txt){par('Lo que se cargó',1);par(x.txt)}
