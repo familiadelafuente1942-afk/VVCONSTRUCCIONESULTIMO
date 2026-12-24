@@ -1661,7 +1661,7 @@ const BOOT_OK={login:1,sesion:1};
 function vBoot(){const m=window.__nxBootMsg||'Cargando tus obras…';return `<section class="sec nx-boot" role="status"><span class="nx-boot-sp" aria-hidden="true"></span><p class="muted small">${m}</p></section>`}
 /* si este aparato no tenía lugar, la última copia buena está en la memoria de la pestaña */
 const cfgLeer=()=>{try{const m=sessionStorage.getItem('nxmem_'+CFG_LS);if(m!=null)return m}catch(e){}try{return localStorage.getItem(CFG_LS)}catch(e){return null}};
-const CFG_KEYS=['audNombre','nombre','ubic','plantas','subsuelo','pileta','m2','nivel','inicio','jefe','pasante','estudio','estTel','jornal','dot','late','margen','edits','invitados','imgUrl','sinImg','renders','rndOcultos','tpl','mod2','ov','resp','reanud','cero','cg','cgu','sinCrono','enCurso','ovt','estLogo'];
+const CFG_KEYS=['audNombre','nombre','ubic','plantas','subsuelo','pileta','m2','nivel','inicio','jefe','pasante','estudio','estTel','jornal','dot','late','margen','edits','invitados','imgUrl','sinImg','renders','rndOcultos','tpl','mod2','ov','resp','reanud','cero','cg','cgu','sinCrono','enCurso','ovt','estLogo','fContrato'];
 const BASE_OV={};let BASE_DEF={};
 const cfgPick=o=>{const r={};CFG_KEYS.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r};
 const CFG_ORIG=new Set(OBRAS.map(o=>o.id));
@@ -3986,6 +3986,7 @@ function vCliente(){
   <div class="cl-top"><div><span class="bigpct">${avance(o)}%</span><span class="muted"> de avance</span></div><div class="cd"><b>${sem}</b><span>semanas para la entrega<br><span class="muted">${fmtY(fC)}</span></span></div></div><div class="bar"><i style="width:${avance(o)}%"></i></div></section>
   
   ${secAvCliente(o)}
+  ${secPlazo(o)}
   <section class="sec"><div class="sec-head"><h2>Tu casa, etapa por etapa</h2><span class="muted small">deslizá para recorrerla</span></div>
   <div class="casa-wrap">${stageOK?casaSVG(k,idx):''}<div class="casa-cap"><b>${ETAPAS_CASA[k][0]}</b><span>${ETAPAS_CASA[k][1]}</span><span class="${k<idx?'t-verde':k===idx?'t-gold':'muted'}">${k<idx?'Terminada':k===idx?'Estamos acá':'Próximamente'}${rk&&k<6?` · ${fmt(rk[0])} a ${fmt(rk[1])}`:k===6?` · ${fmt(fC)}`:''}</span></div></div>
   <input type="range" class="casa-rng" min="0" max="6" step="1" value="${k}" data-inp="casa" aria-label="Recorrer las etapas de la obra">
@@ -4010,7 +4011,7 @@ function vIA(){
 }
 const _snapshot=snapshot;
 snapshot=function(){if(ROLE()!=='cliente')return _snapshot();const o=COBRA(),ct=contractual(o);
-  return{obra:o.nombre,ubicacion:o.ubic,avance:avance(o)+'%',etapa_actual:etapaDe(o),entrega_prevista:iso(finContractual(o)),
+  return{obra:o.nombre,ubicacion:o.ubic,avance:avance(o)+'%',etapa_actual:etapaDe(o),entrega_prevista:iso(finContractual(o)),plazo:(()=>{const P=plazoObra(o);return P?{inicio:iso(P.ini),pactada_contrato:iso(P.pact),dias_feriados:P.fer,dias_lluvia_hasta_techar:P.llu,entrega_ajustada:iso(P.adj)}:null})(),
     etapas:HITOS_CLIENTE.map(h=>{const ts=ct.filter(t=>ETAPA[t.rubro]===h);return ts.length?{etapa:h,desde:iso(Math.min(...ts.map(t=>t.start))),hasta:iso(Math.max(...ts.map(t=>t.end)))}:{etapa:h}}),
     proximas_visitas_auditoria:visitasObra(o).filter(v=>v.fecha>=TODAY).slice(0,5).map(v=>({fecha:iso(v.fecha),motivo:v.motivo})),
     resumenes_semanales:o.informes.slice(-4).map(i=>({semana:iso(i.desde),resumen:i.resumen})),
@@ -5515,6 +5516,29 @@ function tabAvances(o){
   ${a&&a.error?`<div class="infobox">${esc(a.error)}</div>`:''}
   <div class="list">${!a||!a.items?'<p class="muted">Cargando avances…</p>':items.map(x=>avItem(x,o,w)).join('')||`<p class="muted">Todavía no hay avances cargados.</p>`}</div>`;
 }
+/* pedido #119 · plazo del propietario: fecha pactada por contrato + feriados (toda la obra) + lluvia (solo hasta techar) */
+function plazoObra(o){try{
+  const K=window.semK;if(!K)return null;const esFer=K.esFer,calBase=K.calBase,lluviaObra=K.lluviaObra,lluviaDe=K.lluviaDe,SEM=K.SEM;
+  const ini=inicioObraDe(o),pact=o.fContrato?d(o.fContrato):finContractual(o),propia=!!o.fContrato;
+  const h=hitosObra(o).find(x=>x.name==='Obra cerrada: techos terminados'),techo=h?h.t:null;
+  const B=calBase(o),ini2=K.sem1De(o)+B.n*7*DAY,W=((SEM[o.id]||{}).items||[]).filter(w=>w.est==='cerrada'&&w.desde>=ini2);
+  let llu;if(techo==null||TODAY<=techo)llu=lluviaObra(o);else llu=B.llu+W.filter(w=>w.desde<=techo).reduce((a,w)=>a+lluviaDe(w),0);
+  const addWD=(t,n)=>{let x=t;while(n>0){x+=DAY;if(isWork(x))n--}return x};
+  let adj=pact,fer=0;for(let i=0;i<12;i++){let f=0;for(let x=ini;x<=adj;x+=DAY)if(isWork(x)&&esFer(o,x))f++;const n=addWD(pact,f+llu);fer=f;if(n===adj)break;adj=n}
+  const ferPas=(()=>{let f=0;for(let x=ini;x<=Math.min(TODAY,adj);x+=DAY)if(isWork(x)&&esFer(o,x))f++;return f})();
+  return{ini,pact,adj,fer,ferPas,llu,techo,techada:techo!=null&&TODAY>techo,propia,dias:fer+llu}}catch(e){return null}}
+function secPlazo(o){const P=plazoObra(o);if(!P||!(P.adj>P.ini))return '';
+  const a=P.ini,b=Math.max(P.adj,P.pact),sp=b-a||1,pc=t=>Math.max(0,Math.min(100,(t-a)/sp*100)).toFixed(1);
+  const hoy=Math.max(a,Math.min(TODAY,b));
+  const mk=(t,txt,cl,izq)=>`<span style="position:absolute;left:${pc(t)}%;top:0;bottom:0;border-${izq?'right':'left'}:2px solid ${cl};padding-${izq?'right':'left'}:4px;font-size:11px;line-height:1.2;white-space:nowrap;text-align:${izq?'right':'left'};transform:translateX(${izq||pc(t)>82?'-100%':'0'})"><b>${txt}</b><br>${fmtY(t)}</span>`;
+  return `<section class="sec"><div class="sec-head"><h2>Plazo de entrega</h2></div>
+  <div style="position:relative;height:34px;margin:6px 0 4px">${mk(P.ini,'Inicio','var(--line,#888)')}${mk(P.pact,'Pactada','var(--gold)',P.adj>P.pact)}${P.adj>P.pact?mk(P.adj,'Ajustada','#c0392b'):''}</div>
+  <div class="bar" style="position:relative;height:10px;margin:4px 0 8px"><i style="width:${pc(Math.min(hoy,P.pact))}%"></i>${P.adj>P.pact?`<i style="position:absolute;left:${pc(P.pact)}%;width:${(pc(P.adj)-pc(P.pact)).toFixed(1)}%;background:#c0392b;opacity:.6;height:100%"></i>`:''}<span style="position:absolute;left:${pc(hoy)}%;top:-3px;width:3px;height:16px;background:var(--text,#fff)" title="Hoy"></span></div>
+  <div class="card" style="margin-top:6px"><div style="display:flex;justify-content:space-between"><span>Fecha pactada por contrato</span><b>${fmtY(P.pact)}</b></div>
+  <div style="display:flex;justify-content:space-between"><span>Feriados${P.fer?' ('+P.ferPas+' ya pasaron)':''}</span><b>+${P.fer} ${P.fer===1?'día':'días'}</b></div>
+  <div style="display:flex;justify-content:space-between"><span>Lluvia${P.techada?' (hasta techar)':''}</span><b>+${P.llu} ${P.llu===1?'día':'días'}</b></div>
+  <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line,rgba(255,255,255,.2));margin-top:6px;padding-top:6px"><span>Fecha de entrega ajustada</span><b>${fmtY(P.adj)}</b></div></div>
+  <p class="small muted">Los feriados cuentan en toda la obra. La lluvia suma solo hasta que la obra está techada; después ya no frena el trabajo.${P.propia?'':' (Todavía no se cargó la fecha pactada por contrato: se usa la entrega prevista.)'}</p></section>`}
 function secAvCliente(o){
   const a=AVS[o.id];if(!a||!a.items)avLoad(o);
   const items=avParaProp(((a&&a.items)||[]).slice().sort((p,q)=>q.fecha-p.fecha)).slice(0,8);
@@ -5884,7 +5908,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261223-225903';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261224-010835';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7752,6 +7776,8 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
     <label class="f">Nombre<input id="eo-nom" value="${esc(o.nombre)}"></label>
     <label class="f">Ubicación<input id="eo-ubi" value="${esc(o.ubic||'')}"></label>
     <label class="f">Fecha de inicio de la obra<input id="eo-ini" type="date" value="${(()=>{try{return iso(d((o.mod2&&o.mod2.inicio)||o.inicio))}catch(e){return ''}})()}"></label>
+    <label class="f">Fecha pactada por contrato (entrega)<input id="eo-fc" type="date" value="${esc(o.fContrato||'')}"></label>
+    <span class="muted small" style="display:block;margin:-4px 0 8px">La ve el propietario con los días que suman los feriados y la lluvia.</span>
     <span class="muted small" style="display:block;margin:-4px 0 8px">Si la cambiás, el cronograma se corre solo: las tareas con avance o hechas a mano se conservan y se guarda un respaldo antes.</span>
     <span class="eyebrow">Equipo</span>
     <div class="row2"><label class="f">Jefatura de obra<select id="eo-jefe">${js.map(j=>`<option ${o.jefe===j?'selected':''}>${esc(j)}</option>`).join('')}</select></label><label class="f">Pasante<input id="eo-pas" value="${esc(o.pasante||'')}"></label></div>
@@ -7770,6 +7796,7 @@ CHG.eFin=(v,el)=>{const o=findO(EOID);if(!o)return;const L=EMODO==='base'?o.base
   SUBMIT.editarObraTodo=f=>{const o=findO(f.dataset.o);if(!o||!esDir())return;const n=v('eo-nom');if(!n){toast('Poné el nombre de la obra');return}
     o.nombre=n;o.ubic=v('eo-ubi');o.jefe=v('eo-jefe');o.pasante=v('eo-pas');o.estudio=v('eo-est')||o.estudio;o.estTel=v('eo-etel').replace(/[^\d]/g,'');o.audNombre=v('eo-aud');
     const jor=leer('eo-jor'),dot=leer('eo-dot'),mar=leer('eo-mar');if(jor)o.jornal=jor;if(dot){o.dot=dot;if(o.dotacion)o.dotacion.hoy=dot}o.margen=Math.min(100,mar);
+    {const fc=v('eo-fc');if((o.fContrato||'')!==fc){o.fContrato=fc;try{cfgGuardar();ovFlush()}catch(e){}}}
     closeSheet();toast('Obra actualizada');draw()};
   {const _eot=SUBMIT.editarObraTodo;SUBMIT.editarObraTodo=(f,ev)=>{const o=findO(f.dataset.o),nv=v('eo-ini');const ant=o&&(()=>{try{return iso(d((o.mod2&&o.mod2.inicio)||o.inicio))}catch(e){return ''}})();_eot(f,ev);
     if(!o||!esDir()||!nv||nv===ant)return;
