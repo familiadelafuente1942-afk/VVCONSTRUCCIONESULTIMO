@@ -412,7 +412,7 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 
 /* propietario */
 .gallery{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-.gallery img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.gallery img{width:100%;aspect-ratio:16/6;max-height:170px;object-fit:cover;display:block}
 .gallery .gcap{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px;color:#eee;display:flex;justify-content:space-between}
 .thumbs{display:flex;gap:6px;overflow-x:auto}
 .thumbs button{flex:0 0 76px;height:50px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none}
@@ -5908,7 +5908,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261224-010835';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261224-011203';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
