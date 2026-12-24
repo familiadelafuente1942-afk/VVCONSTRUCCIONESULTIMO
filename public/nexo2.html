@@ -412,7 +412,7 @@ table.matrix{border-collapse:collapse;width:100%;font-size:12.5px;min-width:520p
 
 /* propietario */
 .gallery{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-.gallery img{width:100%;aspect-ratio:16/6;max-height:170px;object-fit:cover;display:block}
+.gallery img{width:100%;aspect-ratio:16/9;max-height:250px;object-fit:cover;display:block}
 .gallery .gcap{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:13px;color:#eee;display:flex;justify-content:space-between}
 .thumbs{display:flex;gap:6px;overflow-x:auto}
 .thumbs button{flex:0 0 76px;height:50px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none}
@@ -2630,7 +2630,7 @@ function vCliente(){
   const certs=AUD.filter(a=>a.obra===o&&a.tipo==='cert').sort((a,b)=>b.fecha-a.fecha);
   const fotos=o.informes.flatMap(i=>i.fotos).reverse();
   const planos=DOCS.filter(x=>x.obra===o&&x.estado==='vigente');
-  return `<section class="sec"><div class="gallery"><img src="${cur[0]}" alt="${cur[1]}"><div class="gcap"><span>${cur[1]}</span><span>${S.gal%g.length+1} / ${g.length}</span></div></div><div class="thumbs">${g.map((x,i)=>`<button data-act="gal" data-i="${i}" aria-pressed="${S.gal%g.length===i}" aria-label="${x[1]}"><img src="${x[0]}" alt=""></button>`).join('')}</div></section>
+  return `<section class="sec"><div class="gallery" data-act="galVer" data-i="${S.gal%g.length}" style="cursor:zoom-in"><img src="${cur[0]}" alt="${cur[1]}"><div class="gcap"><span>${cur[1]}</span><span>${S.gal%g.length+1} / ${g.length}</span></div></div><div class="thumbs">${g.map((x,i)=>`<button data-act="gal" data-i="${i}" aria-pressed="${S.gal%g.length===i}" aria-label="${x[1]}"><img src="${x[0]}" alt=""></button>`).join('')}</div></section>
   <section class="sec"><span class="eyebrow">${esc(o.ubic)}</span><h1>${esc(o.nombre)}</h1><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="bigpct">${avance(o)}%</span><span class="muted">de avance · entrega ${fmtY(fC)}</span></div><div class="bar"><i style="width:${avance(o)}%"></i></div>
   <div class="hitos">${HITOS_CLIENTE.map((h,i)=>`<div class="${i<idx?'h-done':i===idx?'h-now':''}"><i></i>${h}</div>`).join('')}</div></section>
   ${dec.length?`<section class="sec"><h2>Decisiones que te esperan</h2><div class="list">${dec.map(({i,c})=>`<div class="entry ${nuevoResp(i)?'':'dec'}"><b>${esc(i.txt)}</b><span class="muted small">Necesaria antes del ${fmtLargo(timing(c).limit)} para ${esc(c.task.name.toLowerCase())}.</span>${i.estado==='recibido'?`<span class="small t-verde">Respondiste el ${fmt(i.respuesta.fecha)}. La obra lo está revisando.</span>`:`<button class="btn sm gold" data-act="responderItem" data-c="${c.id}" data-i="${i.id}" style="align-self:flex-start">Responder</button>`}</div>`).join('')}</div></section>`:''}
@@ -3430,7 +3430,13 @@ const A={
   drive:ds=>{S.drive={obra:ds.o||null,cat:ds.c||null};draw();scrollTo(0,0)},
   regTipo:ds=>{S.regTipo=ds.t;S.regF=ds.t;const v=$('#r-txt')?.value||'';draw();const t=$('#r-txt');if(t)t.value=v},
   regF:ds=>{S.regF=ds.t;draw()},
-  gal:ds=>{S.gal=+ds.i;draw()},
+  gal:ds=>{S.gal=+ds.i;draw();try{A.galVer(+ds.i)}catch(e){}},
+  galVer:i=>{if(i&&typeof i==='object')i=+i.i||0;const L=[...document.querySelectorAll('.thumbs button[data-act="gal"]')].map(b=>{const m=b.querySelector('img');return m?{u:m.src,c:b.getAttribute('aria-label')||''}:null}).filter(Boolean);if(!L.length)return;let k=Math.max(0,Math.min(L.length-1,i));
+    const old=document.getElementById('gal-vis');if(old)old.remove();const v=document.createElement('div');v.id='gal-vis';v.setAttribute('role','dialog');v.setAttribute('aria-label','Imagen ampliada');
+    v.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.94);display:flex;flex-direction:column';
+    const pinta=()=>{v.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff"><span>'+esc(L[k].c)+' · '+(k+1)+' / '+L.length+'</span><button type="button" data-g="x" aria-label="Cerrar" style="background:none;border:0;color:#fff;font-size:26px;padding:4px 10px">✕</button></div><div style="flex:1;overflow:auto;touch-action:pan-x pan-y pinch-zoom;-webkit-overflow-scrolling:touch;display:flex"><img src="'+L[k].u+'" alt="'+esc(L[k].c)+'" style="margin:auto;max-width:none;width:100%;height:auto;max-height:none;object-fit:contain"></div>'+(L.length>1?'<div style="display:flex;justify-content:space-between;padding:10px 14px"><button type="button" data-g="p" class="btn sm">‹ Anterior</button><button type="button" data-g="n" class="btn sm">Siguiente ›</button></div>':'')};
+    pinta();v.addEventListener('click',ev=>{const b=ev.target.closest('[data-g]');if(!b)return;const g=b.dataset.g;if(g==='x')v.remove();else{k=(k+(g==='n'?1:-1)+L.length)%L.length;S.gal=k;pinta()}});
+    document.addEventListener('keydown',function t(ev){if(!document.getElementById('gal-vis')){document.removeEventListener('keydown',t);return}if(ev.key==='Escape'){v.remove()}});document.body.appendChild(v)},
   istate:ds=>{const c=findC(ds.c),i=c.items.find(x=>x.id===ds.i);setItem(c,i,ds.v);draw();sheetCard(c.id)},
   obsItem:ds=>{const c=findC(ds.c),i=c.items.find(x=>x.id===ds.i);openSheet(`<span class="eyebrow">${esc(c.obra.nombre)}</span><h2>Observar respuesta</h2><p class="muted small">${esc(i.txt)}</p><form class="sec" data-submit="obsItem" data-c="${c.id}" data-i="${i.id}"><label class="f">Qué falta o qué hay que corregir<textarea id="ob-txt" rows="3"></textarea></label><button class="btn red" type="submit">Enviar observación</button></form>`,'Observar')},
   responderItem:ds=>{RESPF=null;sheetRespItem(ds.c,ds.i)},
@@ -3981,7 +3987,7 @@ function vCliente(){
   const fotosObra=o.informes.flatMap(i=>i.fotos).reverse(),mias=S.misFotos||[];
   const rng=e=>{const ts=ct.filter(t=>ETAPA[t.rubro]===HITOS_CLIENTE[e]);return ts.length?[Math.min(...ts.map(t=>t.start)),Math.max(...ts.map(t=>t.end))]:null};const rk=rng(k);
   const hoyImg=fotosObra.length&&FILES[fotosObra[0]]?`<img src="${FILES[fotosObra[0]].url}" alt="Última foto de obra">`:(stageOK?casaSVG(idx,idx):'');
-  return `${propBar()}${g.length?`<section class="sec"><div class="gallery"><img src="${cur[0]}" alt="${cur[1]}"><div class="gcap"><span>${cur[1]}</span><span>${S.gal%g.length+1} / ${g.length}</span></div></div><div class="thumbs">${g.map((x,i)=>`<button data-act="gal" data-i="${i}" aria-pressed="${S.gal%g.length===i}" aria-label="${x[1]}"><img src="${x[0]}" alt=""></button>`).join('')}</div></section>`:`<section class="sec"><div class="entry"><b>Renders del proyecto</b><span class="muted">Todavía no hay renders cargados para esta obra.</span></div></section>`}
+  return `${propBar()}${g.length?`<section class="sec"><div class="gallery" data-act="galVer" data-i="${S.gal%g.length}" style="cursor:zoom-in"><img src="${cur[0]}" alt="${cur[1]}"><div class="gcap"><span>${cur[1]}</span><span>${S.gal%g.length+1} / ${g.length}</span></div></div><div class="thumbs">${g.map((x,i)=>`<button data-act="gal" data-i="${i}" aria-pressed="${S.gal%g.length===i}" aria-label="${x[1]}"><img src="${x[0]}" alt=""></button>`).join('')}</div></section>`:`<section class="sec"><div class="entry"><b>Renders del proyecto</b><span class="muted">Todavía no hay renders cargados para esta obra.</span></div></section>`}
   <section class="sec"><span class="eyebrow">${esc(o.ubic)}</span><h1>${esc(o.nombre)}</h1>
   <div class="cl-top"><div><span class="bigpct">${avance(o)}%</span><span class="muted"> de avance</span></div><div class="cd"><b>${sem}</b><span>semanas para la entrega<br><span class="muted">${fmtY(fC)}</span></span></div></div><div class="bar"><i style="width:${avance(o)}%"></i></div></section>
   
@@ -5908,7 +5914,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261224-011203';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261224-011508';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
