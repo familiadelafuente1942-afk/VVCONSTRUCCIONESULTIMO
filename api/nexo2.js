@@ -1332,7 +1332,7 @@ async function handlerInner(req, res) {
         if (!n) { res.status(400).json({ error: "Poné el nombre del ítem" }); return; }
         const id = tx(r0.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
         const g = Math.round(Number(r0.gasto) || 0);
-        const nuevo = { n, cant: tx(r0.cant, 80), estado: ESTT.includes(r0.estado) ? r0.estado : "pendiente", gasto: g >= 0 && g < 1e12 ? g : 0, fecha: iso(r0.fecha), nota: tx(r0.nota, 400) };
+        const nuevo = { n, rubro: tx(r0.rubro, 60), cant: tx(r0.cant, 80), estado: ESTT.includes(r0.estado) ? r0.estado : "pendiente", gasto: g >= 0 && g < 1e12 ? g : 0, fecha: iso(r0.fecha), nota: tx(r0.nota, 400) };
         const i = id ? items.findIndex((x) => x.id === id) : -1;
         if (i >= 0) items[i] = { ...items[i], ...nuevo, editado: Date.now(), editor: NOMQ };
         else items.push({ id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...nuevo, creado: Date.now(), por: NOMQ });
