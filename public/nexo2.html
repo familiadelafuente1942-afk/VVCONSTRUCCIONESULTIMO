@@ -2355,7 +2355,7 @@ function vObras(){
 
 /* ================= ficha de obra ================= */
 /* pedido #58 · al entrar: cabecera chica + tarjeta Semana + grilla de secciones; cada cuadro abre su sección con «← OBRA» */
-const OSEC_NOM={crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Avances',informes:'Informes',docs:'Planos',audit:'Auditoría',gestion:'Registro',reg:'Registro',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Reclamos',enseres:'Enseres'};
+const OSEC_NOM={termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Avances',informes:'Informes',docs:'Planos',audit:'Auditoría',gestion:'Registro',reg:'Registro',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Reclamos',enseres:'Enseres'};
 const OSEC_IC={
  crono:'<path d="M4 6h10M4 12h14M4 18h8"/><path d="M14 4v4M18 10v4M12 16v4"/>',
  adic:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/>',
@@ -2368,10 +2368,11 @@ const OSEC_IC={
  asup:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
  arev:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 14l2 2 4-4"/>',
  acert:'<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>',
+ termin:'<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>',
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg']}
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion','termin']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
@@ -2447,7 +2448,7 @@ function vObra(){
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div>${r==='jefe'?semCard(o):''}</div>`}
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
-  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
+  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
   return `<div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
@@ -5914,7 +5915,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261224-011508';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261226-174711';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11595,6 +11596,67 @@ Object.assign(A,{
 SUBMIT.dobResp=async f=>{const o=findO(f.dataset.o);if(!o)return;const t=val('dob-r-'+f.dataset.id);if(!t){toast('Escribí la respuesta');return}
   try{await codApi({op:'dob_resp',obra:o.id,id:f.dataset.id,txt:t,cred:dobCred(o)});await dobLoad(o,true);draw();toast('Enviado')}catch(e){toast('No se pudo enviar. Probá de nuevo.')}};
 setInterval(()=>{try{if(S.u&&S.otab==='dobra'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)dobLoad(o,true)}}catch(e){}},20000);
+
+
+/* ===== pedido #120 · Terminaciones y final de obra: ítems/materiales con estado, fecha y gasto + fecha de entrega; PDF con logo (Jefatura y Dirección) ===== */
+const TER={};const terN=x=>Number(x||0).toLocaleString('es-AR');
+const TER_E={pendiente:'Pendiente',comprado:'Comprado',entregado:'Entregado',instalado:'Instalado'};
+const terCred=o=>ROLE()==='direccion'?{rol:'dir',codigo:dirAuthGet()}:credAv(o);
+async function terLoad(o,fuerza){const d=TER[o.id]=TER[o.id]||{items:null,entrega:'',t:0,c:false,err:''};if(d.c||(!fuerza&&Date.now()-d.t<20000))return d;const cr=terCred(o);if(!cr||!cr.codigo){d.t=Date.now();d.err='Volvé a ingresar tu código para ver esto.';return d}
+  d.c=true;try{const j=await codApi({op:'ter_get',obra:o.id,cred:cr});if(j&&j.ok){const a=JSON.stringify([d.items,d.entrega]);d.items=j.items||[];d.entrega=j.entrega||'';d.err='';if(a!==JSON.stringify([d.items,d.entrega])&&S.otab==='termin'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.matches('input,textarea,select')))draw()}}catch(e){d.err='No se pudo actualizar. Se muestra lo último guardado.'}
+  d.c=false;d.t=Date.now();if(d.items===null)d.items=[];return d}
+async function terOp(o,body){const j=await codApi({...body,obra:o.id,cred:terCred(o)});if(j&&j.ok){const d=TER[o.id]=TER[o.id]||{};if(j.items)d.items=j.items;if(j.entrega!==undefined)d.entrega=j.entrega;d.t=Date.now()}return j}
+const terGasto=L=>L.reduce((a,x)=>a+(Number(x.gasto)||0),0);
+window.tabTermin=function(o){terLoad(o);const D=TER[o.id]||{};
+  if(D.items===null||D.items===undefined)return `<section class="sec"><p class="muted">${esc(D.err||'Cargando…')}</p></section>`;
+  const L=D.items,tot=L.length,ins=L.filter(x=>x.estado==='instalado').length,falt=tot-ins,gTot=terGasto(L),gFalta=terGasto(L.filter(x=>x.estado!=='instalado'));
+  const hoy=isoAR(Date.now()),dias=D.entrega?Math.round((new Date(D.entrega+'T12:00:00')-new Date(hoy+'T12:00:00'))/864e5):null;
+  const cab=`<section class="sec"><div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Fecha de entrega de la obra</span><button type="button" class="btn ghost sm" data-act="terEntrega" data-o="${o.id}">${D.entrega?esc(fmtY(new Date(D.entrega+'T12:00:00').getTime()))+(dias!==null?` · ${dias>=0?'faltan '+dias+(dias===1?' día':' días'):'pasó hace '+(-dias)+(dias===-1?' día':' días')}`:''):'Cargar fecha'}</button></div>
+    <div style="margin-top:8px;display:flex;justify-content:space-between"><span>Terminados</span><b>${ins} de ${tot}</b></div>
+    <div class="bar" style="margin:6px 0"><i style="width:${tot?Math.round(ins/tot*100):0}%"></i></div>
+    <div style="display:flex;justify-content:space-between"><span>Gasto total cargado</span><b>$ ${terN(gTot)}</b></div>
+    <div style="display:flex;justify-content:space-between"><span>Gasto de lo que falta terminar</span><b>$ ${terN(gFalta)}</b></div></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn gold" data-act="terNuevo" data-o="${o.id}">+ Ítem</button><button type="button" class="btn ghost" data-act="terPdf" data-o="${o.id}">Planilla en PDF</button>${tot?'':`<button type="button" class="btn ghost" data-act="terBase" data-o="${o.id}">Cargar la lista base</button>`}</div></section>`;
+  const col={pendiente:'',comprado:'ambar',entregado:'ambar',instalado:'verde'};
+  const fila=x=>`<div class="card" style="margin-bottom:8px"><button type="button" data-act="terEditar" data-o="${o.id}" data-id="${esc(x.id)}" style="all:unset;display:block;width:100%;cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow-wrap:anywhere">${esc(x.n)}</b><span class="chip ${col[x.estado]||''}" style="font-size:12px;white-space:nowrap">${TER_E[x.estado]||'Pendiente'}</span></div>
+    <div class="muted small" style="margin-top:4px">${[x.cant?esc(x.cant):'',x.fecha?'para el '+esc(fmt(x.fecha)):'',x.gasto?'$ '+terN(x.gasto):''].filter(Boolean).join(' · ')||'Tocá para completar cantidad, fecha y gasto'}</div>${x.nota?`<div class="muted small" style="margin-top:2px;overflow-wrap:anywhere">${esc(x.nota)}</div>`:''}</button></div>`;
+  const orden={pendiente:0,comprado:1,entregado:2,instalado:3};
+  return cab+`<section class="sec">${D.err?`<p class="muted small">${esc(D.err)}</p>`:''}${tot?L.slice().sort((a,b)=>(orden[a.estado]||0)-(orden[b.estado]||0)).map(fila).join(''):'<p class="muted">Todavía no hay ítems. Cargá la lista base o agregá uno.</p>'}</section>`};
+function terForm(o,x){x=x||{};return `<span class="eyebrow">Terminaciones</span><h2>${x.id?'Editar ítem':'Nuevo ítem'}</h2><form data-submit="terSave" data-o="${o.id}" data-id="${esc(x.id||'')}">
+  <label class="f">Ítem o material<input id="te-n" autocomplete="off" value="${esc(x.n||'')}"></label>
+  <label class="f">Cantidad / detalle<input id="te-c" autocomplete="off" value="${esc(x.cant||'')}"></label>
+  <label class="f">Estado<select id="te-e">${Object.keys(TER_E).map(k=>`<option value="${k}"${(x.estado||'pendiente')===k?' selected':''}>${TER_E[k]}</option>`).join('')}</select></label>
+  <label class="f">Fecha prevista<input id="te-f" type="date" value="${esc(x.fecha||'')}"></label>
+  <label class="f">Gasto estimado o realizado<input id="te-g" inputmode="numeric" autocomplete="off" data-miles="$ " value="${x.gasto?'$ '+terN(x.gasto):''}" placeholder="$ "></label>
+  <label class="f">Nota<input id="te-o" autocomplete="off" value="${esc(x.nota||'')}"></label>
+  <button class="btn gold full" type="submit">Guardar</button>${x.id?`<button class="btn ghost full" type="button" data-act="terBorrar" data-o="${o.id}" data-id="${esc(x.id)}">Borrar ítem</button>`:''}</form>`}
+Object.assign(A,{
+  terNuevo:ds=>{const o=findO(ds.o);if(o)openSheet(terForm(o))},
+  terEditar:ds=>{const o=findO(ds.o),x=o&&((TER[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(x)openSheet(terForm(o,x))},
+  terBorrar:async ds=>{const o=findO(ds.o);if(!o||!confirm('¿Borrar este ítem?'))return;try{await terOp(o,{op:'ter_del',id:ds.id});closeSheet();draw()}catch(e){toast('No se pudo borrar. Probá de nuevo.')}},
+  terBase:async ds=>{const o=findO(ds.o);if(!o)return;try{await terOp(o,{op:'ter_base'});draw();toast('Lista cargada')}catch(e){toast('No se pudo cargar. Probá de nuevo.')}},
+  terEntrega:ds=>{const o=findO(ds.o);if(!o)return;const D=TER[o.id]||{};openSheet(`<span class="eyebrow">Terminaciones</span><h2>Fecha de entrega de la obra</h2><form data-submit="terEntrega" data-o="${o.id}"><label class="f">Fecha<input id="te-ent" type="date" value="${esc(D.entrega||'')}"></label><button class="btn gold full" type="submit">Guardar</button></form>`)},
+  terPdf:async ds=>{const o=findO(ds.o);if(!o)return;const D=await terLoad(o,true);toast('Generando PDF…');
+    try{if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('no cargó jsPDF'));document.head.appendChild(sc)});
+      const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14;let y=M;const L=D.items||[],lg=await pdfLogoBelfast();
+      const cab=()=>{if(lg)d.addImage(lg,'JPEG',PW-M-18,M-4,18,18);d.setFont('helvetica','bold');d.setFontSize(16);d.text('Terminación de obra',M,M+5);d.setFontSize(12);d.text(String(o.nombre||''),M,M+12);d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);
+        d.text('Entrega: '+(D.entrega?D.entrega.split('-').reverse().join('/'):'sin fecha')+' · al '+new Date().toLocaleDateString('es-AR'),M,M+18);d.setTextColor(0);y=M+26;
+        d.setFont('helvetica','bold');d.setFontSize(9);[['Ítem',M],['Cant.',92],['Estado',122],['Fecha',146],['Gasto',PW-M]].forEach(([t,x],i)=>d.text(t,x,y,i===4?{align:'right'}:{}));y+=2;d.setDrawColor(120);d.line(M,y,PW-M,y);y+=5;d.setFont('helvetica','normal');d.setFontSize(9.5)};
+      cab();
+      L.slice().sort((a,b)=>String(a.estado==='instalado').localeCompare(String(b.estado==='instalado'))).forEach(x=>{const l1=d.splitTextToSize(String(x.n||''),76),l2=x.nota?d.splitTextToSize(String(x.nota),76):[],h=Math.max(l1.length*4.4+l2.length*4,6)+2;
+        if(y+h>PH-M-14){d.addPage();cab()}d.text(l1,M,y);d.text(String(x.cant||'').slice(0,18),92,y);d.text(TER_E[x.estado]||'Pendiente',122,y);d.text(x.fecha?x.fecha.split('-').reverse().join('/'):'',146,y);d.text(x.gasto?'$ '+terN(x.gasto):'',PW-M,y,{align:'right'});
+        if(l2.length){d.setFontSize(8);d.setTextColor(90);d.text(l2,M,y+l1.length*4.4);d.setTextColor(0);d.setFontSize(9.5)}d.setDrawColor(210);d.line(M,y+h-4,PW-M,y+h-4);y+=h});
+      if(y+14>PH-M){d.addPage();y=M}y+=3;d.setFont('helvetica','bold');d.setFontSize(10.5);d.text('Gasto total: $ '+terN(terGasto(L)),PW-M,y,{align:'right'});y+=5.5;d.text('Gasto de lo que falta terminar: $ '+terN(terGasto(L.filter(x=>x.estado!=='instalado'))),PW-M,y,{align:'right'});
+      const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim();await avEntregar(d.output('blob'),`Terminacion de obra ${nm} ${isoAR(Date.now())}.pdf`)}
+    catch(e){toast('No se pudo generar el PDF: '+String((e&&e.message)||e).slice(0,60))}}
+});
+SUBMIT.terSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('te-n');if(!n){toast('Poné el nombre del ítem');return}
+  const rec={id:f.dataset.id||undefined,n,cant:val('te-c'),estado:val('te-e'),fecha:val('te-f'),gasto:parseInt((val('te-g')||'').replace(/\D/g,''),10)||0,nota:val('te-o')};
+  try{await terOp(o,{op:'ter_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
+SUBMIT.terEntrega=async f=>{const o=findO(f.dataset.o);if(!o)return;try{await terOp(o,{op:'ter_entrega',fecha:val('te-ent')});closeSheet();draw();toast('Fecha guardada')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
+setInterval(()=>{try{if(S.u&&S.otab==='termin'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)terLoad(o,true)}}catch(e){}},20000);
+/* Nexo IA ve las terminaciones */
+{const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota}))}}}catch(e){}return r}}
 
 /* ===== pedido #97 · logo del estudio: lo carga Dirección junto al código del estudio; se ve en la app del estudio ===== */
 function estCab(){const q=misObras().find(x=>x.estLogo);return q?`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><img src="${esc(q.estLogo)}" alt="Logo del estudio" style="width:72px;height:72px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#fff"><b style="font-size:20px">${esc(q.estudio)}</b></div>`:''}

@@ -1262,6 +1262,50 @@ async function handlerInner(req, res) {
       res.status(400).json({ error: "Operación desconocida" }); return;
     }
 
+    // pedido #120 · Terminaciones y final de obra: lista de ítems/materiales con estado, fecha y gasto + fecha de entrega (Jefatura de la obra y Dirección)
+    if (typeof b.op === "string" && b.op.startsWith("ter_")) {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      const cr = b.cred || {};
+      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo) ? "jefe" : "";
+      if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar las terminaciones." }); return; }
+      const clave = "termin_" + obra;
+      const v = (await leer(H, clave)) || {};
+      const tx = (x, n) => String(x == null ? "" : x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim().slice(0, n);
+      const ESTT = ["pendiente", "comprado", "entregado", "instalado"];
+      const iso = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
+      let items = Array.isArray(v.items) ? v.items : [];
+      let entrega = iso(v.entrega);
+      const guardar = async () => { await escribir(H, clave, { ...v, entrega, items: items.slice(0, 300) }); };
+      const NOMQ = quien === "dir" ? "Dirección" : "Jefatura";
+      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, items }); return; }
+      if (b.op === "ter_entrega") { entrega = iso(b.fecha); await guardar(); res.status(200).json({ ok: true, entrega }); return; }
+      if (b.op === "ter_base") {
+        if (items.length) { res.status(200).json({ ok: true, entrega, items }); return; }
+        const BASE = ["Guardas ganadas", "Varillas de terminación", "Pegamentos", "Pastina", "Rejillas para amurar", "Toalleros", "Portarrollos", "Jaboneros", "Extractores de baños", "Luces LED (tiras)", "Iluminación (tipo y cantidades)", "Bombas, skimmer, cámara de fondo, jets, tapa de caseta, luces, controladoras", "Térmicas, disyuntores, cables, UTP", "Sanitarios (inodoros, bidet)", "Elementos de herrería", "Tacho de basura (lo que exige el barrio)", "Luces de jardín (antes de la parquización)", "Campana de cocina", "Parrilla completa", "Revestimiento de paredes"];
+        items = BASE.map((n, i) => ({ id: "t" + Date.now().toString(36) + i, n, cant: "", estado: "pendiente", gasto: 0, fecha: "", nota: "", creado: Date.now(), por: NOMQ }));
+        await guardar(); res.status(200).json({ ok: true, entrega, items }); return;
+      }
+      if (b.op === "ter_save") {
+        const r0 = b.rec || {};
+        const n = tx(r0.n, 140);
+        if (!n) { res.status(400).json({ error: "Poné el nombre del ítem" }); return; }
+        const id = tx(r0.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
+        const g = Math.round(Number(r0.gasto) || 0);
+        const nuevo = { n, cant: tx(r0.cant, 80), estado: ESTT.includes(r0.estado) ? r0.estado : "pendiente", gasto: g >= 0 && g < 1e12 ? g : 0, fecha: iso(r0.fecha), nota: tx(r0.nota, 400) };
+        const i = id ? items.findIndex((x) => x.id === id) : -1;
+        if (i >= 0) items[i] = { ...items[i], ...nuevo, editado: Date.now(), editor: NOMQ };
+        else items.push({ id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...nuevo, creado: Date.now(), por: NOMQ });
+        await guardar(); res.status(200).json({ ok: true, items, entrega }); return;
+      }
+      if (b.op === "ter_del") {
+        const id = tx(b.id, 40);
+        items = items.filter((x) => x.id !== id);
+        await guardar(); res.status(200).json({ ok: true, items }); return;
+      }
+      res.status(400).json({ error: "Operación desconocida" }); return;
+    }
+
     if (typeof b.op === "string" && b.op.startsWith("ens_")) {
       const obra = String(b.obra || "");
       const cr = b.cred || {};
