@@ -1280,9 +1280,10 @@ async function handlerInner(req, res) {
       const GREM0 = ["Colocadores de piso", "Durlockeros", "Electricistas", "Plomeros", "Pintores", "Maquilladores de hormigón", "Piscina"];
       let gremios = Array.isArray(v.gremios) ? v.gremios.map((g) => tx(g, 60)).filter(Boolean).slice(0, 40) : GREM0;
       let plan = Array.isArray(v.plan) ? v.plan : [];
-      const guardar = async () => { await escribir(H, clave, { ...v, entrega, inicio, items: items.slice(0, 300), gremios, plan: plan.slice(0, 400) }); };
+      let defs = Array.isArray(v.defs) ? v.defs : [];
+      const guardar = async () => { await escribir(H, clave, { ...v, entrega, inicio, items: items.slice(0, 300), gremios, plan: plan.slice(0, 400), defs: defs.slice(0, 200) }); };
       const NOMQ = quien === "dir" ? "Dirección" : "Jefatura";
-      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, inicio, items, gremios, plan }); return; }
+      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, inicio, items, gremios, plan, defs }); return; }
       if (b.op === "ter_gremio") {
         const n = tx(b.nombre, 60);
         if (!n) { res.status(400).json({ error: "Poné el nombre del gremio" }); return; }
@@ -1307,6 +1308,22 @@ async function handlerInner(req, res) {
         if (i >= 0) plan[i] = { ...plan[i], ...nuevo, editado: Date.now() };
         else plan.push({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...nuevo, creado: Date.now(), por: NOMQ });
         await guardar(); res.status(200).json({ ok: true, plan, gremios }); return;
+      }
+      if (b.op === "ter_def_save") {
+        const r0 = b.rec || {};
+        const n = tx(r0.n, 160);
+        if (!n) { res.status(400).json({ error: "Poné qué hay que definir" }); return; }
+        const nuevo = { n, tarea: tx(r0.tarea, 60).replace(/[^A-Za-z0-9_.-]/g, ""), tareaN: tx(r0.tareaN, 140), ok: !!r0.ok, nota: tx(r0.nota, 300) };
+        const id = tx(r0.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
+        const i = id ? defs.findIndex((x) => x.id === id) : -1;
+        if (i >= 0) defs[i] = { ...defs[i], ...nuevo, editado: Date.now() };
+        else defs.push({ id: "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...nuevo, creado: Date.now(), por: NOMQ });
+        await guardar(); res.status(200).json({ ok: true, defs }); return;
+      }
+      if (b.op === "ter_def_del") {
+        const id = tx(b.id, 40);
+        defs = defs.filter((x) => x.id !== id);
+        await guardar(); res.status(200).json({ ok: true, defs }); return;
       }
       if (b.op === "ter_plan_del") {
         const id = tx(b.id, 40);
