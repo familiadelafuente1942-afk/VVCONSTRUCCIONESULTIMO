@@ -1276,12 +1276,13 @@ async function handlerInner(req, res) {
       const iso = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
       let items = Array.isArray(v.items) ? v.items : [];
       let entrega = iso(v.entrega);
+      let inicio = iso(v.inicio);
       const GREM0 = ["Colocadores de piso", "Durlockeros", "Electricistas", "Plomeros", "Pintores", "Maquilladores de hormigón", "Piscina"];
       let gremios = Array.isArray(v.gremios) ? v.gremios.map((g) => tx(g, 60)).filter(Boolean).slice(0, 40) : GREM0;
       let plan = Array.isArray(v.plan) ? v.plan : [];
-      const guardar = async () => { await escribir(H, clave, { ...v, entrega, items: items.slice(0, 300), gremios, plan: plan.slice(0, 400) }); };
+      const guardar = async () => { await escribir(H, clave, { ...v, entrega, inicio, items: items.slice(0, 300), gremios, plan: plan.slice(0, 400) }); };
       const NOMQ = quien === "dir" ? "Dirección" : "Jefatura";
-      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, items, gremios, plan }); return; }
+      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, inicio, items, gremios, plan }); return; }
       if (b.op === "ter_gremio") {
         const n = tx(b.nombre, 60);
         if (!n) { res.status(400).json({ error: "Poné el nombre del gremio" }); return; }
@@ -1312,7 +1313,13 @@ async function handlerInner(req, res) {
         plan = plan.filter((x) => x.id !== id);
         await guardar(); res.status(200).json({ ok: true, plan }); return;
       }
-      if (b.op === "ter_entrega") { entrega = iso(b.fecha); await guardar(); res.status(200).json({ ok: true, entrega }); return; }
+      if (b.op === "ter_entrega") {
+        entrega = iso(b.fecha);
+        const ini = iso(b.inicio);
+        if (ini && entrega && ini > entrega) { res.status(400).json({ error: "La fecha de inicio no puede ser posterior a la de entrega" }); return; }
+        inicio = ini;
+        await guardar(); res.status(200).json({ ok: true, entrega, inicio }); return;
+      }
       if (b.op === "ter_base") {
         if (items.length) { res.status(200).json({ ok: true, entrega, items }); return; }
         const BASE = ["Guardas ganadas", "Varillas de terminación", "Pegamentos", "Pastina", "Rejillas para amurar", "Toalleros", "Portarrollos", "Jaboneros", "Extractores de baños", "Luces LED (tiras)", "Iluminación (tipo y cantidades)", "Bombas, skimmer, cámara de fondo, jets, tapa de caseta, luces, controladoras", "Térmicas, disyuntores, cables, UTP", "Sanitarios (inodoros, bidet)", "Elementos de herrería", "Tacho de basura (lo que exige el barrio)", "Luces de jardín (antes de la parquización)", "Campana de cocina", "Parrilla completa", "Revestimiento de paredes"];
