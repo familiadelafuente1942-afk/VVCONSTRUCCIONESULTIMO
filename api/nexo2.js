@@ -1290,16 +1290,17 @@ async function handlerInner(req, res) {
       }
       if (b.op === "ter_plan_save") {
         const r0 = b.rec || {};
+        const tipo = ["definicion", "materiales", "rrhh"].includes(r0.tipo) ? r0.tipo : "rrhh";
         const gremio = tx(r0.gremio, 60);
-        if (!gremio) { res.status(400).json({ error: "Elegí el gremio" }); return; }
-        if (!gremios.some((g) => g.toLowerCase() === gremio.toLowerCase())) gremios.push(gremio);
+        if (tipo === "rrhh" && !gremio) { res.status(400).json({ error: "Elegí el gremio" }); return; }
+        if (gremio && tipo === "rrhh" && !gremios.some((g) => g.toLowerCase() === gremio.toLowerCase())) gremios.push(gremio);
         const tarea = tx(r0.tarea, 140);
         if (!tarea) { res.status(400).json({ error: "Poné la tarea" }); return; }
         const desde = iso(r0.desde), hasta = iso(r0.hasta) || desde;
         if (!desde) { res.status(400).json({ error: "Poné desde qué día" }); return; }
         if (hasta < desde) { res.status(400).json({ error: "La fecha final no puede ser anterior a la inicial" }); return; }
         const pe = Math.round(Number(r0.personas) || 0);
-        const nuevo = { gremio, personas: pe >= 0 && pe < 1000 ? pe : 0, tarea, desde, hasta, nota: tx(r0.nota, 300) };
+        const nuevo = { tipo, gremio, personas: pe >= 0 && pe < 1000 ? pe : 0, tarea, desde, hasta, nota: tx(r0.nota, 300) };
         const id = tx(r0.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
         const i = id ? plan.findIndex((x) => x.id === id) : -1;
         if (i >= 0) plan[i] = { ...plan[i], ...nuevo, editado: Date.now() };

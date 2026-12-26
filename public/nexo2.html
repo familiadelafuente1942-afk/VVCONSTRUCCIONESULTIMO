@@ -5915,7 +5915,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261226-180420';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261226-181835';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11622,23 +11622,35 @@ window.tabTermin=function(o){terLoad(o);const D=TER[o.id]||{};
     <div class="muted small" style="margin-top:4px">${[x.cant?esc(x.cant):'',x.fecha?'para el '+esc(fmt(x.fecha)):'',x.gasto?'$ '+terN(x.gasto):''].filter(Boolean).join(' · ')||'Tocá para completar cantidad, fecha y gasto'}</div>${x.nota?`<div class="muted small" style="margin-top:2px;overflow-wrap:anywhere">${esc(x.nota)}</div>`:''}</button></div>`;
   const orden={pendiente:0,comprado:1,entregado:2,instalado:3};
   return cab+terPlanSec(o,D)+`<section class="sec">${D.err?`<p class="muted small">${esc(D.err)}</p>`:''}${tot?L.slice().sort((a,b)=>(orden[a.estado]||0)-(orden[b.estado]||0)).map(fila).join(''):'<p class="muted">Todavía no hay ítems. Cargá la lista base o agregá uno.</p>'}</section>`};
-function terPlanSec(o,D){const P=D.plan||[],G=D.gremios||[];const dm=iso=>{const a=String(iso||'').split('-');return a.length===3?(+a[2])+'/'+(+a[1]):''};
-  const tms=iso=>new Date(iso+'T12:00:00').getTime();let a=Infinity,b=-Infinity;P.forEach(x=>{a=Math.min(a,tms(x.desde));b=Math.max(b,tms(x.hasta))});
-  if(D.entrega)b=Math.max(b,tms(D.entrega));const hoyT=tms(isoAR(Date.now()));a=Math.min(a,hoyT);if(b<a)b=a;
-  const sp=Math.max(b-a,864e5),pc=t=>Math.max(0,Math.min(100,(t-a)/sp*100)).toFixed(1);
-  const ent=D.entrega?tms(D.entrega):null,pasa=P.filter(x=>ent&&tms(x.hasta)>ent);
-  const grupos=G.concat(P.map(x=>x.gremio).filter(g=>!G.includes(g)).filter((g,i,ar)=>ar.indexOf(g)===i)).filter(g=>P.some(x=>x.gremio===g));
-  const bloque=g=>{const L=P.filter(x=>x.gremio===g).sort((x,y)=>x.desde.localeCompare(y.desde));return `<div class="card" style="margin-bottom:8px"><b>${esc(g)}</b>${L.map(x=>`<button type="button" data-act="terPlanEditar" data-o="${o.id}" data-id="${esc(x.id)}" style="all:unset;display:block;width:100%;cursor:pointer;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span style="overflow-wrap:anywhere">${x.personas?x.personas+(x.personas===1?' persona':' personas')+' · ':''}${esc(x.tarea)}</span><span class="muted small" style="white-space:nowrap">${dm(x.desde)}${x.hasta!==x.desde?' al '+dm(x.hasta):''}</span></div>
-      <div style="position:relative;height:10px;background:var(--line,rgba(128,128,128,.25));border-radius:5px;margin-top:4px"><i style="position:absolute;left:${pc(tms(x.desde))}%;width:${Math.max(1.5,pc(tms(x.hasta)+864e5)-pc(tms(x.desde))).toFixed(1)}%;top:0;bottom:0;border-radius:5px;background:${ent&&tms(x.hasta)>ent?'#c0392b':'var(--gold)'}"></i>${ent?`<span style="position:absolute;left:${pc(ent)}%;top:-3px;bottom:-3px;border-left:2px solid #c0392b"></span>`:''}</div>${x.nota?`<div class="muted small" style="margin-top:2px">${esc(x.nota)}</div>`:''}</button>`).join('')}</div>`};
-  return `<section class="sec"><div class="sec-head"><h2>Plan de cuadrillas</h2></div>
-  <p class="muted small" style="margin:0 0 8px">Quién hace cada tarea y en qué días, para llegar a la fecha de entrega${D.entrega?' (línea roja)':''}. Hoy: ${dm(isoAR(Date.now()))}.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn gold" data-act="terPlanNuevo" data-o="${o.id}">+ Tarea de cuadrilla</button><button type="button" class="btn ghost" data-act="terGremio" data-o="${o.id}">+ Gremio</button></div>
-  ${pasa.length?`<p class="small" style="color:#c0392b;margin:0 0 8px">${pasa.length===1?'1 tarea termina':pasa.length+' tareas terminan'} después de la fecha de entrega.</p>`:''}
-  ${grupos.length?grupos.map(bloque).join(''):'<p class="muted">Todavía no cargaste tareas. Gremios disponibles: '+esc(G.join(', ')||'ninguno')+'.</p>'}</section>`}
-function terPlanForm(o,x){x=x||{};const D=TER[o.id]||{},G=(D.gremios||[]).slice();if(x.gremio&&!G.includes(x.gremio))G.push(x.gremio);return `<span class="eyebrow">Plan de cuadrillas</span><h2>${x.id?'Editar tarea':'Nueva tarea de cuadrilla'}</h2><form data-submit="terPlanSave" data-o="${o.id}" data-id="${esc(x.id||'')}">
-  <label class="f">Gremio<select id="tp-g">${G.map(g=>`<option${x.gremio===g?' selected':''}>${esc(g)}</option>`).join('')}</select></label>
-  <label class="f">Cantidad de personas<input id="tp-p" inputmode="numeric" autocomplete="off" value="${x.personas||''}"></label>
-  <label class="f">Tarea<input id="tp-t" autocomplete="off" value="${esc(x.tarea||'')}" placeholder="Ej.: colocación de pisos"></label>
+const TER_T={definicion:'Definición',materiales:'Materiales',rrhh:'Recursos humanos'};
+function terPlanSec(o,D){const P=(D.plan||[]).map(x=>({...x,tipo:x.tipo||'rrhh'})),G=D.gremios||[];const dm=iso=>{const a=String(iso||'').split('-');return a.length===3?(+a[2])+'/'+(+a[1]):''};
+  const tms=iso=>new Date(iso+'T12:00:00').getTime(),DD=864e5;
+  const MI=(D.items||[]).filter(x=>x.fecha).map(x=>({id:'', item:1,tipo:'materiales',tarea:x.n,gremio:'',personas:0,desde:x.fecha,hasta:x.fecha,inst:x.estado==='instalado'}));
+  const ALL=P.concat(MI);let a=Infinity,b=-Infinity;ALL.forEach(x=>{a=Math.min(a,tms(x.desde));b=Math.max(b,tms(x.hasta))});
+  const ent=D.entrega?tms(D.entrega):null;if(ent)b=Math.max(b,ent);const hoyT=tms(isoAR(Date.now()));a=Math.min(a,hoyT);if(b<a)b=a;a-=DD;b+=DD*2;
+  const N=Math.round((b-a)/DD)+1,CW=26,LW=118,W=N*CW,pxl=t=>Math.round((t-a)/DD)*CW;
+  const pasa=ALL.filter(x=>ent&&tms(x.hasta)>ent).length;
+  const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  let hd='';for(let i=0;i<N;i++){const t=a+i*DD,dt=new Date(t),dia=dt.getUTCDate(),dw=dt.getUTCDay();hd+=`<span style="position:absolute;left:${i*CW}px;width:${CW}px;text-align:center;top:${dia===1||i===0?0:11}px;font-size:10px;line-height:11px;${dw===0||dw===6?'opacity:.5;':''}">${dia===1||i===0?MES3[dt.getUTCMonth()]:dia}</span>`;if(dia!==1&&i===0)hd+=''}
+  const lineas=`${ent?`<span style="position:absolute;left:${pxl(ent)+CW/2}px;top:0;bottom:0;border-left:2px solid #c0392b"></span>`:''}<span style="position:absolute;left:${pxl(hoyT)+CW/2}px;top:0;bottom:0;border-left:2px dashed var(--gold)"></span>`;
+  const fila=(x)=>{const roja=ent&&tms(x.hasta)>ent,l=x.hasta===x.desde?CW:pxl(tms(x.hasta))-pxl(tms(x.desde))+CW;const et=(x.personas?x.personas+' pers. · ':'')+(x.gremio&&x.tipo!=='rrhh'?x.gremio+' · ':'');
+    const lab=`${x.tipo==='rrhh'&&x.gremio?`<b>${esc(x.gremio)}</b> `:''}${x.personas?x.personas+'p · ':''}${esc(x.tarea)}`;
+    const attrs=x.item?'':` data-act="terPlanEditar" data-o="${o.id}" data-id="${esc(x.id)}"`;
+    return `<div style="display:flex;border-top:1px solid var(--line,rgba(128,128,128,.25))"><div style="position:sticky;left:0;z-index:2;flex:0 0 ${LW}px;width:${LW}px;padding:4px 6px;font-size:11.5px;line-height:1.25;background:var(--card,#fff);overflow-wrap:anywhere"><button type="button"${attrs} style="all:unset;${x.item?'':'cursor:pointer;'}display:block;width:100%">${lab}</button></div>
+      <div style="position:relative;flex:0 0 ${W}px;height:30px"><i style="position:absolute;left:${pxl(tms(x.desde))}px;width:${l}px;top:8px;height:14px;border-radius:5px;background:${roja?'#c0392b':x.inst?'#4fa86f':x.tipo==='definicion'?'#6b8fd6':x.tipo==='materiales'?'#d6a04f':'var(--gold)'}" title="${esc(et+x.tarea)}"></i>${lineas}</div></div>`};
+  const grupo=t=>{const L=ALL.filter(x=>x.tipo===t).sort((x,y)=>x.desde.localeCompare(y.desde)||String(x.gremio).localeCompare(String(y.gremio),'es'));if(!L.length)return '';
+    return `<div style="display:flex;background:rgba(128,128,128,.12)"><div style="position:sticky;left:0;z-index:2;flex:0 0 ${LW}px;width:${LW}px;padding:4px 6px;font-weight:700;font-size:12px;background:var(--card,#fff)">${TER_T[t]}</div><div style="flex:0 0 ${W}px"></div></div>${L.map(fila).join('')}`};
+  const cuerpo=['definicion','materiales','rrhh'].map(grupo).join('');
+  return `<section class="sec"><div class="sec-head"><h2>Cronograma de terminación</h2></div>
+  <p class="muted small" style="margin:0 0 8px">Pasos para llegar a la entrega: definición, materiales y recursos humanos. Línea roja: fecha de entrega. Línea punteada: hoy (${dm(isoAR(Date.now()))}).</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn gold" data-act="terPlanNuevo" data-o="${o.id}">+ Paso o tarea</button><button type="button" class="btn ghost" data-act="terGremio" data-o="${o.id}">+ Gremio</button></div>
+  ${pasa?`<p class="small" style="color:#c0392b;margin:0 0 8px">${pasa===1?'1 paso termina':pasa+' pasos terminan'} después de la fecha de entrega.</p>`:''}
+  ${cuerpo?`<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:12px"><div style="min-width:${LW+W}px"><div style="display:flex"><div style="position:sticky;left:0;z-index:2;flex:0 0 ${LW}px;width:${LW}px;background:var(--card,#fff)"></div><div style="position:relative;flex:0 0 ${W}px;height:24px">${hd}</div></div>${cuerpo}</div></div>`:'<p class="muted">Todavía no cargaste pasos. Tocá «+ Paso o tarea» para empezar. Gremios: '+esc(G.join(', ')||'ninguno')+'.</p>'}</section>`}
+function terPlanForm(o,x){x=x||{};const D=TER[o.id]||{},G=(D.gremios||[]).slice();if(x.gremio&&!G.includes(x.gremio))G.push(x.gremio);return `<span class="eyebrow">Plan de cuadrillas</span><h2>${x.id?'Editar paso':'Nuevo paso o tarea'}</h2><form data-submit="terPlanSave" data-o="${o.id}" data-id="${esc(x.id||'')}">
+  <label class="f">Tipo de paso<select id="tp-y">${Object.keys(TER_T).map(k=>`<option value="${k}"${(x.tipo||'rrhh')===k?' selected':''}>${TER_T[k]}</option>`).join('')}</select></label>
+  <label class="f">Gremio (para recursos humanos) o responsable<select id="tp-g"><option value="">—</option>${G.map(g=>`<option${x.gremio===g?' selected':''}>${esc(g)}</option>`).join('')}</select></label>
+  <label class="f">Cantidad de personas (si aplica)<input id="tp-p" inputmode="numeric" autocomplete="off" value="${x.personas||''}"></label>
+  <label class="f">Tarea<input id="tp-t" autocomplete="off" value="${esc(x.tarea||'')}" placeholder="Ej.: definir pisos y revestimientos"></label>
   <label class="f">Desde<input id="tp-d" type="date" value="${esc(x.desde||'')}"></label>
   <label class="f">Hasta<input id="tp-h" type="date" value="${esc(x.hasta||'')}"></label>
   <label class="f">Nota<input id="tp-o" autocomplete="off" value="${esc(x.nota||'')}"></label>
@@ -11672,10 +11684,10 @@ Object.assign(A,{
         if(y+h>PH-M-14){d.addPage();cab()}d.text(l1,M,y);d.text(String(x.cant||'').slice(0,18),92,y);d.text(TER_E[x.estado]||'Pendiente',122,y);d.text(x.fecha?x.fecha.split('-').reverse().join('/'):'',146,y);d.text(x.gasto?'$ '+terN(x.gasto):'',PW-M,y,{align:'right'});
         if(l2.length){d.setFontSize(8);d.setTextColor(90);d.text(l2,M,y+l1.length*4.4);d.setTextColor(0);d.setFontSize(9.5)}d.setDrawColor(210);d.line(M,y+h-4,PW-M,y+h-4);y+=h});
       if(y+14>PH-M){d.addPage();y=M}y+=3;d.setFont('helvetica','bold');d.setFontSize(10.5);d.text('Gasto total: $ '+terN(terGasto(L)),PW-M,y,{align:'right'});y+=5.5;d.text('Gasto de lo que falta terminar: $ '+terN(terGasto(L.filter(x=>x.estado!=='instalado'))),PW-M,y,{align:'right'});
-      const PL=(D.plan||[]).slice().sort((a,b)=>String(a.gremio).localeCompare(String(b.gremio),'es')||a.desde.localeCompare(b.desde));
+      const PL=(D.plan||[]).slice().sort((a,b)=>a.desde.localeCompare(b.desde));
       if(PL.length){d.addPage();y=M;if(lg)d.addImage(lg,'JPEG',PW-M-18,M-4,18,18);d.setFont('helvetica','bold');d.setFontSize(16);d.text('Plan de cuadrillas',M,M+5);d.setFontSize(11);d.setFont('helvetica','normal');d.setTextColor(90);d.text(String(o.nombre||'')+' · Entrega: '+(D.entrega?D.entrega.split('-').reverse().join('/'):'sin fecha'),M,M+12);d.setTextColor(0);y=M+22;
         const ch=()=>{d.setFont('helvetica','bold');d.setFontSize(9);[['Gremio',M],['Pers.',70],['Tarea',84],['Desde',152],['Hasta',172]].forEach(([t,x])=>d.text(t,x,y));y+=2;d.setDrawColor(120);d.line(M,y,PW-M,y);y+=5;d.setFont('helvetica','normal');d.setFontSize(9.5)};ch();
-        PL.forEach(x=>{const l1=d.splitTextToSize(String(x.gremio),52),l2=d.splitTextToSize(String(x.tarea),64),h=Math.max(l1.length,l2.length)*4.4+2.5;if(y+h>PH-M){d.addPage();y=M;ch()}d.text(l1,M,y);d.text(x.personas?String(x.personas):'',70,y);d.text(l2,84,y);d.text(x.desde.split('-').reverse().join('/'),152,y);d.text(x.hasta.split('-').reverse().join('/'),172,y);d.setDrawColor(215);d.line(M,y+h-4,PW-M,y+h-4);y+=h})}
+        PL.forEach(x=>{const l1=d.splitTextToSize(String((x.tipo&&x.tipo!=='rrhh')?TER_T[x.tipo]+(x.gremio?' · '+x.gremio:''):x.gremio||''),52),l2=d.splitTextToSize(String(x.tarea),64),h=Math.max(l1.length,l2.length)*4.4+2.5;if(y+h>PH-M){d.addPage();y=M;ch()}d.text(l1,M,y);d.text(x.personas?String(x.personas):'',70,y);d.text(l2,84,y);d.text(x.desde.split('-').reverse().join('/'),152,y);d.text(x.hasta.split('-').reverse().join('/'),172,y);d.setDrawColor(215);d.line(M,y+h-4,PW-M,y+h-4);y+=h})}
       const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim();await avEntregar(d.output('blob'),`Terminacion de obra ${nm} ${isoAR(Date.now())}.pdf`)}
     catch(e){toast('No se pudo generar el PDF: '+String((e&&e.message)||e).slice(0,60))}}
 });
@@ -11683,14 +11695,14 @@ SUBMIT.terSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('te
   const rec={id:f.dataset.id||undefined,n,cant:val('te-c'),estado:val('te-e'),fecha:val('te-f'),gasto:parseInt((val('te-g')||'').replace(/\D/g,''),10)||0,nota:val('te-o')};
   try{await terOp(o,{op:'ter_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
 SUBMIT.terPlanSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const t=val('tp-t'),d=val('tp-d');if(!t){toast('Poné la tarea');return}if(!d){toast('Poné desde qué día');return}
-  const rec={id:f.dataset.id||undefined,gremio:val('tp-g'),personas:parseInt((val('tp-p')||'').replace(/\D/g,''),10)||0,tarea:t,desde:d,hasta:val('tp-h')||d,nota:val('tp-o')};
+  if(val('tp-y')==='rrhh'&&!val('tp-g')){toast('Elegí el gremio');return}const rec={id:f.dataset.id||undefined,tipo:val('tp-y'),gremio:val('tp-g'),personas:parseInt((val('tp-p')||'').replace(/\D/g,''),10)||0,tarea:t,desde:d,hasta:val('tp-h')||d,nota:val('tp-o')};
   if(rec.hasta<rec.desde){toast('La fecha final no puede ser anterior a la inicial');return}
   try{await terOp(o,{op:'ter_plan_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
 SUBMIT.terGremioSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('tg-n');if(!n){toast('Poné el nombre');return}try{await terOp(o,{op:'ter_gremio',nombre:n});closeSheet();draw();toast('Gremio agregado')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 SUBMIT.terEntrega=async f=>{const o=findO(f.dataset.o);if(!o)return;try{await terOp(o,{op:'ter_entrega',fecha:val('te-ent')});closeSheet();draw();toast('Fecha guardada')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 setInterval(()=>{try{if(S.u&&S.otab==='termin'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)terLoad(o,true)}}catch(e){}},20000);
 /* Nexo IA ve las terminaciones */
-{const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota})),plan_de_cuadrillas:(D.plan||[]).slice(0,80).map(x=>({gremio:x.gremio,personas:x.personas,tarea:x.tarea,desde:x.desde,hasta:x.hasta}))}}}catch(e){}return r}}
+{const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota})),plan_de_cuadrillas:(D.plan||[]).slice(0,80).map(x=>({paso:TER_T[x.tipo||'rrhh'],gremio:x.gremio,personas:x.personas,tarea:x.tarea,desde:x.desde,hasta:x.hasta}))}}}catch(e){}return r}}
 
 /* ===== pedido #97 · logo del estudio: lo carga Dirección junto al código del estudio; se ve en la app del estudio ===== */
 function estCab(){const q=misObras().find(x=>x.estLogo);return q?`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><img src="${esc(q.estLogo)}" alt="Logo del estudio" style="width:72px;height:72px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#fff"><b style="font-size:20px">${esc(q.estudio)}</b></div>`:''}
