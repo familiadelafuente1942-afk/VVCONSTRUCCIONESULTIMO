@@ -5915,7 +5915,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261226-174711';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261226-180420';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11603,9 +11603,9 @@ const TER={};const terN=x=>Number(x||0).toLocaleString('es-AR');
 const TER_E={pendiente:'Pendiente',comprado:'Comprado',entregado:'Entregado',instalado:'Instalado'};
 const terCred=o=>ROLE()==='direccion'?{rol:'dir',codigo:dirAuthGet()}:credAv(o);
 async function terLoad(o,fuerza){const d=TER[o.id]=TER[o.id]||{items:null,entrega:'',t:0,c:false,err:''};if(d.c||(!fuerza&&Date.now()-d.t<20000))return d;const cr=terCred(o);if(!cr||!cr.codigo){d.t=Date.now();d.err='Volvé a ingresar tu código para ver esto.';return d}
-  d.c=true;try{const j=await codApi({op:'ter_get',obra:o.id,cred:cr});if(j&&j.ok){const a=JSON.stringify([d.items,d.entrega]);d.items=j.items||[];d.entrega=j.entrega||'';d.err='';if(a!==JSON.stringify([d.items,d.entrega])&&S.otab==='termin'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.matches('input,textarea,select')))draw()}}catch(e){d.err='No se pudo actualizar. Se muestra lo último guardado.'}
+  d.c=true;try{const j=await codApi({op:'ter_get',obra:o.id,cred:cr});if(j&&j.ok){const a=JSON.stringify([d.items,d.entrega,d.plan,d.gremios]);d.items=j.items||[];d.entrega=j.entrega||'';d.plan=j.plan||[];d.gremios=j.gremios||[];d.err='';if(a!==JSON.stringify([d.items,d.entrega,d.plan,d.gremios])&&S.otab==='termin'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.matches('input,textarea,select')))draw()}}catch(e){d.err='No se pudo actualizar. Se muestra lo último guardado.'}
   d.c=false;d.t=Date.now();if(d.items===null)d.items=[];return d}
-async function terOp(o,body){const j=await codApi({...body,obra:o.id,cred:terCred(o)});if(j&&j.ok){const d=TER[o.id]=TER[o.id]||{};if(j.items)d.items=j.items;if(j.entrega!==undefined)d.entrega=j.entrega;d.t=Date.now()}return j}
+async function terOp(o,body){const j=await codApi({...body,obra:o.id,cred:terCred(o)});if(j&&j.ok){const d=TER[o.id]=TER[o.id]||{};if(j.items)d.items=j.items;if(j.entrega!==undefined)d.entrega=j.entrega;if(j.plan)d.plan=j.plan;if(j.gremios)d.gremios=j.gremios;d.t=Date.now()}return j}
 const terGasto=L=>L.reduce((a,x)=>a+(Number(x.gasto)||0),0);
 window.tabTermin=function(o){terLoad(o);const D=TER[o.id]||{};
   if(D.items===null||D.items===undefined)return `<section class="sec"><p class="muted">${esc(D.err||'Cargando…')}</p></section>`;
@@ -11621,7 +11621,28 @@ window.tabTermin=function(o){terLoad(o);const D=TER[o.id]||{};
   const fila=x=>`<div class="card" style="margin-bottom:8px"><button type="button" data-act="terEditar" data-o="${o.id}" data-id="${esc(x.id)}" style="all:unset;display:block;width:100%;cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow-wrap:anywhere">${esc(x.n)}</b><span class="chip ${col[x.estado]||''}" style="font-size:12px;white-space:nowrap">${TER_E[x.estado]||'Pendiente'}</span></div>
     <div class="muted small" style="margin-top:4px">${[x.cant?esc(x.cant):'',x.fecha?'para el '+esc(fmt(x.fecha)):'',x.gasto?'$ '+terN(x.gasto):''].filter(Boolean).join(' · ')||'Tocá para completar cantidad, fecha y gasto'}</div>${x.nota?`<div class="muted small" style="margin-top:2px;overflow-wrap:anywhere">${esc(x.nota)}</div>`:''}</button></div>`;
   const orden={pendiente:0,comprado:1,entregado:2,instalado:3};
-  return cab+`<section class="sec">${D.err?`<p class="muted small">${esc(D.err)}</p>`:''}${tot?L.slice().sort((a,b)=>(orden[a.estado]||0)-(orden[b.estado]||0)).map(fila).join(''):'<p class="muted">Todavía no hay ítems. Cargá la lista base o agregá uno.</p>'}</section>`};
+  return cab+terPlanSec(o,D)+`<section class="sec">${D.err?`<p class="muted small">${esc(D.err)}</p>`:''}${tot?L.slice().sort((a,b)=>(orden[a.estado]||0)-(orden[b.estado]||0)).map(fila).join(''):'<p class="muted">Todavía no hay ítems. Cargá la lista base o agregá uno.</p>'}</section>`};
+function terPlanSec(o,D){const P=D.plan||[],G=D.gremios||[];const dm=iso=>{const a=String(iso||'').split('-');return a.length===3?(+a[2])+'/'+(+a[1]):''};
+  const tms=iso=>new Date(iso+'T12:00:00').getTime();let a=Infinity,b=-Infinity;P.forEach(x=>{a=Math.min(a,tms(x.desde));b=Math.max(b,tms(x.hasta))});
+  if(D.entrega)b=Math.max(b,tms(D.entrega));const hoyT=tms(isoAR(Date.now()));a=Math.min(a,hoyT);if(b<a)b=a;
+  const sp=Math.max(b-a,864e5),pc=t=>Math.max(0,Math.min(100,(t-a)/sp*100)).toFixed(1);
+  const ent=D.entrega?tms(D.entrega):null,pasa=P.filter(x=>ent&&tms(x.hasta)>ent);
+  const grupos=G.concat(P.map(x=>x.gremio).filter(g=>!G.includes(g)).filter((g,i,ar)=>ar.indexOf(g)===i)).filter(g=>P.some(x=>x.gremio===g));
+  const bloque=g=>{const L=P.filter(x=>x.gremio===g).sort((x,y)=>x.desde.localeCompare(y.desde));return `<div class="card" style="margin-bottom:8px"><b>${esc(g)}</b>${L.map(x=>`<button type="button" data-act="terPlanEditar" data-o="${o.id}" data-id="${esc(x.id)}" style="all:unset;display:block;width:100%;cursor:pointer;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span style="overflow-wrap:anywhere">${x.personas?x.personas+(x.personas===1?' persona':' personas')+' · ':''}${esc(x.tarea)}</span><span class="muted small" style="white-space:nowrap">${dm(x.desde)}${x.hasta!==x.desde?' al '+dm(x.hasta):''}</span></div>
+      <div style="position:relative;height:10px;background:var(--line,rgba(128,128,128,.25));border-radius:5px;margin-top:4px"><i style="position:absolute;left:${pc(tms(x.desde))}%;width:${Math.max(1.5,pc(tms(x.hasta)+864e5)-pc(tms(x.desde))).toFixed(1)}%;top:0;bottom:0;border-radius:5px;background:${ent&&tms(x.hasta)>ent?'#c0392b':'var(--gold)'}"></i>${ent?`<span style="position:absolute;left:${pc(ent)}%;top:-3px;bottom:-3px;border-left:2px solid #c0392b"></span>`:''}</div>${x.nota?`<div class="muted small" style="margin-top:2px">${esc(x.nota)}</div>`:''}</button>`).join('')}</div>`};
+  return `<section class="sec"><div class="sec-head"><h2>Plan de cuadrillas</h2></div>
+  <p class="muted small" style="margin:0 0 8px">Quién hace cada tarea y en qué días, para llegar a la fecha de entrega${D.entrega?' (línea roja)':''}. Hoy: ${dm(isoAR(Date.now()))}.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn gold" data-act="terPlanNuevo" data-o="${o.id}">+ Tarea de cuadrilla</button><button type="button" class="btn ghost" data-act="terGremio" data-o="${o.id}">+ Gremio</button></div>
+  ${pasa.length?`<p class="small" style="color:#c0392b;margin:0 0 8px">${pasa.length===1?'1 tarea termina':pasa.length+' tareas terminan'} después de la fecha de entrega.</p>`:''}
+  ${grupos.length?grupos.map(bloque).join(''):'<p class="muted">Todavía no cargaste tareas. Gremios disponibles: '+esc(G.join(', ')||'ninguno')+'.</p>'}</section>`}
+function terPlanForm(o,x){x=x||{};const D=TER[o.id]||{},G=(D.gremios||[]).slice();if(x.gremio&&!G.includes(x.gremio))G.push(x.gremio);return `<span class="eyebrow">Plan de cuadrillas</span><h2>${x.id?'Editar tarea':'Nueva tarea de cuadrilla'}</h2><form data-submit="terPlanSave" data-o="${o.id}" data-id="${esc(x.id||'')}">
+  <label class="f">Gremio<select id="tp-g">${G.map(g=>`<option${x.gremio===g?' selected':''}>${esc(g)}</option>`).join('')}</select></label>
+  <label class="f">Cantidad de personas<input id="tp-p" inputmode="numeric" autocomplete="off" value="${x.personas||''}"></label>
+  <label class="f">Tarea<input id="tp-t" autocomplete="off" value="${esc(x.tarea||'')}" placeholder="Ej.: colocación de pisos"></label>
+  <label class="f">Desde<input id="tp-d" type="date" value="${esc(x.desde||'')}"></label>
+  <label class="f">Hasta<input id="tp-h" type="date" value="${esc(x.hasta||'')}"></label>
+  <label class="f">Nota<input id="tp-o" autocomplete="off" value="${esc(x.nota||'')}"></label>
+  <button class="btn gold full" type="submit">Guardar</button>${x.id?`<button class="btn ghost full" type="button" data-act="terPlanBorrar" data-o="${o.id}" data-id="${esc(x.id)}">Borrar tarea</button>`:''}</form>`}
 function terForm(o,x){x=x||{};return `<span class="eyebrow">Terminaciones</span><h2>${x.id?'Editar ítem':'Nuevo ítem'}</h2><form data-submit="terSave" data-o="${o.id}" data-id="${esc(x.id||'')}">
   <label class="f">Ítem o material<input id="te-n" autocomplete="off" value="${esc(x.n||'')}"></label>
   <label class="f">Cantidad / detalle<input id="te-c" autocomplete="off" value="${esc(x.cant||'')}"></label>
@@ -11631,6 +11652,10 @@ function terForm(o,x){x=x||{};return `<span class="eyebrow">Terminaciones</span>
   <label class="f">Nota<input id="te-o" autocomplete="off" value="${esc(x.nota||'')}"></label>
   <button class="btn gold full" type="submit">Guardar</button>${x.id?`<button class="btn ghost full" type="button" data-act="terBorrar" data-o="${o.id}" data-id="${esc(x.id)}">Borrar ítem</button>`:''}</form>`}
 Object.assign(A,{
+  terPlanNuevo:ds=>{const o=findO(ds.o);if(o)openSheet(terPlanForm(o))},
+  terPlanEditar:ds=>{const o=findO(ds.o),x=o&&((TER[o.id]||{}).plan||[]).find(z=>z.id===ds.id);if(x)openSheet(terPlanForm(o,x))},
+  terPlanBorrar:async ds=>{const o=findO(ds.o);if(!o||!confirm('¿Borrar esta tarea del plan?'))return;try{await terOp(o,{op:'ter_plan_del',id:ds.id});closeSheet();draw()}catch(e){toast('No se pudo borrar. Probá de nuevo.')}},
+  terGremio:ds=>{const o=findO(ds.o);if(o)openSheet(`<span class="eyebrow">Plan de cuadrillas</span><h2>Nuevo gremio</h2><form data-submit="terGremioSave" data-o="${o.id}"><label class="f">Nombre del gremio<input id="tg-n" autocomplete="off" placeholder="Ej.: Herreros"></label><button class="btn gold full" type="submit">Agregar</button></form>`)},
   terNuevo:ds=>{const o=findO(ds.o);if(o)openSheet(terForm(o))},
   terEditar:ds=>{const o=findO(ds.o),x=o&&((TER[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(x)openSheet(terForm(o,x))},
   terBorrar:async ds=>{const o=findO(ds.o);if(!o||!confirm('¿Borrar este ítem?'))return;try{await terOp(o,{op:'ter_del',id:ds.id});closeSheet();draw()}catch(e){toast('No se pudo borrar. Probá de nuevo.')}},
@@ -11647,16 +11672,25 @@ Object.assign(A,{
         if(y+h>PH-M-14){d.addPage();cab()}d.text(l1,M,y);d.text(String(x.cant||'').slice(0,18),92,y);d.text(TER_E[x.estado]||'Pendiente',122,y);d.text(x.fecha?x.fecha.split('-').reverse().join('/'):'',146,y);d.text(x.gasto?'$ '+terN(x.gasto):'',PW-M,y,{align:'right'});
         if(l2.length){d.setFontSize(8);d.setTextColor(90);d.text(l2,M,y+l1.length*4.4);d.setTextColor(0);d.setFontSize(9.5)}d.setDrawColor(210);d.line(M,y+h-4,PW-M,y+h-4);y+=h});
       if(y+14>PH-M){d.addPage();y=M}y+=3;d.setFont('helvetica','bold');d.setFontSize(10.5);d.text('Gasto total: $ '+terN(terGasto(L)),PW-M,y,{align:'right'});y+=5.5;d.text('Gasto de lo que falta terminar: $ '+terN(terGasto(L.filter(x=>x.estado!=='instalado'))),PW-M,y,{align:'right'});
+      const PL=(D.plan||[]).slice().sort((a,b)=>String(a.gremio).localeCompare(String(b.gremio),'es')||a.desde.localeCompare(b.desde));
+      if(PL.length){d.addPage();y=M;if(lg)d.addImage(lg,'JPEG',PW-M-18,M-4,18,18);d.setFont('helvetica','bold');d.setFontSize(16);d.text('Plan de cuadrillas',M,M+5);d.setFontSize(11);d.setFont('helvetica','normal');d.setTextColor(90);d.text(String(o.nombre||'')+' · Entrega: '+(D.entrega?D.entrega.split('-').reverse().join('/'):'sin fecha'),M,M+12);d.setTextColor(0);y=M+22;
+        const ch=()=>{d.setFont('helvetica','bold');d.setFontSize(9);[['Gremio',M],['Pers.',70],['Tarea',84],['Desde',152],['Hasta',172]].forEach(([t,x])=>d.text(t,x,y));y+=2;d.setDrawColor(120);d.line(M,y,PW-M,y);y+=5;d.setFont('helvetica','normal');d.setFontSize(9.5)};ch();
+        PL.forEach(x=>{const l1=d.splitTextToSize(String(x.gremio),52),l2=d.splitTextToSize(String(x.tarea),64),h=Math.max(l1.length,l2.length)*4.4+2.5;if(y+h>PH-M){d.addPage();y=M;ch()}d.text(l1,M,y);d.text(x.personas?String(x.personas):'',70,y);d.text(l2,84,y);d.text(x.desde.split('-').reverse().join('/'),152,y);d.text(x.hasta.split('-').reverse().join('/'),172,y);d.setDrawColor(215);d.line(M,y+h-4,PW-M,y+h-4);y+=h})}
       const nm=String(o.nombre||'obra').replace(/[^A-Za-z0-9 ]/g,'').trim();await avEntregar(d.output('blob'),`Terminacion de obra ${nm} ${isoAR(Date.now())}.pdf`)}
     catch(e){toast('No se pudo generar el PDF: '+String((e&&e.message)||e).slice(0,60))}}
 });
 SUBMIT.terSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('te-n');if(!n){toast('Poné el nombre del ítem');return}
   const rec={id:f.dataset.id||undefined,n,cant:val('te-c'),estado:val('te-e'),fecha:val('te-f'),gasto:parseInt((val('te-g')||'').replace(/\D/g,''),10)||0,nota:val('te-o')};
   try{await terOp(o,{op:'ter_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
+SUBMIT.terPlanSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const t=val('tp-t'),d=val('tp-d');if(!t){toast('Poné la tarea');return}if(!d){toast('Poné desde qué día');return}
+  const rec={id:f.dataset.id||undefined,gremio:val('tp-g'),personas:parseInt((val('tp-p')||'').replace(/\D/g,''),10)||0,tarea:t,desde:d,hasta:val('tp-h')||d,nota:val('tp-o')};
+  if(rec.hasta<rec.desde){toast('La fecha final no puede ser anterior a la inicial');return}
+  try{await terOp(o,{op:'ter_plan_save',rec});closeSheet();draw();toast('Guardado')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.')}};
+SUBMIT.terGremioSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('tg-n');if(!n){toast('Poné el nombre');return}try{await terOp(o,{op:'ter_gremio',nombre:n});closeSheet();draw();toast('Gremio agregado')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 SUBMIT.terEntrega=async f=>{const o=findO(f.dataset.o);if(!o)return;try{await terOp(o,{op:'ter_entrega',fecha:val('te-ent')});closeSheet();draw();toast('Fecha guardada')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 setInterval(()=>{try{if(S.u&&S.otab==='termin'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)terLoad(o,true)}}catch(e){}},20000);
 /* Nexo IA ve las terminaciones */
-{const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota}))}}}catch(e){}return r}}
+{const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota})),plan_de_cuadrillas:(D.plan||[]).slice(0,80).map(x=>({gremio:x.gremio,personas:x.personas,tarea:x.tarea,desde:x.desde,hasta:x.hasta}))}}}catch(e){}return r}}
 
 /* ===== pedido #97 · logo del estudio: lo carga Dirección junto al código del estudio; se ve en la app del estudio ===== */
 function estCab(){const q=misObras().find(x=>x.estLogo);return q?`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><img src="${esc(q.estLogo)}" alt="Logo del estudio" style="width:72px;height:72px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#fff"><b style="font-size:20px">${esc(q.estudio)}</b></div>`:''}

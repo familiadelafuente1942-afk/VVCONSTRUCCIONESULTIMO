@@ -1276,9 +1276,41 @@ async function handlerInner(req, res) {
       const iso = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
       let items = Array.isArray(v.items) ? v.items : [];
       let entrega = iso(v.entrega);
-      const guardar = async () => { await escribir(H, clave, { ...v, entrega, items: items.slice(0, 300) }); };
+      const GREM0 = ["Colocadores de piso", "Durlockeros", "Electricistas", "Plomeros", "Pintores", "Maquilladores de hormigón", "Piscina"];
+      let gremios = Array.isArray(v.gremios) ? v.gremios.map((g) => tx(g, 60)).filter(Boolean).slice(0, 40) : GREM0;
+      let plan = Array.isArray(v.plan) ? v.plan : [];
+      const guardar = async () => { await escribir(H, clave, { ...v, entrega, items: items.slice(0, 300), gremios, plan: plan.slice(0, 400) }); };
       const NOMQ = quien === "dir" ? "Dirección" : "Jefatura";
-      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, items }); return; }
+      if (b.op === "ter_get") { res.status(200).json({ ok: true, entrega, items, gremios, plan }); return; }
+      if (b.op === "ter_gremio") {
+        const n = tx(b.nombre, 60);
+        if (!n) { res.status(400).json({ error: "Poné el nombre del gremio" }); return; }
+        if (!gremios.some((g) => g.toLowerCase() === n.toLowerCase())) gremios.push(n);
+        await guardar(); res.status(200).json({ ok: true, gremios }); return;
+      }
+      if (b.op === "ter_plan_save") {
+        const r0 = b.rec || {};
+        const gremio = tx(r0.gremio, 60);
+        if (!gremio) { res.status(400).json({ error: "Elegí el gremio" }); return; }
+        if (!gremios.some((g) => g.toLowerCase() === gremio.toLowerCase())) gremios.push(gremio);
+        const tarea = tx(r0.tarea, 140);
+        if (!tarea) { res.status(400).json({ error: "Poné la tarea" }); return; }
+        const desde = iso(r0.desde), hasta = iso(r0.hasta) || desde;
+        if (!desde) { res.status(400).json({ error: "Poné desde qué día" }); return; }
+        if (hasta < desde) { res.status(400).json({ error: "La fecha final no puede ser anterior a la inicial" }); return; }
+        const pe = Math.round(Number(r0.personas) || 0);
+        const nuevo = { gremio, personas: pe >= 0 && pe < 1000 ? pe : 0, tarea, desde, hasta, nota: tx(r0.nota, 300) };
+        const id = tx(r0.id, 40).replace(/[^A-Za-z0-9_-]/g, "");
+        const i = id ? plan.findIndex((x) => x.id === id) : -1;
+        if (i >= 0) plan[i] = { ...plan[i], ...nuevo, editado: Date.now() };
+        else plan.push({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...nuevo, creado: Date.now(), por: NOMQ });
+        await guardar(); res.status(200).json({ ok: true, plan, gremios }); return;
+      }
+      if (b.op === "ter_plan_del") {
+        const id = tx(b.id, 40);
+        plan = plan.filter((x) => x.id !== id);
+        await guardar(); res.status(200).json({ ok: true, plan }); return;
+      }
       if (b.op === "ter_entrega") { entrega = iso(b.fecha); await guardar(); res.status(200).json({ ok: true, entrega }); return; }
       if (b.op === "ter_base") {
         if (items.length) { res.status(200).json({ ok: true, entrega, items }); return; }
