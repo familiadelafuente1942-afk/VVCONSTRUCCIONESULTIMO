@@ -5929,7 +5929,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261227-041559';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261227-134328';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10723,7 +10723,7 @@ window.credEstDoc=o=>{try{if(ROLE()==='estudio'){const c=((JSON.parse(localStora
 const credDoc=o=>{try{return credAv(o)||credAud(o)||window.credEstDoc(o)}catch(e){return null}};
 /* cada archivo subido se anota en Supabase (lista de planos de la obra): así lo ve cualquier aparato y no depende de la configuración local */
 const PUT=new WeakMap();
-async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;
+async function ponerNube(x){try{const o=x.obra,cr=credDoc(o);if(!cr||!cr.codigo||!x.u)return;const s=x.slot?(o.planos||[]).find(p=>p.id===x.slot):null;if(x.slot&&!s&&!(o.pTrash||[]).some(t=>t.s&&t.s.id===x.slot))return;/* el casillero todavía no cargó (recarga en plena subida): se espera, no se anota suelto y repetido */
   const k=dkey(o,x),re=x._re?1:0;if(!re&&window.docBorrado(o,k)){PUT.set(x,x.u);return}const r=await codApi({op:'pla_doc_put',obra:o.id,cred:cr,d:{k,cat:x.cat,n:x.nombre,v:x.ver,e:x.estado,p:x.por,f:x.fecha,sk:s?skey(s):'',u:x.u,re}});if(r&&r.ok){PUT.set(x,x.u);if(r.borrado){const i=DOCS.indexOf(x);if(i>=0&&!x.file){DOCS.splice(i,1);try{plRefresh()}catch(e){}}}}}catch(e){}}
 /* pedido #15 a: borrar un archivo de la carpeta también lo borra de la lista de la nube (si no, la sincronización lo volvía a traer) */
 /* pedido #33 · 1: lo borrado queda anotado (en este aparato y en la nube) y ni la sincronización ni otro aparato lo vuelven a traer */
@@ -10741,6 +10741,9 @@ async function cargarDocs(o,fuerza){if(!o||!S||(!S.u&&!SELPANT()))return;const s
     L.forEach(e=>{if(window.docBorrado(o,e.k))window.docxQuita(o,e.k)});/* si está en la lista de la nube es que alguien lo volvió a subir a propósito */
     L.forEach(e=>{let x=DOCS.find(d=>d.obra===o&&dkey(o,d)===e.k);
       if(!x){const s=e.sk?(o.planos||[]).find(p=>skey(p)===e.sk):null;if(e.sk&&!s)return;
+        /* mismo archivo anotado dos veces (suelto y en su casillero): se muestra una sola vez, la del casillero */
+        if(!e.sk&&L.some(z=>z!==e&&z.sk&&z.u===e.u&&z.n===e.n&&(o.planos||[]).some(p=>skey(p)===z.sk)))return;
+        if(s){let i;while((i=DOCS.findIndex(d=>d.obra===o&&!d.slot&&!d.file&&d.u===e.u&&d.nombre===e.n))>=0){DOCS.splice(i,1)}}
         const nueva=L.some(z=>z!==e&&z.sk===e.sk&&z.n===e.n&&String(z.v)>String(e.v));
         x=addDoc(o,e.cat,e.n,e.v,nueva?'reemplazado':e.e,e.p,e.f,{slot:s?s.id:undefined,nuevo:false,obs:'',u:e.u,ts:e.t||undefined,rol:e.r||undefined});ch=true}
       else if(!x.u&&e.u){x.u=e.u;ch=true}

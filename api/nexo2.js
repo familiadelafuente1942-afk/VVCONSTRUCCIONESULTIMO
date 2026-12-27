@@ -1162,6 +1162,10 @@ async function handlerInner(req, res) {
         if (!String(d.u || "").startsWith(NEW_PUB) || !cut(d.k, 300)) { res.status(400).json({ error: "Archivo inválido" }); return; }
         const cur = (await leer(H, "pldocs_" + obra)) || { m: {} }; const m = { ...(cur.m || {}) };
         if (cur.x && cur.x[cut(d.k, 300)] && (!d.re || Date.now() - Number(cur.x[cut(d.k, 300)]) < 15000)) { res.status(200).json({ ok: true, borrado: true }); return; } // pedido #33 · 1: un archivo borrado solo vuelve si alguien lo sube de nuevo a propósito (re), nunca por la sincronización // lo acaban de borrar: un aparato atrasado no lo revive
+        // un mismo archivo no se anota dos veces: si ya está en su casillero, la copia suelta (c:carpeta) que manda un aparato recién recargado no se guarda
+        const uK = cut(d.u, 500), nK = cut(d.n, 160), kK = cut(d.k, 300);
+        if (kK.startsWith("c:") && !cut(d.sk, 300) && Object.keys(m).some((k) => k !== kK && m[k].sk && m[k].u === uK && m[k].n === nK)) { res.status(200).json({ ok: true, dup: true }); return; }
+        if (cut(d.sk, 300)) Object.keys(m).forEach((k) => { if (k !== kK && k.startsWith("c:") && !m[k].sk && m[k].u === uK && m[k].n === nK) delete m[k]; });
         const ant = m[cut(d.k, 300)]; // pedido #31 · 4 y 5: se guarda quién lo subió y la hora real de la primera subida (un aparato que lo vuelve a mandar no las pisa)
         m[cut(d.k, 300)] = { k: cut(d.k, 300), cat: cut(d.cat, 80), n: cut(d.n, 160), v: cut(d.v, 8), e: cut(d.e, 40), p: cut(d.p, 80), f: Number(d.f) || 0, sk: cut(d.sk, 300), u: cut(d.u, 500), t: (ant && ant.u === cut(d.u, 500) && ant.t) || Date.now(), r: (ant && ant.u === cut(d.u, 500) && ant.r) || (["dir", "jefe", "est", "aud"].includes(cr.rol) ? cr.rol : "") };
         const ks = Object.keys(m); if (ks.length > 1500) { ks.sort((x, y) => (m[x].t || 0) - (m[y].t || 0)).slice(0, ks.length - 1500).forEach((k) => delete m[k]); }
