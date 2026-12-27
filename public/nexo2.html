@@ -2355,7 +2355,7 @@ function vObras(){
 
 /* ================= ficha de obra ================= */
 /* pedido #58 · al entrar: cabecera chica + tarjeta Semana + grilla de secciones; cada cuadro abre su sección con «← OBRA» */
-const OSEC_NOM={termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Avances',informes:'Informes',docs:'Planos',audit:'Auditoría',gestion:'Registro',reg:'Registro',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Reclamos',enseres:'Enseres'};
+const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Avances',informes:'Informes',docs:'Planos',audit:'Auditoría',gestion:'Registro',reg:'Registro',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Reclamos',enseres:'Enseres'};
 const OSEC_IC={
  crono:'<path d="M4 6h10M4 12h14M4 18h8"/><path d="M14 4v4M18 10v4M12 16v4"/>',
  adic:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/>',
@@ -2368,11 +2368,12 @@ const OSEC_IC={
  asup:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
  arev:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 14l2 2 4-4"/>',
  acert:'<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>',
+ fotos:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>',
  termin:'<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>',
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion','termin']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin']}
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','fotos']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
@@ -2448,7 +2449,7 @@ function vObra(){
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div>${r==='jefe'?semCard(o):''}</div>`}
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
-  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
+  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
   return `<div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
@@ -2639,6 +2640,7 @@ function vCliente(){
   ${prev.length?`<details class="card"><summary>Semanas anteriores (${prev.length})</summary>${prev.map(i=>`<div class="irow"><span>Semana del ${fmt(i.desde)}<br><span class="muted small">${esc(i.resumen)}</span></span></div>`).join('')}</details>`:''}</section>
   <section class="sec"><h2>Próximas fechas</h2><div class="agenda">${fechas.map(f=>{const x=new Date(f.t);return `<div class="aitem ${f.k==='visita'?'a-sup':'a-cert'}"><span class="adate"><span>${DIAC[x.getUTCDay()]}</span><b>${x.getUTCDate()}</b><span>${MES[x.getUTCMonth()]}</span></span><span class="abody"><b>${esc(f.n)}</b><span>${f.k==='visita'?'Supervisión independiente de la obra':f.k==='def'?'Hito de definición · '+esc(f.tarea||''):f.k==='compra'?'Hito de compra · '+esc(f.tarea||''):'Según el cronograma de obra'}</span></span></div>`}).join('')}</div></section>
   ${fotos.length?`<section class="sec"><h2>Fotos de la obra</h2><div class="fotos">${fotos.slice(0,9).map(f=>FILES[f]?`<div class="foto"><img src="${FILES[f].url}" alt="Foto de obra"></div>`:'').join('')}</div></section>`:''}
+  ${typeof fobLoad==='function'?`<section class="sec"><h2>Fotos por rubro</h2>${(fobLoad(o),(FOB[o.id]||{}).fotos?fobGaleria(o):'<p class="muted">Cargando…</p>')}</section>`:''}
   <section class="sec"><h2>Certificados de etapa</h2><div class="card">${certs.map(a=>`<div class="docrow"><span class="dl"><span class="dn">${esc(a.data.etapa)}</span><span class="dm">${a.num} · ${fmt(a.fecha)}</span><span class="fbtns"><button class="btn sm" data-act="verAud" data-id="${a.id}">Ver</button><button class="btn sm ghost" data-act="pdfAud" data-id="${a.id}">PDF</button></span></span><span class="status ${a.resultado==='Conforme'?'t-verde':'t-amarillo'}">${a.resultado==='Conforme'?'conforme':'con obs.'}</span></div>`).join('')||'<span class="muted small">Todavía no hay etapas certificadas.</span>'}</div></section>
   <section class="sec"><h2>Planos aprobados</h2><div class="card">${planos.slice(0,6).map(x=>`<div class="docrow"><span class="dl"><span class="dn">${esc(x.nombre)}</span><span class="dm">rev ${x.ver} · ${fmt(x.fecha)}</span></span>${fileBtns({docId:x.id})}</div>`).join('')}${planos.length>6?`<span class="muted small">y ${planos.length-6} más</span>`:''}</div></section>`;
 }
@@ -5927,7 +5929,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261227-002411';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261227-041559';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11718,6 +11720,37 @@ SUBMIT.terPlanSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const t=val
 SUBMIT.terGremioSave=async f=>{const o=findO(f.dataset.o);if(!o)return;const n=val('tg-n');if(!n){toast('Poné el nombre');return}try{await terOp(o,{op:'ter_gremio',nombre:n});closeSheet();draw();toast('Gremio agregado')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 SUBMIT.terEntrega=async f=>{const o=findO(f.dataset.o);if(!o)return;try{await terOp(o,{op:'ter_entrega',fecha:val('te-ent'),inicio:val('te-ini')});closeSheet();draw();toast('Fechas guardadas')}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
 setInterval(()=>{try{if(S.u&&S.otab==='termin'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)terLoad(o,true)}}catch(e){}},20000);
+
+/* ===== pedido #127 · Fotos de la obra por rubro (galería con íconos): las carga la Jefatura (y Dirección); las ven Dirección, Estudio y Propietario ===== */
+const FOB={};
+const FOB_R=[['Estructura','<path d="M4 20V6M20 20V6M4 6h16M4 12h16"/>'],['Mampostería','<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>'],['Instalaciones','<path d="M13 3L6 14h5l-1 7 8-11h-5z"/>'],['Pisos','<path d="M3 17l9-5 9 5-9 5z"/><path d="M3 12l9-5 9 5"/>'],['Terminaciones',OSEC_IC.termin],['Pintura','<rect x="4" y="3" width="14" height="6" rx="1"/><path d="M18 6h2v5h-8v4M12 15v6"/>'],['Exteriores','<path d="M12 21V11M12 11c-4 0-6-2-6-6 4 0 6 2 6 6zM12 14c4 0 6-2 6-6-4 0-6 2-6 6z"/>'],['Otros','<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>']];
+const fobCred=o=>{const r=ROLE();if(r==='cliente')return{rol:'cli'};if(r==='estudio')return credEst(o);return credAv(o)};
+const fobPuede=()=>ROLE()==='jefe'||ROLE()==='direccion';
+const fobFecha=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:''};
+async function fobLoad(o,fuerza){const d=FOB[o.id]=FOB[o.id]||{fotos:null,rub:'',t:0,c:false,err:''};if(d.c||(!fuerza&&Date.now()-d.t<20000))return d;const cr=fobCred(o);
+  if(!cr||(cr.rol!=='cli'&&!cr.codigo)){d.t=Date.now();d.err='Volvé a ingresar tu código para ver las fotos.';if(d.fotos==null){d.fotos=[];draw()}return d}
+  d.c=true;try{const j=await codApi({op:'fob_get',obra:o.id,cred:cr});if(j&&j.ok){const a=JSON.stringify(d.fotos);d.fotos=j.fotos||[];d.err='';if(a!==JSON.stringify(d.fotos)&&S.otab==='fotos'&&!document.querySelector('.sheet')&&!(document.activeElement&&document.activeElement.matches('input,textarea,select')))draw()}}
+  catch(e){d.err='No se pudo actualizar. Se muestra lo último guardado.';if(d.fotos==null){d.fotos=[];draw()}}d.c=false;d.t=Date.now();return d}
+function fobGaleria(o){const D=FOB[o.id]||{},L=D.fotos||[],puede=fobPuede();
+  const cnt=n=>L.filter(x=>x.rub===n).length;
+  const tiles=`<div class="og3">${FOB_R.map(([n,ic])=>`<button type="button" class="card otile" data-act="fobRub" data-o="${o.id}" data-r="${esc(n)}" aria-pressed="${D.rub===n}" style="${D.rub===n?'outline:2px solid var(--gold,#c9a24a)':''}"><span class="ot-av ok" style="${cnt(n)?'':'display:none'}">${cnt(n)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg><b>${n}</b></button>`).join('')}</div>`;
+  const sel=D.rub?L.filter(x=>x.rub===D.rub):L.slice(),fs=sel.slice().sort((a,b)=>String(b.f||'').localeCompare(String(a.f||''))||(b.creado||0)-(a.creado||0));
+  const ph=x=>`<div style="position:relative"><button type="button" class="avph" data-act="verFotoAv" data-u="${esc(x.u)}" aria-label="Ver foto"><img src="${esc(x.u)}" alt="Foto de obra · ${esc(x.rub)}" loading="lazy"></button><span class="muted small" style="display:block;margin-top:2px">${fobFecha(x.f)}${D.rub?'':' · '+esc(x.rub)}</span>${puede?`<button type="button" class="btn sm ghost" data-act="fobDel" data-o="${o.id}" data-id="${esc(x.id)}" aria-label="Borrar foto" style="position:absolute;top:4px;right:4px;padding:2px 8px">✕</button>`:''}</div>`;
+  const sube=puede?`<div class="card" style="padding:12px;margin-bottom:12px"><span class="eyebrow">Subir fotos de la obra</span><label class="f">Rubro<select id="fob-r">${FOB_R.map(([n])=>`<option value="${esc(n)}"${n===(D.rub||'Terminaciones')?' selected':''}>${n}</option>`).join('')}</select></label><label class="btn gold full" for="fob-f" style="cursor:pointer;text-align:center">+ Elegir fotos</label><input id="fob-f" type="file" accept="image/*" multiple data-chg="fobSubir" data-o="${o.id}" hidden></div>`:'';
+  return `${sube}${tiles}<h3 style="margin:14px 0 6px">${D.rub?esc(D.rub):'Últimas fotos'}${D.rub?` <button type="button" class="btn sm ghost" data-act="fobRub" data-o="${o.id}" data-r="">Ver todas</button>`:''}</h3>${fs.length?`<div class="avgrid">${fs.slice(0,60).map(ph).join('')}</div>${fs.length>60?`<p class="muted small">Se muestran las 60 más nuevas de ${fs.length}.</p>`:''}`:`<p class="muted">${D.rub?'Todavía no hay fotos de este rubro.':'Todavía no hay fotos cargadas.'}</p>`}`}
+window.tabFotos=function(o){fobLoad(o);const D=FOB[o.id]||{};if(D.fotos==null)return `<p class="muted">${esc(D.err||'Cargando…')}</p>`;return `${D.err?`<p class="muted small">${esc(D.err)}</p>`:''}${fobGaleria(o)}`};
+CHG.fobSubir=async(v,el)=>{const o=findO(el.dataset.o);if(!o)return;const sr=document.getElementById('fob-r'),rub=sr&&sr.value;const cr=fobCred(o);if(!rub){toast('Elegí el rubro');return}
+  if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo) para subir fotos.');return}
+  const L=[...(el.files||[])].slice(0,20);el.value='';if(!L.length)return;const urls=[];let k=0;
+  for(const f of L){k++;toast(`Subiendo foto ${k} de ${L.length}…`);const dat=await reducir(f);if(!dat)continue;try{const r=await codApi({op:'av_foto',obra:o.id,cred:cr,data:dat});if(r&&r.url)urls.push(r.url)}catch(e){}}
+  if(!urls.length){toast('No se pudo subir ninguna foto. Probá de nuevo.');return}
+  try{const j=await codApi({op:'fob_add',obra:o.id,cred:cr,rubro:rub,urls,fecha:isoAR(Date.now())});if(!j||!j.ok)throw new Error('guardar');const D=FOB[o.id]=FOB[o.id]||{};D.fotos=j.fotos||[];D.rub=rub;D.t=Date.now();draw();toast(urls.length<L.length?`${plural(urls.length,'foto guardada','fotos guardadas')}; ${L.length-urls.length} no se pudieron subir`:`${plural(urls.length,'foto guardada','fotos guardadas')} en ${rub}`)}
+  catch(e){toast('Las fotos se subieron pero no se pudieron guardar en la galería. Probá de nuevo.')}};
+Object.assign(A,{
+  fobRub:ds=>{const D=FOB[ds.o]=FOB[ds.o]||{};D.rub=ds.r&&D.rub!==ds.r?ds.r:'';draw()},
+  fobDel:async ds=>{const o=findO(ds.o);if(!o||!fobPuede())return;if(!confirm('¿Borrar esta foto de la galería?'))return;try{const j=await codApi({op:'fob_del',obra:o.id,cred:fobCred(o),id:ds.id});if(!j||!j.ok)throw new Error('x');const D=FOB[o.id]=FOB[o.id]||{};D.fotos=j.fotos||[];draw();toast('Foto borrada')}catch(e){toast('No se pudo borrar. Probá de nuevo.')}}});
+setInterval(()=>{try{if(S.u&&S.otab==='fotos'&&S.obra&&!document.hidden){const o=findO(S.obra);if(o)fobLoad(o,true)}}catch(e){}},20000);
+{const _if=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_if.apply(this,arguments);try{if(r&&typeof r==='object'&&['jefe','direccion','estudio','cliente'].includes(ROLE())){fobLoad(o);const D=FOB[o.id];if(D&&D.fotos)r.galeria_de_fotos_por_rubro={total:D.fotos.length,por_rubro:FOB_R.map(([n])=>({rubro:n,fotos:D.fotos.filter(x=>x.rub===n).length,ultima:(D.fotos.filter(x=>x.rub===n).map(x=>x.f).sort().pop())||''})).filter(x=>x.fotos)}}}catch(e){}return r}}
 /* Nexo IA ve las terminaciones */
 {const _it=iaDatosObra;iaDatosObra=window.iaDatosObra=function(o){const r=_it.apply(this,arguments);try{if(r&&typeof r==='object'&&(ROLE()==='jefe'||ROLE()==='direccion')){terLoad(o);const D=TER[o.id];if(D&&D.items)r.terminaciones={fecha_inicio:D.inicio||'sin cargar',fecha_entrega:D.entrega||'sin cargar',faltan:D.items.filter(x=>x.estado!=='instalado').length,gasto_total:terGasto(D.items),items:D.items.slice(0,60).map(x=>({item:x.n,rubro:x.rubro||'',cantidad:x.cant,estado:x.estado,fecha:x.fecha,gasto:x.gasto,nota:x.nota})),definiciones_de_obra_gruesa:(D.defs||[]).map(x=>({definir:x.n,antes_de_la_tarea:x.tareaN||'',hecho:!!x.ok,nota:x.nota})),plan_de_cuadrillas:(D.plan||[]).slice(0,80).map(x=>({paso:TER_T[x.tipo||'rrhh'],gremio:x.gremio,personas:x.personas,tarea:x.tarea,desde:x.desde,hasta:x.hasta}))}}}catch(e){}return r}}
 

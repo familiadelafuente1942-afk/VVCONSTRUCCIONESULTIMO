@@ -1262,6 +1262,40 @@ async function handlerInner(req, res) {
       res.status(400).json({ error: "Operación desconocida" }); return;
     }
 
+    // pedido #127 · Fotos de la obra por rubro (galería): las cargan Jefatura de la obra y Dirección; las ven también Estudio, Auditoría y Propietario
+    if (typeof b.op === "string" && b.op.startsWith("fob_")) {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      const cr = b.cred || {};
+      const okO = (f) => !!norm(cr.codigo) && norm((cods.obras[obra] || {})[f]) === norm(cr.codigo);
+      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && okO("j") ? "jefe" : b.op === "fob_get" && ((cr.rol === "est" && okO("e")) || (cr.rol === "aud" && okO("a")) || (cr.rol === "prop" && okO("clave")) || cr.rol === "cli") ? "ver" : "";
+      if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar las fotos." }); return; }
+      const RUB = ["Estructura", "Mampostería", "Instalaciones", "Pisos", "Terminaciones", "Pintura", "Exteriores", "Otros"];
+      const clave = "fotosobra_" + obra;
+      const v = (await leer(H, clave)) || {};
+      let fotos = Array.isArray(v.fotos) ? v.fotos : [];
+      if (b.op === "fob_get") { res.status(200).json({ ok: true, fotos }); return; }
+      if (quien !== "dir" && quien !== "jefe") { res.status(403).json({ error: "Solo la jefatura de obra y Dirección cargan fotos." }); return; }
+      if (b.op === "fob_add") {
+        const rub = RUB.includes(String(b.rubro || "")) ? String(b.rubro) : "";
+        if (!rub) { res.status(400).json({ error: "Elegí el rubro de las fotos" }); return; }
+        const urls = (Array.isArray(b.urls) ? b.urls : []).map((u) => String(u || "")).filter((u) => u.startsWith(NEW_PUB) && u.length < 400).slice(0, 20);
+        if (!urls.length) { res.status(400).json({ error: "No hay fotos para guardar" }); return; }
+        if (fotos.length + urls.length > 800) { res.status(400).json({ error: "Esta obra llegó al máximo de fotos de la galería" }); return; }
+        const f = /^\d{4}-\d{2}-\d{2}$/.test(String(b.fecha || "")) ? String(b.fecha) : new Date(Date.now() - 108e5).toISOString().slice(0, 10);
+        const por = quien === "dir" ? "Dirección" : "Jefatura de obra";
+        const nuevas = urls.map((u, i) => ({ id: "f" + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), rub, u, f, por, creado: Date.now() }));
+        fotos = fotos.concat(nuevas);
+        await escribir(H, clave, { ...v, fotos }); res.status(200).json({ ok: true, fotos }); return;
+      }
+      if (b.op === "fob_del") {
+        const id = String(b.id || "").slice(0, 60);
+        if (!fotos.some((x) => x.id === id)) { res.status(404).json({ error: "No existe esa foto" }); return; }
+        fotos = fotos.filter((x) => x.id !== id);
+        await escribir(H, clave, { ...v, fotos }); res.status(200).json({ ok: true, fotos }); return;
+      }
+      res.status(400).json({ error: "Operación inválida" }); return;
+    }
     // pedido #120 · Terminaciones y final de obra: lista de ítems/materiales con estado, fecha y gasto + fecha de entrega (Jefatura de la obra y Dirección)
     if (typeof b.op === "string" && b.op.startsWith("ter_")) {
       const obra = String(b.obra || "");
