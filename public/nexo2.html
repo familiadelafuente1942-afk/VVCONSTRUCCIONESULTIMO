@@ -5833,7 +5833,7 @@ function recargarCuando(ver){const R=window.__nxRec;R.pend=1;if(ver)R.ver=1;else
   R.iv=setInterval(()=>{try{if(document.visibilityState!=='visible')return;const quieto=!document.querySelector('#layer .sheet,.sheet,input:focus,textarea:focus,select:focus')&&!(typeof S!=='undefined'&&S&&(S.gfull||S.gdrag));const idle=Date.now()-(window.__nxAct||0);
     if(R.ver&&quieto&&idle>60000)return nxRecargarYa();
     if(quieto&&idle>600000&&(typeof S==='undefined'||!S||S.tab==='inicio'))nxRecargarYa()}catch(e){}},5000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){R.hid=Date.now();return}if(R.hid&&Date.now()-R.hid>20000&&!document.querySelector('input:focus,textarea:focus'))nxRecargarYa()})}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){R.hid=Date.now();return}if(R.ver&&R.hid&&Date.now()-R.hid>20000&&!document.querySelector('input:focus,textarea:focus'))nxRecargarYa()})}
 /* el cronograma generado más nuevo gana: un aparato con datos viejos no puede pisarlo */
 const CRONO=['tpl','mod2','ov','baseOv','edits','inicio','m2','plantas','subsuelo','pileta','nivel','resp','cg'];
 function fusion(viejo,nuevo){
@@ -5852,7 +5852,7 @@ function fusion(viejo,nuevo){
 /* estado de guardado visible: Guardando… · Guardado ✓ · Pendiente de sincronizar (con Reintentar) */
 const NQ_AUTO={snap_save:1,inicio_save:1,crono_save:1,aud_fotos_save:1};/* se guardan solos: siguen en la cola pero no cuentan en el cartel */
 const NQ_X=x=>!!(NQ_AUTO[x.op]||(x.body&&x.body.auto));/* lo que la app sube sola por detrás (resúmenes, cronogramas, visitas) no cuenta como «pendiente» */
-const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_X(x)&&x.estado!=='rechazado').length;
+const nqCola=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_X(x)&&x.estado!=='rechazado'&&x.motivo!=='sesion').length;/* pedido #137 · lo que espera la sesión de OTRO panel lo sube ese panel: acá no se cuenta ni se avisa */
 /* #77: lo rechazado por el servidor no vuelve a subir solo: no cuenta como «pendiente»; queda guardado y Dirección lo ve aparte como «con error» */
 const nqErr=()=>((window.nxCola&&window.nxCola.lista())||[]).filter(x=>!NQ_X(x)&&x.estado==='rechazado').length;
 const nqVer=()=>nqCola()+nqErr();
@@ -5883,7 +5883,7 @@ function indSync(){try{const S=window.__sync,off=!navigator.onLine||S.est==='err
     z.style.display=(ver||!(window.__nxS&&window.__nxS.u))?'none':'block';const tz=(innerWidth<=500&&tx.indexOf('Sin conexión')===0)?'Sin conexión':tx;if(z.textContent!==tz)z.textContent=tz;
     try{const bn=document.querySelector('.brand > span:first-child'),pl=document.querySelector('.nx-pill'),av=document.querySelector('.nx-av');if(bn&&pl&&av){const L=Math.max(bn.getBoundingClientRect().right+8,pl.getBoundingClientRect().right+6),R=av.getBoundingClientRect().left-6;z.style.left='auto';z.style.right=Math.max(0,innerWidth-R)+'px';z.style.maxWidth=Math.max(0,R-L)+'px'}}catch(x){}
 const cl=document.documentElement.getAttribute('data-tema')!=='oscuro',MC={'#e0894f':'#9a4a0c','#c9a24a':'#7a5a10','#4fa86f':'#1f6b3d','#e05a4f':'#a02a20'};z.style.color=cl&&MC[c]?MC[c]:c}catch(x){}
-  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}const tn=(window.__nxS&&window.__nxS.u)?tx:'';if(i.textContent!==tn)i.textContent=tn;i.style.color=c})}catch(x){}}
+  document.querySelectorAll('.brand .mono').forEach(e=>{let i=e.querySelector('.nxi');if(!i){i=document.createElement('span');i.className='nxi';i.style.cssText='display:block;font-size:11px;font-weight:600;cursor:pointer';i.onclick=ev=>{ev.stopPropagation();if(nqCola()>0){nxColaHoja();return}if(sucio.size)window.nexoSubirYa&&window.nexoSubirYa();else if(window.__nxRec&&window.__nxRec.pend)nxRecargarYa()};e.appendChild(i)}const tn='';if(i.textContent!==tn)i.textContent=tn;i.style.display='none';i.style.color=c})}catch(x){}}
 setInterval(indSync,1000);window.addEventListener('online',indSync);window.addEventListener('offline',indSync);
 const POSTS_T=[];
 /* ===================== FIX-01 · guardado por cambios =====================
@@ -5916,7 +5916,7 @@ const mismoCont=(a,b)=>{try{return canon(sinVacios(JSON.parse(a)))===canon(sinVa
 function nxMeta(){let cod='';try{cod=(typeof dirAuthGet==='function'&&dirAuthGet())||'';if(!cod){const c=JSON.parse(localStorage.getItem('nexo2_cred')||'{}');const v=Object.values(c.jefe||c.aud||{})[0];cod=v||''}}catch(e){}
   return{rol:(typeof ROLE==='function'&&ROLE())||'',nom:(typeof S!=='undefined'&&S&&S.u&&S.u.name)||'',cod:cod?'…'+String(cod).slice(-2):'',panel:(typeof S!=='undefined'&&S)?[S.tab,S.otab].filter(Boolean).join('/'):''}}
 /* versión nueva publicada: este aparato no puede guardar con la vieja. Se recarga apenas no hay nada a medio escribir (lo guardado queda anotado y se sube con la versión nueva) */
-function nxVersionVieja(aviso){if(window.__nxVieja)return;window.__nxVieja=true;try{toast('Hay una versión nueva, se actualiza la app')}catch(e){}
+function nxVersionVieja(aviso){if(window.__nxVieja)return;window.__nxVieja=true;
   const ya=()=>{if(window.nubePend&&window.nubePend())return false;const esc=document.querySelector('.sheet input:focus,.sheet textarea:focus,.sheet select:focus,input:focus,textarea:focus');if(esc&&!aviso)return false;try{sessionStorage.setItem('nexo2_ver_int','')}catch(e){}location.reload();return true};
   setTimeout(()=>{if(!ya()){const iv=setInterval(()=>{if(ya())clearInterval(iv)},3000)}},aviso?1500:2500)}
 const BUILD_ACT=()=>window.NEXO_BUILD_V||'';
@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-212955';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-215509';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
