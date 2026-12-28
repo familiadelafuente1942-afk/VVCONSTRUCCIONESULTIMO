@@ -671,9 +671,36 @@ export default function MiAsistente() {
   // (sacamos los puntos de miles y dejamos la coma decimal como punto) antes de
   // mandarlos a hablar, para que los lea de corrido.
   function normalizarNumerosParaVoz(texto) {
-    return String(texto || "").replace(/\b(\d{1,3}(?:\.\d{3})+)(,\d+)?\b/g, (_, entero, decimal) => {
-      const soloDigitos = entero.replace(/\./g, "");
-      return decimal ? soloDigitos + "." + decimal.slice(1) : soloDigitos;
+    /* Los números se dicen en palabras en español ("500.000" → "quinientos mil"), con su moneda: "$" = pesos, "U$s"/"USD" = dólares */
+    const U = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"];
+    const D = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"];
+    const C = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos", "setecientos", "ochocientos", "novecientos"];
+    const menos1000 = (n) => { // 0..999 (apocopa "uno" → "un" lo hace el llamador)
+      if (n === 0) return ""; if (n === 100) return "cien";
+      const c = Math.floor(n / 100), r = n % 100; let out = C[c];
+      if (r > 0) { out += (out ? " " : "") + (r < 30 ? U[r] : D[Math.floor(r / 10)] + (r % 10 ? " y " + U[r % 10] : "")); }
+      return out;
+    };
+    const apocopar = (t) => t.replace(/veintiuno$/, "veintiún").replace(/uno$/, "un");
+    const enLetras = (n) => {
+      if (n === 0) return "cero";
+      const partes = []; const bill = Math.floor(n / 1e12), mm = Math.floor((n % 1e12) / 1e6), mil = Math.floor((n % 1e6) / 1e3), res = n % 1000;
+      if (bill) partes.push(bill === 1 ? "un billón" : apocopar(enLetras(bill)) + " billones");
+      if (mm) partes.push(mm === 1 ? "un millón" : apocopar(enLetras(mm)) + " millones");
+      if (mil) partes.push(mil === 1 ? "mil" : apocopar(menos1000(mil)) + " mil");
+      if (res) partes.push(menos1000(res));
+      return partes.join(" ");
+    };
+    const decir = (entero, dec) => { const n = Number(entero); if (!isFinite(n) || n > 9e14) return entero; let t = enLetras(n); if (dec && /[1-9]/.test(dec)) t += " con " + enLetras(Number(dec.slice(0, 2).padEnd(2, "0"))); return t; };
+    return String(texto || "").replace(/(U\$s|US\$|USD|u\$s|\$)?\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s?%)?(\s+(?:de\s+)?(?:pesos|d[oó]lares))?/g, (m, mon, ent, dec, pct, cola) => {
+      const soloDigitos = ent.replace(/\./g, "");
+      if (!mon && !pct && !cola && soloDigitos.length <= 3 && !dec && !/\./.test(ent)) return m; // números chicos sueltos: se dejan
+      let t = decir(soloDigitos, dec);
+      const esUno = Number(soloDigitos) === 1 && !dec;
+      const moneda = cola ? cola.trim().replace(/^de\s+/, "") : mon ? (mon === "$" ? (esUno ? "peso" : "pesos") : (esUno ? "dólar" : "dólares")) : "";
+      if (moneda) { t = apocopar(t); if (/(mill[oó]n|millones|bill[oó]n|billones)$/.test(t)) t += " de"; t += " " + moneda; }
+      if (pct) t += " por ciento";
+      return (m.startsWith(" ") ? " " : "") + t;
     });
   }
   function pararVoz() {
