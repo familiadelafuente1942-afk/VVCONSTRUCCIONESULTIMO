@@ -2045,6 +2045,7 @@ async function codCargar(){
   if(window.__nxBoot)return;
   try{
     const d=await codApi({op:'cods_get',dir:dirAuthGet()});
+    if(!d||!d.obras){/* respuesta incompleta (sin red, arranque, cola): no se inventan códigos nuevos; el reintento automático lo vuelve a pedir */return}
     codAplicar(d);
     const lg=codLegacy();
     if(d.seed&&lg){codAplicar(lg);await codApi({op:'cods_set',dir:dirAuthGet(),data:codData()})}
@@ -2054,6 +2055,9 @@ async function codCargar(){
   }catch(e){toast('No se pudieron cargar los códigos. Revisá la conexión.')}
   try{draw()}catch(e){console.error('draw tras cargar códigos',e)}
 }
+/* pedido #134 · si Dirección está adentro y a alguna obra le faltan los códigos (arranque, sin red, restauración de sesión), se vuelven a pedir solos hasta que lleguen */
+let _codBusy=false;
+setInterval(async()=>{try{if(_codBusy||window.__nxBoot||!S.u||ROLE()!=='direccion'||document.visibilityState!=='visible')return;if(!OBRAS.some(o=>!o.codJefe||!o.codAud||!o.codEst||!o.clave))return;_codBusy=true;await codCargar()}catch(e){}finally{_codBusy=false}},4000);
 let _codQ=Promise.resolve();
 const codGuardarLS=(cambia)=>{_codQ=_codQ.then(async()=>{try{const r=await codApi({op:'cods_set',dir:dirAuthGet(),data:codData(),cambia:cambia||[]});if(r.ok&&r.obras){try{codAplicar({obras:r.obras})}catch(e){}}if(r.ok&&DIRCOD){S.dirAuth=DIRCOD;try{localStorage.setItem('nexo2_dirauth',DIRCOD)}catch(e){}}else if(r.error)toast(r.error)}catch(e){toast('No se pudo guardar el código. Revisá la conexión.')}})};
 const codsOtros=(ex,r)=>[normClave(DIRCOD),...OBRAS.flatMap(o=>Object.keys(CODF).filter(k=>!(o===ex&&k===r)).map(k=>normClave(o[CODF[k][0]])))].filter(Boolean);
@@ -2062,7 +2066,7 @@ function codRow(o,r,edit){
   const nom=r==='jefe'?o.jefe:r==='aud'?o.audNombre:'';
   return `<div style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)"><span class="eyebrow">${CODF[r][1]}</span>
   ${(r==='jefe'||r==='aud')?`<input id="cn-${r}-${o.id}" value="${esc(nom||'')}" placeholder="${r==='jefe'?'Nombre del jefe de obra':'Nombre del auditor'}" ${edit?'':'readonly'} ${edit?`data-chg="codNombre" data-o="${o.id}" data-r="${r}"`:''}>`:''}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b id="ck-${r}-${o.id}" style="flex:1;min-width:150px;letter-spacing:.08em;font-size:18px">${esc(o[CODF[r][0]])}</b>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b id="ck-${r}-${o.id}" style="flex:1;min-width:150px;letter-spacing:.08em;font-size:18px">${o[CODF[r][0]]?esc(o[CODF[r][0]]):'<span class="muted small" style="letter-spacing:0;font-weight:400">Cargando el código…</span>'}</b>
   <button class="btn sm ghost" data-act="copiarClave" data-o="${o.id}" data-r="${r}">Copiar</button><button class="btn sm gold" data-act="enviarAcceso" data-o="${o.id}" data-r="${r}">Enviar acceso</button>${edit?`<button class="btn sm ghost" data-act="cambiarClave" data-o="${o.id}" data-r="${r}" aria-label="Más opciones">⋯ Cambiar código</button>`:''}</div>${r==='est'?`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${o.estLogo?`<img src="${esc(o.estLogo)}" alt="Logo de ${esc(o.estudio)}" style="width:56px;height:56px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#fff">`:'<span class="muted small">Sin logo</span>'}${edit?`<label class="btn sm ghost" for="elg-${o.id}" style="cursor:pointer;margin:0">${o.estLogo?'Cambiar logo':'Cargar logo'}</label><input id="elg-${o.id}" type="file" accept="image/*" hidden data-chg="estLogoFile" data-o="${o.id}">${o.estLogo?`<button class="btn sm ghost" data-act="estLogoQuitar" data-o="${o.id}">Quitar</button>`:''}`:''}</div>`:''}</div>`}
 
 const COBRA=()=>OBRAS.find(o=>o.id===S.cobra)||OBRAS[0];
@@ -6028,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-115429';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-164111';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
