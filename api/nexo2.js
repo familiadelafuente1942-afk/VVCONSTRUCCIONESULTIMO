@@ -551,7 +551,13 @@ async function handlerInner(req, res) {
           const d = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(k)}`, { method: "DELETE", headers: H });
           out.ida_vuelta.borrada = d.ok;
         } catch (e) { out.ida_vuelta = { ok: false, error: String(e.message || e) }; }
-        out.ok = !!(out.base.ok && out.storage.ok && out.ida_vuelta.ok);
+        /* pedido #128: tamaño de la configuración de obras. Más de ~4 MB se acerca al tope de respuesta de Vercel (4,5 MB) y los aparatos dejarían de bajar las obras */
+        try {
+          const c = await leerCfg(CX); const n = c && typeof c.v === "string" ? c.v.length : 0;
+          out.cfg = { caracteres: n, aviso: n > 3_500_000 ? "CRÍTICO: mover respaldos (resp) fuera de la config" : n > 2_800_000 ? "atención: la config crece, planificar mover respaldos (resp)" : "ok" };
+          if (n > 3_500_000) out.ok = false;
+        } catch (e) { out.cfg = { error: String(e.message || e) }; }
+        out.ok = !!(out.ok && out.base.ok && out.storage.ok && out.ida_vuelta.ok);
         res.status(200).json(out); return;
       }
       // Adjuntos (imágenes y PDF) en pedidos y respuestas. Se guardan en el mismo bucket de fotos de Nexo (nexo2-fotos/devped/...).
