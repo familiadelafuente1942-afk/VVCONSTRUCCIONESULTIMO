@@ -1230,11 +1230,11 @@ async function handlerInner(req, res) {
       for (const e of L) {
         const obra = String((e && e.obra) || ""), cr = (e && e.cred) || {};
         if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) continue;
-        const ok = (cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo));
+        const ok = (cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo)) || (cr.rol === "est" && norm(cr.codigo) && norm((cods.obras[obra] || {}).e) === norm(cr.codigo));
         if (!ok) continue;
         const v = (await leer(H, "dobra_" + obra)) || {};
         for (const x of (Array.isArray(v.items) ? v.items : [])) {
-          if ((x.rol === "dob" || x.rol === "est") && (x.creado || 0) >= desde) out.push({ obra, id: x.id, tipo: x.tipo, por: x.por, rol: x.rol, creado: x.creado, txt: String(x.resumen || x.txt || x.transc || "").slice(0, 140) });
+          if ((x.rol === "dob" || (x.rol === "est" && cr.rol !== "est")) && (x.creado || 0) >= desde) out.push({ obra, id: x.id, tipo: x.tipo, por: x.por, rol: x.rol, creado: x.creado, txt: String(x.resumen || x.txt || x.transc || "").slice(0, 140) });
         }
       }
       res.status(200).json({ ok: true, items: out.slice(0, 200) }); return;

@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-181402';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-212955';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11717,7 +11717,7 @@ SUBMIT.dobResp=async f=>{const o=findO(f.dataset.o);if(!o)return;const t=val('do
   try{await codApi({op:'dob_resp',obra:o.id,id:f.dataset.id,txt:t,cred:dobCred(o)});await dobLoad(o,true);draw();toast('Enviado')}catch(e){toast('No se pudo enviar. Probá de nuevo.')}};
 /* pedido #135 · los pedidos/reclamos que carga el director de obra del Estudio aparecen como novedad en Dirección y en Jefatura (al tocarla abre «Dirección de obra» de esa obra) */
 let _dobAvBusy=false;
-async function dobAvisos(){try{const r=ROLE();if(_dobAvBusy||window.__nxBoot||!S.u||(r!=='direccion'&&r!=='jefe')||document.hidden)return;_dobAvBusy=true;
+async function dobAvisos(){try{const r=ROLE();if(_dobAvBusy||window.__nxBoot||!S.u||(r!=='direccion'&&r!=='jefe'&&r!=='estudio')||document.hidden)return;_dobAvBusy=true;
   const lista=[];misObras().forEach(o=>{const c=dobCred(o);if(c&&c.codigo)lista.push({obra:o.id,cred:c})});if(!lista.length)return;
   const j=await codApi({op:'dob_nuevos',lista});if(!j||!j.ok)return;const vis=avVistos();let nuevo=false;
   (j.items||[]).forEach(x=>{const o=findO(x.obra);if(!o)return;const id='dob_'+x.id+'_'+r;if(NOTIF.some(n=>n.id===id))return;
