@@ -6028,7 +6028,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-013509';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-013816';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -8005,10 +8005,10 @@ A.gpCard=ds=>{try{window.sheetCard(ds.id)}catch(e){}};
 /* poner este aparato igual a la nube (cuando el iPhone o el iPad quedó mostrando datos viejos) */
 A.nubeTraer=async()=>{if(!confirm('¿Poner este aparato igual a la nube?\n\nSe traen las obras tal como están en la nube. Si en este aparato hiciste un cambio que todavía no se subió, se pierde.'))return;
   try{toast('Trayendo de la nube…');const r=await fetch('/api/nexo2',{cache:'no-store'});if(!r.ok)throw 0;const d=(await r.json()).cfg;if(!d||!d.v)throw 0;
-    const K='nexo2_obras_cfg';try{sessionStorage.removeItem('nxmem_'+K)}catch(e){}
-    try{Object.keys(localStorage).filter(k=>/^nexo2_sync_base_|^vv_bak__/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
-    let ok=false;try{localStorage.removeItem(K);localStorage.setItem(K,d.v);ok=(localStorage.getItem(K)===d.v)}catch(e){}
-    if(!ok){try{sessionStorage.setItem('nxmem_'+K,d.v);ok=true}catch(e){}}
+    const K='nexo2_obras_cfg';let ok=false;
+    /* pedido #128: se guarda lo nuevo (comprimido si es grande) ANTES de soltar nada; si no entra, se conserva lo que había */
+    try{ok=nxGuardarLocal(K,d.v)&&lget(K)===d.v}catch(e){}
+    if(ok){try{Object.keys(localStorage).filter(k=>/^nexo2_sync_base_|^vv_bak__/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}try{lset('nexo2_sync_base_'+K,d.v)}catch(e){}}
     try{Storage.prototype.removeItem.call(localStorage,'nexo2_sync_pend_'+K);Storage.prototype.setItem.call(localStorage,'nexo2_sync_t_'+K,String(d.t))}catch(e){}
     toast(ok?'Listo: este aparato quedó igual a la nube. Recargando…':'No hay lugar en este aparato: se recarga igual con lo de la nube.');setTimeout(()=>location.reload(),900)}
   catch(e){toast('No se pudo leer la nube. Revisá la conexión y probá de nuevo.')}};
