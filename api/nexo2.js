@@ -1224,6 +1224,15 @@ async function handlerInner(req, res) {
     // ===== Stock de enseres (pedido #89): puntales, fenólicos y peris. Lo cargan Jefatura (cualquier obra) y Dirección. Clave única "enseres" = { tipos, items }. =====
     // ===== pedido #95 · Dirección de obra: el director de obra (estudio) carga visitas, modificaciones, novedades y reuniones desde un link; Jefatura, Dirección y Estudio leen y contestan.
     // Clave por obra dobra_<obra> = { items, tok, abierto }. Link abierto (código LIBRE) salvo que Dirección o Estudio lo cierren.
+    // pedido #141 · diagnóstico de la cola de subidas: la app manda un resumen chico (sin datos de obras) cuando hay cientos de pendientes; se lee con dev_cola_get
+    if (b.op === "cola_diag") {
+      const d = JSON.stringify(b.d || {}).slice(0, 3000);
+      await escribir(H, "devped_coladiag", { t: Date.now(), d: JSON.parse(d.endsWith("}") ? d : "{}") });
+      res.status(200).json({ ok: true }); return;
+    }
+    if (b.op === "dev_cola_get") {
+      res.status(200).json({ ok: true, v: (await leer(H, "devped_coladiag")) || null }); return;
+    }
     // pedido #135 · lo que carga el director de obra del Estudio llega como aviso a Dirección y Jefatura: lista de lo reciente por obra (solo lectura; cada obra se valida con su propia credencial)
     if (b.op === "dob_nuevos") {
       const L = (Array.isArray(b.lista) ? b.lista : []).slice(0, 30), out = [], desde = Date.now() - 14 * 864e5;

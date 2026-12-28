@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-221123';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-221718';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10898,6 +10898,12 @@ setInterval(progMarca,3000);setTimeout(progMarca,500);
 /* mientras sube, la app no se recarga sola */
 const _rY=nxRecargarYa;nxRecargarYa=window.nxRecargarYa=function(){if(window.nubePend())return;return _rY.apply(this,arguments)};
 /* reintenta y retoma lo que quedó a medias (también después de una recarga) */
+/* pedido #141 · diagnóstico: con cientos de pendientes, cada 90 s se manda un resumen chico de la cola (para entender por qué crece) */
+let _dgT=0;setInterval(async()=>{try{if(!window.nxCola||document.hidden||Date.now()-_dgT<85000)return;const L=window.nxCola.lista();if(L.length<60)return;_dgT=Date.now();
+  const por=(f)=>{const m={};L.forEach(x=>{const k=f(x)||'-';m[k]=(m[k]||0)+1});return m},ks=new Set(L.map(x=>x.cid||x.id)),dk=new Set(L.map(x=>x.body&&x.body.d&&x.body.d.k));
+  let np=-1;try{np=(await all()).length}catch(e){}
+  const d={v:window.NEXO_BUILD_V,rol:ROLE(),total:L.length,ops:por(x=>x.op),est:por(x=>x.estado),mot:por(x=>x.motivo),obra:por(x=>x.body&&x.body.obra),cidUnicos:ks.size,clavesUnicas:dk.size,intMax:Math.max(0,...L.map(x=>x.intentos||0)),pend:nubePendN(),nxPend:np,nombres:L.slice(0,3).map(x=>String((x.body&&x.body.d&&x.body.d.n)||'').slice(0,40)),ult:L.slice(-3).map(x=>String((x.body&&x.body.d&&x.body.d.n)||'').slice(0,40)+'|'+(x.body&&x.body.d&&x.body.d.v)),docs:DOCS.length,sinUrl:DOCS.filter(x=>!x.u).length};
+  fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'cola_diag',d})}).catch(()=>{})}catch(e){}},30000);
 let _rpDraw=false;async function repasar(){try{if(!S||!S.u)return;const L=await all();let _rpN=0;_rpDraw=false;for(const r of L){const o=OBRAS.find(z=>z.id===r.oid);if(!o)continue;
     const x=DOCS.find(d=>d.obra===o&&kOf(d)===r.k);
     if(!x){if(Date.now()-r.t>7*864e5)del(r.k);continue}
