@@ -4665,7 +4665,12 @@ A.ctBaja=async ds=>{const o=findO(ds.o);if(!confirm('¿Quitar el acceso de este 
 /* aviso a Dirección y Jefatura: cada 15 s se miran los avisos nuevos y se muestra un cartel */
 (function(){let prev=null;async function mira(){try{if(!S.u||(ROLE()!=='direccion'&&ROLE()!=='jefe')||document.visibilityState!=='visible')return;
   if(ROLE()==='direccion')await ctLoadAll(true);else await Promise.all(misObras().map(o=>ctLoad(o,true)));
-  const sin=OBRAS.reduce((t,o)=>t+ctNum(o),0);if(prev!==null&&sin>prev)toast('Nuevo aviso de un contratista');prev=sin}catch(e){}}
+  /* pedido #142 · el cartel salta solo por un aviso que NO se conocía de esa obra y que es reciente (antes saltaba al ir cargando las obras y mostraba avisos de hace semanas) */
+  const vis=window.__ctVis=window.__ctVis||{};let nuevo=false;
+  OBRAS.forEach(o=>{const a=CTR[o.id];if(!a||!a.items)return;const ids=a.items.filter(r=>ctAbierto(r)&&!r.primeraResp&&!r.enAud);const ya=vis[o.id];
+    if(!ya){vis[o.id]=new Set(ids.map(r=>r.id));return}
+    ids.forEach(r=>{if(ya.has(r.id))return;ya.add(r.id);const t=+(r.creado||r.t||r.ts||0)||Date.parse(r.fecha||'')||0;if(!t||Date.now()-t<6*3600e3)nuevo=true})});
+  if(nuevo&&prev!==null)toast('Nuevo aviso de un contratista');prev=1}catch(e){}}
   setInterval(mira,15000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')mira()})})();
 A.tmCancelar=()=>{TM=null;closeSheet();draw()};
 A.syncReintentar=()=>{window.__sync.est='cargando';draw();document.dispatchEvent(new Event('visibilitychange'))};
@@ -6032,7 +6037,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-234334';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-234820';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6040,7 +6045,7 @@ const act=()=>{try{const i=intento(aviso||'');sessionStorage.setItem('nexo2_ver_
 window.__nxVerAct=act;const barra=()=>{window.__nxVerNueva=1;if(!intento(aviso).ok)recargarCuando(true);return;if(document.getElementById('nx-ver'))return;const d=document.createElement('button');d.id='nx-ver';d.type='button';d.textContent='Hay una versión nueva de Livella · Tocá para actualizar';d.style.cssText='position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;background:#b8893a;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px/1.2 inherit;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:92vw';d.onclick=act;document.body.appendChild(d)};
 async function ver(){if(document.visibilityState!=='visible')return;try{const r=await fetch('/nexo2-version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.v||j.v===NEXO_BUILD){const b=document.getElementById('nx-ver');if(b)b.remove();return}
   aviso=j.v;
-  if(!intento(j.v).ok&&!ocupado()){act();return}barra()}catch(e){}}
+  if(!intento(j.v).ok&&!ocupado()&&Date.now()-(window.__nxT0||0)<30000){act();return}/* pedido #142 · una versión nueva ya no cierra la app en pleno uso: solo al abrirla, o cuando pasó 1 minuto sin tocar nada */barra()}catch(e){}}
 setTimeout(ver,4000);setInterval(ver,60000);
 setTimeout(()=>{try{const m=/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(NEXO_BUILD);if(!m)return;const f=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])-108e5),z=n=>String(n).padStart(2,'0'),tx=' · v'+z(f.getUTCDate())+'/'+z(f.getUTCMonth()+1)+' '+z(f.getUTCHours())+':'+z(f.getUTCMinutes());const pinta=()=>{const ok=window.__sync&&window.__sync.ok,nb=ok?' · nube '+new Date(ok).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false}):' · nube —';document.querySelectorAll('.brand .mono').forEach(e=>{let x=e.querySelector('.nxv');if(!x){e.insertAdjacentHTML('beforeend','<span class="nxv" style="opacity:.65"></span>');x=e.querySelector('.nxv')}if(x.textContent!==tx+nb)x.textContent=tx+nb})};pinta();setInterval(pinta,15000)}catch(e){}},1200);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')ver()})}
 window.nexoSubirYa=async()=>{let ok=true;for(const k of [...(sucio.size?sucio:Object.keys(MAP))]){clearTimeout(tim[k]);if(!(await subir(k)))ok=false}return ok};
