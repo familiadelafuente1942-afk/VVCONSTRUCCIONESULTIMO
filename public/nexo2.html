@@ -2702,7 +2702,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.datas
 function vMas(){
   const r=ROLE();/* pedido #32 · 3, 4 y 7: Más sin herramientas técnicas (quedan solo con ?soporte=1), accesos en una sola entrada, jefatura sin Modelos ni Obras a cargo */
   const SOP=/[?&]soporte=1/.test(location.search);const items=r==='direccion'?[['verComo','Ver como…','Mirar la app como la ve la Jefatura, el Estudio, la Auditoría o el Propietario de una obra, sin cerrar tu sesión'],['claves','Accesos','Todos los códigos en un solo lugar: Jefatura, Auditoría, Estudio, Propietario y Contratistas de cada obra. Copiar, enviar el acceso o cambiar un código.'],['modelos','Modelos de obra','Duraciones base por rubro, anticipación y tarjetas de cada rubro. Editable.'],['manualTarjetas','Manual: Las tarjetas','Cómo se generan, el semáforo y qué ve cada panel'],['manualRoles','Manual: Paso a paso por rol','De la creación de la obra a la entrega, y qué hace cada panel'],...(SOP?[['respaldoNube','Respaldar todo en la nube','Soporte: copia con nombre de todas las obras y datos.'],['migrarPlant','Pasar obras a la plantilla nueva','Soporte: migración de plantilla.'],['matriz','Usuarios y accesos','Soporte: quién ve y quién carga qué.']]:[]),['config','Configuración de la app','Del blanco al negro y tipos de letra']]:[...(r==='auditor'?[['cambiarObras','Obras a cargo','Cambiar las obras que tenés a cargo']]:[]),['config','Configuración de la app','Del blanco al negro y tipos de letra']];
-  return `<section class="sec"><h1>Más</h1><div class="list">${items.map(([a,t,dd])=>`<button class="entry" style="text-align:left" data-act="${a}"><b>${t}</b></button>`).join('')}${SOP?`<button class="entry" style="text-align:left" data-act="nubeTraer"><b>Traer todo de la nube</b></button>`:''}</div></section>`;
+  return `<section class="sec"><h1>Más</h1><div class="list">${items.map(([a,t,dd])=>`<button class="entry" style="text-align:left" data-act="${a}"><b>${t}</b></button>`).join('')}<button class="entry" style="text-align:left" data-act="nubeTraer"><b>Traer todo de la nube</b><span class="muted small" style="display:block">Si en este aparato faltan obras que ves en otro, tocá acá.</span></button></div></section>`;
 }
 
 /* ================= acceso ================= */
@@ -5929,7 +5929,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261227-134328';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-011130';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
