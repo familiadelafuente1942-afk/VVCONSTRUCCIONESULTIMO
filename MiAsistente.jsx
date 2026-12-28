@@ -495,7 +495,7 @@ export default function MiAsistente() {
   const recRef = useRef(null);
   const lastSpokeRef = useRef(-1);
   const currentAudioRef = useRef(null);
-  const vozHablandoRef = useRef(false);
+  const vozHablandoRef = useRef(false); const [vozHablando, setVozHablandoS] = useState(false);
   const apiKey = "";
   const scrollRef = useRef(null);
   const iaWait = useRef(null);
@@ -680,7 +680,7 @@ export default function MiAsistente() {
     vozSeqRef.current++;
     try { if (currentAudioRef.current) { currentAudioRef.current.pause(); currentAudioRef.current.src = ""; currentAudioRef.current = null; } } catch { }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch { }
-    vozHablandoRef.current = false;
+    vozHablandoRef.current = false; setVozHablandoS(false);
   }
   // Voz robótica del navegador — solo se usa como respaldo si falla ElevenLabs.
   function hablarNavegador(limpio) {
@@ -690,7 +690,7 @@ export default function MiAsistente() {
       const u = new SpeechSynthesisUtterance(limpio);
       u.lang = "es-AR"; u.rate = 1; u.pitch = 1;
       const vs = synth.getVoices() || []; const es = vs.find(v => /es[-_]AR/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang)); if (es) u.voice = es;
-      u.onend = u.onerror = () => { vozHablandoRef.current = false; };
+      u.onend = u.onerror = () => { vozHablandoRef.current = false; setVozHablandoS(false); };
       synth.speak(u);
     } catch { }
   }
@@ -701,7 +701,7 @@ export default function MiAsistente() {
     if (!limpio) return;
     pararVoz();
     const turno = ++vozSeqRef.current; // solo la última orden de hablar puede sonar (evita voces dobles)
-    vozHablandoRef.current = true;
+    vozHablandoRef.current = true; setVozHablandoS(true);
     // El mensaje se parte en trozos (por frases) para que se lea completo, sin cortarse.
     const trozos = []; { let resto = limpio; while (resto.length > 0) { if (resto.length <= 800) { trozos.push(resto); break; } let k = Math.max(resto.lastIndexOf(". ", 800), resto.lastIndexOf("? ", 800), resto.lastIndexOf("! ", 800), resto.lastIndexOf("; ", 800), resto.lastIndexOf(", ", 800)); if (k < 200) k = resto.lastIndexOf(" ", 800); if (k < 1) k = 800; trozos.push(resto.slice(0, k + 1).trim()); resto = resto.slice(k + 1).trim(); } }
     const vozSel = cfg.voz === "def" ? "" : (cfg.voz || VOZ_DEF);
@@ -724,7 +724,7 @@ export default function MiAsistente() {
         if (currentAudioRef.current === audio) currentAudioRef.current = null;
         if (!activo()) return;
       }
-      if (activo()) vozHablandoRef.current = false; /* terminó de hablar: en modo conversación se vuelve a abrir el micrófono */
+      if (activo()) { vozHablandoRef.current = false; setVozHablandoS(false); } /* terminó de hablar: en modo conversación se vuelve a abrir el micrófono */
     } catch {
       if (activo()) hablarNavegador(trozos.join(" "));
     }
@@ -752,7 +752,7 @@ export default function MiAsistente() {
   const pttSoltarRef = useRef(null); const pttArmRef = useRef(null); const pttTimerRef = useRef(null); const [pttCuenta, setPttCuenta] = useState(0);
   function dictar(ptt, conv) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { if (conv) { setConvOn(false); } alert("Este teléfono no permite dictar desde la app. Tocá el cuadro de texto y usá el micrófono del teclado (dictado del iPhone)."); try { inputRef.current && inputRef.current.focus(); } catch { } return; }
+    if (!SR) { if (conv) { setConvOn(false); } alert("Este teléfono no permite dictar desde la app. Probá abrir la app desde Safari o Chrome actualizado."); try { inputRef.current && inputRef.current.focus(); } catch { } return; }
     if (escuchando && recRef.current) { try { recRef.current.stop(); } catch { } return; }
     let rec; try { rec = new SR(); } catch { alert("No pude activar el micrófono."); return; }
     rec.lang = "es-AR"; rec.interimResults = true; rec.continuous = true;
@@ -780,10 +780,10 @@ export default function MiAsistente() {
       if (er === "no-speech" || er === "aborted") return;
       if (conv) { convFallosRef.current++; if (er === "not-allowed" || er === "service-not-allowed" || convFallosRef.current > 4) { setConvOn(false); alert("Se cortó la conversación sin tocar: el micrófono no está disponible. Revisá el permiso del micrófono y tocá «Conversar» de nuevo."); } return; }
       const msg = (er === "not-allowed" || er === "service-not-allowed")
-        ? "El micrófono está bloqueado para esta app. Activalo en Ajustes del teléfono (Safari/Chrome → Micrófono, y Ajustes → Privacidad → Reconocimiento de voz). Mientras tanto, tocá el cuadro de texto y usá el micrófono del teclado."
+        ? "El micrófono está bloqueado para esta app. Activalo en Ajustes del teléfono (Safari/Chrome → Micrófono, y Ajustes → Privacidad → Reconocimiento de voz)."
         : er === "audio-capture" ? "No encuentro el micrófono. Revisá que no lo esté usando otra app."
-        : er === "network" ? "Sin conexión para dictar. Revisá internet o usá el micrófono del teclado."
-        : "No pude dictar (" + (er || "error") + "). Usá el micrófono del teclado.";
+        : er === "network" ? "Sin conexión para dictar. Revisá internet."
+        : "No pude dictar (" + (er || "error") + ").";
       alert(msg);
       try { inputRef.current && inputRef.current.focus(); } catch { }
     };
@@ -793,7 +793,7 @@ export default function MiAsistente() {
       setEscuchando(false); recRef.current = null;
       try { rec.abort(); } catch { }
       if (conv) { convFallosRef.current++; if (convFallosRef.current > 4) setConvOn(false); return; }
-      alert("No pude activar el dictado. Probá de nuevo o usá el micrófono del teclado.");
+      alert("No pude activar el dictado. Probá de nuevo.");
       try { inputRef.current && inputRef.current.focus(); } catch { }
     }
   }
@@ -1548,10 +1548,13 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
 
     <div style={{ display: vista === "chat" ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0 }}>
     <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "16px 16px 8px" }}>
-      {msgs.map((m, i) => (<div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start", marginBottom: 12 }}>
+      {/* pantalla de inicio solo por voz: no se muestran textos escritos, solo el estado y los botones de acción (WhatsApp, PDF, mapa, mail, archivos) del asistente */}
+      <div style={{ textAlign: "center", padding: "28px 10px 22px" }}>
+        <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 700, color: T.text }}>Mi asistente</div>
+        <div style={{ marginTop: 10, fontSize: 18, fontWeight: 700, color: convOn ? T.accent : T.muted }}>{escuchando ? "🎙 Te escucho…" : busy ? "💭 Pensando…" : vozHablando ? "🔊 Hablando…" : convOn ? "Conversación activa" : "Tocá y hablame"}</div>
+      </div>
+      {msgs.filter(m => m.role === "assistant" && (m.waLink || m.pdfUrl || m.mapUrl || m.mailUrl || (m.docs && m.docs.length) || (m.media && m.media.length))).slice(-3).map((m, i) => (<div key={i} style={{ display: "flex", justifyContent: "flex-start", marginBottom: 12 }}>
         <div style={{ maxWidth: "88%", minWidth: 0 }}>
-          <div style={{ background: m.role === "user" ? T.navy : T.card, color: m.role === "user" ? "#fff" : T.text, border: m.role === "user" ? "none" : `1px solid ${T.border}`, borderRadius: 14, padding: "11px 14px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap", wordBreak: "break-word", overflowWrap: "anywhere" }}>{m.content}</div>
-          {m.role === "assistant" && m.content && m.content.length > 8 && <button onClick={() => hablar(m.content)} title="Escuchar" style={{ marginTop: 4, background: "none", border: "none", color: T.muted, fontSize: 13, cursor: "pointer", padding: "2px 0" }}>🔊 Escuchar</button>}
           {m.waLink && <a href={m.waLink} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, background: "#25D366", color: "#fff", borderRadius: 10, padding: "9px 14px", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>📲 {m.waLabel || "Enviar por WhatsApp"}</a>}
           {m.pdfUrl && <a href={m.pdfUrl} download={m.pdfNombre || "documento.pdf"} style={{ display: "inline-block", marginTop: 8, background: "#B0894F", color: "#fff", borderRadius: 10, padding: "9px 14px", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>📄 Ver / descargar PDF</a>}
           {m.mapUrl && <a href={m.mapUrl} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, background: "#1A73E8", color: "#fff", borderRadius: 10, padding: "9px 14px", fontSize: 12.5, fontWeight: 700, textDecoration: "none" }}>🗺 {m.mapLabel || "Ver en Google Maps"}</a>}
@@ -1560,7 +1563,6 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
           {m.media && m.media.length > 0 && <div style={{ marginTop: 8 }}>{m.mediaTipo === "videos" ? m.media.map((u, j) => <video key={j} src={u} controls playsInline style={{ width: "100%", borderRadius: 10, marginBottom: 8, background: "#000" }} />) : <div style={{ display: "grid", gridTemplateColumns: m.media.length === 1 ? "1fr" : "1fr 1fr", gap: 6 }}>{m.media.map((u, j) => <a key={j} href={u} target="_blank" rel="noreferrer" download><img src={u} alt="" onLoad={scrollBottom} style={{ width: "100%", borderRadius: 10, border: `1px solid ${T.border}`, display: "block" }} /></a>)}</div>}</div>}
         </div>
       </div>))}
-      {busy && <div style={{ color: T.muted, fontSize: 13, padding: "4px 6px" }}>Pensando…</div>}
     </div>
 
     <div style={{ padding: "10px 14px 14px", paddingBottom: "max(14px, env(safe-area-inset-bottom))", borderTop: `1px solid ${T.border}`, background: T.bg }}>
@@ -1587,19 +1589,7 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
         <span className="gem big"><Icono n="mic" size={28} /></span>
         <span className="pt">{pttCuenta ? `Enviando en ${pttCuenta}… (tocá para seguir hablando)` : escuchando ? "Escuchando… tocá cuando termines" : "Tocá para hablar"}</span>
       </button>
-      <div style={{ display: "flex", gap: 8 }}>
-        <button onClick={dictar} title="Hablar" className="gbtn mic" style={{ flexShrink: 0 }}><span className="gem sm"><Icono n="mic" size={18} /></span></button>
-        <textarea
-          ref={inputRef}
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}
-          placeholder={escuchando ? "Escuchando… hablá" : adjPend.length ? "Preguntá algo sobre lo que adjuntaste…" : "Escribí o tocá el micrófono…"}
-          rows={1}
-          style={{ flex: 1, minWidth: 0, background: T.card, border: `1px solid ${escuchando ? "#DC2626" : T.border}`, borderRadius: 12, padding: "13px 15px", fontSize: 16, color: T.text, resize: "none", overflowY: "auto", maxHeight: 140, lineHeight: 1.4, fontFamily: T.sans }}
-        />
-        <button className="gbtn send" onClick={() => enviar()} disabled={busy || (!input.trim() && adjPend.length === 0)} style={{ padding: "0 16px 0 8px" }}><span className="gem sm"><Icono n="enviar" size={15} /></span>Enviar</button>
-      </div>
+      {adjPend.length > 0 && <button className="gbtn send" onClick={() => enviar()} disabled={busy} style={{ padding: "12px 16px", width: "100%" }}><span className="gem sm"><Icono n="enviar" size={15} /></span>Enviar lo adjuntado</button>}
     </div>
     </div>
     </div>
