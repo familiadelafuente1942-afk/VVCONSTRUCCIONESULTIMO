@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-220748';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-221123';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10782,11 +10782,11 @@ const ICO_PARAR='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
 const v0=vIA;
 vIA=function(){let h=v0.apply(this,arguments);if(!h)return h;
   h=h.replace('<section class="ia"','<section class="ia ia-inl"')
-     .replace(/<\/div><\/div>\s*<div class="ia-log"/,'</div><button type="button" class="btn sm ghost iarow-min" data-act="iaMin" aria-label="Achicar">'+ICO_ABAJO+'</button></div>\n  <div class="ia-log"')
+     
      .replace(/placeholder="(?!Te escucho)[^"]*"/,'placeholder="Escribí o dictá…"')
      .replace(/<button class="btn gold" type="submit">([^<]*)<\/button>/,(m,t)=>'<button class="btn gold" type="submit" aria-label="'+(/Detener/.test(t)?'Detener':'Enviar')+'">'+(/Detener/.test(t)?ICO_PARAR:ICO_ENV)+'</button>');
   return h};
-window.iaRowHTML=function(){if(!S.u)return'';let ab='';if(!S.iaInit){S.iaInit=1;S.iaInl=true}/* pedido #138 · Belfast IA arranca expandida y solo se achica con su botón */if(S.iaInl){try{ab=vIA()}catch(e){ab=''}}
+window.iaRowHTML=function(){if(!S.u)return'';let ab='';S.iaInl=true;/* pedido #138 · Belfast IA arranca expandida y solo se achica con su botón */if(S.iaInl){try{ab=vIA()}catch(e){ab=''}}
   if(ab)return'<div id="iarow" class="iarow open">'+ab+'</div>';
   return'<div id="iarow" class="iarow"><div class="iarow-bar"><button type="button" class="iarow-main" data-act="iaRowOpen" aria-label="Preguntale a BELFAST IA"><span class="iarow-ico"><img src="'+ICONO+'" alt=""></span><span class="iarow-t">Preguntale a BELFAST IA</span></button><button type="button" class="iarow-mic" data-act="iaRowMic" aria-label="Dictar">'+ICO_MIC+'</button></div></div>'};
 const vi0=vInicio;
@@ -10796,11 +10796,11 @@ vInicio=window.vInicio=function(){const h=vi0.apply(this,arguments);return ROLE(
 const vc0=vCliente;vCliente=window.vCliente=function(){const h=vc0.apply(this,arguments);return(ROLE()==='cliente'&&S.tab!=='obra')?meter(h):h};
 const sync=()=>{const el=document.getElementById('iarow');if(!el)return;const t=document.createElement('div');t.innerHTML=iaRowHTML();if(t.firstElementChild)el.replaceWith(t.firstElementChild);
   const l=document.getElementById('ia-log');if(l)l.scrollTop=l.scrollHeight};
-const abrir=(mic)=>{if(!document.getElementById('iarow'))return;S.iaInl=true;sync();const r=document.getElementById('iarow');
+const abrir=(mic)=>{if(!document.getElementById('iarow'))return;S.iaInl=true;const r=document.getElementById('iarow');
   try{r&&r.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}
   if(mic){setTimeout(()=>{const m=document.querySelector('#iarow [data-act="iaMic"]');if(m&&!REC)m.click()},120)}
   else{const q=document.getElementById('ia-q');if(q&&!(matchMedia&&matchMedia('(pointer:coarse)').matches))q.focus()}};
-const cerrar=()=>{if(!S.iaInl)return;S.iaInl=false;sync()};
+const cerrar=()=>{};/* pedido #140 · la IA de Inicio queda siempre abierta: no se expande ni se achica */
 A.iaRowOpen=()=>abrir(false);A.iaRowMic=()=>abrir(true);A.iaMin=cerrar;A.iaOpen=()=>abrir(false);
 /* tocar fuera del chat lo achica (no cuenta lo que está dentro del renglón, las hojas abiertas ni «Parar voz») */
 document.addEventListener('click',e=>{if(true)return;if(!S.iaInl)return;const t=e.target;if(!t||!t.closest)return;if(t.closest('#iarow,#layer,.vozstop,#toast,.toast'))return;cerrar()},true);
