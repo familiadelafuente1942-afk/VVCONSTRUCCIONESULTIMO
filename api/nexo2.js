@@ -1224,6 +1224,21 @@ async function handlerInner(req, res) {
     // ===== Stock de enseres (pedido #89): puntales, fenólicos y peris. Lo cargan Jefatura (cualquier obra) y Dirección. Clave única "enseres" = { tipos, items }. =====
     // ===== pedido #95 · Dirección de obra: el director de obra (estudio) carga visitas, modificaciones, novedades y reuniones desde un link; Jefatura, Dirección y Estudio leen y contestan.
     // Clave por obra dobra_<obra> = { items, tok, abierto }. Link abierto (código LIBRE) salvo que Dirección o Estudio lo cierren.
+    // pedido #135 · lo que carga el director de obra del Estudio llega como aviso a Dirección y Jefatura: lista de lo reciente por obra (solo lectura; cada obra se valida con su propia credencial)
+    if (b.op === "dob_nuevos") {
+      const L = (Array.isArray(b.lista) ? b.lista : []).slice(0, 30), out = [], desde = Date.now() - 14 * 864e5;
+      for (const e of L) {
+        const obra = String((e && e.obra) || ""), cr = (e && e.cred) || {};
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) continue;
+        const ok = (cr.rol === "dir" && dirOk(cr.codigo)) || (cr.rol === "jefe" && norm(cr.codigo) && norm((cods.obras[obra] || {}).j) === norm(cr.codigo));
+        if (!ok) continue;
+        const v = (await leer(H, "dobra_" + obra)) || {};
+        for (const x of (Array.isArray(v.items) ? v.items : [])) {
+          if ((x.rol === "dob" || x.rol === "est") && (x.creado || 0) >= desde) out.push({ obra, id: x.id, tipo: x.tipo, por: x.por, rol: x.rol, creado: x.creado, txt: String(x.resumen || x.txt || x.transc || "").slice(0, 140) });
+        }
+      }
+      res.status(200).json({ ok: true, items: out.slice(0, 200) }); return;
+    }
     if (typeof b.op === "string" && b.op.startsWith("dob_")) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
