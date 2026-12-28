@@ -528,6 +528,7 @@ async function handlerInner(req, res) {
       if (b.op === "dev_wa_aut_get") { res.status(200).json({ ok: true, items: await waAutGet(H) }); return; }
       if (b.op === "dev_wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
+      if (b.op === "dev_cola_get") { res.status(200).json({ ok: true, v: (await leer(H, "devped_coladiag")) || null }); return; }
       // pedido #131 · borrar la OBRA DE PRUEBA (o5189) y las filas propias que generó. Pedido por Sebastián. {dry:true} solo lista. Solo esa obra; no toca copias diarias (bk_*).
       if (b.op === "dev_borrar_prueba") {
         const ID = "o5189"; const out = { ok: true, dry: !!b.dry, filas: [], cfg: {} };
@@ -1229,9 +1230,6 @@ async function handlerInner(req, res) {
       const d = JSON.stringify(b.d || {}).slice(0, 3000);
       await escribir(H, "devped_coladiag", { t: Date.now(), d: JSON.parse(d.endsWith("}") ? d : "{}") });
       res.status(200).json({ ok: true }); return;
-    }
-    if (b.op === "dev_cola_get") {
-      res.status(200).json({ ok: true, v: (await leer(H, "devped_coladiag")) || null }); return;
     }
     // pedido #135 · lo que carga el director de obra del Estudio llega como aviso a Dirección y Jefatura: lista de lo reciente por obra (solo lectura; cada obra se valida con su propia credencial)
     if (b.op === "dob_nuevos") {
