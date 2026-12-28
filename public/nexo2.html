@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-222756';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-234334';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10733,7 +10733,7 @@ window.nxRemitoEntrada=function(o){if(!o)return;if(!RM||RM.obra!==o.id||RM.envia
 #iarow .iarow-t{font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:600;color:var(--fg);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #iarow .iarow-mic{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#8a5a22;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 /* abierto: el mismo renglón crece en el lugar */
-#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1.5px solid rgba(176,134,74,.75)!important;box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)!important;color:var(--fg);overflow:hidden;animation:iaRowIn .22s ease-out both}
+#iarow .ia{max-width:none!important;width:100%;box-sizing:border-box;max-height:50vh;max-height:50dvh;min-height:0;display:flex;flex-direction:column;gap:8px;padding:12px!important;border-radius:24px!important;background:var(--surface,#fff)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1.5px solid rgba(176,134,74,.75)!important;box-shadow:0 0 0 3px rgba(201,162,75,.16),0 10px 26px -12px rgba(201,162,75,.55)!important;color:var(--fg);overflow:hidden;animation:none!important}/* pedido #142 · sin animación de aparición: al redibujar Inicio la caja titilaba */
 @keyframes iaRowIn{from{opacity:.4;transform:scaleY(.8);transform-origin:top}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#iarow .ia{animation:none!important}}
 #iarow .ia-head{flex:0 0 auto;gap:8px;align-items:center;flex-wrap:nowrap}
