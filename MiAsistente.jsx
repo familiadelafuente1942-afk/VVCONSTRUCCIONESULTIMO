@@ -745,6 +745,8 @@ export default function MiAsistente() {
     }, 1200);
     return () => { clearInterval(iv); convRef.current = false; };
   }, [convOn]);
+  /* ?conv=1 en la dirección (atajo «Asistente» / «Oye Siri, Asistente»): abre y arranca la conversación manos libres sola */
+  useEffect(() => { try { if (/[?&]conv=1\b/.test(window.location.search)) { setVozOn(true); const t = setTimeout(() => setConvOn(true), 1200); return () => clearTimeout(t); } } catch { } }, []);
   function conversar() {
     if (convOn) { setConvOn(false); convRef.current = false; try { if (recRef.current) recRef.current.stop(); } catch { } pararVoz(); return; }
     setVozOn(true); setConvOn(true);
