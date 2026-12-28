@@ -528,6 +528,27 @@ async function handlerInner(req, res) {
       if (b.op === "dev_wa_aut_get") { res.status(200).json({ ok: true, items: await waAutGet(H) }); return; }
       if (b.op === "dev_wa_aut_set") { res.status(200).json({ ok: true, items: await waAutSet(H, b.items) }); return; }
       if (b.op === "dev_ping") { res.status(200).json({ ok: true }); return; }
+      // pedido #131 · borrar la OBRA DE PRUEBA (o5189) y las filas propias que generó. Pedido por Sebastián. {dry:true} solo lista. Solo esa obra; no toca copias diarias (bk_*).
+      if (b.op === "dev_borrar_prueba") {
+        const ID = "o5189"; const out = { ok: true, dry: !!b.dry, filas: [], cfg: {} };
+        const lf = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave&clave=like.*${ID}*`, { headers: H });
+        const filas = lf.ok ? (await lf.json()).map((x) => x.clave).filter((k) => !/^bk_/.test(k) && !/^devped_/.test(k)) : [];
+        out.filas = filas;
+        const cur = await leerCfg(CX); let C = {}; try { C = cur && cur.v ? JSON.parse(cur.v) : {}; } catch { C = {}; }
+        C.nuevas = Array.isArray(C.nuevas) ? C.nuevas : []; C.delN = Array.isArray(C.delN) ? C.delN : [];
+        const hay = C.nuevas.some((x) => x && x.id === ID); out.cfg = { esta_en_config: hay };
+        if (!b.dry) {
+          let borradas = 0;
+          for (const k of filas) { const d = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${encodeURIComponent(k)}`, { method: "DELETE", headers: H }); if (d.ok) borradas++; }
+          out.filas_borradas = borradas;
+          if (hay) {
+            C.nuevas = C.nuevas.filter((x) => !(x && x.id === ID)); if (!C.delN.includes(ID)) C.delN.push(ID);
+            const t = Math.max(Date.now(), (cur && Number(cur.t) || 0) + 1);
+            const w = await escribirCfg(CX, cur, JSON.stringify(C), t, null); out.cfg.guardado = !!w.ok;
+          }
+        }
+        res.status(200).json(out); return;
+      }
       // Control rápido de sincronización (lo usa Sofía): latidos de la base y de Storage, ida y vuelta con una fila propia
       // «devped_sincro_<ts>» (queda fuera de las copias, igual que el buzón) (no es de ninguna obra; se borra al terminar) y datos recientes. Solo lectura sobre las obras.
       if (b.op === "dev_sync") {
