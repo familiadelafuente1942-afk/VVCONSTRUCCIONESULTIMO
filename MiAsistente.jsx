@@ -690,6 +690,7 @@ export default function MiAsistente() {
       const u = new SpeechSynthesisUtterance(limpio);
       u.lang = "es-AR"; u.rate = 1; u.pitch = 1;
       const vs = synth.getVoices() || []; const es = vs.find(v => /es[-_]AR/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang)); if (es) u.voice = es;
+      u.onend = u.onerror = () => { vozHablandoRef.current = false; };
       synth.speak(u);
     } catch { }
   }
@@ -723,15 +724,35 @@ export default function MiAsistente() {
         if (currentAudioRef.current === audio) currentAudioRef.current = null;
         if (!activo()) return;
       }
+      if (activo()) vozHablandoRef.current = false; /* terminó de hablar: en modo conversación se vuelve a abrir el micrófono */
     } catch {
       if (activo()) hablarNavegador(trozos.join(" "));
     }
   }
   const silencioRef = useRef(null);
+  /* Conversación manos libres: se habla, a los 3 s de silencio se envía solo, el asistente contesta en voz alta y al terminar el micrófono se abre de nuevo, sin tocar nada */
+  const [convOn, setConvOn] = useState(false); const convRef = useRef(false); const convFallosRef = useRef(0);
+  const busyRef = useRef(false), escRef = useRef(false), dictarRef = useRef(null);
+  busyRef.current = busy; escRef.current = escuchando; dictarRef.current = dictar;
+  useEffect(() => {
+    convRef.current = convOn; if (!convOn) return;
+    convFallosRef.current = 0;
+    const iv = setInterval(() => {
+      if (!convRef.current || busyRef.current || escRef.current || vozHablandoRef.current || pttTimerRef.current) return;
+      try { if (window.speechSynthesis && window.speechSynthesis.speaking) return; } catch { }
+      try { if (currentAudioRef.current && !currentAudioRef.current.paused) return; } catch { }
+      try { dictarRef.current && dictarRef.current(false, true); } catch { }
+    }, 1200);
+    return () => { clearInterval(iv); convRef.current = false; };
+  }, [convOn]);
+  function conversar() {
+    if (convOn) { setConvOn(false); convRef.current = false; try { if (recRef.current) recRef.current.stop(); } catch { } pararVoz(); return; }
+    setVozOn(true); setConvOn(true);
+  }
   const pttSoltarRef = useRef(null); const pttArmRef = useRef(null); const pttTimerRef = useRef(null); const [pttCuenta, setPttCuenta] = useState(0);
-  function dictar(ptt) {
+  function dictar(ptt, conv) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { alert("Este teléfono no permite dictar desde la app. Tocá el cuadro de texto y usá el micrófono del teclado (dictado del iPhone)."); try { inputRef.current && inputRef.current.focus(); } catch { } return; }
+    if (!SR) { if (conv) { setConvOn(false); } alert("Este teléfono no permite dictar desde la app. Tocá el cuadro de texto y usá el micrófono del teclado (dictado del iPhone)."); try { inputRef.current && inputRef.current.focus(); } catch { } return; }
     if (escuchando && recRef.current) { try { recRef.current.stop(); } catch { } return; }
     let rec; try { rec = new SR(); } catch { alert("No pude activar el micrófono."); return; }
     rec.lang = "es-AR"; rec.interimResults = true; rec.continuous = true;
@@ -742,9 +763,9 @@ export default function MiAsistente() {
     function resetSilencio() {
       if (ptt) return;
       if (silencioRef.current) clearTimeout(silencioRef.current);
-      silencioRef.current = setTimeout(() => { autoEnviar = true; try { rec.stop(); } catch { } }, 5000);
+      silencioRef.current = setTimeout(() => { autoEnviar = true; try { rec.stop(); } catch { } }, conv ? 3000 : 5000);
     }
-    rec.onstart = () => { resetSilencio(); };
+    rec.onstart = () => { if (!conv) resetSilencio(); };
     const soltar = () => { pttSoltarRef.current = null; let n = 3; setPttCuenta(n); const t = setInterval(() => { n -= 1; setPttCuenta(n > 0 ? n : 0); if (n <= 0) { clearInterval(t); setPttCuenta(0); autoEnviar = true; try { rec.stop(); } catch { } } }, 1000); pttTimerRef.current = t; };
     if (ptt) { pttSoltarRef.current = soltar; pttArmRef.current = () => { pttSoltarRef.current = soltar; }; }
     rec.onresult = (e) => { let fin = "", inter = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else inter += t; } setInput((base + fin + inter).replace(/\s+/g, " ").trimStart()); if (fin) base += fin; resetSilencio(); };
@@ -757,6 +778,7 @@ export default function MiAsistente() {
       setEscuchando(false); recRef.current = null; if (silencioRef.current) { clearTimeout(silencioRef.current); silencioRef.current = null; }
       const er = ev && ev.error;
       if (er === "no-speech" || er === "aborted") return;
+      if (conv) { convFallosRef.current++; if (er === "not-allowed" || er === "service-not-allowed" || convFallosRef.current > 4) { setConvOn(false); alert("Se cortó la conversación sin tocar: el micrófono no está disponible. Revisá el permiso del micrófono y tocá «Conversar» de nuevo."); } return; }
       const msg = (er === "not-allowed" || er === "service-not-allowed")
         ? "El micrófono está bloqueado para esta app. Activalo en Ajustes del teléfono (Safari/Chrome → Micrófono, y Ajustes → Privacidad → Reconocimiento de voz). Mientras tanto, tocá el cuadro de texto y usá el micrófono del teclado."
         : er === "audio-capture" ? "No encuentro el micrófono. Revisá que no lo esté usando otra app."
@@ -770,6 +792,7 @@ export default function MiAsistente() {
       // Si quedó una sesión vieja colgada, la cortamos y reintentamos una vez.
       setEscuchando(false); recRef.current = null;
       try { rec.abort(); } catch { }
+      if (conv) { convFallosRef.current++; if (convFallosRef.current > 4) setConvOn(false); return; }
       alert("No pude activar el dictado. Probá de nuevo o usá el micrófono del teclado.");
       try { inputRef.current && inputRef.current.focus(); } catch { }
     }
@@ -1551,6 +1574,10 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
         {modelo && <span style={{ fontSize: 10.5, color: T.muted }}>Modelo activo: {modelo.nombre}</span>}
       </div>
       {adjPend.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>{adjPend.map((a, i) => <span key={i} style={{ background: T.al, borderRadius: 7, padding: "5px 9px", fontSize: 11, color: T.accent, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}>{a.kind === "image" ? "🖼" : a.kind === "texto" ? "📊" : "📄"} {a.nombre.slice(0, 22)} <span onClick={() => setAdjPend(p => p.filter((_, j) => j !== i))} style={{ cursor: "pointer", color: T.muted }}>✕</span></span>)}</div>}
+      <button onClick={conversar} className={"ptt" + (convOn ? " rec" : "")} style={{ marginBottom: 8 }} title="Conversación manos libres: hablás, a los 3 segundos se envía solo, contesta en voz alta y vuelve a escucharte">
+        <span className="gem big"><Icono n="altavoz" size={28} /></span>
+        <span className="pt">{convOn ? (escuchando ? "Te escucho… a los 3 s de silencio envío (tocá para terminar)" : busy ? "Pensando… (tocá para terminar)" : "Conversación activa (tocá para terminar)") : "Conversar sin tocar nada"}</span>
+      </button>
       <button className={"ptt" + (escuchando ? " rec" : "") + (pttCuenta ? " cnt" : "")} title="Tocá para empezar a hablar y tocá de nuevo cuando termines"
         onClick={() => {
           if (pttTimerRef.current) { clearInterval(pttTimerRef.current); pttTimerRef.current = null; setPttCuenta(0); if (recRef.current && pttArmRef.current) pttArmRef.current(); return; } // tocó durante la cuenta: sigue grabando
