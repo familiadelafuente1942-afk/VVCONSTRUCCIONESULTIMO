@@ -745,8 +745,17 @@ export default function MiAsistente() {
     }, 1200);
     return () => { clearInterval(iv); convRef.current = false; };
   }, [convOn]);
-  /* ?conv=1 en la dirección (atajo «Asistente» / «Oye Siri, Asistente»): abre y arranca la conversación manos libres sola */
-  useEffect(() => { try { if (/[?&]conv=1\b/.test(window.location.search)) { setVozOn(true); const t = setTimeout(() => setConvOn(true), 1200); return () => clearTimeout(t); } } catch { } }, []);
+  /* ?conv=1 en la dirección (atajo «Asistente»): abre y deja la conversación lista; iOS exige un toque en la pantalla para habilitar sonido y micrófono, así que con el primer toque arranca sola */
+  const [convPend, setConvPend] = useState(false);
+  useEffect(() => {
+    try {
+      if (!/[?&]conv=1\b/.test(window.location.search)) return;
+      setVozOn(true); setConvPend(true);
+      const ir = () => { document.removeEventListener("pointerdown", ir, true); setConvPend(false); setTimeout(() => setConvOn(true), 300); };
+      document.addEventListener("pointerdown", ir, true);
+      return () => document.removeEventListener("pointerdown", ir, true);
+    } catch { }
+  }, []);
   function conversar() {
     if (convOn) { setConvOn(false); convRef.current = false; try { if (recRef.current) recRef.current.stop(); } catch { } pararVoz(); return; }
     setVozOn(true); setConvOn(true);
@@ -1553,7 +1562,7 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
       {/* pantalla de inicio solo por voz: no se muestran textos escritos, solo el estado y los botones de acción (WhatsApp, PDF, mapa, mail, archivos) del asistente */}
       <div style={{ textAlign: "center", padding: "28px 10px 22px" }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 700, color: T.text }}>Mi asistente</div>
-        <div style={{ marginTop: 10, fontSize: 18, fontWeight: 700, color: convOn ? T.accent : T.muted }}>{escuchando ? "🎙 Te escucho…" : busy ? "💭 Pensando…" : vozHablando ? "🔊 Hablando…" : convOn ? "Conversación activa" : "Tocá y hablame"}</div>
+        <div style={{ marginTop: 10, fontSize: 18, fontWeight: 700, color: convOn ? T.accent : T.muted }}>{convPend ? "👆 Tocá la pantalla una vez para empezar" : escuchando ? "🎙 Te escucho…" : busy ? "💭 Pensando…" : vozHablando ? "🔊 Hablando…" : convOn ? "Conversación activa" : "Tocá y hablame"}</div>
       </div>
       {msgs.filter(m => m.role === "assistant" && (m.waLink || m.pdfUrl || m.mapUrl || m.mailUrl || (m.docs && m.docs.length) || (m.media && m.media.length))).slice(-3).map((m, i) => (<div key={i} style={{ display: "flex", justifyContent: "flex-start", marginBottom: 12 }}>
         <div style={{ maxWidth: "88%", minWidth: 0 }}>
