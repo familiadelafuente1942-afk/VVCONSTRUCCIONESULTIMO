@@ -204,12 +204,14 @@
             if (descartados[it.id]) return { t: 'descartado' };
             if (c.t !== 'ok') { if (c.t === 'reintentar') { c.srv = 1; c.foto = 1; } return c; }
             if (!c.j || !c.j.up || !c.j.pub) return { t: 'reintentar', srv: 1, foto: 1 };
-            return fetch(c.j.up, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/pdf' }, body: f.blob }).then(function (x) {
+            var acP = null, tmP = null; try { acP = new AbortController(); tmP = setTimeout(function () { acP.abort(); }, 180000); } catch (e) {} /* pedido #139: una subida colgada ya no frena toda la cola */
+            return fetch(c.j.up, { method: 'PUT', headers: { 'Content-Type': f.type || 'application/pdf' }, body: f.blob, signal: acP ? acP.signal : undefined }).then(function (x) {
+              if (tmP) clearTimeout(tmP);
               if (descartados[it.id]) return { t: 'descartado' };
               if (!x.ok) return x.status >= 500 || x.status === 408 || x.status === 429 ? { t: 'reintentar', srv: 1, foto: 1 } : { t: 'rechazo', status: x.status };
               f.url = c.j.pub;
               return guardar(it).then(function () { return sig(); });
-            }, function () { return { t: 'reintentar', srv: 1, foto: 1 }; });
+            }, function () { if (tmP) clearTimeout(tmP); return { t: 'reintentar', srv: 1, foto: 1 }; });
           });
         }, function () { return { t: 'reintentar', srv: 1, foto: 1 }; });
     }
