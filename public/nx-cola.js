@@ -102,6 +102,24 @@
       return tx('readonly', function (s) { return s.getAll(); }).catch(function () { usaMem = true; return mem.slice(); });
     }).then(function (a) {
       a = (a || []).sort(function (x, y) { return x.seq - y.seq; });
+      /* pedido #141 · el mismo plano (misma obra y misma clave) nunca queda dos veces en la cola: versiones viejas de la app los encolaban con un id distinto cada 30 s.
+         Se conserva el más viejo (el que está subiendo o el primero) y se borran las copias idénticas; nada de lo que ya subió ni lo rechazado se toca. */
+      try {
+        var vistos = {}, sobran = [];
+        a.forEach(function (x) {
+          if (x.op !== 'pla_doc_put' || x.estado !== 'pendiente' || !x.body || !x.body.d || !x.body.d.k) return;
+          var kk = String(x.body.obra) + '|' + String(x.body.d.k);
+          if (!vistos[kk]) { vistos[kk] = x; return; }
+          if (x.id === enVuelo) { sobran.push(vistos[kk]); vistos[kk] = x; return; }
+          sobran.push(x);
+        });
+        sobran = sobran.filter(function (x) { return x.id !== enVuelo; });
+        if (sobran.length) {
+          var ids = {}; sobran.forEach(function (x) { ids[x.id] = 1; });
+          a = a.filter(function (x) { return !ids[x.id]; });
+          sobran.forEach(function (x) { try { soltar(x); } catch (e) {} borrar(x.id); });
+        }
+      } catch (e) {}
       cache = a; return a;
     });
   }
@@ -415,6 +433,7 @@
     if (tot > 40e6) return Promise.resolve({ ok: false, noCola: true, cuota: true });
     return abrir().then(function () {
       if (usaMem || !db) return { ok: false, noCola: true };
+      if (body.op === 'pla_doc_put' && body.d && body.d.k) { var ya = cache.filter(function (x) { return x.op === 'pla_doc_put' && x.estado !== 'rechazado' && x.body && x.body.obra === body.obra && x.body.d && x.body.d.k === body.d.k; })[0]; if (ya) return { ok: true, pendiente: true, cid: ya.cid }; }
       var cid = (typeof body.cid === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.cid)) ? body.cid : nuevoCid();
       var b = {}; for (var k in body) b[k] = body[k]; b.cid = cid; delete b.cred;
       var it = { id: cid, cid: cid, seq: Date.now() * 1000 + (seqN++ % 1000), op: b.op, body: b, estado: 'pendiente', intentos: 0, prox: 0, err: '', arch: arr };
