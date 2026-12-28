@@ -1652,6 +1652,102 @@ function buildObra(o){
 const certFecha=c=>['losa','fund','pileta'].includes(c.task.rubro)?c.task.end-2*DAY:c.task.end;
 const certEstado=c=>c.estado==='certificada'?'certificada':certFecha(c)-TODAY<30*DAY?'pendiente':'programada';
 /* ===== configuración de las obras guardada en este aparato: modelo, m², inicio, jefatura, jornal, obras nuevas ===== */
+/* pedido #128 · iPhone: la configuración de las obras (2,7 millones de caracteres) ya no entra en la memoria del sitio; si es grande se guarda comprimida (LZ, ~10 veces menos) y se descomprime al leer */
+const LZ=(function(){
+var f=String.fromCharCode;
+function _compress(uncompressed,bitsPerChar,getCharFromInt){
+  if(uncompressed==null)return"";
+  var i,value,context_dictionary={},context_dictionaryToCreate={},context_c="",context_wc="",context_w="",context_enlargeIn=2,context_dictSize=3,context_numBits=2,context_data=[],context_data_val=0,context_data_position=0,ii;
+  for(ii=0;ii<uncompressed.length;ii+=1){
+    context_c=uncompressed.charAt(ii);
+    if(!Object.prototype.hasOwnProperty.call(context_dictionary,context_c)){context_dictionary[context_c]=context_dictSize++;context_dictionaryToCreate[context_c]=true}
+    context_wc=context_w+context_c;
+    if(Object.prototype.hasOwnProperty.call(context_dictionary,context_wc)){context_w=context_wc}
+    else{
+      if(Object.prototype.hasOwnProperty.call(context_dictionaryToCreate,context_w)){
+        if(context_w.charCodeAt(0)<256){
+          for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++}
+          value=context_w.charCodeAt(0);
+          for(i=0;i<8;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+        }else{
+          value=1;
+          for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1)|value;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=0}
+          value=context_w.charCodeAt(0);
+          for(i=0;i<16;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+        }
+        context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}
+        delete context_dictionaryToCreate[context_w];
+      }else{
+        value=context_dictionary[context_w];
+        for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+      }
+      context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}
+      context_dictionary[context_wc]=context_dictSize++;
+      context_w=String(context_c);
+    }
+  }
+  if(context_w!==""){
+    if(Object.prototype.hasOwnProperty.call(context_dictionaryToCreate,context_w)){
+      if(context_w.charCodeAt(0)<256){
+        for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++}
+        value=context_w.charCodeAt(0);
+        for(i=0;i<8;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+      }else{
+        value=1;
+        for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1)|value;if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=0}
+        value=context_w.charCodeAt(0);
+        for(i=0;i<16;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+      }
+      context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}
+      delete context_dictionaryToCreate[context_w];
+    }else{
+      value=context_dictionary[context_w];
+      for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+    }
+    context_enlargeIn--;if(context_enlargeIn==0){context_enlargeIn=Math.pow(2,context_numBits);context_numBits++}
+  }
+  value=2;
+  for(i=0;i<context_numBits;i++){context_data_val=(context_data_val<<1)|(value&1);if(context_data_position==bitsPerChar-1){context_data_position=0;context_data.push(getCharFromInt(context_data_val));context_data_val=0}else context_data_position++;value=value>>1}
+  while(true){context_data_val=(context_data_val<<1);if(context_data_position==bitsPerChar-1){context_data.push(getCharFromInt(context_data_val));break}else context_data_position++}
+  return context_data.join('');
+}
+function _decompress(length,resetValue,getNextValue){
+  var dictionary=[],next,enlargeIn=4,dictSize=4,numBits=3,entry="",result=[],i,w,bits,resb,maxpower,power,c,data={val:getNextValue(0),position:resetValue,index:1};
+  for(i=0;i<3;i+=1)dictionary[i]=i;
+  bits=0;maxpower=Math.pow(2,2);power=1;
+  while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}
+  switch(next=bits){
+    case 0:bits=0;maxpower=Math.pow(2,8);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}c=f(bits);break;
+    case 1:bits=0;maxpower=Math.pow(2,16);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}c=f(bits);break;
+    case 2:return"";
+  }
+  dictionary[3]=c;w=c;result.push(c);
+  while(true){
+    if(data.index>length)return"";
+    bits=0;maxpower=Math.pow(2,numBits);power=1;
+    while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}
+    switch(c=bits){
+      case 0:bits=0;maxpower=Math.pow(2,8);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}dictionary[dictSize++]=f(bits);c=dictSize-1;enlargeIn--;break;
+      case 1:bits=0;maxpower=Math.pow(2,16);power=1;while(power!=maxpower){resb=data.val&data.position;data.position>>=1;if(data.position==0){data.position=resetValue;data.val=getNextValue(data.index++)}bits|=(resb>0?1:0)*power;power<<=1}dictionary[dictSize++]=f(bits);c=dictSize-1;enlargeIn--;break;
+      case 2:return result.join('');
+    }
+    if(enlargeIn==0){enlargeIn=Math.pow(2,numBits);numBits++}
+    if(dictionary[c]){entry=dictionary[c]}
+    else{if(c===dictSize){entry=w+w.charAt(0)}else{return null}}
+    result.push(entry);
+    dictionary[dictSize++]=w+entry.charAt(0);enlargeIn--;
+    w=entry;
+    if(enlargeIn==0){enlargeIn=Math.pow(2,numBits);numBits++}
+  }
+}
+return{
+  compressToUTF16:function(input){if(input==null)return"";return _compress(input,15,function(a){return f(a+32)})+" "},
+  decompressFromUTF16:function(compressed){if(compressed==null)return"";if(compressed=="")return null;return _decompress(compressed.length,16384,function(index){return compressed.charCodeAt(index)-32})}
+};})();
+
+const czEs=v=>typeof v==='string'&&v.charCodeAt(0)===1&&v.charCodeAt(1)===122;let _czC=null,_czR=null;
+const czDec=v=>{if(!czEs(v))return v;if(_czC===v)return _czR;let r=null;try{r=LZ.decompressFromUTF16(v.slice(2))}catch(e){}if(typeof r==='string'&&r){_czC=v;_czR=r;return r}return null};
+const czEnc=v=>'\u0001z'+LZ.compressToUTF16(v);
 const CFG_LS='nexo2_obras_cfg';
 /* pedido #62 · arranque: sin una copia de la nube en este aparato (primer ingreso en un dominio) NO se dibuja ninguna obra hasta que baje la configuración y las obras de la nube; la cartera de ejemplo de arriba nunca se muestra */
 window.__nxT0=Date.now();window.__nxBoot=(()=>{try{return !localStorage.getItem('nexo2_sync_t_nexo2_obras_cfg')}catch(e){return true}})();
@@ -1660,7 +1756,7 @@ const BOOT_OK={login:1,sesion:1};
 {const f0=window.fetch;window.fetch=function(u,o){try{if(window.__nxBoot&&o&&String(o.method).toUpperCase()==='POST'&&/\/api\/nexo2/.test(String((u&&u.url)||u))){let b={};try{b=JSON.parse(o.body)||{}}catch(e){}if(!BOOT_OK[b.op]&&!b.cid)return Promise.resolve(new Response('{"ok":false,"boot":1}',{status:503,headers:{'Content-Type':'application/json'}}))}}catch(e){}return f0.apply(this,arguments)}}
 function vBoot(){const m=window.__nxBootMsg||'Cargando tus obras…';return `<section class="sec nx-boot" role="status"><span class="nx-boot-sp" aria-hidden="true"></span><p class="muted small">${m}</p></section>`}
 /* si este aparato no tenía lugar, la última copia buena está en la memoria de la pestaña */
-const cfgLeer=()=>{try{const m=sessionStorage.getItem('nxmem_'+CFG_LS);if(m!=null)return m}catch(e){}try{return localStorage.getItem(CFG_LS)}catch(e){return null}};
+const cfgLeer=()=>{try{const m=czDec(sessionStorage.getItem('nxmem_'+CFG_LS));if(m!=null)return m}catch(e){}try{return czDec(localStorage.getItem(CFG_LS))}catch(e){return null}};
 const CFG_KEYS=['audNombre','nombre','ubic','plantas','subsuelo','pileta','m2','nivel','inicio','jefe','pasante','estudio','estTel','jornal','dot','late','margen','edits','invitados','imgUrl','sinImg','renders','rndOcultos','tpl','mod2','ov','resp','reanud','cero','cg','cgu','sinCrono','enCurso','ovt','estLogo','fContrato'];
 const BASE_OV={};let BASE_DEF={};
 const cfgPick=o=>{const r={};CFG_KEYS.forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r};
@@ -5675,13 +5771,16 @@ function nxLiberar(){let lib=0;try{
 /* si igual no entra (iPhone con la memoria del sitio llena), los datos de NEXO 2 se guardan en la memoria de la pestaña
    (sessionStorage, tiene su propio espacio) y la app los lee de ahí: nunca queda mostrando datos viejos */
 const MEMK=k=>'nxmem_'+k,esNx=k=>!!(MAP[k]||/^nexo2_sync_base_/.test(k));
-const memGet=k=>{try{return sessionStorage.getItem(MEMK(k))}catch(e){return null}};
+const memGet=k=>{try{return czDec(sessionStorage.getItem(MEMK(k)))}catch(e){return null}};
 const memDel=k=>{try{sessionStorage.removeItem(MEMK(k))}catch(e){}};
-function nxGuardarLocal(k,v){try{rawSet.call(localStorage,k,v)}catch(e){}if(rawGet.call(localStorage,k)!==v){nxLiberar();try{rawSet.call(localStorage,k,v)}catch(e){}}
+function nxGuardarLocal(k,v){
+  if(esNx(k)&&typeof v==='string'&&v.length>1.2e6){try{const c=czEnc(v);try{rawSet.call(localStorage,k,c)}catch(e){}if(rawGet.call(localStorage,k)!==c){nxLiberar();try{rawSet.call(localStorage,k,c)}catch(e){}}
+    if(rawGet.call(localStorage,k)===c){memDel(k);return true}try{sessionStorage.setItem(MEMK(k),c);window.__nxMemLlena=true;return true}catch(e){}}catch(e){}}
+  try{rawSet.call(localStorage,k,v)}catch(e){}if(rawGet.call(localStorage,k)!==v){nxLiberar();try{rawSet.call(localStorage,k,v)}catch(e){}}
   if(rawGet.call(localStorage,k)===v){memDel(k);return true}
   if(esNx(k)){try{sessionStorage.setItem(MEMK(k),v);window.__nxMemLlena=true;return true}catch(e){}}return false}
-const lget=k=>{const m=esNx(k)?memGet(k):null;if(m!=null)return m;try{return rawGet.call(localStorage,k)}catch(e){return null}};
-Storage.prototype.getItem=function(k){if(this===localStorage&&MAP[k]){const m=memGet(k);if(m!=null)return m}return rawGet.call(this,k)};
+const lget=k=>{const m=esNx(k)?memGet(k):null;if(m!=null)return m;try{return czDec(rawGet.call(localStorage,k))}catch(e){return null}};
+Storage.prototype.getItem=function(k){if(this===localStorage&&MAP[k]){const m=memGet(k);if(m!=null)return m}const r=rawGet.call(this,k);return this===localStorage&&czEs(r)?czDec(r):r};
 const lset=(k,v)=>{try{nxGuardarLocal(k,v)}catch(e){}};
 let listo=false;const sucio=new Set();const tim={};
 window.__sync={est:'cargando',ok:0,ocupado:0};
@@ -5929,7 +6028,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-011130';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-013509';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
