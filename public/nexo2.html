@@ -6032,7 +6032,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261228-215858';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261228-215931';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10786,7 +10786,7 @@ vIA=function(){let h=v0.apply(this,arguments);if(!h)return h;
      .replace(/placeholder="(?!Te escucho)[^"]*"/,'placeholder="Escribí o dictá…"')
      .replace(/<button class="btn gold" type="submit">([^<]*)<\/button>/,(m,t)=>'<button class="btn gold" type="submit" aria-label="'+(/Detener/.test(t)?'Detener':'Enviar')+'">'+(/Detener/.test(t)?ICO_PARAR:ICO_ENV)+'</button>');
   return h};
-window.iaRowHTML=function(){if(!S.u)return'';let ab='';if(S.iaInl){try{ab=vIA()}catch(e){ab=''}}
+window.iaRowHTML=function(){if(!S.u)return'';let ab='';if(!S.iaInit){S.iaInit=1;S.iaInl=true}/* pedido #138 · Belfast IA arranca expandida y solo se achica con su botón */if(S.iaInl){try{ab=vIA()}catch(e){ab=''}}
   if(ab)return'<div id="iarow" class="iarow open">'+ab+'</div>';
   return'<div id="iarow" class="iarow"><div class="iarow-bar"><button type="button" class="iarow-main" data-act="iaRowOpen" aria-label="Preguntale a BELFAST IA"><span class="iarow-ico"><img src="'+ICONO+'" alt=""></span><span class="iarow-t">Preguntale a BELFAST IA</span></button><button type="button" class="iarow-mic" data-act="iaRowMic" aria-label="Dictar">'+ICO_MIC+'</button></div></div>'};
 const vi0=vInicio;
@@ -10803,7 +10803,7 @@ const abrir=(mic)=>{if(!document.getElementById('iarow'))return;S.iaInl=true;syn
 const cerrar=()=>{if(!S.iaInl)return;S.iaInl=false;sync()};
 A.iaRowOpen=()=>abrir(false);A.iaRowMic=()=>abrir(true);A.iaMin=cerrar;A.iaOpen=()=>abrir(false);
 /* tocar fuera del chat lo achica (no cuenta lo que está dentro del renglón, las hojas abiertas ni «Parar voz») */
-document.addEventListener('click',e=>{if(!S.iaInl)return;const t=e.target;if(!t||!t.closest)return;if(t.closest('#iarow,#layer,.vozstop,#toast,.toast'))return;cerrar()},true);
+document.addEventListener('click',e=>{if(true)return;if(!S.iaInl)return;const t=e.target;if(!t||!t.closest)return;if(t.closest('#iarow,#layer,.vozstop,#toast,.toast'))return;cerrar()},true);
 /* fuera de Inicio no hay chat abierto; al volver a dibujar, el registro de mensajes queda abajo */
 const d0=draw;draw=window.draw=function(){if(S.tab!=='inicio'&&!(ROLE()==='cliente'&&S.tab==='cliente'))S.iaInl=false;const r=d0.apply(this,arguments);try{const l=document.querySelector('#iarow #ia-log');if(l)l.scrollTop=l.scrollHeight}catch(e){}return r};
 try{localStorage.removeItem('nx_fab_pos')}catch(e){}
