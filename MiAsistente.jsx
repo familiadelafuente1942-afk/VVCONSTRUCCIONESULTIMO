@@ -730,35 +730,92 @@ export default function MiAsistente() {
     }
   }
   const silencioRef = useRef(null);
-  /* Conversación manos libres: se habla, a los 3 s de silencio se envía solo, el asistente contesta en voz alta y al terminar el micrófono se abre de nuevo, sin tocar nada */
-  const [convOn, setConvOn] = useState(false); const convRef = useRef(false); const convFallosRef = useRef(0);
-  const busyRef = useRef(false), escRef = useRef(false), dictarRef = useRef(null);
-  busyRef.current = busy; escRef.current = escuchando; dictarRef.current = dictar;
-  useEffect(() => {
-    convRef.current = convOn; if (!convOn) return;
-    convFallosRef.current = 0;
-    const iv = setInterval(() => {
-      if (!convRef.current || busyRef.current || escRef.current || vozHablandoRef.current || pttTimerRef.current) return;
-      try { if (window.speechSynthesis && window.speechSynthesis.speaking) return; } catch { }
-      try { if (currentAudioRef.current && !currentAudioRef.current.paused) return; } catch { }
-      try { dictarRef.current && dictarRef.current(false, true); } catch { }
-    }, 1200);
-    return () => { clearInterval(iv); convRef.current = false; };
-  }, [convOn]);
-  /* ?conv=1 en la dirección (atajo «Asistente»): abre y deja la conversación lista; iOS exige un toque en la pantalla para habilitar sonido y micrófono, así que con el primer toque arranca sola */
+  /* Conversación manos libres (motor propio): el micrófono se abre UNA vez con un toque y queda abierto (iOS no deja reabrir el reconocimiento de voz sin tocar).
+     Se detecta la voz, a los 3 s de silencio se transcribe en el servidor (/api/transcribir) y se envía; el asistente contesta en voz alta y el micrófono sigue escuchando. */
+  const [convOn, setConvOn] = useState(false); const convRef = useRef(false); const [convEst, setConvEst] = useState("");
+  const busyRef = useRef(false), escRef = useRef(false), dictarRef = useRef(null), enviarRef = useRef(null), convArrRef = useRef(null);
+  busyRef.current = busy; escRef.current = escuchando; dictarRef.current = dictar; enviarRef.current = enviar; convArrRef.current = convArrancar;
+  const convEng = useRef({}); const convFallosRef = useRef(0);
+  function convParar() {
+    const e = convEng.current; convRef.current = false;
+    try { clearInterval(e.iv); } catch { }
+    try { if (e.rec) { e.rec.onstop = null; e.rec.state !== "inactive" && e.rec.stop(); } } catch { }
+    try { e.stream && e.stream.getTracks().forEach(t => t.stop()); } catch { }
+    try { e.ctx && e.ctx.close(); } catch { }
+    try { e.wake && e.wake.release(); } catch { }
+    convEng.current = {}; setConvEst("");
+  }
+  useEffect(() => () => { try { convParar(); } catch { } }, []);
+  async function convArrancar() {
+    if (convRef.current) return;
+    const e = convEng.current = {};
+    try {
+      if (!navigator.mediaDevices || !window.MediaRecorder) { alert("Este navegador no permite grabar la voz. Probá con Safari o Chrome actualizado."); setConvOn(false); return; }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      e.ctx = new Ctx(); try { e.ctx.resume(); } catch { }
+      e.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      try { await e.ctx.resume(); } catch { }
+      const src = e.ctx.createMediaStreamSource(e.stream); const an = e.ctx.createAnalyser(); an.fftSize = 1024; src.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      e.mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+      e.noise = 0.01; e.holdUntil = 0; e.rec = null; e.procesando = false; e.voiced = 0; e.lastVoice = 0; e.start = 0;
+      try { e.wake = await navigator.wakeLock.request("screen"); } catch { }
+      convRef.current = true;
+      const estado = (x) => setConvEst(prev => prev === x ? prev : x);
+      const descartar = () => { try { if (e.rec) { e.rec.onstop = null; e.rec.state !== "inactive" && e.rec.stop(); } } catch { } e.rec = null; e.chunks = []; e.voiced = 0; };
+      const iniciar = () => { e.chunks = []; e.voiced = 0; e.lastVoice = 0; e.start = Date.now(); try { e.rec = new MediaRecorder(e.stream, e.mime ? { mimeType: e.mime } : undefined); e.rec.ondataavailable = ev => { if (ev.data && ev.data.size) e.chunks.push(ev.data); }; e.rec.start(); } catch { e.rec = null; } };
+      const b64 = (blob) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1]); f.onerror = no; f.readAsDataURL(blob); });
+      const terminarFrase = () => {
+        const rec = e.rec; e.rec = null; if (!rec) return; e.procesando = true; estado("transcribiendo");
+        rec.onstop = async () => {
+          try {
+            const blob = new Blob(e.chunks, { type: e.mime || "audio/mp4" });
+            if (blob.size > 3000 && convRef.current) {
+              const rp = await fetch("/api/transcribir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audio: await b64(blob), mime: e.mime || "audio/mp4" }) });
+              const d = await rp.json().catch(() => ({}));
+              const t = String(d.text || "").replace(/\s+/g, " ").trim();
+              if (t.length > 1 && convRef.current) { e.holdUntil = Date.now() + 1500; enviarRef.current && enviarRef.current(t); }
+            }
+          } catch { }
+          e.procesando = false; e.chunks = [];
+        };
+        try { rec.stop(); } catch { e.procesando = false; }
+      };
+      e.iv = setInterval(() => {
+        if (!convRef.current) return;
+        an.getFloatTimeDomainData(buf); let sq = 0; for (let i = 0; i < buf.length; i++) sq += buf[i] * buf[i]; const rms = Math.sqrt(sq / buf.length);
+        let hablaAsist = false;
+        try { hablaAsist = !!(window.speechSynthesis && window.speechSynthesis.speaking) || !!(currentAudioRef.current && !currentAudioRef.current.paused); } catch { }
+        if (busyRef.current || vozHablandoRef.current || hablaAsist) { if (e.rec) descartar(); e.holdUntil = Date.now() + 800; estado("otro"); return; }
+        if (e.procesando) return;
+        if (Date.now() < e.holdUntil) return;
+        if (!e.rec) iniciar();
+        const hablando = rms > Math.max(0.025, e.noise * 3);
+        if (hablando) { e.voiced++; e.lastVoice = Date.now(); estado("oyendo"); } else { e.noise = e.noise * 0.95 + rms * 0.05; if (e.voiced < 4) estado("espera"); }
+        if (e.voiced >= 4 && Date.now() - e.lastVoice > 3000) terminarFrase();
+        else if (e.voiced < 4 && Date.now() - e.start > 25000) descartar();
+      }, 100);
+      estado("espera");
+    } catch (err) {
+      try { convParar(); } catch { }
+      setConvOn(false);
+      alert("No pude usar el micrófono (" + ((err && err.message) || err) + "). Revisá el permiso del micrófono de Safari para esta página y probá de nuevo.");
+    }
+  }
+  /* ?conv=1 en la dirección (atajo «Asistente»): iOS exige un toque en la pantalla para habilitar micrófono y sonido; con ese primer toque arranca la conversación */
   const [convPend, setConvPend] = useState(false);
   useEffect(() => {
     try {
       if (!/[?&]conv=1\b/.test(window.location.search)) return;
       setVozOn(true); setConvPend(true);
-      const ir = () => { document.removeEventListener("pointerdown", ir, true); setConvPend(false); setTimeout(() => setConvOn(true), 300); };
+      const ir = () => { document.removeEventListener("pointerdown", ir, true); setConvPend(false); setConvOn(true); try { convArrRef.current && convArrRef.current(); } catch { } };
       document.addEventListener("pointerdown", ir, true);
       return () => document.removeEventListener("pointerdown", ir, true);
     } catch { }
   }, []);
   function conversar() {
-    if (convOn) { setConvOn(false); convRef.current = false; try { if (recRef.current) recRef.current.stop(); } catch { } pararVoz(); return; }
-    setVozOn(true); setConvOn(true);
+    if (convOn) { setConvOn(false); convParar(); pararVoz(); return; }
+    setVozOn(true); setConvOn(true); convArrancar();
   }
   const pttSoltarRef = useRef(null); const pttArmRef = useRef(null); const pttTimerRef = useRef(null); const [pttCuenta, setPttCuenta] = useState(0);
   function dictar(ptt, conv) {
@@ -1562,7 +1619,7 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
       {/* pantalla de inicio solo por voz: no se muestran textos escritos, solo el estado y los botones de acción (WhatsApp, PDF, mapa, mail, archivos) del asistente */}
       <div style={{ textAlign: "center", padding: "28px 10px 22px" }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 30, fontWeight: 700, color: T.text }}>Mi asistente</div>
-        <div style={{ marginTop: 10, fontSize: 18, fontWeight: 700, color: convOn ? T.accent : T.muted }}>{convPend ? "👆 Tocá la pantalla una vez para empezar" : escuchando ? "🎙 Te escucho…" : busy ? "💭 Pensando…" : vozHablando ? "🔊 Hablando…" : convOn ? "Conversación activa" : "Tocá y hablame"}</div>
+        <div style={{ marginTop: 10, fontSize: 18, fontWeight: 700, color: convOn ? T.accent : T.muted }}>{convPend ? "👆 Tocá la pantalla una vez para empezar" : (escuchando || (convOn && convEst === "oyendo")) ? "🎙 Te escucho…" : (convOn && convEst === "transcribiendo") ? "✍️ Entendiendo…" : busy ? "💭 Pensando…" : vozHablando ? "🔊 Hablando…" : convOn ? "👂 Hablame, te escucho" : "Tocá y hablame"}</div>
       </div>
       {msgs.filter(m => m.role === "assistant" && (m.waLink || m.pdfUrl || m.mapUrl || m.mailUrl || (m.docs && m.docs.length) || (m.media && m.media.length))).slice(-3).map((m, i) => (<div key={i} style={{ display: "flex", justifyContent: "flex-start", marginBottom: 12 }}>
         <div style={{ maxWidth: "88%", minWidth: 0 }}>
@@ -1589,7 +1646,7 @@ Poné el bloque de acción solo cuando corresponda; si no, respondé normal.`;
       {adjPend.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>{adjPend.map((a, i) => <span key={i} style={{ background: T.al, borderRadius: 7, padding: "5px 9px", fontSize: 11, color: T.accent, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 5 }}>{a.kind === "image" ? "🖼" : a.kind === "texto" ? "📊" : "📄"} {a.nombre.slice(0, 22)} <span onClick={() => setAdjPend(p => p.filter((_, j) => j !== i))} style={{ cursor: "pointer", color: T.muted }}>✕</span></span>)}</div>}
       <button onClick={conversar} className={"ptt" + (convOn ? " rec" : "")} style={{ marginBottom: 8 }} title="Conversación manos libres: hablás, a los 3 segundos se envía solo, contesta en voz alta y vuelve a escucharte">
         <span className="gem big"><Icono n="altavoz" size={28} /></span>
-        <span className="pt">{convOn ? (escuchando ? "Te escucho… a los 3 s de silencio envío (tocá para terminar)" : busy ? "Pensando… (tocá para terminar)" : "Conversación activa (tocá para terminar)") : "Conversar sin tocar nada"}</span>
+        <span className="pt">{convOn ? "Conversación activa: hablá y a los 3 s se envía (tocá para terminar)" : "Conversar sin tocar nada"}</span>
       </button>
       <button className={"ptt" + (escuchando ? " rec" : "") + (pttCuenta ? " cnt" : "")} title="Tocá para empezar a hablar y tocá de nuevo cuando termines"
         onClick={() => {
