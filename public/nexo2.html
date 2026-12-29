@@ -6079,7 +6079,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-213619';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-215607';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10311,6 +10311,11 @@ const _c=ctCard;ctCard=window.ctCard=function(o,r){if(!(r&&r.ped))return _c.appl
 {const _ta=tabAdic;tabAdic=window.tabAdic=function(o){let h=_ta.apply(this,arguments);try{if(ROLE()!=='estudio')return h;const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000){try{ctLoad(o)}catch(e){}}
  const L=((a&&a.items)||[]).filter(r=>r.ped&&r.pasa&&r.pasa.a==='est').sort((p,q)=>(q.creado||0)-(p.creado||0));
  if(L.length)h='<span class="eyebrow">Pedidos para el estudio</span><div class="list">'+L.map(r=>ctCard(o,r)).join('')+'</div>'+h}catch(e){}return h}}
+/* Dirección: resumen de pedidos de la obra (pidió, a quién, para el, estado) arriba de «Pedidos y reclamos» */
+{const _tr=tabReclamos;tabReclamos=window.tabReclamos=function(o){let h=_tr.apply(this,arguments);try{const a=CTR[o.id];if(!a||!a.items||!['direccion','jefe'].includes(ROLE()))return h;
+ const P=a.items.filter(r=>r.ped&&!r.llego).sort((p,q)=>(q.creado||0)-(p.creado||0));if(!P.length)return h;
+ const hoy=new Date(Date.now()-108e5).toISOString().slice(0,10),sin=P.filter(r=>!r.rta).length;
+ h=`<div class="card"><span class="eyebrow">Pedidos abiertos</span><p style="margin:4px 0"><b style="color:${sin?'#d9605a':'#3fa66b'}">${sin} sin contestar</b> · ${P.length-sin} contestados</p>${P.slice(0,8).map(r=>`<p class="small" style="margin:3px 0"><b>N° ${esc(String(r.pnum||r.num||''))}</b> ${esc(r.titulo)} · pidió ${esc(r.pidio||'')} · a ${esc(r.aquien||'')} · para el ${dmy(r.para)}${r.para&&r.para<hoy&&!r.rta?' · <b style="color:#d9605a">vencido</b>':''} · ${r.rta?'llega el '+dmy(r.rta.fecha):r.recibidoJ?'recibido':'sin contestar'}</p>`).join('')}</div>`+h}catch(e){}return h}}
 const refresco=(o,r)=>{const a=CTR[o.id];if(a&&a.items){const i=a.items.findIndex(x=>x.id===r.id);if(i>=0)a.items[i]=r}};
 A.pedPasa=async ds=>{const o=findO(ds.o);try{const r=await codApi({op:'ct_ped_rta',obra:o.id,id:ds.id,acc:'pasar',a:ds.a,cred:credAv(o)});if(!r.ok)throw new Error(r.error||'error');refresco(o,r.rec);toast(ds.a==='est'?'Pasó al estudio ✓':'Pasó a Dirección ✓');draw()}catch(e){toast('No se pudo: '+(e.message||'revisá la conexión'))}};
 A.pedRec=async ds=>{const o=findO(ds.o);try{const r=await codApi({op:'ct_ped_rta',obra:o.id,id:ds.id,acc:'recibido',cred:credAv(o)});if(!r.ok)throw new Error(r.error||'error');refresco(o,r.rec);closeSheet();toast('Marcado como recibido ✓');draw()}catch(e){toast('No se pudo: '+(e.message||'revisá la conexión'))}};
