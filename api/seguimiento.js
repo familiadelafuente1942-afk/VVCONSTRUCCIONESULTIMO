@@ -259,11 +259,13 @@ export default async function handler(req, res) {
       for (const o of obras) {
         const nid = o.nexo || MAP[o.id] || porNombre(o.nombre);
         if (!nid || !/^[A-Za-z0-9_-]{1,40}$/.test(nid)) continue;
-        const [snap, inf, areg] = await Promise.all([leer(H, "snap_" + nid), leer(H, "informes_" + nid), leer(H, "audreg_" + nid).catch(() => null)]);
+        const [snap, inf, areg, ctr] = await Promise.all([leer(H, "snap_" + nid), leer(H, "informes_" + nid), leer(H, "audreg_" + nid).catch(() => null), leer(H, "ctrec_" + nid).catch(() => null)]);
+        // pedidos de contratistas (solo lectura): estado y cada hito, para saber hace cuántos días espera cada uno
+        const pedidos = ((ctr && ctr.items) || []).filter((x) => x && !x.enAud && x.tipo !== "auditoria").slice(-80).map((x) => ({ id: String(x.id || "").slice(0, 40), num: String(x.num || "").slice(0, 8), tipo: String(x.tipo || "").slice(0, 20), titulo: String(x.titulo || "").slice(0, 160), ct: String(x.ctNombre || "").slice(0, 80), rubro: String(x.rubro || "").slice(0, 60), estado: String(x.estado || "").slice(0, 20), fase: x.apr && x.apr.fase ? String(x.apr.fase).slice(0, 12) : "", doc: !!x.doc, creado: Number(x.creado) || 0, editado: Number(x.editado) || 0, hist: (Array.isArray(x.hist) ? x.hist : []).slice(-12).map((h) => ({ t: Number(h.t) || 0, por: String(h.por || "").slice(0, 8), nom: String(h.nom || "").slice(0, 60), tx: String(h.tx || "").slice(0, 160) })) })).sort((x, y) => y.creado - x.creado);
         const I = ((inf && inf.items) || []).slice().sort((x, y) => (y.desde || 0) - (x.desde || 0));
         const ult = I[0];
         const frenadas = ult ? (ult.tareas || []).filter((t) => t.causa && (t.av === null || t.av < 100) && t.causa !== "Interna de la constructora").map((t) => ({ name: t.name, causa: t.causa, causaTxt: t.causaTxt || "", resp: t.resp || "", desde: t.desdeF || 0, card: t.card || "", av: t.av })) : [];
-        out[o.id] = { audReg: audDeReg(areg, o.nombre), nexo: nid, snapT: (snap && snap.t) || 0, info: (snap && snap.info) || null, fotosCfg: cfgFotos[nid] || [], cards: (snap && snap.cards) || [], informeDesde: ult ? ult.desde : 0, informeHasta: ult ? ult.hasta : 0, frenadas };
+        out[o.id] = { audReg: audDeReg(areg, o.nombre), nexo: nid, snapT: (snap && snap.t) || 0, info: (snap && snap.info) || null, fotosCfg: cfgFotos[nid] || [], cards: (snap && snap.cards) || [], pedidos, informeDesde: ult ? ult.desde : 0, informeHasta: ult ? ult.hasta : 0, frenadas };
       }
       res.status(200).json({ ok: true, nexo: out });
       return;
