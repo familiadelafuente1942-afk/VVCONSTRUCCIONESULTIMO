@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261229-190056"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261229-191023"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -852,7 +852,7 @@ function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remo
 window.ctMenuCuenta=menuCuenta;
 function cabecera(){const a=document.getElementById('app');let h=document.getElementById('ctbrand');if(!CT||(VISTA!=='lista'&&VISTA!=='sem')){if(h)h.remove();return}
  const ini='C';/* pedido #40: el círculo muestra la inicial del rol del panel */
- const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""><b>V+V Construcciones</b></div><div class="r"><span class="ctpill">Contratista</span><button type="button" id="ctav" class="ctav" aria-label="Mi cuenta">${esc(ini)}</button></div>`;
+ const html=`<div class="b"><img src="/belfast-icon-192.png" alt=""></div><div class="ctpn">Contratista</div><div class="r"><button type="button" id="ctav" class="ctav" aria-label="Mi cuenta">${esc(ini)}</button></div>`;
  if(!h){h=document.createElement('div');h.id='ctbrand';h.className='ctbrand'}h.innerHTML=html;a.insertBefore(h,a.firstChild);
  /* pedido #29 · punto 1: sin desplegable de obras en el encabezado; la elección vive en la pestaña Obras. Si hay una obra elegida, franja para volver a «Todas» */
  let so=document.getElementById('ctobra');if(so)so.remove();const OO=OBS();
@@ -861,6 +861,7 @@ function cabecera(){const a=document.getElementById('app');let h=document.getEle
  const av=h.querySelector('#ctav');if(av)av.onclick=menuCuenta}
 if(CT)draw()}catch(e){console.error('ct-nav',e)}})();
 </script>
+<style id="ct-pn-css">.ctbrand{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:center;padding-right:52px!important}.ctbrand .r{justify-content:flex-end}.ctpn{font:700 22px/1.1 'Playfair Display',Georgia,serif;letter-spacing:.02em;text-align:center;color:var(--ink,inherit);white-space:nowrap}@media(max-width:380px){.ctpn{font-size:19px}}</style>
 <style id="ct-ped-css">
 #ctnav button.ctplus{overflow:visible}#ctnav button.ctplus span{display:flex;align-items:center;justify-content:center;width:46px;height:46px;margin-top:-18px;border-radius:50%;background:var(--gold);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35)}#ctnav button.ctplus svg{width:26px;height:26px;stroke-width:2.2}
 #ctnav button{max-width:none!important;min-width:0}
