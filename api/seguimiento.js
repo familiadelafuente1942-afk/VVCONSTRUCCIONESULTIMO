@@ -40,6 +40,22 @@ const QUIEN = ["Sebastián", "Nicolás"];
 const str = (x, n) => String(x == null ? "" : x).trim().slice(0, n);
 const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
 const ident = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+
+// pedido #145 · los registros de Seguimiento (retrasos, falta de materiales, hechos) también aparecen en «Registro de obra» de Dirección en Livella
+const NEXO_MAP0 = { puentes132: "o1", castores475: "o2", puentes246: "o4", golf293: "o3" };
+const nexoDe = (ob) => { const n = (ob && (ob.nexo || NEXO_MAP0[ob.id])) || ""; return /^[A-Za-z0-9_-]{1,40}$/.test(n) ? n : ""; };
+async function subirRegistro(H, ob, it) {
+  const nid = nexoDe(ob);
+  if (!nid || !it || it.tipo === "avance" || it.origen === "nexo" || /^[nv]_/.test(String(it.id))) return false;
+  const clave = "gestion_" + nid, id = "sg_" + String(it.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 36);
+  const v = await leer(H, clave); const L = (v && v.items) || [];
+  const ex = L.find((x) => x.id === id);
+  if (ex && (Number(ex.segEd) || 0) >= (Number(it.editado) || 0)) return false;
+  const ret = it.tipo === "retraso";
+  const r = { id, titulo: String(it.titulo || (ret ? "Retraso" : "Registro")).slice(0, 200), tid: "", tarea: String(it.tarea || "").slice(0, 200), etapa: String(it.etapa || "").slice(0, 120), resp: String(it.resp || "").slice(0, 120), personal: String(it.personal || "").slice(0, 400), posible: 0, inicio: Number(it.desde) || 0, fin: Number(it.hasta) || 0, estDias: 0, realDias: Number(it.dias) || 0, arranqueDias: 0, causas: it.causa ? [String(it.causa).slice(0, 120)] : [], causaTxt: "", evitable: !!it.evitable, imputable: String(it.imputable || "").slice(0, 120), detenida: String(it.detenida || "").slice(0, 300), certAfecta: String(it.certAfecta || "").slice(0, 300), personas: 0, valor: 0, nota: "Cargado en Seguimiento", tipo: ret ? "retraso" : "hecho", desc: String(it.desc || "").slice(0, 3000), fecha: Number(it.fecha) || Number(it.desde) || Number(it.creado) || Date.now(), costo: Number(it.costo) || 0, fotosIni: [], fotosFin: (Array.isArray(it.fotos) ? it.fotos : []).slice(0, 40).map((f) => ({ u: f.u, f: Number(f.f) || 0 })), creado: Number(it.creado) || Date.now(), editado: Date.now(), segEd: Number(it.editado) || Date.now() };
+  await escribir(H, clave, { items: [...L.filter((x) => x.id !== id), r].slice(-300) });
+  return true;
+}
 const ESTADOS = ["pend", "curso", "hecha"];
 
 // Campos permitidos por colección
@@ -292,6 +308,7 @@ export default async function handler(req, res) {
         }
         const vistos = new Set();
         for (const r of items) {
+          if (/^sg_/.test(String(r.id))) continue; // viene de Seguimiento: no se vuelve a copiar
           const id = "n_" + nid + "_" + ident(r.id);
           vistos.add(id);
           if (borrados.has(id)) continue;
@@ -345,7 +362,9 @@ export default async function handler(req, res) {
       if (adCambio) await escribir(H, "seg_adicionales", { items: adics.slice(-2000) });
       if (nuevos || actualizados || quitados) await escribir(H, "seg_registros", { items: regs.slice(-3000) });
       if (obrasNuevas) await escribir(H, "seg_obras", { items: obras });
-      res.status(200).json({ ok: true, nuevos, actualizados, quitados, obrasNuevas, adicionales: adCambio });
+      // pedido #145: lo que se cargó en Seguimiento sube a Dirección (los registros viejos también, una sola vez cada uno)
+      let subidos = 0; try { for (const rg of regs) { if (subidos >= 40) break; const ob = obras.find((o) => o.id === rg.obra); if (ob && await subirRegistro(H, ob, rg)) subidos++; } } catch (e) { /* sigue en la próxima */ }
+      res.status(200).json({ ok: true, nuevos, actualizados, quitados, obrasNuevas, adicionales: adCambio, subidos });
       return;
     }
 
@@ -573,6 +592,7 @@ export default async function handler(req, res) {
         const otra = await leerCol(H, col);
         base = [...otra, ...base.filter((x) => !otra.some((y) => y.id === x.id))];
       }
+      if (col === "registros") { try { const obs = await leerCol(H, "obras"); await subirRegistro(H, obs.find((o) => o.id === item.obra), item); } catch (e) { /* si falla, se reintenta en la próxima sincronización */ } }
       res.status(200).json({ ok: true, item });
       return;
     }
@@ -580,6 +600,7 @@ export default async function handler(req, res) {
     if (b.op === "borrar") {
       const id = ident(b.id);
       if (col === "registros" && /^[nv]_/.test(id)) { const bo = (await leer(H, "seg_borrados")) || { ids: [] }; await escribir(H, "seg_borrados", { ids: [...new Set([...(bo.ids || []), id])].slice(-2000) }); }
+      if (col === "registros") { try { const obs = await leerCol(H, "obras"); const rg = (await leerCol(H, "registros")).find((x) => x.id === id); const nid = rg && nexoDe(obs.find((o) => o.id === rg.obra)); if (nid) { const g = await leer(H, "gestion_" + nid); const L = (g && g.items) || []; if (L.some((x) => x.id === "sg_" + id)) await escribir(H, "gestion_" + nid, { items: L.filter((x) => x.id !== "sg_" + id) }); } } catch (e) { /* queda para la próxima */ } }
       const items = await leerCol(H, col);
       await escribir(H, "seg_" + col, { items: items.filter((x) => x.id !== id) });
       if (col === "obras") {
