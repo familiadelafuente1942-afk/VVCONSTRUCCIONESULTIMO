@@ -2160,6 +2160,16 @@ async function handlerInner(req, res) {
         const obras = misCt.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; return { id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
         res.status(200).json({ ok: true, jw: ((reg.jw || {})[ct.obra]) || "", obras, yo: { nombre: ct.nombre, rubro: ct.rubro }, items: porObra.flat() }); return;
       }
+      if (b.op === "ct_obra_ver") { // el contratista ve (solo lectura) lo mismo que Jefatura y Dirección de SU obra, sin precios ni lo interno
+        if (quien !== "ct" || !ct || ct.obra !== obraAll) { res.status(403).json({ error: "No autorizado" }); return; }
+        const sec = String(b.sec || "");
+        if (sec === "crono") { const v = await leer(H, "crono_" + ct.obra); res.status(200).json({ ok: true, tasks: ((v && v.tasks) || []).map((t) => ({ id: t.id, n: t.n, e: t.e, s: t.s, f: t.f, av: t.av, h: !!t.h, na: !!t.na })), t: v && v.t }); return; }
+        if (sec === "avances") { const v = await leer(H, "avances_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) })) }); return; }
+        if (sec === "informes") { const v = await leer(H, "informes_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).map((x) => ({ id: x.id, fecha: x.fecha, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null })).filter((x) => x.prop) }); return; }
+        if (sec === "fotos") { const v = (await leer(H, "fotosobra_" + ct.obra)) || {}; res.status(200).json({ ok: true, fotos: (Array.isArray(v.fotos) ? v.fotos : []).slice(-200) }); return; }
+        if (sec === "registro") { const v = await leer(H, "regobra_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x && (x.tipo === "novedad" || x.tipo === "cambio")).slice(-200).map((x) => ({ id: x.id, t: x.t, tipo: x.tipo, txt: String(x.txt || "").slice(0, 600) })) }); return; }
+        res.status(400).json({ error: "Sección inválida" }); return;
+      }
       if (b.op === "ct_planos") { // pedido #29 (Nico 15/12): todo contratista ve y descarga TODOS los planos vigentes de sus obras; no sube
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         const FNOM = { gen: "Generales y gestión", prel: "Preliminares y suelos", est: "Estructura", arq: "Arquitectura", mamp: "Mampostería", aisl: "Aislaciones y cubiertas", revo: "Revoques y contrapisos", san: "Sanitaria y gas", ele: "Eléctrica y corrientes débiles", cli: "Climatización", carp: "Carpinterías", term: "Terminaciones", mes: "Mesadas y amoblamiento", pil: "Pileta", ext: "Exteriores y paisajismo", ren: "Renders", otros: "Otros" };
