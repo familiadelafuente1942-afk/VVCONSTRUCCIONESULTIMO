@@ -1960,7 +1960,10 @@ OBRAS.forEach(o=>o.planos.forEach(s=>{if(slotDocs(s).length)return;const its=slo
 [].filter(a=>!(OBRAS.find(o=>o.id===a.obra)||{}).cero).forEach(a=>ADIC.push({id:'a'+(++uid),...a,obra:OBRAS.find(o=>o.id===a.obra)}));
 function reqs(a){return[['Pedido por escrito',a.escrito],['Plano de definición o modificación adjunto',a.plano],['Cotización mayor a $0',a.total>0],['Incidencia en plazo acordada',a.plazo!==null],['Autorización con nombre y fecha',!!a.autorizo]]}
 const REQ_CORTO=['pedido','plano','cotización','plazo','autorización'];
-function adicEstado(a){const R=reqs(a),jf=ROLE()==='jefe',falta=[];R.forEach((r,i)=>{if(!r[1])falta.push(i)});const f=falta.length;if(!f)return['Autorizado','t-verde'];if(f===1&&!a.autorizo)return['Espera autorización','t-amarillo'];
+/* pedido Nico 29/12 · punto 3: adicional que crea Jefatura (Jefatura → Dirección pone el valor → Estudio) */
+function ajE(a){return a&&a.cert&&a.cert.origenJefe?(a.cert.estadoJ||'espera_dir'):null}
+const AJ_TXT={espera_dir:'Espera a Dirección',enviado_est:'Enviado al estudio',aprobado:'Aprobado',observado:'Observado',obs_est:'Observado por el estudio',desestimado:'Desestimado'},AJ_COL={aprobado:'t-verde',desestimado:'t-rojo',observado:'t-rojo',obs_est:'t-rojo',enviado_est:'t-amarillo',espera_dir:'t-amarillo'};
+function adicEstado(a){const _j=ajE(a);if(_j)return[AJ_TXT[_j]||'En curso',AJ_COL[_j]||'t-amarillo'];const R=reqs(a),jf=ROLE()==='jefe',falta=[];R.forEach((r,i)=>{if(!r[1])falta.push(i)});const f=falta.length;if(!f)return['Autorizado','t-verde'];if(f===1&&!a.autorizo)return['Espera autorización','t-amarillo'];
   /* Jefatura no ve montos: la cotización no es algo que le falte a ella, la hace la Dirección */
   const nom=falta.filter(i=>!(jf&&i===2)).map(i=>REQ_CORTO[i]),ver=nom.slice(0,2).join(', ')+(nom.length>2?' +'+(nom.length-2):'');
   return[(nom.length?'Falta: '+ver:'')+(jf&&falta.includes(2)?(nom.length?' · ':'')+'Cotiza Dirección':''),'t-rojo']}
@@ -2601,7 +2604,7 @@ function tabInformes(o){
   return `${own&&!esta?`<button class="btn gold" data-act="informe" data-id="${o.id}">Armar el informe de esta semana</button>`:esta?`<div class="infobox">El informe de esta semana ya se envió el ${fmt(esta.fecha)}.</div>`:''}${own?`<button class="btn ghost" data-act="informeOtra" data-id="${o.id}" style="margin:6px 0">Cargar un informe de una semana anterior</button>`:''}
   <div class="list">${o.informes.slice().reverse().map(i=>`<div class="entry row"><span><b>Informe N° ${i.n} · semana del ${fmt(i.desde)}</b>${pendMk(i)}<span class="muted small">Avance ${i.av}% · ${i.trab} días trabajados · ${calInfTxt(o,i)} · ${plural(i.fotos.length,'foto','fotos')}</span></span><span class="fbtns"><button class="btn sm" data-act="verInforme" data-id="${i.id}">Ver informe</button><button class="btn sm ghost" data-act="pdfInforme" data-id="${i.id}">Enviar informe</button>${own?`<button class="btn sm ghost" data-act="infEditar" data-id="${i.id}" data-d="${i.desde}">Editar</button>`:''}${own&&i.nube?`<button class="btn sm ghost" data-act="infBorrar" data-id="${i.id}">Borrar</button>`:''}</span></div>`).join('')||'<p class="muted">Todavía no hay informes guardados.</p>'}</div>`;
 }
-function adicCard(x){const[e,c]=adicEstado(x);return `<button class="card" data-act="adic" data-id="${x.id}"><span class="top"><b>${esc(x.obra.nombre)} · Adicional N° ${x.n}</b><span class="status ${c}">${e}</span></span><span class="muted small">${esc(x.sector)} · ${esc(x.txt)}</span>${verCostos()||ROLE()==='estudio'?`<span class="mono">${x.total?money(x.total):'Sin cotizar'}</span>`:''}</button>`}
+function adicCard(x){const[e,c]=adicEstado(x);return `<button class="card" data-act="adic" data-id="${x.id}"><span class="top"><b>${esc(x.obra.nombre)} · Adicional N° ${x.n}</b><span class="status ${c}">${e}</span></span><span class="muted small">${ajE(x)?'Jefatura':x.cert&&x.cert.ctRec?'Contratista':''}${ajE(x)||(x.cert&&x.cert.ctRec)?' · ':''}${esc(x.sector)} · ${esc(x.txt)}</span>${(verCostos()||ROLE()==='estudio')&&!(ajE(x)&&!x.total)?`<span class="mono">${x.total?money(x.total):'Sin cotizar'}</span>`:''}</button>`}
 /* adicionales siempre en orden: por obra y del N° 001 en adelante */
 function adicSort(){try{const oi=o=>{const i=OBRAS.indexOf(o);return i<0?999:i};ADIC.sort((a,b)=>(oi(a.obra)-oi(b.obra))||((parseInt(a.n,10)||9999)-(parseInt(b.n,10)||9999))||String(a.id).localeCompare(String(b.id)))}catch(e){}}
 function tabAdic(o){adicSort();return window.adicLista?window.adicLista(o):''}
@@ -3084,7 +3087,7 @@ function sheetUpload(){
 }
 const keepUp=()=>{if(!UP)return;UP.cat=val('up-cat')||UP.cat;UP.name=val('up-name');UP.por=val('up-por')||UP.por};
 function sheetAdic(id){
-  const a=ADIC.find(x=>x.id===id);if(!a)return;const[e,c]=adicEstado(a),r=reqs(a),solo=r.filter(x=>!x[1]).length===1&&!a.autorizo,own=puedePedir(a.obra),est=ROLE()==='estudio';
+  const a=ADIC.find(x=>x.id===id);if(!a)return;if(ajE(a))return sheetAdicJ(a);const[e,c]=adicEstado(a),r=reqs(a),solo=r.filter(x=>!x[1]).length===1&&!a.autorizo,own=puedePedir(a.obra),est=ROLE()==='estudio';
   openSheet(`<span class="status ${c}" style="align-self:flex-start">${e}</span><h2>Adicional N° ${a.n} · ${esc(a.obra.nombre)}</h2><span class="muted">${esc(a.sector)} · pidió ${esc(a.origen)}</span><p>${esc(a.txt)}</p>
   <div class="facts">${verCostos()||est?`<div class="fact"><span>Cotización</span><b>${a.total?money(a.total):'Sin cotizar'}</b></div>`:''}<div class="fact"><span>Incidencia en plazo</span><b>${a.plazo===null?'Sin acordar':a.plazo?a.plazo+' días hábiles':'Sin incidencia'}</b></div></div>
   <span class="eyebrow">Requisitos · los verifica la app</span><div class="req">${r.map(([t,ok])=>`<div><span class="${ok?'y':'n'}">${ok?'✓':'✗'}</span><span>${t}</span></div>`).join('')}</div>
@@ -3092,9 +3095,27 @@ function sheetAdic(id){
   ${acEdita(a.obra)?`<button class="btn full" data-act="adicCertEdit" data-id="${a.id}">Completar / editar certificado</button>`:''}
   ${ROLE()==='direccion'?(/Rechaz/i.test((a.cert&&a.cert.resolucion)||'')?`<p class="muted small"><b>Desestimado</b> por la Dirección.</p>`:a.autorizo?`<p class="muted small"><b>Aprobado</b> por ${esc(a.autorizo)}.</p>`:`<div class="fbtns"><button class="btn gold" data-act="adDirOk" data-id="${a.id}">Aprobar adicional</button><button class="btn" data-act="adDirNo" data-id="${a.id}">Desestimar adicional</button></div>`)+`<button class="btn sm ghost full" data-act="adVerPdf" data-id="${a.id}">Ver certificado (PDF)</button>`:''}
   ${est?(solo?`<button class="btn gold full" data-act="autorizar" data-id="${a.id}">Autorizar adicional</button>`:a.autorizo?`<p class="muted small">Autorizado por ${esc(a.autorizo)}.</p>`:'<p class="muted small">Falta completar requisitos.</p>'):''}
-  ${own?`<form class="sec boxed" data-submit="adicDatos" data-id="${a.id}"><span class="eyebrow">Completar requisitos</span>${!a.escrito?`<label class="chk2"><input type="checkbox" id="ad-esc"> Hay pedido por escrito</label>`:''}${!a.plano?`<label class="chk2"><input type="checkbox" id="ad-pl"> Se adjuntó el plano de la modificación</label>`:''}${!a.total?`<label class="f">Cotización ($)<input id="ad-tot" type="number" min="0"></label>`:''}${a.plazo===null?`<label class="f">Incidencia en plazo (días hábiles)<input id="ad-pz" type="number" min="0"></label>`:''}<button class="btn gold" type="submit">Guardar</button></form>`:''}`,'Adicional');
+  ${own?`<form class="sec boxed" data-submit="adicDatos" data-id="${a.id}"><span class="eyebrow">Completar requisitos</span>${!a.escrito?`<label class="chk2"><input type="checkbox" id="ad-esc"> Hay pedido por escrito</label>`:''}${!a.plano?`<label class="chk2"><input type="checkbox" id="ad-pl"> Se adjuntó el plano de la modificación</label>`:''}${a.plazo===null?`<label class="f">Incidencia en plazo (días hábiles)<input id="ad-pz" type="number" min="0"></label>`:''}<button class="btn gold" type="submit">Guardar</button></form>`:''}`,'Adicional');
 }
 
+/* pedido Nico 29/12 · punto 3: hoja del adicional que crea Jefatura. El valor solo lo ven y lo cargan Dirección y Estudio; Jefatura nunca lo recibe. */
+function sheetAdicJ(a){const c=a.cert||{},j=ajE(a),r=ROLE(),dir=r==='direccion',est=r==='estudio',jef=r==='jefe',[e,col]=adicEstado(a),valor=+c.valor||0,mil=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  const prov=[c.quienProvoco?'Lo provocó: '+esc(c.quienProvoco):'',c.diasProv?'Afecta '+c.diasProv+(c.diasProv===1?' día':' días'):''].filter(Boolean).join(' · ');
+  const hist=(c.hist||[]).slice().reverse().map(h=>`<span class="muted small" style="display:block">${fAR(h.t)} · ${hAR(h.t)} · ${esc(h.nom||'')} · ${esc(h.tx||'')}</span>`).join('');
+  const fotos=(c.fotos||[]).length?`<div class="avgrid">${c.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del adicional" loading="lazy"></button>`).join('')}</div>`:'';
+  let acc='';
+  if(dir&&(j==='espera_dir'||j==='obs_est'))acc=`<label class="f">Valor ($)<input id="aj-val" inputmode="numeric" autocomplete="off" value="${valor?mil(valor):''}"></label><label class="f">Motivo<textarea id="aj-mot" rows="2"></textarea></label><div class="fbtns"><button class="btn gold" id="aj-env" data-act="ajAcc" data-k="enviar" data-id="${a.id}" ${valor?'':'disabled'}>Enviar al estudio</button><button class="btn" data-act="ajAcc" data-k="observar" data-id="${a.id}">Observar</button><button class="btn" data-act="ajAcc" data-k="desestimar" data-id="${a.id}">Desestimar</button></div>`;
+  else if(est&&j==='enviado_est')acc=`<label class="f">Motivo<textarea id="aj-mot" rows="2"></textarea></label><div class="fbtns"><button class="btn gold" data-act="ajAcc" data-k="aprobar" data-id="${a.id}">Aprobar</button><button class="btn" data-act="ajAcc" data-k="observar" data-id="${a.id}">Observar</button></div>`;
+  else if(jef&&j==='observado')acc=`<label class="f">Descripción<textarea id="aj-txt" rows="4">${esc(a.txt||'')}</textarea></label><button class="btn gold full" data-act="ajReenviar" data-id="${a.id}">Reenviar a Dirección</button>`;
+  openSheet(`<span class="status ${col}" style="align-self:flex-start">${e}</span><h2>Adicional N° ${a.n} · ${esc(a.obra.nombre)}</h2><span class="muted">${esc(a.origen||'')}</span><p style="white-space:pre-wrap">${esc(a.txt)}</p>${prov?`<span class="muted small" style="display:block">${prov}</span>`:''}${(dir||est)&&valor&&!(dir&&(j==='espera_dir'||j==='obs_est'))?`<div class="facts"><div class="fact"><span>Valor</span><b>${money(valor)}</b></div></div>`:''}${c.motivo&&(j==='observado'||j==='obs_est'||j==='desestimado')?`<div class="infobox"><b>Motivo</b><br><span class="small">${esc(c.motivo)}</span></div>`:''}${fotos}${acc}${hist?`<span class="eyebrow">Historial</span>${hist}`:''}`,'Adicional');
+  const iv=document.getElementById('aj-val');if(iv)iv.addEventListener('input',()=>{const d=iv.value.replace(/\D/g,'');iv.value=d?mil(+d):'';const b=document.getElementById('aj-env');if(b)b.disabled=!d})}
+async function ajEnviarAcc(a,k){const o=a.obra,r=ROLE(),cr=r==='estudio'?credEst(o):credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  const mot=(document.getElementById('aj-mot')||{}).value||'',vd=((document.getElementById('aj-val')||{}).value||'').replace(/\D/g,'');
+  if(k==='enviar'&&!(+vd>0)){toast('Poné el valor');return}if((k==='observar'||k==='desestimar')&&!mot.trim()){toast('Escribí el motivo');return}
+  if(ajEnviarAcc._v)return;ajEnviarAcc._v=1;
+  try{const x=await codApi({op:r==='estudio'?'adic_est_act':'adic_dir_act',obra:o.id,id:a.id,acc:k,valor:+vd||undefined,motivo:mot.trim(),cred:cr});if(!x||!x.ok)throw new Error((x&&x.error)||'guardar');
+    if(x.rec)Object.assign(a,acDerivar(x.rec,o,a));adicSync.s={};try{adicSync(true)}catch(e){}toast({enviar:'Enviado al estudio',observar:'Observado',desestimar:'Desestimado',aprobar:'Aprobado'}[k]);draw();sheetAdic(a.id)}
+  catch(e){toast((e&&e.message&&!/^guardar$/.test(e.message)&&e.message.length<80?e.message:'No se pudo guardar. Probá de nuevo.'))}finally{ajEnviarAcc._v=0}}
 /* --- informe semanal --- */
 let INFD=null;
 const etapasObra=o=>{const r=[];[...o.base].sort((a,b)=>a.start-b.start).forEach(t=>{const e=t.etapa||ETAPA[t.rubro];if(e&&!r.includes(e))r.push(e)});if(o.tpl){const ord=tplT(o).etapas.map(e=>tplEtNom(e.codigo,tplT(o)));r.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b))}return r};
@@ -3971,7 +3992,7 @@ function situacion(){const a=avisoData();if(!a.h)return'';
 function margenProm(){let m=0,n=0;estCards().filter(c=>cDone(c)).forEach(c=>{const k=timing(c).limit,f=doneFecha(c);if(!f)return;if(f<=k){n++;m+=workBetween(f,k)}});return{d:n?Math.round(m/n*10)/10:0,n}}
 function newsEstudio(){const m=margenProm(),r2=pctATiempo(estCards());if(!r2.n||!m.n)return'';/* pedido #17 · 4: sin datos no se muestra */return `<div class="news"><span class="news-ico">★</span><p>${r2.n?`El <b>${r2.pct}%</b> de sus entregas llegó a tiempo, `:'Sus entregas a tiempo llegaron '}en promedio <b>${m.d.toLocaleString('es-AR')} días hábiles antes</b> de que la obra las necesitara.</p></div>`}
 KPI.est_margen.calc=()=>{const m=margenProm();return{v:`${m.d>0?'+':''}${m.d.toLocaleString('es-AR')} d`,l:'de anticipación promedio en las entregas a tiempo',s:`${plural(m.n,'tarjeta','tarjetas')} antes de su fecha límite`,c:m.d>0?'verde':'naranja'}};
-function adicPend(){adicSort();return ADIC.filter(a=>puedeVer(a.obra)&&adicEstado(a)[0]!=='Autorizado')}
+function adicPend(){adicSort();return ADIC.filter(a=>{if(!puedeVer(a.obra))return false;const j=ajE(a);if(j){const r=ROLE();return r==='direccion'?(j==='espera_dir'||j==='obs_est'):r==='jefe'?j==='observado':false}return adicEstado(a)[0]!=='Autorizado'})}
 function vInicio(){
   const r=ROLE(),obras=misObras();
   if(r==='auditor')return `${situacion()}${novedades()}${kpis()}<section class="sec"><div class="sec-head"><h2>Agenda de los próximos 30 días</h2><span class="legend-a"><i class="a-sup"></i>Supervisión <i class="a-rev"></i>Revisión <i class="a-cert"></i>Certificado</span></div>${agendaHTML(agendaAud(obras,30))}</section>`;
@@ -4963,7 +4984,7 @@ function acBase(a){const c={id:a?a.id:'c'+Date.now().toString(36)+Math.random().
 function acCert(a){const b=acBase(a),c=a&&a.cert?{...b,...a.cert,cotiz:{...b.cotiz,...(a.cert.cotiz||{})}}:b;/* el adicional sale de Belfast hacia el estudio, nunca a nombre de V+V */if(!c.contratista||/V\s*\+\s*V|B\s*\+\s*B/i.test(c.contratista))c.contratista='Belfast Construction Management';return c}
 function acDerivar(c,o,prev){const dias=c.incidenciaPlazo==='sin'?0:acNum(c.diasIncidencia),aprob=/^(APROBADO|Aprobado)/.test(c.resolucion)&&c.autorizadoPor;
   return{...(prev||{}),id:c.id,obra:o,n:c.adicionalNro||(prev&&prev.n)||String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0'),sector:c.ubicacion||'—',txt:c.descripcionTecnica,origen:(c.solicitadoPor||'Sin dato')+' · '+c.medioPedido,
-    escrito:c.medioPedido!=='Verbal'||c.requisitos.includes(AC_REQ[0]),plano:c.docsAdjuntos.some(d=>/^Plano/.test(d))||c.requisitos.includes(AC_REQ[2]),total:acTotal(c),plazo:c.incidenciaPlazo==='sin'||c.diasIncidencia!==''?dias:null,
+    escrito:c.medioPedido!=='Verbal'||c.requisitos.includes(AC_REQ[0]),plano:c.docsAdjuntos.some(d=>/^Plano/.test(d))||c.requisitos.includes(AC_REQ[2]),total:c.origenJefe?(+c.valor||0):acTotal(c),plazo:c.incidenciaPlazo==='sin'||c.diasIncidencia!==''?dias:null,
     autorizo:aprob?c.autorizadoPor+' · '+fmt(TODAY):null,cert:c,nube:true}}
 let ACF={id:'',fotos:[]};
 const acFotosHtml=()=>ACF.fotos.map((f,i)=>`<span><img src="${esc(f)}" alt=""><button type="button" data-act="acQuitarFoto" data-i="${i}" aria-label="Quitar foto">✕</button></span>`).join('')+(ACF.fotos.length<20?'<label class="addph" for="ac-foto">+</label>':'');
@@ -4976,10 +4997,8 @@ function acForm(o,a){const c=acCert(a);ACF={id:c.id,fotos:(c.fotos||[]).slice()}
   <span class="eyebrow">3. Definición de la tarea</span><label class="f">Tipo de adicional${sel('ac-tipo',AC_TIPOS,c.tipoAdicional)}</label>${ta('ac-desc','Descripción técnica (alcance, sector, locales afectados)',c.descripcionTecnica)}<label class="chk2"><input type="checkbox" id="ac-mod" ${c.modificaCert?'checked':''}> Modifica o demuele una tarea ya certificada</label>${ta('ac-dmod','Detalle de la modificación (si corresponde)',c.detalleModificacion,2)}
   <span class="eyebrow">Fotos del adicional</span><div class="thumbs2" id="ac-fotos">${acFotosHtml()}</div><input id="ac-foto" type="file" accept="image/*" multiple data-chg="acFoto" data-o="${o.id}" hidden>
   <span class="eyebrow">4. Documentación de respaldo adjunta</span>${AC_DOCS.map(d=>chk(c.docsAdjuntos,d,'doc')).join('')}${t('ac-pl','Planos adjuntos (código / revisión / fecha)',c.identificacionPlanos)}
-  <span class="eyebrow">5. Cotización</span>${AC_RUB.map(([k,l])=>{const x=c.cotiz[k]||{};return `<div class="acrow"><b>${l}</b><div><input id="ac-u-${k}" placeholder="Unidad" value="${esc(x.unidad||'')}"><input id="ac-c-${k}" placeholder="Cant." inputmode="decimal" value="${esc(x.cant||'')}"><input id="ac-p-${k}" placeholder="P. unit. $" inputmode="decimal" value="${esc(x.punit||'')}"></div></div>`}).join('')}
-  <label class="f">Incidencia en el plazo<select id="ac-inc"><option value="sin" ${c.incidenciaPlazo==='sin'?'selected':''}>Sin incidencia</option><option value="dias" ${c.incidenciaPlazo==='dias'?'selected':''}>Adiciona días</option></select></label>${t('ac-dias','Días adicionales',c.diasIncidencia,'inputmode="numeric"')}${t('ac-val','Validez de la cotización (días)',c.validezCotizacion,'inputmode="numeric"')}
+  <label class="f">Incidencia en el plazo<select id="ac-inc"><option value="sin" ${c.incidenciaPlazo==='sin'?'selected':''}>Sin incidencia</option><option value="dias" ${c.incidenciaPlazo==='dias'?'selected':''}>Adiciona días</option></select></label>${t('ac-dias','Días adicionales',c.diasIncidencia,'inputmode="numeric"')}
   <span class="eyebrow">6. Requisitos para liberar el inicio</span>${AC_REQ.map(r=>chk(c.requisitos,r,'req')).join('')}
-  <span class="eyebrow">7. Autorización (Belfast CM)</span><label class="f">Resolución${sel('ac-res',AC_RES,c.resolucion)}</label>${t('ac-aut','Autorizado por',c.autorizadoPor)}
   <button class="btn gold full" type="submit">Guardar certificado</button></form>`,'Certificado de tarea adicional')}
 function acHtml(a){const c=acCert(a),_e=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br/>'),fd=i=>{if(!i)return'—';const[y,m,d]=String(i).split('-');return y?`${d}/${m}/${y.slice(2)}`:i},cb=m=>`<span class="cb">${m?'☑':'☐'}</span>`,
   filas=AC_RUB.map(([k,l])=>{const x=c.cotiz[k]||{},sub=acNum(x.cant)*acNum(x.punit);return `<tr><td>${l}</td><td class="ctr">${_e(x.unidad)}</td><td class="ctr">${_e(x.cant)}</td><td class="rgt">${x.punit?money(acNum(x.punit)):''}</td><td class="rgt">${sub?money(sub):''}</td></tr>`}).join('');
@@ -5004,7 +5023,7 @@ function acVer(id){const a=ADIC.find(x=>x.id===id);if(!a)return;closeSheet();doc
 const acEdita=o=>puedePedir(o);/* Dirección no crea ni edita adicionales (#78) */
 async function adicSync(fuerza){if(window.__nxBoot||!S.u||(!fuerza&&Date.now()-(adicSync.t||0)<60000))return;adicSync.t=Date.now();let cambio=false;
   const vis=ROLE()==='direccion'?OBRAS:misObras();
-  await Promise.all(vis.map(async o=>{try{const cr=credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
+  await Promise.all(vis.map(async o=>{try{const cr=ROLE()==='estudio'?credEst(o):credAv(o);if(!cr||!cr.codigo)return;const d=await codApi({op:'adic_list',obra:o.id,cred:cr});if(!d.ok)return;const sig=(d.items||[]).map(x=>x.id+':'+x.editado).join('|');if(sig===(adicSync.s=adicSync.s||{})[o.id])return;adicSync.s[o.id]=sig;
     const ids=new Set((d.items||[]).map(x=>x.id)),qa=new Set(((window.nxCola&&window.nxCola.lista())||[]).filter(x=>x.op==='adic_save').map(x=>x.body&&x.body.rec&&x.body.rec.id));for(let i=ADIC.length-1;i>=0;i--)if(ADIC[i].obra===o&&ADIC[i].nube&&!ids.has(ADIC[i].id)&&!qa.has(ADIC[i].id))ADIC.splice(i,1);
     (d.items||[]).forEach(c=>{if(qa.has(c.id))return;const prev=ADIC.find(x=>x.id===c.id),n=acDerivar(c,o,prev);if(prev)Object.assign(prev,n);else ADIC.unshift(n)});cambio=true}catch(e){}}));
   if(cambio&&!document.querySelector('.sheet'))draw()}
@@ -5020,9 +5039,9 @@ A.adicCertNuevo=ds=>{const o=findO(ds.o);if(o)acForm(o,null)};
 A.adicCertEdit=ds=>{const a=ADIC.find(x=>x.id===ds.id);if(a)acForm(a.obra,a)};
 A.adicCertPdf=ds=>acVer(ds.id);
 SUBMIT.adicCert=async f=>{const o=findO(f.dataset.o);if(!o)return;const g=id=>($('#'+id)||{}).value||'',L=n=>[...document.querySelectorAll(`[data-ac="${n}"]:checked`)].map(x=>x.value);
-  const c={id:f.dataset.id,adicionalNro:g('ac-nro').trim(),ubicacion:g('ac-ubi').trim(),fecha:g('ac-fecha'),contratista:g('ac-con'),comitente:g('ac-com'),solicitadoPor:g('ac-sol'),fechaPedido:g('ac-fped'),medioPedido:g('ac-med'),requerimiento:g('ac-req'),tipoAdicional:g('ac-tipo'),descripcionTecnica:g('ac-desc').trim(),modificaCert:!!$('#ac-mod').checked,detalleModificacion:g('ac-dmod'),docsAdjuntos:L('doc'),identificacionPlanos:g('ac-pl'),cotiz:{},incidenciaPlazo:g('ac-inc'),diasIncidencia:g('ac-dias'),validezCotizacion:g('ac-val'),requisitos:L('req'),resolucion:g('ac-res'),autorizadoPor:g('ac-aut').trim(),...(ACF.id===f.dataset.id?{fotos:ACF.fotos.filter(u=>/^https:\/\//.test(u))}:{})};
+  const c={id:f.dataset.id,adicionalNro:g('ac-nro').trim(),ubicacion:g('ac-ubi').trim(),fecha:g('ac-fecha'),contratista:g('ac-con'),comitente:g('ac-com'),solicitadoPor:g('ac-sol'),fechaPedido:g('ac-fped'),medioPedido:g('ac-med'),requerimiento:g('ac-req'),tipoAdicional:g('ac-tipo'),descripcionTecnica:g('ac-desc').trim(),modificaCert:!!$('#ac-mod').checked,detalleModificacion:g('ac-dmod'),docsAdjuntos:L('doc'),identificacionPlanos:g('ac-pl'),cotiz:{},incidenciaPlazo:g('ac-inc'),diasIncidencia:g('ac-dias'),validezCotizacion:$('#ac-val')?g('ac-val'):((((ADIC.find(x=>x.id===f.dataset.id)||{}).cert)||{}).validezCotizacion||''),requisitos:L('req'),resolucion:$('#ac-res')?g('ac-res'):((((ADIC.find(x=>x.id===f.dataset.id)||{}).cert)||{}).resolucion||''),autorizadoPor:$('#ac-aut')?g('ac-aut').trim():((((ADIC.find(x=>x.id===f.dataset.id)||{}).cert)||{}).autorizadoPor||''),...(ACF.id===f.dataset.id?{fotos:ACF.fotos.filter(u=>/^https:\/\//.test(u))}:{})};
   if(!c.descripcionTecnica){toast('Cargá la descripción técnica de la tarea');return}
-  AC_RUB.forEach(([k])=>c.cotiz[k]={unidad:g('ac-u-'+k),cant:g('ac-c-'+k),punit:g('ac-p-'+k)});
+  if($('#ac-c-materiales'))AC_RUB.forEach(([k])=>c.cotiz[k]={unidad:g('ac-u-'+k),cant:g('ac-c-'+k),punit:g('ac-p-'+k)});else c.cotiz=JSON.parse(JSON.stringify((((ADIC.find(x=>x.id===f.dataset.id)||{}).cert)||{}).cotiz||{}));
   const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo) para guardar el adicional.');return}
   try{const r=await codApi({op:'adic_save',obra:o.id,cred:cr,rec:c});if(!r.ok)throw new Error(r.error||'guardar')}catch(e){toast('No se pudo guardar en la nube. Probá de nuevo.');return}
   const prev=ADIC.find(x=>x.id===c.id),n=acDerivar(c,o,prev);if(prev)Object.assign(prev,n);else ADIC.unshift(n);adicSync.s={};toast('Certificado guardado');draw();sheetAdic(c.id)};
@@ -5038,6 +5057,10 @@ async function adDirRes(id,ok){const a=ADIC.find(x=>x.id===id);if(!a||ROLE()!=='
   try{notify('jefe',o,`La Dirección ${ok?'aprobó':'desestimó'} el adicional N° ${a.n}`,{t:'adic',id:a.id})}catch(e){}
   toast(ok?'Adicional aprobado ✓':'Adicional desestimado');draw();sheetAdic(id)}
 A.adDirOk=ds=>adDirRes(ds.id,true);A.adDirNo=ds=>adDirRes(ds.id,false);
+A.ajAcc=ds=>{const a=ADIC.find(x=>x.id===ds.id);if(a)ajEnviarAcc(a,ds.k)};
+A.ajReenviar=async ds=>{const a=ADIC.find(x=>x.id===ds.id);if(!a)return;const t=((document.getElementById('aj-txt')||{}).value||'').trim();if(!t){toast('Escribí la descripción');return}const cr=credAv(a.obra);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+  try{const x=await codApi({op:'adic_save',obra:a.obra.id,cred:cr,rec:{id:a.id,txt:t,descripcionTecnica:t}});if(!x||!x.ok)throw new Error('guardar');adicSync.s={};await adicSync(true);toast('Reenviado a Dirección');draw();sheetAdic(a.id)}catch(e){toast('No se pudo guardar. Probá de nuevo.')}};
+
 
 A.scrim=(ds,el,e)=>{if(e.target===el)closeSheet()};
 A.back=()=>{const e=NAV.pop();if(!e){closeSheet();return}_backing=true;if(e.fn){_navE={fn:e.fn,args:e.args};window[e.fn](...e.args);_navE=null}else _openSheet2(e)};
@@ -6050,7 +6073,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-141944';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-155149';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7541,7 +7564,7 @@ function b3Items(){
         L.push({u:x.fl<TODAY?0:1,f:x.fl,tags:[tag(x.fl<TODAY?'MATERIAL · ATRASADO':'MATERIAL · LLEGA '+dmd(x.fl),'tg-mat')],t:i.txt,d:`${c.obra.nombre}${x.pv?' · '+x.pv:''} · confirmá cuando esté en obra`,a:{act:'card',id:c.id}})}));
     }
     if(r==='direccion'){
-      adicPend().forEach(a=>L.push({u:2,f:TODAY,tags:[tag('ADICIONAL','tg-pide')],t:`Adicional N° ${a.n}: ${String(a.txt||'').slice(0,70)}`,d:`${a.obra.nombre} · ${adicEstado(a)[0]}`,a:{act:'adic',id:a.id}}));
+      adicPend().forEach(a=>L.push({u:2,f:TODAY,tags:[tag(ajE(a)?'ADICIONAL PARA VALORIZAR':'ADICIONAL','tg-pide')],t:`Adicional N° ${a.n}: ${String(a.txt||'').slice(0,70)}`,d:`${a.obra.nombre} · ${adicEstado(a)[0]}`,a:{act:'adic',id:a.id}}));
       try{const cm=window.cmResumen&&cmResumen();(cm&&cm.det||[]).forEach(({o,at,nn,ss})=>{
         if(at.length)L.push({u:0,f:TODAY,tags:[tag('COMPRA ATRASADA','tg-venc')],t:`${plural(at.length,'compra atrasada','compras atrasadas')}: ${at.slice(0,3).map(x=>x.n||'sin nombre').join(', ')}`,d:`${o.nombre} · Compras`,a:{act:'cmIr',o:o.id}});
         if(nn.length)L.push({u:2,f:TODAY,tags:[tag('COTIZACIÓN NUEVA','tg-nueva')],t:`${plural(nn.length,'cotización nueva','cotizaciones nuevas')} de proveedores`,d:`${o.nombre} · Compras`,a:{act:'cmIr',o:o.id}});
@@ -7569,7 +7592,8 @@ function b3Items(){
         const nom=its.slice(0,2).map(i=>String(i.txt||'').slice(0,60)).join(' · ')+(its.length>2?' · y '+(its.length-2)+' más':'');
         L.push({u,f:k.limit,cls:kc,tags:[tag(tg,tc),tv],t:`${plural(its.length,pl[0],pl[1])} para ${c.task.name}`,d:`${c.obra.nombre} · ${nom} · antes del ${dm(k.limit)}`,a:{act:'card',id:c.id}})})});
     DOCS.filter(x=>obras.includes(x.obra)&&x.estado==='con observaciones'&&x.audRes==='no').forEach(x=>L.push({u:1,f:x.fecha||TODAY,tags:[tag('NO CONFORME','tg-venc')],t:`Auditoría: ${x.nombre} no conforme · subí la corrección`,d:`${x.obra.nombre}${x.obs?' · '+String(x.obs).slice(0,80):''}`,a:{act:'doc',id:x.id}}));
-    ADIC.filter(a=>obras.includes(a.obra)&&adicEstado(a)[0]==='Espera autorización').forEach(a=>L.push({u:2,f:TODAY,tags:[tag('ADICIONAL A AUTORIZAR','tg-pide')],t:`Adicional N° ${a.n}: ${String(a.txt||'').slice(0,70)}`,d:a.obra.nombre,a:{act:'adic',id:a.id}}));
+    ADIC.filter(a=>obras.includes(a.obra)&&ajE(a)==='enviado_est').forEach(a=>L.push({u:2,f:TODAY,tags:[tag('ADICIONAL PARA APROBAR','tg-pide')],t:`Adicional N° ${a.n}: ${String(a.txt||'').slice(0,70)}`,d:a.obra.nombre,a:{act:'adic',id:a.id}}));
+    ADIC.filter(a=>obras.includes(a.obra)&&!ajE(a)&&adicEstado(a)[0]==='Espera autorización').forEach(a=>L.push({u:2,f:TODAY,tags:[tag('ADICIONAL A AUTORIZAR','tg-pide')],t:`Adicional N° ${a.n}: ${String(a.txt||'').slice(0,70)}`,d:a.obra.nombre,a:{act:'adic',id:a.id}}));
   }else if(r==='auditor'){
     DOCS.filter(x=>obras.includes(x.obra)&&docRevisa(x)).forEach(x=>L.push({u:2,f:x.ts||x.fecha||TODAY,tags:[tag('PLANO NUEVO PARA REVISAR','tg-mat')],t:`${x.nombre} · rev ${x.ver}`,d:`${x.obra.nombre} · ${FN(x.obra,docCarp(x))}`,a:{act:'doc',id:x.id}}));
     agendaAud(obras,30).forEach(a=>{const dd=habiles(TODAY,a.f);L.push({u:a.f<TODAY?0:dd<=5?1:3,f:a.f,tags:[tag((a.tipo==='sup'?'SUPERVISIÓN':a.tipo==='cert'?'CERTIFICADO':'PLANO A REVISAR')+' · '+dmd(a.f),a.tipo==='rev'?'tg-mat':'tg-aud')],t:a.tipo==='sup'?'Supervisión de obra':a.motivo,d:a.o.nombre,a:a.act.a==='doc'?{act:'doc',id:a.act.id}:{act:a.act.a,t:a.act.t,o:a.act.o,...(a.act.s?{s:a.act.s}:{}),...(a.act.c?{c:a.act.c}:{})}})});
@@ -10074,18 +10098,18 @@ function fila(o,r,own){const cl=r.tipo==='traba'?'t-naranja':r.tipo==='cambio'?'
   ${(r.fotos||[]).length?`<div class="avgrid">${r.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del registro" loading="lazy"></button>`).join('')}</div>`:''}
   ${(r.docs||[]).length?`<div class="fbtns" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${r.docs.map(d=>`<a class="btn sm ghost" href="${esc(d.u)}" target="_blank" rel="noopener" style="text-decoration:none">📄 ${esc(d.n||'Archivo PDF')}</a>`).join('')}</div>`:''}
   ${r.resp?`<span class="muted small" style="display:block"><b>Respuesta de ${esc(r.resp.por||'Dirección')}:</b> ${esc(r.resp.txt)}</span>`:''}${(own||ROLE()==='direccion')&&r.tipo==='traba'?`<span class="fbtns"><button class="btn sm ghost" data-act="rgoRes" data-o="${o.id}" data-id="${esc(r.id)}">${r.res?'Volver a sin resolver':(ROLE()==='direccion'?'Marcar destrabado':'Marcar resuelto')}</button></span>`:''}
-  ${own&&r.tipo==='cambio'&&!ADICS()[r.id]?`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`:''}</div>`}
+  ${own&&r.tipo==='cambio'?(ADIC.find(z=>z.cert&&z.cert.cambioId===r.id)?`<span class="fbtns"><button class="btn sm" data-act="rgoVerAdic" data-o="${o.id}" data-id="${esc(r.id)}">Ver adicional</button></span>`:`<span class="fbtns"><button class="btn sm red" data-act="rgoAdic" data-o="${o.id}" data-id="${esc(r.id)}">Iniciar un adicional</button></span>`):''}</div>`}
 /* ---------- formulario (página de la barra de abajo y hoja dentro de la obra) ---------- */
 S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};S.rgKeep=S.rgKeep||[];S.rgSrv=S.rgSrv||[];S.rgEdit=S.rgEdit||null;
 const FALTAS=['Falta plano','Falta definición','Falta material','Falta servicio','Otro gremio'];
-function leerForm(){const P=S.rgD||{},g=(id,k)=>{const e=document.querySelector('.sheet #'+id)||document.getElementById(id);return e?e.value:(P[k]||'')};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt','txt'),quien:g('r-quien','quien'),dias:g('r-dias','dias'),ct:g('r-ct','ct'),falta:P.falta||''}}
+function leerForm(){const P=S.rgD||{},g=(id,k)=>{const e=document.querySelector('.sheet #'+id)||document.getElementById(id);return e?e.value:(P[k]||'')};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt','txt'),quien:g('r-quien','quien'),dias:g('r-dias','dias'),ct:g('r-ct','ct'),falta:P.falta||'',gadic:document.getElementById('r-gadic')?document.getElementById('r-gadic').checked:!!P.gadic}}
 A.rgoFalta=ds=>{leerForm();S.rgD.falta=S.rgD.falta===ds.t?'':ds.t;reabrir()};
 function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector('.sheet #rgo-form'))return '';S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[]}const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
   return `<form class="${sheet?'frm':'sec'}" id="rgo-form" data-submit="rgoSave">
   ${sheet?`<input type="hidden" id="r-obra" value="${o.id}">`:`<label class="f">Obra<select id="r-obra" data-chg="rgoObra">${obras.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`}
   ${sheet&&S.rgFijo&&!S.rgEdit?'':`<span class="eyebrow">Tipo</span>
   <div class="tipos" role="group" aria-label="Tipo de registro">${TIPOS.map(([k,l])=>`<button type="button" class="${k==='cambio'?'tc':''}" data-act="rgoTipo" data-t="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>`}
-  ${t==='traba'?`<div class="tipos falta" role="group" aria-label="Qué falta">${FALTAS.map(x=>`<button type="button" data-act="rgoFalta" data-t="${x}" aria-pressed="${D.falta===x}">${x}</button>`).join('')}</div>`:''}${t==='cambio'?'<div class="infobox alert small">Un cambio puede iniciar un adicional desde el registro.</div>':''}
+  ${t==='traba'?`<div class="tipos falta" role="group" aria-label="Qué falta">${FALTAS.map(x=>`<button type="button" data-act="rgoFalta" data-t="${x}" aria-pressed="${D.falta===x}">${x}</button>`).join('')}</div>`:''}${t==='cambio'&&!S.rgEdit?`<label class="chk2"><input type="checkbox" id="r-gadic" ${D.gadic?'checked':''}> Generar adicional</label>`:''}
   <label class="f">${t==='nota'?'Qué querés registrar':'Qué pasó'}<textarea id="r-txt" rows="3" placeholder="${t==='nota'?'Ej: pasé por la obra · ya pedí que venga el plomero':'Escribí o dictá lo que pasó'}">${esc(D.txt||'')}</textarea></label>
   ${t==='nota'?'':`<div class="row2"><label class="f">Quién lo provocó (opcional)<input id="r-quien" list="r-quien-l" value="${esc(D.quien||'')}" placeholder="Ej: Corralón, Estudio…"><datalist id="r-quien-l"><option>Belfast</option><option>Estudio</option><option>Propietario</option><option>Gremios</option><option>Clima</option><option>Corralón / proveedor</option></datalist></label><label class="f">Días que afecta (opcional)<input id="r-dias" type="number" min="0" inputmode="numeric" value="${esc(D.dias||'')}"></label></div>`}
   ${t==='traba'&&cts.length?`<label class="f">Contratista afectado (opcional)<select id="r-ct"><option value="">A la obra en general</option>${cts.map(c=>`<option value="${esc(c.id)}" ${D.ct===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
@@ -10119,12 +10143,12 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO((document.qu
   try{const fotos=[],fm={};for(const d of S.rgFotos){const u=nxFid();fm[u]=d;fotos.push(u)}
     let docs=[];if((S.rgDocs||[]).length){try{docs=await rgoSubirDocs(o,cr)}catch(e){S.rgSub=false;toast('No se pudo subir el PDF. Revisá la conexión y probá de nuevo.');reabrir();return}}
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
-    const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,docs,ct:c?c.id:'',ctN:c?c.nombre:''};
+    const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,docs,ct:c?c.id:'',ctN:c?c.nombre:'',...(S.rgT==='cambio'&&D.gadic?{genAdic:true}:{})};
     const r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg},fm);if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
     if(r.pendiente&&!r.item)r.item=nxLoc({...reg,t:Date.now(),por:'Jefatura de obra',pend:true});
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
-    S.rgD={};S.rgFotos=[];S.rgDocs=[];S.rgSub=false;closeSheet();toast('Registro guardado. Dirección ya recibió el aviso.');repinta();draw()}
+    S.rgD={};S.rgFotos=[];S.rgDocs=[];S.rgSub=false;closeSheet();toast(reg.genAdic?'Cambio y adicional guardados. Dirección ya recibió el aviso.':'Registro guardado. Dirección ya recibió el aviso.');try{if(reg.genAdic){adicSync.s={};adicSync(true)}}catch(e){}repinta();draw()}
   catch(e){S.rgSub=false;toast('No se pudo guardar el registro. Probá de nuevo.');reabrir()}};
 const rgBTipo=b=>b.tipo==='pendiente'?'traba':b.tipo;
 A.iaRegOk=async()=>{const b=S.rgBorrador,o=b&&findO(b.obra);if(!o||ROLE()!=='jefe'||S.rgSub)return;
@@ -10173,7 +10197,9 @@ A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await
   const pq=await nxQuitarPend('sem_rego_add',o.id,ds.id,b=>(b.reg||{}).id);if(pq==='vuelo'){nxVuelo();return}if(pq){const x=RGO[o.id];if(x)x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado');return}
   const pe=await nxQuitarPend('sem_rego_edit',o.id,ds.id,b=>(b.reg||{}).id);if(pe==='vuelo'){nxVuelo();return}
   try{const r=await codApi({op:'sem_rego_del',obra:o.id,cred:cred(o),id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.filter(z=>z.id!==ds.id);repinta();draw();toast('Registro eliminado')}catch(e){toast('No se pudo eliminar. Probá de nuevo.')}};
-A.rgoAdic=ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r)return;const n=String(ADIC.filter(a=>a.obra===o).length+1).padStart(3,'0');const a={id:'a'+(++uid),obra:o,n,sector:'A definir',txt:r.txt,origen:'Registro del '+fAR(r.t),escrito:false,plano:false,total:0,autorizo:null,plazo:null};ADIC.unshift(a);try{const m=ADICS();m[r.id]=1;localStorage.setItem('nx_rgo_adic',JSON.stringify(m))}catch(e){}draw();sheetAdic(a.id)};
+A.rgoAdic=async ds=>{const o=findO(ds.o),r=items(o).find(z=>z.id===ds.id);if(!o||!r||r.pend)return toast(r&&r.pend?'Esperá a que el cambio termine de subir':'');const cr=cred(o);if(!cr||!cr.codigo)return toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');
+  if(A.rgoAdic._v)return;A.rgoAdic._v=1;try{const x=await codApi({op:'adic_jefe_new',obra:o.id,id:'aj_'+r.id,cambio:r.id,cred:cr});if(!x||!x.ok)throw new Error((x&&x.error)||'guardar');adicSync.s={};await adicSync(true);toast('Adicional creado. Dirección ya recibió el aviso.');draw();const a=ADIC.find(z=>z.cert&&z.cert.cambioId===r.id);if(a)sheetAdic(a.id)}catch(e){toast('No se pudo crear el adicional. Probá de nuevo.')}finally{A.rgoAdic._v=0}};
+A.rgoVerAdic=ds=>{const a=ADIC.find(z=>z.cert&&z.cert.cambioId===ds.id);if(a)sheetAdic(a.id);else toast('Todavía no llegó el adicional. Probá en un momento.')};
 /* ---------- página «Registro» de la barra de abajo (Jefatura) ---------- */
 S.rgF=S.rgF||'todos';
 A.rgoF=ds=>{S.rgF=ds.f;draw()};
