@@ -1279,7 +1279,7 @@ input::placeholder,textarea::placeholder{color:var(--muted)!important;opacity:.8
 <nav class="bottom" aria-label="Secciones" hidden><div class="in" id="nav"></div></nav>
 <div id="layer"></div>
 <script src="/nx-cola.js"></script>
-<script src="/nx-teclado.js"></script>
+<script src="/nx-teclado.js"></script><script src="/nx-mic.js"></script>
 <script>
 const NXA=location.origin+'/assets/nx/';/* fotos fijas: archivos aparte que se guardan en el aparato (antes iban pegadas dentro de la página y pesaba 8 MB) */
 const FOTOS={o1:NXA+'020dd16d5ce8.jpg',o2:NXA+'1b78444b55cb.jpg',o3:NXA+'b29e54513023.jpg',o4:NXA+'05a191ae13db.jpg',o5:NXA+'951ce5026557.jpg',o6:NXA+'e510dfb78d95.jpg'};
@@ -6075,7 +6075,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-185610';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-190055';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
