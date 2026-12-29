@@ -3212,12 +3212,6 @@ async function handlerInner(req, res) {
             ejecutados: cut(ult.ejecutados, 6000), proxima: cut(ult.proxima, 4000),
             fotos: (Array.isArray(ult.fotos) ? ult.fotos : []).filter((f) => f && urlOk(f.u)).slice(0, 12).map((f) => ({ u: f.u, f: f.f })),
             espera_estudio: wEsp, pasos: wPasos };
-        } else if (w) {
-          sem = { id: cut(w.id, 40), fuente: "semana", n: w.n || 0, desde: w.desde, hasta: w.hasta, etapa: cut(w.enc && w.enc.etapa, 80),
-            tareas: (w.tareas || []).slice(0, 200).map((t) => ({ nombre: cut(t.txt, 200), pct: avT(t), estado: t.res || "" })),
-            ejecutados: "", proxima: (w.prox || []).slice(0, 80).map((x) => cut(x.txt, 200)).filter(Boolean).join("\n"),
-            fotos: (w.fotos || []).filter((f) => f && urlOk(f.u)).slice(0, 12).map((f) => ({ u: f.u, f: f.f })),
-            espera_estudio: wEsp, pasos: wPasos };
         }
         res.status(200).json({ ok: true, semana: sem, pendientes: espera }); return;
       }
