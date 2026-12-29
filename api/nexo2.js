@@ -2584,7 +2584,7 @@ async function handlerInner(req, res) {
         if (b.cod) {
           const base = lista.find((c) => norm(c.cod) === norm(b.cod));
           if (!base) { res.status(400).json({ error: "No existe ese contratista" }); return; }
-          if (lista.some((c) => norm(c.cod) === norm(b.cod) && c.obra === obra)) { res.status(400).json({ error: "Ya tiene acceso a esa obra" }); return; }
+          if (lista.some((c) => c.obra === obra && (norm(c.cod) === norm(b.cod) || nomN(c.nombre) === nomN(base.nombre)))) { res.status(400).json({ error: "Ya tiene acceso a esa obra" }); return; }
           const x = { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), obra, obraNombre: str(b.obraNombre, 120), nombre: base.nombre, rubro: str(b.rubro, 60).trim() || base.rubro, cod: base.cod, creado: Date.now() };
           lista.push(x);
           await escribir(H, "ctcods", { ...reg, items: lista });
@@ -2592,6 +2592,15 @@ async function handlerInner(req, res) {
         }
         const nombre = str(b.nombre, 80).trim(), rubro = str(b.rubro, 60).trim();
         if (!nombre) { res.status(400).json({ error: "Poné el nombre del contratista" }); return; }
+        // pedido Nico 29/12 · punto 4: un contratista aparece una sola vez por obra y usa un solo código (nombres sin mayúsculas, tildes ni espacios)
+        if (lista.some((c) => c.obra === obra && nomN(c.nombre) === nomN(nombre))) { res.status(400).json({ error: "Ya tiene acceso a esa obra" }); return; }
+        const yaCt = lista.filter((c) => nomN(c.nombre) === nomN(nombre)).sort((a, z) => (a.creado || 0) - (z.creado || 0))[0];
+        if (yaCt) {
+          const x = { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), obra, obraNombre: str(b.obraNombre, 120), nombre: yaCt.nombre, rubro: rubro || yaCt.rubro, cod: yaCt.cod, creado: Date.now() };
+          lista.push(x);
+          await escribir(H, "ctcods", { ...reg, items: lista });
+          res.status(200).json({ ok: true, ct: x, usoCodigoExistente: true }); return;
+        }
         const usados = new Set([norm(dirVigente(cods)), ...lista.map((c) => norm(c.cod))]);
         Object.values(cods.obras || {}).forEach((o) => ["clave", "j", "a", "e"].forEach((f) => { if (norm(o[f])) usados.add(norm(o[f])); }));
         const AL = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let cod = "";
@@ -2602,29 +2611,46 @@ async function handlerInner(req, res) {
         res.status(200).json({ ok: true, ct: x }); return;
       }
       if (b.op === "ct_unificar") {
-        // PED-10 · un solo código por contratista: el principal es el más usado (o el más reciente); los otros siguen entrando como alias (vinc) hasta que la Dirección cambie el código
+        // PED-10 · un solo código por contratista: el principal es el código MÁS ANTIGUO (pedido Nico 29/12); los otros siguen entrando como alias (vinc).
+        // Una sola fila por contratista y obra: la sobrante se quita de la lista de accesos y sus pedidos pasan a la fila que queda (no se pierde ningún dato). Antes de aplicar se guarda una copia.
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
         const por = {}; lista.forEach((c) => { const k = nomN(c.nombre); if (k) (por[k] = por[k] || []).push(c); });
         const plan = [];
         Object.values(por).forEach((g) => {
           const cods = [...new Set(g.map((c) => norm(c.cod)).filter(Boolean))];
-          if (cods.length < 2) return;
-          const cuenta = {}; g.forEach((c) => { const k = norm(c.cod); cuenta[k] = cuenta[k] || { n: 0, t: 0 }; cuenta[k].n++; cuenta[k].t = Math.max(cuenta[k].t, c.creado || 0); });
-          const princ = cods.slice().sort((a, z) => cuenta[z].n - cuenta[a].n || cuenta[z].t - cuenta[a].t)[0];
-          const real = g.find((c) => norm(c.cod) === princ).cod;
-          plan.push({ nombre: g[0].nombre, principal: real, alias: g.map((c) => c.cod).filter((c) => norm(c) !== princ), obras: g.length, cods, princ, g });
+          const prim = {}; g.forEach((c) => { const k = norm(c.cod); prim[k] = Math.min(prim[k] || Infinity, c.creado || Infinity); });
+          const princ = cods.slice().sort((a, z) => prim[a] - prim[z])[0];
+          const real = (g.find((c) => norm(c.cod) === princ) || g[0]).cod;
+          const sobran = []; const vistoObra = {};
+          g.slice().sort((a, z) => (a.creado || 0) - (z.creado || 0)).forEach((c) => { if (vistoObra[c.obra]) sobran.push({ sobra: c, queda: vistoObra[c.obra] }); else vistoObra[c.obra] = c; });
+          if (cods.length < 2 && !sobran.length) return;
+          plan.push({ nombre: g[0].nombre, principal: real, alias: g.map((c) => c.cod).filter((c) => norm(c) !== princ), obras: Object.keys(vistoObra).length, filasRepetidas: sobran.length, cods, princ, g, sobran });
         });
-        const resumen = plan.map((p) => ({ nombre: p.nombre, principal: p.principal, alias: [...new Set(p.alias)], obras: p.obras }));
+        const resumen = plan.map((p) => ({ nombre: p.nombre, principal: p.principal, alias: [...new Set(p.alias)], obras: p.obras, filasRepetidas: p.filasRepetidas }));
         if (b.solo || !plan.length) { res.status(200).json({ ok: true, aplicado: false, plan: resumen }); return; }
-        let vinc = grupos.slice();
-        plan.forEach((p) => {
+        const sello = new Date().toISOString().replace(/[^0-9]/g, "").slice(0, 14);
+        await escribir(H, "bk_ctcods_" + sello, { ...reg, copiaDe: "ctcods", cuando: Date.now() });
+        let vinc = grupos.slice(); const quitar = new Set();
+        for (const p of plan) {
           const set = new Set(p.cods);
           p.g.forEach((c) => { c.cod = p.principal; });
           vinc = vinc.filter((gr) => !gr.some((c) => set.has(c)));
           vinc.push([...set]);
-        });
-        await escribir(H, "ctcods", { ...reg, items: lista, vinc });
-        res.status(200).json({ ok: true, aplicado: true, cts: lista, plan: resumen }); return;
+          const porObra = {};
+          p.sobran.forEach((x) => { quitar.add(x.sobra.id); (porObra[x.sobra.obra] = porObra[x.sobra.obra] || {})[x.sobra.id] = x.queda.id; });
+          for (const ob of Object.keys(porObra)) {
+            if (!/^[A-Za-z0-9_-]{1,40}$/.test(ob)) continue;
+            const rc = await leer(H, "ctrec_" + ob);
+            if (rc && Array.isArray(rc.items) && rc.items.some((x) => porObra[ob][x.ctId])) {
+              await escribir(H, "bk_ctrec_" + ob + "_" + sello, rc);
+              rc.items.forEach((x) => { if (porObra[ob][x.ctId]) x.ctId = porObra[ob][x.ctId]; });
+              await escribir(H, "ctrec_" + ob, rc);
+            }
+          }
+        }
+        const nuevaLista = lista.filter((c) => !quitar.has(c.id));
+        await escribir(H, "ctcods", { ...reg, items: nuevaLista, vinc });
+        res.status(200).json({ ok: true, aplicado: true, cts: nuevaLista, plan: resumen, copia: "bk_ctcods_" + sello }); return;
       }
       if (b.op === "ct_cod_cambiar") {
         // PED-10 · «⋯ Cambiar código»: código nuevo para el contratista en todas sus obras; el anterior (y sus alias) deja de servir
