@@ -2257,12 +2257,18 @@ async function handlerInner(req, res) {
       }
       if (b.op === "ct_ped_rta") {
         // la jefatura (o Dirección) marca «Recibido» o contesta el pedido: cuándo llega, quién lo trae y una nota
-        if (quien !== "jefe") { res.status(403).json({ error: "Solo contesta la jefatura de obra" }); return; }
+        if (quien !== "jefe" && quien !== "est") { res.status(403).json({ error: "Solo contesta la jefatura de obra" }); return; }
         const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
         if (!it) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        // el estudio solo contesta lo que la jefatura le pasó
+        if (quien === "est" && !(it.pasa && it.pasa.a === "est" && b.acc === "contestar")) { res.status(403).json({ error: "Este pedido no pasó al estudio" }); return; }
         const t = Date.now(); const nom = str(b.nom, 80).trim() || (quien === "dir" ? "Dirección" : "Jefatura de obra");
         if (b.acc === "recibido") {
           if (!it.recibidoJ && !it.rta) { it.recibidoJ = { t, por: quien, nom }; it.hist = (it.hist || []).concat([{ t, por: quien, nom, tx: "Recibido" }]).slice(-100); it.editado = t; }
+        } else if (b.acc === "pasar") {
+          const a = b.a === "est" ? "est" : b.a === "dir" ? "dir" : ""; if (!a) { res.status(400).json({ error: "Elegí a quién pasarlo" }); return; }
+          if (it.rta) { res.status(400).json({ error: "Ya está contestado" }); return; }
+          it.pasa = { a, t, por: quien, nom }; it.hist = (it.hist || []).concat([{ t, por: quien, nom, tx: a === "est" ? "Pasó al estudio" : "Pasó a Dirección" }]).slice(-100); it.editado = t;
         } else if (b.acc === "contestar") {
           const llega = String(b.llega || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(llega)) { res.status(400).json({ error: "Poné cuándo llega" }); return; }
           const trae = str(b.trae, 120).trim(), nota = str(b.nota, 400).trim();
@@ -2271,7 +2277,11 @@ async function handlerInner(req, res) {
           it.hist = (it.hist || []).concat([{ t, por: quien, nom, tx: "Contestó: llega el " + llega.split("-").reverse().join("/") + (trae ? " · lo trae " + trae : "") + (nota ? " · " + nota : "") }]).slice(-100); it.editado = t;
         } else { res.status(400).json({ error: "Acción inválida" }); return; }
         await escribir(H, clave, { items });
-        if (b.acc === "contestar") await avisarRol(H, "ct", obra, { title: "Contestaron tu pedido", body: String(it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
+        if (b.acc === "contestar") {
+          await avisarRol(H, "ct", obra, { title: "Contestaron tu pedido", body: String(it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
+          if (quien === "est") await avisarRol(H, "jefe", obra, { title: "El estudio contestó un pedido", body: String(it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
+        }
+        if (b.acc === "pasar") await avisarRol(H, it.pasa.a === "est" ? "est" : "dir", obra, { title: "Pedido para vos", body: String(it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_ped_wa") {
