@@ -6050,7 +6050,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-002821';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-141944';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7723,7 +7723,7 @@ function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=mi
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;
     if(ROLE()==='direccion'&&r.id){const tp=['novedad','cambio','traba','nota'].includes(r.tipo)?r.tipo:'novedad',tx=String(r.txt||'').trim(),p1=tx.split(/\n/)[0].slice(0,100),sc=[r.quien?'Lo provocó: '+r.quien+(r.dias?' · '+r.dias+(r.dias===1?' día':' días'):''):(r.dias?'Afecta '+r.dias+(r.dias===1?' día':' días'):''),r.falta||'',r.ctN?'Para: '+r.ctN:''].filter(Boolean).join(' · ');
       N.push({f:r.t,og:'Jefatura',ty:'',tn:tp==='traba'?'Pendiente':tp==='cambio'?'Cambio':tp==='nota'?'Nota':'Novedad',hr:hAR(r.t),obra:o.nombre,t:p1,sec:sc,est:tp==='traba'?(r.res?'Resuelto':'Sin resolver'):'',dk:'rg:'+r.id,vid:r.id,a:{act:'nxbAbrir',o:o.id,k:tp,id:r.id}});return}
-    N.push({f:r.t,og:'Jefatura',ty:r.tipo==='traba'?'Pendiente':r.tipo==='cambio'?'Cambio':'Novedad',obra:o.nombre,t:String(r.txt||'').slice(0,100),est:r.tipo==='traba'?(r.res?'Resuelto':'Sin resolver'):'',a:{act:'rgoVer',o:o.id,id:r.id}})})})}catch(e){}
+    N.push({f:r.t,og:'Jefatura',ty:r.tipo==='traba'?'Pendiente'+(r.falta?' · '+r.falta:''):r.tipo==='cambio'?'Cambio':'Novedad',obra:o.nombre,t:String(r.txt||'').slice(0,100),est:r.tipo==='traba'?(r.res?'Resuelto':'Sin resolver'):'',a:{act:'rgoVer',o:o.id,id:r.id}})})})}catch(e){}
   if(ROLE()==='direccion'){try{obras.forEach(o=>{((window.__nxbRems?window.__nxbRems(o):[])||[]).forEach(r=>{if(!r||!r.id||r.pend||(r.t||0)<hace)return;const R=r.renglones||[],fl=R.filter(g=>g.estado==='faltó').length;
     N.push({f:r.t,og:'Jefatura',ty:'',tn:'Remito',hr:hAR(r.t),obra:o.nombre,t:r.proveedor||'Sin proveedor',sec:[r.nro?'Nº '+r.nro:'',R.length+(R.length===1?' renglón':' renglones'),fl?fl+' con faltante':''].filter(Boolean).join(' · '),est:'',dk:'rm:'+r.id,vid:r.id,a:{act:'nxbAbrir',o:o.id,k:'remito',id:r.id}})})})}catch(e){}}
   try{const KK=window.semK;if(KK)obras.forEach(o=>{try{KK.semLoad(o)}catch(e){}(((KK.SEM||{})[o.id]||{}).items||[]).forEach(w=>(w.hist||[]).forEach(h=>{if((h.t||0)<hace)return;const f=new Date(h.t-108e5),dd=String(f.getUTCDate()).padStart(2,'0')+'/'+String(f.getUTCMonth()+1).padStart(2,'0');N.push({f:h.t,og:'Jefatura',ty:'Cambio',obra:o.nombre,t:`Plan de la Semana N° ${KK.semNum(o,w.desde)}: tarea «${h.txt}» ${h.acc} el ${dd}`,est:'',a:{act:'obra',id:o.id}})}))})}catch(e){}
@@ -7829,7 +7829,7 @@ const _jp=window.jefePed;window.jefePed=function(){const L=_jp.apply(this,argume
   return L.sort((a,b)=>(b.f||0)-(a.f||0))};
 /* hoja con el detalle del registro: la Dirección destraba (con respuesta), la jefatura la ve */
 A.rgoVer=ds=>{const o=findO(ds.o);if(!o)return;try{window.__nxVis&&window.__nxVis.add(ds.id)}catch(e){}const r=((RG()[o.id]||{}).items||[]).find(z=>z.id===ds.id);if(!r)return;const dir=ROLE()==='direccion';
-  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Registro de obra</span><h2>${r.res?'Pendiente resuelto':'Pendiente sin resolver'}</h2><p>${esc(r.txt)}</p><p class="muted small">${esc(r.por||'Jefatura')} · ${fmt(r.t)}${r.quien?' · lo provocó: '+esc(r.quien):''}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+esc(r.ctN):''}</p>${(r.fotos||[]).length?`<div class="avgrid">${r.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del registro" loading="lazy"></button>`).join('')}</div>`:''}${r.resp?`<div class="infobox"><b>Respuesta de ${esc(r.resp.por||'Dirección')}</b><br><span class="small">${esc(r.resp.txt)}</span></div>`:''}${r.res?`<p class="muted small">Resuelto por ${esc(r.res.por||'')} el ${fmt(r.res.t)}.</p>`:''}
+  openSheet(`<span class="eyebrow">${esc(o.nombre)} · Registro de obra</span><h2>${r.res?'Pendiente resuelto':'Pendiente sin resolver'}${r.falta?' · '+esc(r.falta):''}</h2><p>${esc(r.txt)}</p><p class="muted small">${esc(r.por||'Jefatura')} · ${fmt(r.t)}${r.quien?' · lo provocó: '+esc(r.quien):''}${r.dias?' · afecta '+r.dias+(r.dias===1?' día':' días'):''}${r.ctN?' · '+esc(r.ctN):''}</p>${(r.fotos||[]).length?`<div class="avgrid">${r.fotos.map(u=>`<button type="button" class="avph" data-act="verFotoAv" data-u="${esc(u)}" aria-label="Ver foto"><img src="${esc(u)}" alt="Foto del registro" loading="lazy"></button>`).join('')}</div>`:''}${r.resp?`<div class="infobox"><b>Respuesta de ${esc(r.resp.por||'Dirección')}</b><br><span class="small">${esc(r.resp.txt)}</span></div>`:''}${r.res?`<p class="muted small">Resuelto por ${esc(r.res.por||'')} el ${fmt(r.res.t)}.</p>`:''}
   ${r.fwd?`<div class="infobox"><b>Reenviado al estudio</b><span class="small"><br>${fmt(r.fwd.t)}${r.fwd.txt?'<br>'+esc(r.fwd.txt):''}</span></div>`:''}
   ${dir&&!r.res?`<form class="sec" data-submit="rgoFwd" data-o="${o.id}" data-id="${esc(r.id)}"><label class="f">Reenviar al estudio de arquitectura<textarea id="rgf-t" rows="3">${esc(r.fwd?r.fwd.txt:r.txt)}</textarea></label><button class="btn" type="submit">${r.fwd?'Volver a reclamar al estudio':'Reenviar al estudio'}</button></form>`:''}
   ${dir&&!r.res?`<form class="sec" data-submit="rgoDestrabar" data-o="${o.id}" data-id="${esc(r.id)}"><label class="f">Respuesta para la jefatura (opcional)<textarea id="rgd-t" rows="3" placeholder="Ej: el estudio entrega el plano el jueves"></textarea></label><button class="btn gold" type="submit">Marcar destrabado</button></form>`:''}
@@ -10054,7 +10054,7 @@ AA.ctEncDel=async function(ds){const oid=jwAbierta();await _ctEncDel.apply(this,
    Lo que se carga como «Traba o retraso» es el mismo dato de las «Trabas de la semana». */
 (function(){try{
 const RGO=window.__RGO={};
-const TIPOS=[['novedad','Novedad'],['traba','Pendiente'],['cambio','Cambio'],['nota','Nota']];
+const TIPOS=[['novedad','Novedad'],['traba','Pendiente'],['cambio','Cambio']];/* pedido Nico 29/12 · «Nota» ya no se crea; las cargadas siguen y se editan sin cambiar de tipo */
 const tl=t=>(TIPOS.find(x=>x[0]===t)||['',t])[1];
 const cred=o=>ROLE()==='direccion'?{rol:'dir',codigo:dirAuthGet()}:credAv(o);
 const libre=()=>!document.querySelector('input:focus,textarea:focus,select:focus');
@@ -10093,7 +10093,7 @@ function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector(
   ${(S.rgDocs||[]).length&&!S.rgEdit?`<div class="infph" style="flex-wrap:wrap;gap:6px">${S.rgDocs.map((d,i)=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--bd,#555);border-radius:10px">📄 ${esc(d.name)}<button type="button" data-act="rgoQuitarArch" data-i="${i}" aria-label="Quitar archivo" style="background:none;border:0;color:inherit;cursor:pointer">✕</button></span>`).join('')}</div>`:''}
   <div class="row2 rgo-fb"><label class="btn ghost" for="r-fcam" style="cursor:pointer" aria-label="Sacar foto" title="Sacar foto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label><input id="r-fcam" type="file" accept="image/*" capture="environment" data-chg="rgoFoto" hidden><label class="btn ghost" for="r-fotos" style="cursor:pointer" aria-label="Elegir fotos de la galería" title="Elegir de la galería"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg></label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden>${S.rgEdit?'':`<label class="btn ghost" for="r-farch" style="cursor:pointer" aria-label="Adjuntar archivo PDF" title="Adjuntar archivo (PDF)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></label><input id="r-farch" type="file" accept="application/pdf,.pdf" multiple data-chg="rgoArch" hidden>`}<button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':S.rgEdit?'Guardar cambios':'Guardar registro'}</button></div>
   </form>`}
-function reabrir(){const o=findO((document.getElementById('r-obra')||{}).value||S.rgO);if(!o)return;if(document.querySelector('.sheet #rgo-form'))A.rgoNuevo({o:o.id,t:S.rgT,keep:1,fijo:S.rgFijo?1:0});else draw()}
+function reabrir(){const o=findO((document.getElementById('r-obra')||{}).value||S.rgO);if(!o)return;if(document.querySelector('.sheet #rgo-form')){try{_backing=true}catch(e){}A.rgoNuevo({o:o.id,t:S.rgT,keep:1,fijo:S.rgFijo?1:0})}else draw()}
 A.rgoTipo=ds=>{leerForm();S.rgT=ds.t;reabrir()};
 CHG.rgoObra=()=>{leerForm();S.rgO=(document.getElementById('r-obra')||{}).value;draw()};
 CHG.rgoFoto=async(v,el)=>{leerForm();const L=[...(el.files||[])].slice(0,Math.max(0,10-S.rgFotos.length-S.rgKeep.length));try{el.value=''}catch(e){}if(!L.length)return reabrir();for(const f of L){const d=await reducir(f);if(d)S.rgFotos.push(d)}reabrir()};
@@ -10475,7 +10475,7 @@ nav.bottom .nx-plus .nx-plus-c:active{transform:translateX(-50%) scale(.96)}
 .nxp-grid button .ic svg{width:24px;height:24px;stroke:#1f1d1a;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nxp-grid button.off{opacity:.55;cursor:default}
 .nxp-grid button small{color:var(--muted);font-weight:500;font-size:12px;margin-top:-6px}
-.nxp-dic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:999px;border:1px solid var(--line);background:#1f1d1a;color:#e8cf9a;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+.nxp-acc{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.nxp-acc .nxp-ver{flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;align-self:auto}.nxp-acc .nxp-ver svg{width:18px;height:18px}.nxp-dic-viejo{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:999px;border:1px solid var(--line);background:#1f1d1a;color:#e8cf9a;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
 .nxp-dic svg{width:20px;height:20px}
 .nxp-ver{align-self:center}
 .nxp-lista{display:flex;flex-direction:column;gap:8px}
@@ -10504,10 +10504,8 @@ function abrirPlus(){const o=obraPlus();if(!o)return;
    <button type="button" data-act="nxpTipo" data-t="novedad"><span class="ic">${IC.nov}</span>Novedad</button>
    <button type="button" data-act="nxpTipo" data-t="cambio"><span class="ic">${IC.cam}</span>Cambio</button>
    <button type="button" data-act="nxpTipo" data-t="traba"><span class="ic">${IC.pen}</span>Pendiente</button>
-   <button type="button" data-act="nxpTipo" data-t="nota"><span class="ic">${IC.nov}</span>Nota</button>
    <button type="button" data-act="nxpRemito"><span class="ic">${IC.rem}</span>Remito</button></div>
-   <button type="button" class="nxp-dic" data-act="nxpDictar">${ICO_MIC}Dictar</button>
-   <button type="button" class="btn sm ghost nxp-ver" data-act="regFabVer">Ver el registro de la obra</button>`,'Registrar');
+   <div class="nxp-acc"><button type="button" class="btn sm ghost nxp-ver" data-act="nxpDictar">${ICO_MIC}Dictar</button><button type="button" class="btn sm ghost nxp-ver" data-act="regFabVer">Ver el registro de la obra</button></div>`,'Registrar');
   const sh=document.querySelector('#layer .sheet>.x');if(sh)sh.remove()}
 A.regPlus=()=>{if(ROLE()!=='jefe')return;abrirPlus()};
 A.nxpObras=()=>{const L=misObras()||[],o=obraPlus();openSheet(`<div class="nxp-top"><div><span class="nxp-obra">Obra</span><h2>Registrar</h2></div><button class="x" data-act="close" aria-label="Cerrar">✕</button></div><div class="nxp-lista">${L.map(x=>`<button type="button" data-act="nxpObra" data-id="${x.id}" aria-pressed="${o&&o.id===x.id}">${esc(x.nombre)}</button>`).join('')}</div>`,'Elegir obra');const sh=document.querySelector('#layer .sheet>.x');if(sh)sh.remove()};
@@ -11347,6 +11345,10 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try
 .nxb-rv{display:flex;flex-direction:column;gap:12px}
 .nxb-rv img.nxb-big{width:100%;max-height:300px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:var(--raise)}
 .nxb-vac{padding:18px 4px;color:var(--muted)}
+
+/* pedido Nico 29/12 · el botón elegido se ve marcado: la regla de vidrio (v15) lo tapaba */
+.tipos button[aria-pressed=true],.typeseg button[aria-pressed=true],.mats button[aria-pressed=true],.tri button[aria-pressed=true],.impact button[aria-pressed=true],.capas button[aria-pressed=true],.steps button[aria-pressed=true],.estep button[aria-pressed=true],.estep button.on,.steps button.on{background:var(--gold)!important;color:#fff!important;box-shadow:none!important;font-weight:600}
+.capas button[aria-pressed=true]::before{color:#fff}
 </style>
 <script id="nx-bit">
 /* pedido #80 · el Registro de obra lista TODO lo que se carga: novedades, cambios, pendientes (claves regobra_<obra>, ya existentes, solo lectura) y remitos (remito_<id> por el índice remitos_<obra>).
