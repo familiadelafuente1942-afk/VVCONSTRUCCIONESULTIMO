@@ -117,11 +117,30 @@ const ROL_CAMPO = { cli: "clave", prop: "clave", jefe: "j", aud: "a", est: "e" }
 function credObra(cods, cr, obra) {
   cr = cr && typeof cr === "object" ? cr : {};
   if (cr.rol === "dir") { if (MODO_PRUEBAS && norm(cr.codigo) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(cr.codigo) === d; }
+  if (cr.rol === "ct") { const S = cods && cods.ctObras; return !!S && !!norm(cr.codigo) && (obra ? S.has(obra) : S.size > 0); }
   const f = ROL_CAMPO[cr.rol]; const c = norm(cr.codigo);
   if (!f || !c) return false;
   const O = (cods && cods.obras) || {};
   if (obra) return norm((O[obra] || {})[f]) === c;
   return Object.keys(O).some((o) => norm((O[o] || {})[f]) === c);
+}
+// obras a las que da acceso el código de un contratista (mismas reglas que ct_*: su código, los vinculados y las cargadas con su mismo nombre)
+async function ctObrasDe(H, cr) {
+  try {
+    const reg = (await leer(H, "ctcods")) || {}; const lista = Array.isArray(reg.items) ? reg.items : [];
+    const nomN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+]/g, "");
+    const real = (c) => { if (!MODO_PRUEBAS) return c; const m = /^PRUEBAS:(.+)$/i.exec(String(c || "")); if (!m) return c; const x = lista.find((y) => String(y.id).toLowerCase() === m[1].toLowerCase()); return x ? x.cod : c; };
+    const grupos = Array.isArray(reg.vinc) ? reg.vinc : [];
+    let cs = new Set([real(cr.codigo), ...(Array.isArray(cr.codigos) ? cr.codigos : []).map(real)].map(norm).filter(Boolean));
+    grupos.forEach((g) => { if (g.some((c) => cs.has(c))) g.forEach((c) => cs.add(c)); });
+    const out = new Set();
+    [...cs].slice(0, 40).forEach((n) => {
+      const propios = lista.filter((c) => norm(c.cod) === n); if (!propios.length) return;
+      const noms = new Set(propios.map((c) => nomN(c.nombre)).filter(Boolean));
+      lista.filter((c) => norm(c.cod) === n || noms.has(nomN(c.nombre))).forEach((c) => c.obra && out.add(c.obra));
+    });
+    return out;
+  } catch (e) { return new Set(); }
 }
 // devuelve true si la operación puede seguir. En modo 1 sin credencial válida responde 403 y devuelve false. En modo log solo anota (nunca el código).
 async function puertaCred(cods, cr, obra, op, res) {
@@ -977,6 +996,7 @@ async function handlerInner(req, res) {
     }
 
     const cods = await leerCodigos(H);
+    if (modoExigir() && b && b.cred && b.cred.rol === "ct") cods.ctObras = await ctObrasDe(H, b.cred); // pedido #147: obras de un contratista (mismo método que ct_*)
     const dirOk = (c) => { if (MODO_PRUEBAS && norm(c) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(c) === d; };
 
     // pedido #105 · números autorizados del WhatsApp de Livella (solo Dirección)
