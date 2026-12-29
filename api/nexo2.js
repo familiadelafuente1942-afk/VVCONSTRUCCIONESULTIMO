@@ -2257,7 +2257,7 @@ async function handlerInner(req, res) {
       }
       if (b.op === "ct_ped_rta") {
         // la jefatura (o Dirección) marca «Recibido» o contesta el pedido: cuándo llega, quién lo trae y una nota
-        if (quien !== "jefe" && quien !== "dir") { res.status(403).json({ error: "Solo la jefatura o la Dirección" }); return; }
+        if (quien !== "jefe") { res.status(403).json({ error: "Solo contesta la jefatura de obra" }); return; }
         const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
         if (!it) { res.status(404).json({ error: "No existe ese pedido" }); return; }
         const t = Date.now(); const nom = str(b.nom, 80).trim() || (quien === "dir" ? "Dirección" : "Jefatura de obra");
