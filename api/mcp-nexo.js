@@ -48,7 +48,7 @@ async function reclamos(H, O) {
   const R = await filas(H, "clave=like.ctrec_*"); const out = [];
   for (const r of R) for (const x of ((r.valor && r.valor.items) || [])) {
     const resp = (x.hist || []).filter((h) => h.por === "dir");
-    out.push({ obra: nombreDe(O, x.obra || String(r.clave).slice(6)), num: x.num, tipo: x.tipo, titulo: x.titulo, contratista: x.ctNombre, estado: x.estado, respondido: resp.length > 0, creado: x.creado, ultimo: (x.hist || []).slice(-1)[0], desc: String(x.desc || "").slice(0, 600), aud: x.aud });
+    out.push({ obra: nombreDe(O, x.obra || String(r.clave).slice(6)), num: x.num, tipo: x.tipo, titulo: x.titulo, contratista: x.ctNombre, estado: x.estado, respondido: x.ped ? !!(x.rta || x.llego) : resp.length > 0, creado: x.creado, pedido: x.ped ? { pidio: x.pidio, aQuien: x.aquien, necesitaPara: x.para, materiales: (x.items || []).map((i) => (i.mat || "") + (i.cant ? " " + i.cant : "")), respuesta: x.rta ? { llega: x.rta.fecha, loTrae: x.rta.trae, nota: x.rta.nota } : null, pasoA: x.pasa ? x.pasa.a : null, yaLoTiene: !!x.llego } : undefined, ultimo: (x.hist || []).slice(-1)[0], desc: String(x.desc || "").slice(0, 600), aud: x.aud });
   }
   return out.sort((a, b) => (b.creado || 0) - (a.creado || 0));
 }
