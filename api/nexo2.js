@@ -1930,7 +1930,9 @@ async function handlerInner(req, res) {
       const str = (x, n) => String(x == null ? "" : x).slice(0, n);
       const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
       const idOk = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
-      const TIPOS = ["material", "definicion", "retraso", "adicional", "otro", "presupuesto", "materiales", "auditoria", "noconv"];
+      const TIPOS = ["material", "definicion", "retraso", "adicional", "otro", "presupuesto", "materiales", "auditoria", "noconv", "pedmat", "pedplano", "peddef"];
+      const PED = (t) => t === "pedmat" || t === "pedplano" || t === "peddef"; // pedido Nico 29/12 · #142 punto 3: pedidos de materiales, plano y definición
+      const arHoy = (t) => new Date((t || Date.now()) - 108e5).toISOString().slice(0, 10);
       const DOC = (t) => t === "presupuesto" || t === "materiales"; // la auditoría entra como un reclamo más (se responde y cuenta en los tiempos)
       const ESTADOS = ["abierto", "gestion", "resuelto", "rechazado", "cerrado", "recibido"];
       const reg = (await leer(H, "ctcods")) || { items: [] };
@@ -2170,10 +2172,29 @@ async function handlerInner(req, res) {
         const q = b.rec || {};
         const tipo = TIPOS.includes(q.tipo) ? q.tipo : "otro";
         const esDoc = DOC(tipo);
+        let pedX = null;
+        if (PED(tipo)) {
+          // la fecha del pedido la pone el servidor y nadie la cambia: es lo que respalda si se pidió a tiempo (la hora del teléfono se guarda aparte)
+          const para = /^\d{4}-\d{2}-\d{2}$/.test(String(q.para || "")) ? String(q.para) : "";
+          if (!para) { res.status(400).json({ error: "Poné para cuándo lo necesitás" }); return; }
+          const quienP = str(q.quien, 80).trim(); if (!quienP) { res.status(400).json({ error: "Poné quién lo pide" }); return; }
+          let its = [];
+          if (tipo === "pedmat") {
+            its = (Array.isArray(q.items) ? q.items : []).slice(0, 40).map((x) => ({ mat: str(x && x.mat, 120).trim(), cant: str(x && x.cant, 20).trim(), unidad: str(x && x.unidad, 20).trim() })).filter((x) => x.mat);
+            if (!its.length) { res.status(400).json({ error: "Poné al menos un material" }); return; }
+            q.titulo = "Materiales: " + its.slice(0, 3).map((x) => x.mat).join(", ") + (its.length > 3 ? " y " + (its.length - 3) + " más" : "");
+          } else {
+            const que = str(q.que, 300).trim(); if (!que) { res.status(400).json({ error: "Poné qué necesitás" }); return; }
+            q.titulo = (tipo === "pedplano" ? "Plano: " : "Definición: ") + que;
+          }
+          pedX = { para, quienP, aquien: str(q.aquien, 80).trim() || "Jefatura de obra", its, tarea: str(q.tarea, 200).trim(), locT: Number(q.locT) > 0 && Number(q.locT) < 4e12 ? Math.round(Number(q.locT)) : 0 };
+          q.desc = str(q.desc, 1500);
+        }
         // CON-01 · constancia de tarea no convencional / mayor tiempo de ejecución
         let nc = null;
         if (tipo === "noconv") { nc = ncLimpio(q.nc); const e = ncError(nc); if (e) { res.status(400).json({ error: e }); return; } q.titulo = "Tarea no convencional · " + nc.tareaNom; q.desc = nc.desc; q.tarea = nc.tareaNom + (nc.ubic ? " · " + nc.ubic : ""); }
         if (!esDoc && !str(q.titulo, 200).trim()) { res.status(400).json({ error: "Escribí qué pasa" }); return; }
+        if (!pedX && PED(tipo)) { res.status(400).json({ error: "Pedido inválido" }); return; }
         if (tipo === "auditoria" && !(q.aud && Array.isArray(q.aud.items) && q.aud.items.length)) { res.status(400).json({ error: "Cargá al menos una tarea en la auditoría" }); return; }
         if (esDoc && tipo !== "auditoria" && !str(q.desc, 3000).trim() && !arch(q.archivos).length && !num(q.monto, 0, 1e12)) { res.status(400).json({ error: "Adjuntá el archivo o escribí el detalle" }); return; }
         const t = Date.now();
@@ -2184,6 +2205,14 @@ async function handlerInner(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (pedX) {
+          // número propio por obra y días de anticipación (fecha del servidor contra «para cuándo»)
+          const v0 = await leer(H, clave); const L0 = ((v0 && v0.items) || []).filter((x) => x && x.ped);
+          rec.ped = true; rec.pnum = L0.reduce((m, x) => Math.max(m, Number(x.pnum) || 0), 0) + 1;
+          rec.para = pedX.para; rec.pidio = pedX.quienP; rec.aquien = pedX.aquien; rec.items = pedX.its; rec.tarea = pedX.tarea || rec.tarea; rec.locT = pedX.locT || undefined;
+          rec.anticipo = Math.round((Date.parse(pedX.para + "T12:00:00Z") - Date.parse(arHoy(t) + "T12:00:00Z")) / 864e5);
+          rec.hist[0].tx = "Pedido enviado";
+        }
         if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid)) rec.cid = b.cid; // pedido #49: la app sabe qué envío de su cola ya subió
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(q.fecha || ""))) rec.fecha = q.fecha;
         if (q.simple && tipo === "adicional") rec.simple = true;
@@ -2220,11 +2249,28 @@ async function handlerInner(req, res) {
         if (rec.tipo === "adicional" && q.ncId) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
         items.push(rec);
         await escribir(H, clave, { items: items.slice(-500) });
-        { const que = rec.tipo === "adicional" ? "adicional" : rec.tipo === "noconv" ? "tarea no convencional" : rec.doc ? "documento" : "reclamo";
+        { const que = rec.tipo === "adicional" ? "adicional" : rec.tipo === "noconv" ? "tarea no convencional" : rec.ped ? "pedido" : rec.doc ? "documento" : "reclamo";
           if (rec.apr) { await avisarRol(H, "jefe", obra, { title: "Para aprobar: " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id }); } // sin monto, y todavía no le llega a Dirección
           else { const pl = { title: "Nuevo " + que + " de " + ct.nombre, body: (ct.obraNombre ? ct.obraNombre + ": " : "") + String(rec.titulo || "").slice(0, 100), tag: "ct-" + rec.id };
             await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); } }
         res.status(200).json({ ok: true, rec }); return;
+      }
+      if (b.op === "ct_ped_wa") {
+        // queda asentado que el contratista lo compartió por WhatsApp (la app no puede saber si se terminó de mandar)
+        if (quien !== "ct") { res.status(403).json({ error: "Solo el contratista" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
+        if (!it || it.ctId !== ct.id) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        const t = Date.now(); it.hist = (it.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Compartido por WhatsApp" }]).slice(-100); it.editado = t; await escribir(H, clave, { items });
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
+      if (b.op === "ct_ped_ya") {
+        // el contratista cierra el pedido cuando lo recibió
+        if (quien !== "ct") { res.status(403).json({ error: "Solo el contratista que lo pidió" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
+        if (!it || it.ctId !== ct.id) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        if (!it.llego) { const t = Date.now(); it.llego = t; it.estado = "cerrado"; it.cerradoT = t; it.editado = t; it.hist = (it.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Ya lo tengo" }]).slice(-100); await escribir(H, clave, { items });
+          const pl = { title: ct.nombre + " recibió lo que pidió", body: String(it.titulo || "").slice(0, 100), tag: "ctl-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
+        res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_apr") {
         // la jefatura aprueba u observa un adicional / tarea no convencional del circuito nuevo (sin ver el monto)
@@ -2331,6 +2377,7 @@ async function handlerInner(req, res) {
         const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
         if (!it) { res.status(404).json({ error: "No existe" }); return; }
         if (quien === "ct" && it.ctId !== ct.id) { res.status(403).json({ error: "No es tuyo" }); return; }
+        if (it.ped) { res.status(400).json({ error: "Un pedido enviado no se edita: se puede comentar" }); return; }
         if (tit !== it.titulo) { const t = Date.now(); it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: quien === "ct" ? "ct" : quien, nom: quien === "ct" ? ct.nombre : "Dirección", tx: "Título cambiado: " + tit }]).slice(-100); it.titulo = tit; it.editado = t; await escribir(H, clave, { items }); }
         res.status(200).json({ ok: true, rec: it }); return;
       }
@@ -2423,6 +2470,7 @@ async function handlerInner(req, res) {
         const por = quien === "ct" ? "ct" : quien;
         const nom = quien === "ct" ? ct.nombre : quien === "dir" ? "Dirección" : "Jefatura de obra";
         if (quien !== "ct" && !it.primeraResp) { it.primeraResp = t; it.primeraPor = por; }
+        if (it.ped && quien !== "ct" && /^\d{4}-\d{2}-\d{2}$/.test(String(b.llega || ""))) it.rta = { fecha: String(b.llega), trae: str(b.trae, 120).trim(), nota: tx.slice(0, 400), t, por, nom };
         if (est) { it.estado = est; if (est === "resuelto") { it.resuelto = t; it.resueltoPor = por; } if (est === "abierto") { it.resuelto = 0; it.reabierto = (it.reabierto || 0) + 1; } if (est === "cerrado") it.cerradoT = t; }
         it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por, nom, tx, estado: est || undefined, fotos: fts(b.fotos) }]).slice(-100);
         it.editado = t;
@@ -2592,6 +2640,7 @@ async function handlerInner(req, res) {
         const it = items.find((x) => x.id === id);
         if (!it) { res.status(404).json({ error: "No existe" }); return; }
         if (it.ctId !== ct.id) { res.status(403).json({ error: "No es tuyo" }); return; }
+        if (it.ped) { res.status(400).json({ error: "Un pedido enviado no se mueve de obra" }); return; }
         const kd = "ctrec_" + dest.obra, vd = await leer(H, kd); const itemsD = (vd && vd.items) || [];
         const nuevo = { ...it, obra: dest.obra, obraNombre: dest.obraNombre, ctId: dest.id, pdf: undefined, editado: Date.now(), hist: [...(it.hist || []), { t: Date.now(), por: "ct", nom: ct.nombre, tx: "Pasado de " + (ct.obraNombre || obra) + " a " + (dest.obraNombre || dest.obra) }] };
         if (nuevo.aud && Array.isArray(nuevo.aud.items)) nuevo.aud = { ...nuevo.aud, items: nuevo.aud.items.map((z) => (z && z.obra ? { ...z, obra: dest.obra } : z)) };
@@ -2607,6 +2656,7 @@ async function handlerInner(req, res) {
         const it = items.find((x) => x.id === id);
         if (!it) { res.status(404).json({ error: "No existe" }); return; }
         if (it.ctId !== ct.id) { res.status(403).json({ error: "No es tuyo" }); return; }
+        if (it.ped) { res.status(400).json({ error: "Un pedido enviado no se borra: respalda la fecha en que se pidió" }); return; }
         await escribir(H, clave, { items: items.filter((x) => x.id !== id) });
         res.status(200).json({ ok: true }); return;
       }
