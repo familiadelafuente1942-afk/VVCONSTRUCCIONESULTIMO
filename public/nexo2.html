@@ -6073,7 +6073,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-155149';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-155228';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10227,7 +10227,7 @@ window.__rgoSem=function(o,W){try{const fin=W.desde+7*DAY;const L=items(o).filte
   h=h.replace(/<section class="sec" id="tar01-reg">[\s\S]*?<\/section>/,'');
   h=h.replace(/<div class="fbtns"><button class="btn gold" data-act="gesNuevo"[\s\S]*?<\/div>/,'').replace(/<button class="btn sm" data-act="gesEditar"[^>]*>[^<]*<\/button>/g,'').replace(/<button class="btn sm ghost" data-act="gesBorrar"[^>]*>[^<]*<\/button>/g,'').replace(/<p class="muted">Todavía no hay[^<]*<\/p>/,'').replace(/<b>Registros de obra · internos<\/b><br><span class="small">[\s\S]*?<\/span>/,'<b>Registro de obra</b><br><span class="small">Lo carga la jefatura. Solo lectura.</span>');
   const L=items(o).slice().sort((a,b)=>b.t-a.t);
-  return `<section class="sec"><span class="eyebrow">Registro de obra · cargado por la jefatura</span><div class="list">${L.map(r=>fila(o,r,false)).join('')||'<p class="muted">La jefatura todavía no cargó registros en esta obra.</p>'}</div></section>`+h}}
+  return `<section class="sec"><span class="eyebrow">Registro de obra · cargado por la jefatura</span><div class="list">${L.map(r=>fila(o,r,false)).join('')||'<p class="muted">La jefatura todavía no cargó registros en esta obra.</p>'}</div></section>`/* pedido Nico 29/12 · punto 10: sale el bloque «Registros de obra · internos» de Dirección; los datos (ges_list, sg_) no se tocan */}}
 /* ---------- NEXO IA ---------- */
 try{const g=window.iaDatosObra;if(typeof g==='function')iaDatosObra=window.iaDatosObra=function(o){const r=g.apply(this,arguments);try{if(r&&typeof r==='object')r.registro_de_obra=items(o).slice(-15).map(x=>({fecha:iso(x.t),tipo:tl(x.tipo),texto:x.txt,provoco:x.quien||'',dias:x.dias||0,resuelto:x.tipo==='traba'?!!x.res:undefined,editado:x.editado&&x.editado.t?iso(x.editado.t):undefined,fotos:(x.fotos||[]).length}))}catch(e){}return r}}catch(e){}
 }catch(e){console.error('nx-01b',e)}})();
