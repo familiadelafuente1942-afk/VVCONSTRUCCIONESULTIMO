@@ -2544,7 +2544,7 @@ function vObra(){
   if(S.otab==='home'){
     const L=osecLista();
     return `<div class="ohead"><button class="back" data-act="tab" data-t="obras">← Obras</button>
-  <div class="card ocard"><img src="${img(o)}" alt="${esc(o.nombre)}"><div class="oc-m"><div class="oc-h"><b>${esc(o.nombre)}</b><span class="bigpct sm">${avance(o)}%</span>${dir?`<details class="omenu"><summary aria-label="Más opciones de la obra">⋯</summary><div class="om-p"><button class="btn sm" data-act="editarObra" data-o="${o.id}">Editar obra</button><button class="btn sm ghost" data-act="modeloObra" data-o="${o.id}">Cambiar modelo</button></div></details>`:''}</div><span class="muted small">${esc(etapaDe(o))} · entrega ${fmt(est?finContractual(o):finObra(o))}</span><div class="bar"><i style="width:${avance(o)}%"></i><s style="left:${avancePlan(o)}%"></s></div></div></div>
+  <div class="card ocard"><b class="ocn">${esc(o.nombre)}</b>${dir?`<details class="omenu"><summary aria-label="Más opciones de la obra">⋯</summary><div class="om-p"><button class="btn sm" data-act="editarObra" data-o="${o.id}">Editar obra</button><button class="btn sm ghost" data-act="modeloObra" data-o="${o.id}">Cambiar modelo</button></div></details>`:''}</div>
   ${r==='jefe'?'':semCard(o)}
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div>${r==='jefe'?semCard(o):''}</div>`}
   const k=S.otab;
@@ -6050,7 +6050,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-002243';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-002821';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11261,7 +11261,7 @@ window.addEventListener('load',function(){setTimeout(fin,Math.max(200,700-(Date.
 .nx-it .nx-l1,.nx-it .nx-l2,.nx-it .nx-l3,.nx-it .nx-l4{transform:none!important}
 </style>
 <style id="n58-obra">
-.ocard{flex-direction:row;align-items:center;gap:12px;padding:10px 12px}
+.ocard{flex-direction:row;align-items:center;justify-content:center;gap:12px;padding:16px 14px;position:relative}.ocn{font-family:var(--display);font-size:clamp(26px,4vw,38px);line-height:1.1;text-align:center}.ocard .omenu{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
 .ocard>img{width:64px;height:64px;object-fit:cover;border-radius:12px;flex:none}
 .oc-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .oc-h{display:flex;align-items:center;gap:8px;min-width:0}
