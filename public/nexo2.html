@@ -215,6 +215,7 @@ input,select,textarea{background:var(--bg);color:var(--fg);border:1px solid var(
 .lock{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
 
 /* ficha de obra */
+.onomb{text-align:center;font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:24px;line-height:1.2;color:var(--fg);margin:4px 0 14px;padding:0 8px}.onomb+.ohead>div>.eyebrow{display:none}
 .ohead{display:flex;flex-direction:column;gap:10px}
 .back{border:0;background:none;color:var(--muted);padding:0;font-size:14px;align-self:flex-start}
 .hero{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
@@ -2555,7 +2556,7 @@ function vObra(){
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
   const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
-  return `<div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
+  return `<div class="onomb">${esc(o.nombre)}</div><div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
 
@@ -6075,7 +6076,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261229-190055';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261229-192605';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
