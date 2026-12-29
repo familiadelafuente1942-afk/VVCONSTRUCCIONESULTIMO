@@ -2164,19 +2164,39 @@ async function handlerInner(req, res) {
         if (quien !== "ct" || !ct || ct.obra !== obraAll) { res.status(403).json({ error: "No autorizado" }); return; }
         const sec = String(b.sec || "");
         if (sec === "conteo") { const [c, a, i, f, r] = await Promise.all([leer(H, "crono_" + ct.obra), leer(H, "avances_" + ct.obra), leer(H, "informes_" + ct.obra), leer(H, "fotosobra_" + ct.obra), leer(H, "regobra_" + ct.obra)]); const T = ((c && c.tasks) || []).filter((t) => t && t.s && t.f); res.status(200).json({ ok: true, tareas: T.length, av: T.length ? Math.round(T.reduce((n, t) => n + (+t.av || 0), 0) / T.length) : 0, avances: ((a && a.items) || []).filter((x) => x && ((x.pf || []).length || x.pt)).length, informes: ((i && i.items) || []).filter((x) => x && x.prop && x.prop.txt).length, fotos: Array.isArray(f && f.fotos) ? f.fotos.length : 0, registro: ((r && r.items) || []).filter((x) => x && (x.tipo === "novedad" || x.tipo === "cambio")).length }); return; }
-        if (sec === "crono") { const v = await leer(H, "crono_" + ct.obra); res.status(200).json({ ok: true, tasks: ((v && v.tasks) || []).map((t) => ({ id: t.id, n: t.n, e: t.e, s: t.s, f: t.f, av: t.av, h: !!t.h, na: !!t.na })), t: v && v.t }); return; }
+        if (sec === "crono") { const v = await leer(H, "crono_" + ct.obra); const mio = await leer(H, "ctmio_" + ct.obra + "_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40)); res.status(200).json({ ok: true, mio: (mio && mio.m) || {}, tasks: ((v && v.tasks) || []).map((t) => ({ id: t.id, n: t.n, e: t.e, s: t.s, f: t.f, av: t.av, h: !!t.h, na: !!t.na })), t: v && v.t }); return; }
         if (sec === "avances") { const v = await leer(H, "avances_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) })) }); return; }
         if (sec === "informes") { const v = await leer(H, "informes_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).map((x) => ({ id: x.id, fecha: x.fecha, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null })).filter((x) => x.prop) }); return; }
         if (sec === "fotos") { const v = (await leer(H, "fotosobra_" + ct.obra)) || {}; res.status(200).json({ ok: true, fotos: (Array.isArray(v.fotos) ? v.fotos : []).slice(-200) }); return; }
         if (sec === "registro") { const v = await leer(H, "regobra_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x && (x.tipo === "novedad" || x.tipo === "cambio")).slice(-200).map((x) => ({ id: x.id, t: x.t, tipo: x.tipo, txt: String(x.txt || "").slice(0, 600) })) }); return; }
         res.status(400).json({ error: "Sección inválida" }); return;
       }
+      if (b.op === "ct_crono_mio") { // el contratista anota SUS tiempos sobre el cronograma de la obra; no toca el cronograma de Jefatura
+        if (quien !== "ct" || !ct || ct.obra !== obraAll) { res.status(403).json({ error: "No autorizado" }); return; }
+        const kk = "ctmio_" + ct.obra + "_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        const cur = (await leer(H, kk)) || { m: {} }; const m = { ...(cur.m || {}) };
+        const id = String(b.id || "").slice(0, 80); if (!id) { res.status(400).json({ error: "Falta la tarea" }); return; }
+        if (b.borrar) delete m[id];
+        else { const s0 = Number(b.s), f0 = Number(b.f); if (!isFinite(s0) || !isFinite(f0) || f0 < s0 || s0 < 946684800000 || f0 > 4102444800000) { res.status(400).json({ error: "Fechas inválidas" }); return; } m[id] = { s: s0, f: f0, t: Date.now() }; }
+        if (Object.keys(m).length > 600) { res.status(400).json({ error: "Demasiadas tareas" }); return; }
+        await escribir(H, kk, { m, t: Date.now() }); res.status(200).json({ ok: true, mio: m }); return;
+      }
       if (b.op === "ct_planos") { // pedido #29 (Nico 15/12): todo contratista ve y descarga TODOS los planos vigentes de sus obras; no sube
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         const FNOM = { gen: "Generales y gestión", prel: "Preliminares y suelos", est: "Estructura", arq: "Arquitectura", mamp: "Mampostería", aisl: "Aislaciones y cubiertas", revo: "Revoques y contrapisos", san: "Sanitaria y gas", ele: "Eléctrica y corrientes débiles", cli: "Climatización", carp: "Carpinterías", term: "Terminaciones", mes: "Mesadas y amoblamiento", pil: "Pileta", ext: "Exteriores y paisajismo", ren: "Renders", otros: "Otros" };
         const solo = String(b.obra || "");
-        const por = await Promise.all(misCt.filter((c) => !solo || c.obra === solo).map(async (c) => { const v = await leer(H, "pldocs_" + c.obra); const m = (v && v.m) || {}; return Object.values(m).filter((d) => d && /^https:\/\//.test(String(d.u || "")) && String(d.e || "") !== "reemplazado").map((d) => ({ obra: c.obra, cat: String(d.cat || ""), carpeta: FNOM[d.cat] || "Otros", n: String(d.n || "").slice(0, 160), v: String(d.v || "").slice(0, 8), f: Number(d.f) || 0, u: String(d.u).slice(0, 500) })); }));
-        res.status(200).json({ ok: true, items: por.flat().slice(0, 1500) }); return;
+        const ord = {};
+        const por = await Promise.all(misCt.filter((c) => !solo || c.obra === solo).map(async (c) => {
+          const [v, est] = await Promise.all([leer(H, "pldocs_" + c.obra), leer(H, "planos_" + c.obra)]);
+          const ext = {}; ((est && est.ext) || []).forEach((e) => { if (Array.isArray(e) && e[0]) ext[String(e[0])] = String(e[1] || ""); });
+          const ren = (est && est.ren) || {}; const fdel = (est && est.fdel) || {};
+          const nom = (k) => String(ren[k] || ext[k] || FNOM[k] || "Otros").slice(0, 80);
+          const orden = []; ((est && est.ord) || []).forEach((k) => { if (!orden.includes(k)) orden.push(k); }); Object.keys(FNOM).forEach((k) => { if (!orden.includes(k)) orden.push(k); }); Object.keys(ext).forEach((k) => { if (!orden.includes(k)) orden.push(k); });
+          const so = (est && est.so) || {}; const sl = (est && est.sl) || {}; ord[c.obra] = orden.filter((k) => !fdel[k]).map((k) => ({ k, n: nom(k), slots: (Array.isArray(so[k]) ? so[k] : []).filter((sk) => !(sl[sk] && sl[sk].x)).slice(0, 80).map((sk) => ({ sk: String(sk).slice(0, 200), n: String(sk).split("|").slice(2).join("|").slice(0, 160) })) }));
+          const m = (v && v.m) || {};
+          return Object.values(m).filter((d) => d && /^https:\/\//.test(String(d.u || "")) && String(d.e || "") !== "reemplazado" && !fdel[String(d.cat || "")]).map((d) => ({ obra: c.obra, cat: String(d.cat || ""), carpeta: nom(String(d.cat || "otros")), n: String(d.n || "").slice(0, 160), v: String(d.v || "").slice(0, 8), f: Number(d.f) || 0, en: String(d.e || "").slice(0, 20), sk: String(d.sk || "").slice(0, 200), u: String(d.u).slice(0, 500) }));
+        }));
+        res.status(200).json({ ok: true, items: por.flat().slice(0, 1500), ord }); return;
       }
       if (b.op === "ct_new") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
