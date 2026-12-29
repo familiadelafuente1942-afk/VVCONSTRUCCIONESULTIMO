@@ -2255,6 +2255,25 @@ async function handlerInner(req, res) {
             await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); } }
         res.status(200).json({ ok: true, rec }); return;
       }
+      if (b.op === "ct_ped_rta") {
+        // la jefatura (o Dirección) marca «Recibido» o contesta el pedido: cuándo llega, quién lo trae y una nota
+        if (quien !== "jefe" && quien !== "dir") { res.status(403).json({ error: "Solo la jefatura o la Dirección" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
+        if (!it) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        const t = Date.now(); const nom = str(b.nom, 80).trim() || (quien === "dir" ? "Dirección" : "Jefatura de obra");
+        if (b.acc === "recibido") {
+          if (!it.recibidoJ && !it.rta) { it.recibidoJ = { t, por: quien, nom }; it.hist = (it.hist || []).concat([{ t, por: quien, nom, tx: "Recibido" }]).slice(-100); it.editado = t; }
+        } else if (b.acc === "contestar") {
+          const llega = String(b.llega || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(llega)) { res.status(400).json({ error: "Poné cuándo llega" }); return; }
+          const trae = str(b.trae, 120).trim(), nota = str(b.nota, 400).trim();
+          it.rta = { fecha: llega, trae, nota, t, por: quien, nom }; if (!it.primeraResp) { it.primeraResp = t; it.primeraPor = quien; }
+          it.estado = "gestion"; it.llego = 0;
+          it.hist = (it.hist || []).concat([{ t, por: quien, nom, tx: "Contestó: llega el " + llega.split("-").reverse().join("/") + (trae ? " · lo trae " + trae : "") + (nota ? " · " + nota : "") }]).slice(-100); it.editado = t;
+        } else { res.status(400).json({ error: "Acción inválida" }); return; }
+        await escribir(H, clave, { items });
+        if (b.acc === "contestar") await avisarRol(H, "ct", obra, { title: "Contestaron tu pedido", body: String(it.titulo || "").slice(0, 100), tag: "ctr-" + it.id }, it.ctId);
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
       if (b.op === "ct_ped_wa") {
         // queda asentado que el contratista lo compartió por WhatsApp (la app no puede saber si se terminó de mandar)
         if (quien !== "ct") { res.status(403).json({ error: "Solo el contratista" }); return; }
