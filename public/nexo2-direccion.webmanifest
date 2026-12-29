@@ -3,7 +3,7 @@
  "short_name": "Livella Dir.",
  "description": "Livella · gestión de obra",
  "start_url": "/nexo2.html?panel=direccion",
- "scope": "/",
+ "scope": "/nexo2.html",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#0d0e10",
