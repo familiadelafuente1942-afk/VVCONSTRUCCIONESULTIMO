@@ -372,8 +372,8 @@ function paraJefe(x) {
   if ((r.tipo === "adicional" || rs) && !r.pdfSM) delete r.pdf; // un PDF que no se armó «sin monto» no se le muestra a la jefatura
   if (rs && Array.isArray(r.archivos)) r.archivos = r.archivos.map((a) => ({ n: String((a && (a.n || a.nombre)) || "archivo"), oculto: true })); // los archivos (con monto) no se envían: solo el nombre
   if (r.cert) { const { cot, ...c } = r.cert; r.cert = { ...c, sinMonto: true }; }
-  if (r.res) { const { monto: m2, montoPedido: m3, ...rs2 } = r.res; r.res = rs2; }
-  if (Array.isArray(r.resHist)) r.resHist = r.resHist.map((h) => { if (!h) return h; const { monto: m4, montoPedido: m5, ...hh } = h; return hh; });
+  if (r.res) { const { monto: m2, montoPedido: m3, ...rs2 } = r.res; if (r.tipo === "presupuesto") delete rs2.cmt; r.res = rs2; }
+  if (Array.isArray(r.resHist)) r.resHist = r.resHist.map((h) => { if (!h) return h; const { monto: m4, montoPedido: m5, ...hh } = h; if (r.tipo === "presupuesto") delete hh.cmt; return hh; });
   r.hist = (Array.isArray(r.hist) ? r.hist : []).map((h) => { if (!h || !h.conMonto) return h; const { conMonto, txJefe, ...hh } = h; return { ...hh, tx: txJefe || "" }; });
   return r;
 }
@@ -2579,6 +2579,27 @@ async function handlerInner(req, res) {
         await avisarRol(H, "ct", obra, { title: (esEdit ? "Dirección corrigió su respuesta: " : "Dirección: ") + ({ ok: "adicional aprobado", obs: "adicional observado", des: "adicional desestimado" })[acc], body: String(it.titulo || "").slice(0, 100), url: "/contratistas.html?adic=" + encodeURIComponent(it.id), tag: "adres-" + it.id }, it.ctId);
         res.status(200).json({ ok: true, rec: it }); return;
       }
+      if (b.op === "ct_pres_resp") {
+        // Dirección aprueba (ok) o desestima (des, con motivo) un presupuesto. No toca el monto ni el pres; la jefatura ve el resultado pero no el comentario.
+        if (quien !== "dir") { res.status(403).json({ error: "Solo la Dirección responde los presupuestos" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id);
+        if (!it || it.tipo !== "presupuesto") { res.status(404).json({ error: "No existe ese presupuesto" }); return; }
+        const acc = b.acc === "ok" || b.acc === "des" ? b.acc : ""; if (!acc) { res.status(400).json({ error: "Elegí aprobar o desestimar" }); return; }
+        const cmt = str(b.cmt, 1500).trim(), nom = str(b.nombre, 80).trim() || "Dirección";
+        if (acc === "des" && !cmt) { res.status(400).json({ error: "Escribí por qué se desestima" }); return; }
+        if (it.res) { res.status(400).json({ error: "Ya tiene respuesta" }); return; }
+        if (b.chk && Number(b.base) > 0 && (Number(it.editado) || 0) > Number(b.base)) { res.status(409).json({ error: "viejo" }); return; }
+        const t = Date.now(); const L = acc === "ok" ? "Aprobado" : "Desestimado";
+        it.res = { acc, nom, cmt, t, por: "dir" };
+        it.estado = acc === "des" ? "rechazado" : "resuelto"; it.resuelto = t; it.resueltoPor = "dir";
+        if (!it.primeraResp) { it.primeraResp = t; it.primeraPor = "dir"; }
+        it.resHist = (Array.isArray(it.resHist) ? it.resHist : []).concat([{ t, ev: "resp", acc, nom, cmt, por: "dir" }]).slice(-60);
+        it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "dir", nom, estado: it.estado, conMonto: true, txJefe: L, tx: L + (cmt ? ": " + cmt : "") }]).slice(-100);
+        it.editado = t;
+        await escribir(H, clave, { ...(v || {}), items });
+        await avisarRol(H, "ct", obra, { title: acc === "ok" ? "Dirección: presupuesto aprobado" : "Dirección: presupuesto desestimado", body: String(it.titulo || "").slice(0, 100), tag: "pres-" + it.id }, it.ctId);
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
       if (b.op === "ct_cert_set") {
         // el contratista completa o corrige el certificado de un adicional ya enviado (cotización, autorización…)
         const id = idOk(b.id); const cc = certLimpio(b.cert);
@@ -2686,7 +2707,7 @@ async function handlerInner(req, res) {
         if (quien === "dir" && !visibleDir(it)) { res.status(403).json({ error: "Todavía no lo aprobó la jefatura" }); return; }
         const tx = str(b.txt, 2000).trim();
         let est = ESTADOS.includes(b.estado) ? b.estado : "";
-        if (quien === "ct") { if (est && est !== "cerrado" && est !== "abierto") est = ""; if (est === "abierto" && it.tipo === "adicional" && it.res && it.res.acc === "des") est = ""; } // un adicional desestimado queda cerrado: se puede comentar pero no reabrir
+        if (quien === "ct") { if (est && est !== "cerrado" && est !== "abierto") est = ""; if (est === "abierto" && it.tipo === "adicional" && it.res && it.res.acc === "des") est = ""; if (est === "abierto" && it.tipo === "presupuesto" && it.res && it.res.acc === "des") est = ""; } // un adicional desestimado queda cerrado: se puede comentar pero no reabrir
         else if (est === "cerrado") est = "";
         if (!tx && !est) { res.status(400).json({ error: "Escribí una respuesta" }); return; }
         if (quien !== "ct" && est === "rechazado" && !tx) { res.status(400).json({ error: "Explicá por qué no corresponde" }); return; }
