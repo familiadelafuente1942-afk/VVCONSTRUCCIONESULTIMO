@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261230-052409"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261230-062706"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1291,8 +1291,6 @@ body:has(#ctbrand) #tema{display:none!important}
 .ctsh-hoja{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .ctsh-hoja h2{font-size:20px}.ctsh-hoja p{margin:0;color:var(--mut)}
 .ctsh-bt{display:flex;gap:8px;margin-top:8px}.ctsh-bt .btn{flex:1;padding:12px}
-div:has(>#npres){align-items:stretch!important;flex-wrap:nowrap!important}
-#nuevo,#npres{display:flex!important;flex:1 1 0!important;min-width:0;align-items:center;justify-content:center;gap:6px;min-height:64px;font-size:13px;line-height:1.25;text-align:center}
 .ctsh-si{color:#d64040!important;border-color:#d64040!important;font-weight:700}
 .ctdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);vertical-align:middle}.ctdot.ok{background:var(--ok)}.ctdot.par{background:var(--warn)}.ctdot.no{background:var(--bad)}.ctdot.pend{background:transparent;border:2px solid var(--warn)}.ctdot.off{background:transparent;border:2px solid var(--mut)}
 </style>
@@ -1457,7 +1455,6 @@ const visLista=()=>{const h=hoyAR(),L=[];OBS().filter(o=>!FOBRA||o.id===FOBRA).f
 const visFmt=t=>{const D=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],M=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],x=new Date(t);return D[x.getUTCDay()]+' '+x.getUTCDate()+' de '+M[x.getUTCMonth()]};
 const visVistos=()=>{try{return new Set(JSON.parse(localStorage.getItem(VIS_AV)||'[]'))}catch(e){return new Set()}};
 function visVisto(k){try{const S=visVistos();S.add(k);localStorage.setItem(VIS_AV,JSON.stringify([...S].slice(-200)))}catch(e){}}
-function visAvisos(){const h=hoyAR(),S=visVistos(),R=[];visLista().filter(x=>x.v.fecha-h<=VIS_DIAS*DAYMS&&!S.has(x.o.id+'|'+x.v.id)).slice(0,3).forEach(({v,o})=>R.push({t:v.fecha-VIS_DIAS*DAYMS,o:o.nombre||'',chip:'Visita de Auditoría',tit:v.motivo||'Visita de Auditoría',est:visFmt(v.fecha),vis:o.id+'|'+v.id}));return R}
 function proxFechasCt(){const L=visLista().slice(0,5);if(!L.length)return'';const multi=OBS().length>1;
  return `<div class="ctp" id="ctpf" style="grid-column:1/-1"><div class="h"><div class="bell"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div><b>Próximas fechas</b><span>Visitas de la auditoría</span></div></div>${L.map(({v,o})=>`<div class="ctit" style="height:auto;gap:4px;cursor:default"><div class="t" style="height:auto;-webkit-line-clamp:3">${esc(v.motivo||'Visita de Auditoría')}</div><div class="w">${esc(visFmt(v.fecha))}${multi?' · '+esc(o.nombre||''):''}</div></div>`).join('')}</div>`}
 async function visTraerCt(){try{if(!CT)return;const ids=OBS().map(o=>o.id).filter(Boolean);if(!ids.length)return;const d=await apiDirecta({op:'vis_get',obras:ids,cred:cred()});if(!d||!d.ok)return;const V=d.vis||{};
@@ -1470,14 +1467,15 @@ function datos(){const ob=x=>x.obraNombre||obNom(x.obra),f=x=>!FOBRA||x===FOBRA,
  (ITEMS||[]).filter(x=>f(x.obra)).forEach(x=>{const a=x.apr,r=x.res,ad=x.tipo==='adicional'||x.tipo==='noconv';
   const obs=ad&&a&&(a.fase==='obs'||(a.fase==='dir'&&r&&r.acc==='obs'));
   if(obs&&!['cerrado','rechazado'].includes(x.estado)){usados.add(x.id);P.push({t:(a.fase==='obs'?a.t:r&&r.t)||x.editado||0,o:ob(x),chip:'Observado',rojo:1,tit:nomIt(x),est:(a.fase==='obs'?'Lo observó la jefatura':'Lo observó la Dirección')+' · corregilo',id:x.id});return}
+  if(x.ped){if(usados.has(x.id)||x.llego||['cerrado','rechazado'].includes(x.estado))return;const pe=window.__ctPed?__ctPed.pedEst(x)[0]:'';if(/^(Contestado|Llega hoy|Vencido)/.test(pe)){usados.add(x.id);P.push({t:(x.rta&&x.rta.t)||x.editado||x.creado||0,o:ob(x),chip:'Pedido',tit:nomIt(x),est:pe,id:x.id})}return}
+  if(usados.has(x.id))return;
   let ev=0,que='';(x.hist||[]).forEach(h=>{if(h&&h.por&&h.por!=='ct'&&(+h.t||0)>ev){ev=+h.t;que=h.por==='dir'?'Respondió la Dirección':'Respondió la jefatura'}});
   if(ad&&a&&a.fase==='dir'&&(+a.t||0)>ev){ev=+a.t;que='Aprobado por la jefatura'}
   if(ad&&r&&r.acc&&r.acc!=='obs'&&(+r.t||0)>ev){ev=+r.t;que=r.acc==='des'?'Desestimado por la Dirección':'Aprobado por la Dirección'}
-  if(ev&&Date.now()-ev<14*864e5)N.push({t:ev,o:ob(x),chip:ad?(x.tipo==='noconv'?'Tarea no convencional':'Adicional'):(x.ped?'Pedido':'Reclamo'),tit:nomIt(x),est:que,id:x.id})});
+  if(ev&&Date.now()-ev<14*864e5){usados.add(x.id);N.push({t:ev,o:ob(x),chip:ad?(x.tipo==='noconv'?'Tarea no convencional':'Adicional'):(x.ped?'Pedido':'Reclamo'),tit:nomIt(x),est:que,id:x.id})}});
  (window.__semCt?__semCt().SEMS:[]).filter(w=>f(w.obra)).forEach(w=>{if(w.est==='cerrada'&&Date.now()>w.vence)return;const n=(w.tareas||[]).filter(t=>t.mia!==false&&(t.res==='par'||t.res==='no')&&!t.rta&&!t.final).length;
-  if(n&&Date.now()<=w.vence)P.push({t:w.pub||w.desde||0,o:w.obraNombre||obNom(w.obra),chip:'Informe semanal',rojo:1,tit:'Contestá el informe de la semana N° '+(w.n||'')+' ('+n+' '+(n===1?'tarea':'tareas')+')',est:'Tenés hasta el '+new Date(w.vence).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}),sem:w.obra+'|'+w.id})});
- try{(window.__ctPlan?__ctPlan.filas():[]).forEach(x=>P.push(x))}catch(e){}
- try{visAvisos().forEach(x=>N.push(x))}catch(e){}
+  if(n&&Date.now()<=w.vence&&!usados.has('S|'+w.obra+'|'+w.id)){usados.add('S|'+w.obra+'|'+w.id);P.push({t:w.pub||w.desde||0,o:w.obraNombre||obNom(w.obra),chip:'Informe semanal',rojo:1,tit:'Contestá el informe de la semana N° '+(w.n||'')+' ('+n+' '+(n===1?'tarea':'tareas')+')',est:'Tenés hasta el '+new Date(w.vence).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}),sem:w.obra+'|'+w.id})}});
+ try{(window.__ctPlan?__ctPlan.filas():[]).forEach(x=>{if(x.chip==='Respuesta del lunes'){const k='S|'+String(x.plan||'');if(usados.has(k))return;usados.add(k)}P.push(x)})}catch(e){}
  P.sort((a,b)=>b.t-a.t);N.sort((a,b)=>b.t-a.t);return {P,N}}
 function fila(x,nv){const att=x.plan?` data-iplan="${esc(x.plan)}"`:x.vis?` data-ivis="${esc(x.vis)}"`:x.borr?` data-ibor="${esc(x.borr)}"`:x.sem?` data-isem="${esc(x.sem)}"`:` data-iid="${esc(x.id)}"`;
  return `<div class="ctit${nv?' nuevo':''}${x.rojo?' rj':''}"${att}><div class="o">${esc(x.o||'')}</div><div class="c"><span class="chip${x.rojo?' rojo':''}">${esc(x.chip)}</span>${nv?'<span class="chip nu">NUEVO</span>':''}</div><div class="t">${esc(x.tit)}</div><div class="w">${x.t&&!x.vis?hace(x.t)+' · ':''}${esc(x.est||'')}</div></div>`}
@@ -1506,9 +1504,7 @@ const _d3=draw;draw=function(){const r=_d3.apply(this,arguments);
    const w=document.createElement('div');w.innerHTML=html();const he=w.querySelector('#cthero'),el=w.querySelector('#ctini');const top=a.querySelector('.top');
    if(top&&top.parentNode){const ref=top.nextSibling,pa=top.parentNode;if(he)pa.insertBefore(he,ref);pa.insertBefore(el,ref)}else{if(he)a.appendChild(he);a.appendChild(el)}ligar(el);heroLigar(he);
    /* pedido #23 · 1: el Inicio queda solo con encabezado, Para resolver / Novedades y los accesos rápidos; obras, semana, borradores y envíos viven en sus pestañas */
-   [...a.children].forEach(n=>{if(n===el||n.id==='cthero'||n.id==='ctbrand'||n.id==='ctobra'||n.classList.contains('err')||n.id==='nuevo'||n.querySelector('#npres'))return;n.remove()});
-   /* pedido #29 · puntos 2 y 4: una sola fila de accesos, con botones planos como el resto de la app */
-   const bn=a.querySelector('#nuevo'),bp=a.querySelector('#npres');if(bn&&bp&&bp.parentNode){bn.className='btn';bn.style.cssText='flex:1';bp.parentNode.style.cssText='gap:8px;margin-top:4px;flex-wrap:wrap';bp.parentNode.insertBefore(bn,bp)}
+   [...a.children].forEach(n=>{if(n===el||n.id==='cthero'||n.id==='ctbrand'||n.id==='ctobra'||n.classList.contains('err'))return;n.remove()});
    clearTimeout(TM);TM=setTimeout(()=>{wr(Date.now())},6000)}
   else if(!(CT&&VISTA==='lista'&&window.CTAB==='inicio')){BASE=null;VERTODO=false}}catch(e){console.error('ct-inicio',e)}
  return r};
