@@ -2317,6 +2317,20 @@ async function handlerInner(req, res) {
         // CON-01 · constancia de tarea no convencional / mayor tiempo de ejecución
         let nc = null;
         if (tipo === "noconv") { nc = ncLimpio(q.nc); const e = ncError(nc); if (e) { res.status(400).json({ error: e }); return; } q.titulo = "Tarea no convencional · " + nc.tareaNom; q.desc = nc.desc; q.tarea = nc.tareaNom + (nc.ubic ? " · " + nc.ubic : ""); }
+        // pedido #142 (8a) · reclamo guiado: tipo «otro» con q.recl; título y detalle los arma el servidor
+        let recl = null, reclPed = null;
+        if (tipo === "otro" && q.recl && typeof q.recl === "object") {
+          const r0 = q.recl; const cat = ["pedido", "servicio", "gremio", "otra"].includes(r0.cat) ? r0.cat : "otra";
+          const desde = /^\d{4}-\d{2}-\d{2}$/.test(String(r0.desde || "")) && !isNaN(Date.parse(String(r0.desde) + "T12:00:00Z")) ? String(r0.desde) : "";
+          recl = { cat, tarea: str(r0.tarea, 200).trim(), desde, gente: num(r0.gente, 0, 999), que: str(r0.que, 300).replace(/\s+/g, " ").trim() };
+          if (cat === "pedido" && r0.pedId) { const vP = await leer(H, clave); reclPed = ((vP && vP.items) || []).find((x) => x && x.ped && x.id === idOk(r0.pedId) && x.ctId === ct.id && x.obra === obra) || null; if (reclPed) recl.pedId = reclPed.id; }
+          const nPed = reclPed && reclPed.pnum ? " N° " + reclPed.pnum : "";
+          const tt = recl.tarea || recl.que;
+          q.titulo = (cat === "pedido" ? "Pedido" + nPed + " sin respuesta" : cat === "servicio" ? "Falta un servicio" : cat === "gremio" ? "Otro gremio no terminó" : "Otra cosa") + (tt ? ": " + tt : "");
+          const fd = recl.desde ? recl.desde.split("-").reverse().join("/") : "";
+          q.desc = [recl.tarea && recl.que ? recl.que : "", fd ? "Desde: " + fd : "", recl.gente ? "Gente parada: " + recl.gente : ""].filter(Boolean).join("\n");
+          if (!q.tarea && recl.tarea) q.tarea = recl.tarea;
+        }
         if (!esDoc && !str(q.titulo, 200).trim()) { res.status(400).json({ error: "Escribí qué pasa" }); return; }
         if (!pedX && PED(tipo)) { res.status(400).json({ error: "Pedido inválido" }); return; }
         if (tipo === "auditoria" && !(q.aud && Array.isArray(q.aud.items) && q.aud.items.length)) { res.status(400).json({ error: "Cargá al menos una tarea en la auditoría" }); return; }
@@ -2329,6 +2343,10 @@ async function handlerInner(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (recl) {
+          rec.recl = recl;
+          if (reclPed) { rec.pnum = reclPed.pnum; rec.tarea = reclPed.tarea || rec.tarea; rec.para = reclPed.para; rec.items = reclPed.items; recl.lo = String(reclPed.titulo || "").slice(0, 200); }
+        }
         if (pedX) {
           // número propio por obra y días de anticipación (fecha del servidor contra «para cuándo»)
           const v0 = await leer(H, clave); const L0 = ((v0 && v0.items) || []).filter((x) => x && x.ped);
@@ -2371,6 +2389,7 @@ async function handlerInner(req, res) {
         if (rec.tipo === "adicional") rec.adicId = await ctAdicSync(H, rec);
         // adicional creado desde una constancia: quedan vinculados entre sí
         if (rec.tipo === "adicional" && q.ncId) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
+        if (rec.recl && rec.recl.pedId) { const p0 = items.find((y) => y.id === rec.recl.pedId && y.ped && y.ctId === ct.id); if (p0) { p0.reclId = rec.id; p0.reclNum = rec.num; p0.hist = (p0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Reclamo N° " + rec.num + " cargado" }]).slice(-100); p0.editado = t; } }
         items.push(rec);
         await escribir(H, clave, { items: items.slice(-500) });
         { const que = rec.tipo === "adicional" ? "adicional" : rec.tipo === "noconv" ? "tarea no convencional" : rec.ped ? "pedido" : rec.doc ? "documento" : "reclamo";
