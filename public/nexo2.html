@@ -2478,7 +2478,7 @@ function vObras(){
 
 /* ================= ficha de obra ================= */
 /* pedido #58 · al entrar: cabecera chica + tarjeta Semana + grilla de secciones; cada cuadro abre su sección con «← OBRA» */
-const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Pedidos y reclamos',enseres:'Enseres'};
+const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',detprov:'Informe de terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Pedidos y reclamos',enseres:'Enseres'};
 const OSEC_IC={
  crono:'<path d="M4 6h10M4 12h14M4 18h8"/><path d="M14 4v4M18 10v4M12 16v4"/>',
  adic:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/>',
@@ -2493,11 +2493,12 @@ const OSEC_IC={
  acert:'<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>',
  fotos:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>',
  termin:'<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>',
+ detprov:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h7M9 17h5"/>',
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
  reclamos:'<path d="M4 4h16v12h-9l-5 4v-4H4z"/><path d="M12 8v4M12 14.2v.1"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','reclamos','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','fotos']}
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','reclamos','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','detprov','fotos']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
@@ -2577,7 +2578,7 @@ function vObra(){
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div>${r==='jefe'?semCard(o):''}</div>`}
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
-  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
+  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',detprov:o=>window.tabDetprov?tabDetprov(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
   return `<div class="onomb">${esc(o.nombre)}</div><div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
@@ -6098,7 +6099,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-115530';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-120035';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -12061,6 +12062,7 @@ const cnt=(o,k)=>{try{const r=ROLE();let n,L;
    case 'audit':{const n=AUD.filter(a=>a.obra===o&&!a.auto).length,rm=(window.__rmPorRevisar?window.__rmPorRevisar(o):0);return pl(n,'auditoría de obra','auditorías de obra')+' · '+pl(rm,'remito por revisar','remitos por revisar')}
    case 'reclamos':{const a=CTR[o.id];if(!a||!a.items){try{ctLoadAll()}catch(e){}return 'Cargando…'}const I=a.items.filter(x=>x.tipo!=='adicional'&&x.tipo!=='noconv'&&!(x.doc&&x.tipo!=='auditoria')),p=I.filter(x=>x.ped).length,q=I.length-p;return p||q?pl(p,'pedido','pedidos')+' · '+pl(q,'reclamo','reclamos'):'Sin pedidos ni reclamos'}
    case 'gestion':case 'reg':{const x=(window.__RGO||{})[o.id];if(!x||!x.items){if(!(x&&x.c)){try{Promise.resolve(window.__rgoLoad(o)).then(()=>{if(S.otab==='home'&&S.obra===o.id&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}).catch(()=>{})}catch(e){}}return 'Cargando…'}return x.items.length?pl(x.items.length,'registro','registros'):'Sin registros de obra'}
+   case 'detprov':{if(window.detLoad)detLoad(o);const L=(window.DETP||{})[o.id];if(!L)return 'Cargando…';return L.length?pl(L.length,'informe','informes'):'Sin informes cargados'}
    case 'termin':{const t=TER[o.id];if(!t||!t.items)return 'Cargando…';return t.items.length?pl(t.items.length,'ítem','ítems'):'Sin terminaciones cargadas'}
    case 'fotos':{const f=FOB[o.id];if(!f||f.fotos==null)return 'Cargando…';return f.fotos.length?pl(f.fotos.length,'foto','fotos'):'Sin fotos cargadas'}
    case 'asup':return o.sup.filter(s=>s.estado==='programada').length+' supervisiones programadas';
@@ -12123,17 +12125,16 @@ const idn=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const fd=s=>{if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:''};
 async function detLoad(o,fuerza){if(!o||(DL[o.id]&&!fuerza))return;DL[o.id]=1;try{const cr=credAv(o);if(!cr)return;const r=await codApi({op:'det_list',obra:o.id,cred:cr});if(r&&Array.isArray(r.items)){DETP[o.id]=r.items;if(!document.querySelector('.sheet'))try{draw()}catch(e){}}}catch(e){DL[o.id]=0}}
 window.detLoad=detLoad;
-const _ti=window.tabInformes;
-window.tabInformes=function(o){const base=_ti(o);if(ROLE()!=='jefe')return base;detLoad(o);const L=DETP[o.id]||[];
- const lista=L.map(x=>`<div class="entry row"><span><b>${esc(x.titulo||'Determinaciones con proveedores')}</b><span class="muted small">${x.fecha?fd(x.fecha)+' · ':''}${(x.provs||[]).length} proveedor${(x.provs||[]).length===1?'':'es'}${x.marmol?' · Marmolero mide el '+fd(x.marmol):''}</span></span><span class="fbtns"><button class="btn sm" data-act="detAbrir" data-id="${esc(x.id)}">Abrir</button><button class="btn sm ghost" data-act="detBorrar" data-id="${esc(x.id)}">Borrar</button></span></div>`).join('');
- return `<button class="btn gold" data-act="detNuevo" data-id="${o.id}" style="margin:6px 0">Informe de determinaciones de proveedores</button>${lista?`<div class="list" style="margin-bottom:12px">${lista}</div>`:''}`+base};
+window.tabDetprov=function(o){detLoad(o);const L=DETP[o.id]||[];
+ const lista=L.map(x=>`<div class="entry row"><span><b>${esc(x.titulo||'Informe de terminaciones')}</b><span class="muted small">${x.fecha?fd(x.fecha)+' · ':''}${(x.provs||[]).length} proveedor${(x.provs||[]).length===1?'':'es'}${x.marmol?' · Marmolero mide el '+fd(x.marmol):''}</span></span><span class="fbtns"><button class="btn sm" data-act="detAbrir" data-id="${esc(x.id)}">Abrir</button><button class="btn sm ghost" data-act="detBorrar" data-id="${esc(x.id)}">Borrar</button></span></div>`).join('');
+ return `<button class="btn gold" data-act="detNuevo" data-id="${o.id}" style="margin:6px 0">Nuevo informe de terminaciones</button>${lista?`<div class="list">${lista}</div>`:'<p class="muted">Todavía no hay informes cargados.</p>'}`};
 const val=(a,i,k)=>((a[i]||{})[k]||'');
 function leer(){const sh=document.querySelector('.sheet');if(!sh||!DET)return;sh.querySelectorAll('[data-k]').forEach(el=>{const p=el.dataset.k.split('.');if(p.length===1)DET[p[0]]=el.value;else{const a=DET[p[0]],i=+p[1];if(a&&a[i])a[i][p[2]]=el.value}})}
-function pinta(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0;openSheet(formHtml(),'Determinaciones de proveedores');const s2=document.querySelector('.sheet');if(s2)s2.scrollTop=st}
+function pinta(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0;openSheet(formHtml(),'Informe de terminaciones');const s2=document.querySelector('.sheet');if(s2)s2.scrollTop=st}
 const inp=(k,v,ph,t)=>`<input type="${t||'text'}" data-k="${k}" value="${esc(v||'')}" ${ph?`placeholder="${esc(ph)}"`:''}>`;
 const ta=(k,v,ph,r)=>`<div style="position:relative"><textarea data-k="${k}" rows="${r||3}" ${ph?`placeholder="${esc(ph)}"`:''} style="width:100%;padding-right:38px;box-sizing:border-box">${esc(v||'')}</textarea><button type="button" class="btn sm ghost" data-act="detMic" data-kk="${k}" aria-label="Dictar" style="position:absolute;right:4px;top:4px;padding:4px 7px">${IC_MIC}</button></div>`;
 function formHtml(){const D=DET;
- return `<h2 style="margin:0 0 8px">Determinaciones de proveedores</h2><form class="frm" onsubmit="return false">
+ return `<h2 style="margin:0 0 8px">Informe de terminaciones</h2><form class="frm" onsubmit="return false">
  <span class="eyebrow">1 · Reunión</span><div class="row2"><label class="f">Fecha de la reunión${inp('fecha',D.fecha,'','date')}</label><label class="f">Tema o con quién${inp('titulo',D.titulo,'Ej.: Reunión con los muebleros')}</label></div>
  <span class="eyebrow">2 · Plazos de entrega</span>
  <label class="f">Qué se entrega primero${inp('primero',D.primero)}</label>
@@ -12160,7 +12161,7 @@ A.detMic=(ds)=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognitio
 A.detGuardar=async()=>{leer();const D=DET,o=findO(D.obra);if(!D||D.sub)return;if(!D.titulo&&!D.provs.length&&!D.muebles.length&&!D.obs){toast('Cargá al menos el tema o un proveedor');return}
  const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
  D.sub=1;pinta();
- try{const q={id:D.id,fecha:D.fecha,titulo:D.titulo,primero:D.primero,marmol:D.marmol,entregas:D.entregas,muebles:D.muebles,provs:D.provs,obs:D.obs};const r=await codApi({op:'det_save',obra:o.id,cred:cr,det:q});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');DETP[o.id]=[r.item,...(DETP[o.id]||[]).filter(x=>x.id!==r.item.id)];DET=null;closeSheet();toast('Determinaciones guardadas');draw()}
+ try{const q={id:D.id,fecha:D.fecha,titulo:D.titulo,primero:D.primero,marmol:D.marmol,entregas:D.entregas,muebles:D.muebles,provs:D.provs,obs:D.obs};const r=await codApi({op:'det_save',obra:o.id,cred:cr,det:q});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');DETP[o.id]=[r.item,...(DETP[o.id]||[]).filter(x=>x.id!==r.item.id)];DET=null;closeSheet();toast('Informe guardado');draw()}
  catch(e){D.sub=0;pinta();toast('No se pudo guardar. Revisá la conexión.')}};
 A.detBorrar=async ds=>{const o=OBRAS.find(x=>(DETP[x.id]||[]).some(y=>y.id===ds.id));if(!o||!confirm('¿Borrar este informe de determinaciones?'))return;const cr=credAv(o);try{const r=await codApi({op:'det_del',obra:o.id,cred:cr,id:ds.id});if(!r.ok)throw new Error('x');DETP[o.id]=DETP[o.id].filter(x=>x.id!==ds.id);toast('Informe borrado');draw()}catch(e){toast('No se pudo borrar')}};
 })();
