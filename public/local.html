@@ -26,11 +26,8 @@ const G=[
  ['Pintor','#C62828',[['Pintura','pintura']],'pin']];
 function texto(l,g){const r=[l.nombre+' — '+(l.obra||'')];g[2].forEach(([t,k])=>{if(l[k])r.push(t+': '+l[k])});if(l.gn&&l.gn[g[3]])r.push('Nota: '+l.gn[g[3]]);return g[0]+'\n'+r.join('\n')}
 async function init(){
- const o=q.get('o'),id=q.get('l'),k=q.get('k');
- if(!o||!id||!k){app.innerHTML='<p class="err">Código QR incompleto.</p>';return}
- let r;try{r=await (await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'loc_pub',obra:o,id,k})})).json()}catch(e){app.innerHTML='<p class="err">Sin conexión. Probá de nuevo.</p>';return}
- if(!r||!r.ok){app.innerHTML='<p class="err">Este código ya no es válido. Pedí uno nuevo a Jefatura.</p>';return}
- const l=r.local;document.title=l.nombre;
+ let l;try{const f=q.get('f');if(f&&/^[a-z0-9]{8,32}$/.test(f)){l=await (await fetch('/f/'+f+'.json',{cache:'no-store'})).json()}else{const h=(location.hash.match(/^#d=(.+)$/)||[])[1];const b=h.replace(/-/g,'+').replace(/_/g,'/');l=JSON.parse(decodeURIComponent(escape(atob(b+'==='.slice((b.length+3)%4)))))}}catch(e){app.innerHTML='<p class="err">Código QR no válido.</p>';return}
+ document.title=l.nombre;
  let h=`<header><p class="ob">${esc(l.obra)}</p><h1>${esc(l.nombre)}</h1><div class="meta">${[l.nivel,l.m2?l.m2+' m²':''].filter(Boolean).map(esc).join(' · ')}</div>${l.desc?`<p>${esc(l.desc)}</p>`:''}</header>`;
  G.forEach((g,i)=>{const f=g[2].filter(([t,k2])=>l[k2]),nt=(l.gn||{})[g[3]];if(!f.length&&!nt)return;
   h+=`<section class="sec" style="border-left-color:${g[1]}"><h2><span>${g[0]}</span><button data-g="${i}">Enviar</button></h2><dl>${f.map(([t,k2])=>`<dt>${t}</dt><dd>${esc(l[k2])}</dd>`).join('')}${nt?`<dt>Nota</dt><dd>${esc(nt)}</dd>`:''}</dl></section>`});
