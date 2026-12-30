@@ -12024,7 +12024,7 @@ const cnt=(o,k)=>{try{const r=ROLE();let n,L;
    case 'informes':{const n=(o.informes||[]).length;return n?pl(n,'informe','informes'):'Sin informes cargados'}
    case 'docs':{const l=DOCS.filter(x=>x.obra===o&&x.estado!=='reemplazado'),rv=l.filter(x=>docRevisa(x)).length;return l.length?pl(l.length,'plano cargado','planos cargados')+(rv?' · '+rv+' en revisión':''):'Sin planos cargados'}
    case 'audit':{const n=AUD.filter(a=>a.obra===o&&!a.auto).length,rm=(window.__rmPorRevisar?window.__rmPorRevisar(o):0);return pl(n,'auditoría de obra','auditorías de obra')+' · '+pl(rm,'remito por revisar','remitos por revisar')}
-   case 'gestion':case 'reg':{const x=(window.__RGO||{})[o.id];if(!x||!x.items){if(!(x&&x.c)){try{window.__rgoLoad(o)}catch(e){}}return 'Cargando…'}return x.items.length?pl(x.items.length,'registro','registros'):'Sin registros de obra'}
+   case 'gestion':case 'reg':{const x=(window.__RGO||{})[o.id];if(!x||!x.items){if(!(x&&x.c)){try{Promise.resolve(window.__rgoLoad(o)).then(()=>{if(S.otab==='home'&&S.obra===o.id&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}).catch(()=>{})}catch(e){}}return 'Cargando…'}return x.items.length?pl(x.items.length,'registro','registros'):'Sin registros de obra'}
    case 'termin':{const t=TER[o.id];if(!t||!t.items)return 'Cargando…';return t.items.length?pl(t.items.length,'ítem','ítems'):'Sin terminaciones cargadas'}
    case 'fotos':{const f=FOB[o.id];if(!f||f.fotos==null)return 'Cargando…';return f.fotos.length?pl(f.fotos.length,'foto','fotos'):'Sin fotos cargadas'}
    case 'asup':return o.sup.filter(s=>s.estado==='programada').length+' supervisiones programadas';
