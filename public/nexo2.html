@@ -6086,7 +6086,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-003721';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-003919';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -11313,7 +11313,7 @@ carrusel=window.carrusel=function(obras){if(!obras||!obras.length)return'';
   return `<section class="car car-hero" aria-label="Obras" aria-roledescription="carrusel"><div class="car-track" id="cartrack">${obras.map(sl).join('')}</div>${obras.length>1?`<div class="car-dots">${obras.map((o,i)=>`<button data-act="carGo" data-i="${i}" aria-label="Ver ${esc(o.nombre)}" aria-current="${i===0}"></button>`).join('')}</div>`:''}</section>`};
 }catch(e){console.error('nx-hero',e)}})();
 </script>
-<script src="/app-update.js"></script><style id="ingreso-45">@media(min-width:900px){.car-hero .car-img{aspect-ratio:auto!important;height:clamp(230px,26vw,360px)!important}.car-hero .car-n{font-size:34px!important}.car-hero .car-pct{font-size:46px!important}}/* pedido #45: pantallas de ingreso iguales en todos los roles */
+<script src="/app-update.js"></script><style id="ingreso-45">.car-hero .car-sh{background:linear-gradient(180deg,rgba(0,0,0,.38) 0,rgba(0,0,0,0) 34%,rgba(0,0,0,0) 78%,rgba(0,0,0,.3) 100%)!important}.car-hero .car-top,.car-hero .car-pct{text-shadow:0 1px 6px rgba(0,0,0,.65),0 0 2px rgba(0,0,0,.5)}.car-hero .car-img,.car-hero .car-img>i{filter:none!important;opacity:1!important}@media(min-width:900px){.car-hero .car-img{aspect-ratio:auto!important;height:clamp(230px,26vw,360px)!important}.car-hero .car-n{font-size:34px!important}.car-hero .car-pct{font-size:46px!important}}/* pedido #45: pantallas de ingreso iguales en todos los roles */
 .rolcards.panels{display:flex!important;flex-direction:column;gap:12px}
 .rolcards .pcard{min-height:150px!important;height:150px;flex:0 0 auto}
 .rolcards .pdesc,.rolcards .peyebrow,.rolcards .ptitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
