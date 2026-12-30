@@ -462,7 +462,7 @@
     enviarA: enviarA,
     sust: sust,
     /* pedido #64 B: la foto local de un envío pendiente (marcador nxf:<id>) como dataURL, para volver a editarla */
-    dataDe: function (ph) { for (var i = 0; i < cache.length; i++) { var L = cache[i].fotos || []; for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) return aData(L[j].blob); } } return Promise.resolve(''); },
+    dataDe: function (ph) { for (var i = 0; i < cache.length; i++) { var L = (cache[i].fotos || []).concat(cache[i].arch || []); for (var j = 0; j < L.length; j++) { if (L[j].ph === ph && L[j].blob) return aData(L[j].blob); } } return Promise.resolve(''); },
     /* copia del objeto con los marcadores nxf:<id> cambiados por la foto local (para mostrar «pendiente de subir») */
     loc: function (o) { try { if (JSON.stringify(o).indexOf('nxf:') < 0) return o; var mp = {}; (JSON.stringify(o).match(/nxf:[A-Za-z0-9]+/g) || []).forEach(function (m) { mp[m] = urlLocal(m); }); return sust(o, mp); } catch (e) { return o; } },
     contar: function () { return cache.length; },

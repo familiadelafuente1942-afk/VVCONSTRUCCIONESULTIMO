@@ -2023,7 +2023,7 @@ function nxMezcla(b,r){try{if(!r||!window.nxCola||!Array.isArray(r.items))return
   if(b.op==='sem_rego_list'){nxQ('sem_rego_add',o).forEach(q=>{const g=q.body.reg||{};if(g.id)pon({...g,t:g.t||Math.floor(q.seq/1000),por:'Jefatura de obra'},1)});
     /* 64 B · ediciones y borrados que esperan en la cola se ven ya en la lista */
     nxQ('sem_rego_edit',o).forEach(q=>{const g=q.body.reg||{},i=L.findIndex(z=>z.id===g.id);if(i<0)return;const s0=L[i],srv=s0._srv||(s0.fotos||[]).slice(),qt=q.body.quitar||[];
-      L[i]={...s0,tipo:g.tipo,txt:g.txt,falta:g.falta||'',quien:g.quien||'',dias:+g.dias||0,ct:g.ct||'',ctN:g.ctN||'',fotos:nxLoc([...srv.filter(u=>!qt.includes(u)),...(g.fotos||[])]),editado:{t:Math.floor(q.seq/1000),por:'Jefatura de obra'},_srv:srv,pend:true}});
+      L[i]={...s0,tipo:g.tipo,txt:g.txt,falta:g.falta||'',quien:g.quien||'',dias:+g.dias||0,ct:g.ct||'',ctN:g.ctN||'',fotos:nxLoc([...srv.filter(u=>!qt.includes(u)),...(g.fotos||[])]),...(s0._srvD||g.docs||q.body.quitarDocs?{docs:nxLoc([...(s0._srvD||s0.docs||[]).filter(d=>!(q.body.quitarDocs||[]).includes(d.u)),...(g.docs||[])]),_srvD:s0._srvD||(s0.docs||[]).slice()}:{}),editado:{t:Math.floor(q.seq/1000),por:'Jefatura de obra'},_srv:srv,pend:true}});
     nxQ('sem_rego_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
   else if(b.op==='ges_list')nxQ('ges_save',o).forEach(q=>{const g=q.body.registro||{};if(g.id)pon(g,1)});
   else if(b.op==='inf_list'){nxQ('inf_save',o).forEach(q=>{const g=q.body.informe||{};if(g.id)pon(g,1)});nxQ('inf_del',o).forEach(q=>{L=L.filter(z=>z.id!==q.body.id)})}
@@ -6086,7 +6086,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-004129';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-012454';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -9106,7 +9106,7 @@ const puedeDeshacer=(o,W)=>!W._nueva&&(esDir()||(puedeEditar(o)&&!respondida(W))
 /* avisos de traba de la semana: los que cargó la jefatura acá + los reclamos que ya cargan los contratistas en su app */
 function avisosDe(o,W){const L=(W.avisos||[]).map(a=>({...a,src:'jef'}));const R=((typeof CTR!=='undefined'&&CTR[o.id]&&CTR[o.id].items)||[]).filter(r=>['material','definicion','retraso','otro'].includes(r.tipo)&&(r.creado||r.t||0)>=W.desde&&(r.creado||r.t||0)<W.desde+7*DAY);
   R.forEach(r=>L.push({id:r.id,t:r.creado||r.t,por:r.ctNombre||'Contratista',tipo:({material:'Falta material',definicion:'Falta definición o plano',retraso:'Aviso de retraso'})[r.tipo]||'Otro',txt:String(r.titulo||r.desc||'').replace(/^(Falta material|Falta definici[oó]n(es)?( o plano)?|Aviso de retraso)\s*[:·-]\s*/i,''),ct:r.ctId||'',ctN:r.ctNombre||'',res:(r.estado==='cerrado'||r.estado==='resuelto')?{t:r.editado||0,por:''}:undefined,src:'ct'}));
-  try{(((window.__RGO||{})[o.id]||{}).items||[]).filter(r=>r.tipo==='traba'&&r.t>=W.desde&&r.t<W.desde+7*DAY).forEach(r=>L.push({id:r.id,t:r.t,por:r.por||'Jefatura',tipo:'Pendiente',txt:r.txt,ct:r.ct||'',ctN:r.ctN||'',res:r.res,foto:(r.fotos||[])[0]||'',quien:r.quien||'',dias:r.dias||0,src:'reg'}))}catch(e){}
+  try{(((window.__RGO||{})[o.id]||{}).items||[]).filter(r=>r.tipo==='traba'&&r.t>=W.desde&&r.t<W.desde+7*DAY).forEach(r=>L.push({id:r.id,t:r.t,por:r.por||'Jefatura',tipo:'Pendiente',txt:r.txt,ct:r.ct||'',ctN:r.ctN||'',res:r.res,foto:(r.fotos||[]).find(u=>!/^data:application\/pdf/i.test(u)&&!/\.pdf([?#].*)?$/i.test(u))||'',quien:r.quien||'',dias:r.dias||0,src:'reg'}))}catch(e){}
   return L.sort((a,b)=>b.t-a.t)}
 const fhora=t=>{const x=new Date(t-108e5);return DIASC[(x.getUTCDay()+6)%7]+' '+String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')+' '+String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0')};
 const DIASC=['lunes','martes','miércoles','jueves','viernes','sábado','domingo'];
@@ -10119,7 +10119,7 @@ S.rgT=S.rgT||'novedad';S.rgFotos=S.rgFotos||[];S.rgD=S.rgD||{};S.rgKeep=S.rgKeep
 const FALTAS=['Falta plano','Falta definición','Falta material','Falta servicio','Otro gremio'];
 function leerForm(){const P=S.rgD||{},g=(id,k)=>{const e=document.querySelector('.sheet #'+id)||document.getElementById(id);return e?e.value:(P[k]||'')};if(!document.getElementById('r-txt'))return;S.rgD={txt:g('r-txt','txt'),quien:g('r-quien','quien'),dias:g('r-dias','dias'),ct:g('r-ct','ct'),falta:P.falta||'',gadic:document.getElementById('r-gadic')?document.getElementById('r-gadic').checked:!!P.gadic}}
 A.rgoFalta=ds=>{leerForm();S.rgD.falta=S.rgD.falta===ds.t?'':ds.t;reabrir()};
-function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector('.sheet #rgo-form'))return '';S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[]}const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
+function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector('.sheet #rgo-form'))return '';S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgDocs=[];S.rgDocsKeep=[];S.rgDocsSrv=[]}const D=S.rgD||{},t=S.rgT,cts=(()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})();
   return `<form class="${sheet?'frm':'sec'}" id="rgo-form" data-submit="rgoSave">
   ${sheet?`<input type="hidden" id="r-obra" value="${o.id}">`:`<label class="f">Obra<select id="r-obra" data-chg="rgoObra">${obras.map(x=>`<option value="${x.id}" ${x.id===o.id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>`}
   ${sheet&&S.rgFijo&&!S.rgEdit?'':`<span class="eyebrow">Tipo</span>
@@ -10129,8 +10129,8 @@ function formHTML(o,obras,sheet){if(S.rgEdit&&!sheet){if(document.querySelector(
   ${t==='nota'?'':`<div class="row2"><label class="f">Quién lo provocó (opcional)<input id="r-quien" list="r-quien-l" value="${esc(D.quien||'')}" placeholder="Ej: Corralón, Estudio…"><datalist id="r-quien-l"><option>Belfast</option><option>Estudio</option><option>Propietario</option><option>Gremios</option><option>Clima</option><option>Corralón / proveedor</option></datalist></label><label class="f">Días que afecta (opcional)<input id="r-dias" type="number" min="0" inputmode="numeric" value="${esc(D.dias||'')}"></label></div>`}
   ${t==='traba'&&cts.length?`<label class="f">Contratista afectado (opcional)<select id="r-ct"><option value="">A la obra en general</option>${cts.map(c=>`<option value="${esc(c.id)}" ${D.ct===c.id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>`:''}
   ${S.rgFotos.length||S.rgKeep.length?`<div class="infph">${S.rgKeep.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarOld" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}${S.rgFotos.map((u,i)=>`<div class="ph1"><span><img src="${esc(u)}" alt="Foto"><button type="button" data-act="rgoQuitarFoto" data-i="${i}" aria-label="Quitar">✕</button></span></div>`).join('')}</div>`:''}
-  ${(S.rgDocs||[]).length&&!S.rgEdit?`<div class="infph" style="flex-wrap:wrap;gap:6px">${S.rgDocs.map((d,i)=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--bd,#555);border-radius:10px">📄 ${esc(d.name)}<button type="button" data-act="rgoQuitarArch" data-i="${i}" aria-label="Quitar archivo" style="background:none;border:0;color:inherit;cursor:pointer">✕</button></span>`).join('')}</div>`:''}
-  <div class="row2 rgo-fb"><label class="btn ghost" for="r-fcam" style="cursor:pointer" aria-label="Sacar foto" title="Sacar foto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label><input id="r-fcam" type="file" accept="image/*" capture="environment" data-chg="rgoFoto" hidden><label class="btn ghost" for="r-fotos" style="cursor:pointer" aria-label="Elegir fotos de la galería" title="Elegir de la galería"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg></label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden>${S.rgEdit?'':`<label class="btn ghost" for="r-farch" style="cursor:pointer" aria-label="Adjuntar archivo PDF" title="Adjuntar archivo (PDF)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></label><input id="r-farch" type="file" accept="application/pdf,.pdf" multiple data-chg="rgoArch" hidden>`}<button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':S.rgEdit?'Guardar cambios':'Guardar registro'}</button></div>
+  ${(S.rgDocs||[]).length||(S.rgDocsKeep||[]).length?`<div class="infph" style="flex-wrap:wrap;gap:6px">${(S.rgDocsKeep||[]).map((d,i)=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--bd,#555);border-radius:10px">📄 ${esc(d.n||'Archivo PDF')}<button type="button" data-act="rgoQuitarDocOld" data-i="${i}" aria-label="Quitar archivo" style="background:none;border:0;color:inherit;cursor:pointer">✕</button></span>`).join('')}${(S.rgDocs||[]).map((d,i)=>`<span class="chip" style="display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--bd,#555);border-radius:10px">📄 ${esc(d.name)}<button type="button" data-act="rgoQuitarArch" data-i="${i}" aria-label="Quitar archivo" style="background:none;border:0;color:inherit;cursor:pointer">✕</button></span>`).join('')}</div>`:''}
+  <div class="row2 rgo-fb"><label class="btn ghost" for="r-fcam" style="cursor:pointer" aria-label="Sacar foto" title="Sacar foto"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label><input id="r-fcam" type="file" accept="image/*" capture="environment" data-chg="rgoFoto" hidden><label class="btn ghost" for="r-fotos" style="cursor:pointer" aria-label="Elegir fotos de la galería" title="Elegir de la galería"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg></label><input id="r-fotos" type="file" accept="image/*" multiple data-chg="rgoFoto" hidden>${`<label class="btn ghost" for="r-farch" style="cursor:pointer" aria-label="Adjuntar archivo PDF" title="Adjuntar archivo (PDF)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></label><input id="r-farch" type="file" accept="application/pdf,.pdf" multiple data-chg="rgoArch" hidden>`}<button class="btn gold" type="submit" ${S.rgSub?'disabled':''}>${S.rgSub?'Guardando…':S.rgEdit?'Guardar cambios':'Guardar registro'}</button></div>
   </form>`}
 function reabrir(){const o=findO((document.getElementById('r-obra')||{}).value||S.rgO);if(!o)return;if(document.querySelector('.sheet #rgo-form')){try{_backing=true}catch(e){}A.rgoNuevo({o:o.id,t:S.rgT,keep:1,fijo:S.rgFijo?1:0})}else draw()}
 A.rgoTipo=ds=>{leerForm();S.rgT=ds.t;reabrir()};
@@ -10138,16 +10138,25 @@ CHG.rgoObra=()=>{leerForm();S.rgO=(document.getElementById('r-obra')||{}).value;
 CHG.rgoFoto=async(v,el)=>{leerForm();const L=[...(el.files||[])].slice(0,Math.max(0,10-S.rgFotos.length-S.rgKeep.length));try{el.value=''}catch(e){}if(!L.length)return reabrir();for(const f of L){const d=await reducir(f);if(d)S.rgFotos.push(d)}reabrir()};
 A.rgoQuitarFoto=ds=>{leerForm();S.rgFotos.splice(+ds.i,1);reabrir()};
 /* pedido #116 · adjuntar archivos PDF al registro (por ejemplo el informe que genera Check Studio) */
-CHG.rgoArch=async(v,el)=>{leerForm();S.rgDocs=S.rgDocs||[];const L=[...(el.files||[])].filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)).slice(0,Math.max(0,5-S.rgDocs.length));try{el.value=''}catch(e){}
+CHG.rgoArch=async(v,el)=>{leerForm();S.rgDocs=S.rgDocs||[];const L=[...(el.files||[])].filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)).slice(0,Math.max(0,5-S.rgDocs.length-(S.rgDocsKeep||[]).length));try{el.value=''}catch(e){}
   for(const f of L){if(f.size>40e6){toast('“'+f.name+'” pesa más de 40 MB.');continue}S.rgDocs.push({name:f.name,blob:f,size:f.size})}reabrir()};
 A.rgoQuitarArch=ds=>{leerForm();(S.rgDocs||[]).splice(+ds.i,1);reabrir()};
-async function rgoSubirDocs(o,cr){const out=[];for(const d of (S.rgDocs||[])){
+A.rgoQuitarDocOld=ds=>{leerForm();(S.rgDocsKeep||[]).splice(+ds.i,1);reabrir()};
+async function rgoSubirDocs(o,cr,L){const out=[];for(const d of L){
   const r=await codApi({op:'ct_up_url',obra:o.id,cred:cr,name:d.name,type:'application/pdf',size:d.size});
   if(!r||!r.up||!r.pub)throw new Error('up');
   const x=await fetch(r.up,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:d.blob});if(!x.ok)throw new Error('put');
   out.push({u:r.pub,n:d.name})}return out}
+/* #116 · con PDF el envío va por la cola (suben solos al volver la señal); si no entra en el aparato, se suben ahora */
+async function rgoEnv(body,fm,o,cr,pdfs){
+  if(pdfs.length&&window.nxCola&&window.nxCola.enviarA&&!window.__nxBoot){let arch=null;
+    try{arch=pdfs.map(p=>({ph:p.ph,blob:p.blob,name:p.name,type:'application/pdf',size:p.size}));for(const k of Object.keys(fm||{})){const bl=await (await fetch(fm[k])).blob();arch.push({ph:k,blob:bl,name:'foto.jpg',type:bl.type||'image/jpeg',size:bl.size})}}catch(e){arch=null}
+    if(arch){const r=await window.nxCola.enviarA(body,arch,cr.rol);if(!(r&&r.noCola))return r}}
+  if(pdfs.length){const up=await rgoSubirDocs(o,cr,pdfs),mp={};pdfs.forEach((p,i)=>{mp[p.ph]=up[i].u});body=JSON.parse(JSON.stringify(body).replace(/nxf:[A-Za-z0-9]+/g,m=>mp[m]?JSON.stringify(String(mp[m])).slice(1,-1):m))}
+  return codApiF(body,fm)}
+const rgoPdfs=(L,ph)=>L.map((d,i)=>({ph:ph[i],name:d.name,blob:d.blob,size:d.size}));
 A.rgoQuitarOld=ds=>{leerForm();S.rgKeep.splice(+ds.i,1);reabrir()};
-A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El registro de obra lo carga la jefatura de obra.');return}if(ds.t)S.rgT=ds.t;S.rgFijo=!!ds.fijo;if(!ds.keep){S.rgD={};S.rgFotos=[];S.rgDocs=[];S.rgKeep=[];S.rgSrv=[];S.rgEdit=null}S.rgO=o.id;load(o);
+A.rgoNuevo=ds=>{const o=findO(ds.o);if(!o)return;if(ROLE()!=='jefe'){toast('El registro de obra lo carga la jefatura de obra.');return}if(ds.t)S.rgT=ds.t;S.rgFijo=!!ds.fijo;if(!ds.keep){S.rgD={};S.rgFotos=[];S.rgDocs=[];S.rgDocsKeep=[];S.rgDocsSrv=[];S.rgKeep=[];S.rgSrv=[];S.rgEdit=null}S.rgO=o.id;load(o);
   const tn=(TIPOS.find(x=>x[0]===S.rgT)||['','Registro'])[1];
   openSheet(S.rgFijo&&!S.rgEdit?`<div class="rgo-tit"><button type="button" class="btn ghost sm" data-act="rgoAtras" aria-label="Volver a elegir">←</button><h2>${esc(tn)} · ${esc(o.nombre)}</h2></div>${formHTML(o,[o],true)}`:`<span class="eyebrow">${esc(o.nombre)}</span><h2>${S.rgEdit?'Editar registro':'Registro de obra'}</h2>${formHTML(o,[o],true)}`,S.rgFijo&&!S.rgEdit?tn:S.rgEdit?'Editar registro':'Registro de obra')};
 A.rgoAtras=()=>{leerForm();closeSheet();A.regPlus()};
@@ -10156,10 +10165,10 @@ SUBMIT.rgoSave=async()=>{if(S.rgSub)return;leerForm();const o=findO((document.qu
   if(S.rgEdit)return rgoEditar(o,D,cr);
   S.rgSub=true;reabrir();
   try{const fotos=[],fm={};for(const d of S.rgFotos){const u=nxFid();fm[u]=d;fotos.push(u)}
-    let docs=[];if((S.rgDocs||[]).length){try{docs=await rgoSubirDocs(o,cr)}catch(e){S.rgSub=false;toast('No se pudo subir el PDF. Revisá la conexión y probá de nuevo.');reabrir();return}}
+    const docs=(S.rgDocs||[]).map(d=>({u:nxFid(),n:d.name}));
     const c=((()=>{try{return window.semUI.ctsDe(o)}catch(e){return[]}})()).find(x=>x.id===D.ct);
     const reg={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,fotos,docs,ct:c?c.id:'',ctN:c?c.nombre:'',...(S.rgT==='cambio'&&D.gadic?{genAdic:true}:{})};
-    const r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg},fm);if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
+    const r=await rgoEnv({op:'sem_rego_add',obra:o.id,cred:cr,reg},fm,o,cr,rgoPdfs(S.rgDocs||[],docs.map(d=>d.u)));if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');
     if(r.pendiente&&!r.item)r.item=nxLoc({...reg,t:Date.now(),por:'Jefatura de obra',pend:true});
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).filter(z=>z.id!==r.item.id).concat([r.item]);x.t=Date.now();
     try{avisoNube('direccion',o,`Jefatura · ${o.nombre} · ${tl(S.rgT)}: ${reg.txt.slice(0,90)}${reg.txt.length>90?'…':''}`);cfgGuardar()}catch(e){}
@@ -10185,6 +10194,10 @@ A.rgoEdit=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;const r=i
   const srvF=edQ?(r._srv||[]).slice():addQ?[]:(r.fotos||[]).slice();
   const src=edQ?[...srvF.filter(u=>!(edQ.body.quitar||[]).includes(u)),...((edQ.body.reg||{}).fotos||[])]:addQ?((addQ.body.reg||{}).fotos||[]):srvF;
   const keep=[],loc=[];for(const u of src){if(/^nxf:/.test(u)){let d='';try{d=await window.nxCola.dataDe(u)}catch(e){}if(d)loc.push(d)}else keep.push(u)}
+  const srvD=edQ?(r._srvD||[]).slice():addQ?[]:(r.docs||[]).slice();
+  const srcD=edQ?[...srvD.filter(d=>!(edQ.body.quitarDocs||[]).includes(d.u)),...((edQ.body.reg||{}).docs||[])]:addQ?((addQ.body.reg||{}).docs||[]):srvD;
+  const dKeep=[],dLoc=[];for(const d of srcD){if(/^nxf:/.test(d.u)){let x='';try{x=await window.nxCola.dataDe(d.u)}catch(e){}if(x){try{const bl=await (await fetch(x)).blob();dLoc.push({name:d.n||'archivo.pdf',blob:bl,size:bl.size})}catch(e){}}}else dKeep.push(d)}
+  S.rgDocs=dLoc;S.rgDocsKeep=dKeep;S.rgDocsSrv=srvD;
   S.rgEdit=r.id;S.rgT=r.tipo;S.rgD={txt:r.txt||'',quien:r.quien||'',dias:r.dias?String(r.dias):'',ct:r.ct||'',falta:r.falta||''};S.rgFotos=loc;S.rgKeep=keep;S.rgSrv=srvF;
   A.rgoNuevo({o:o.id,keep:1});if(S.tab==='registro')draw()};
 async function rgoEditar(o,D,cr){const id=S.rgEdit,r0=items(o).find(z=>z.id===id);
@@ -10196,16 +10209,17 @@ async function rgoEditar(o,D,cr){const id=S.rgEdit,r0=items(o).find(z=>z.id===id
     const base=edQ?(+edQ.body.base||0):(+(r0.editado&&r0.editado.t)||+r0.t||0);
     const campos={tipo:S.rgT,falta:S.rgT==='traba'?(D.falta||''):'',txt:D.txt.trim(),quien:(D.quien||'').trim(),dias:+D.dias||0,ct:c?c.id:'',ctN:c?c.nombre:''};
     const quitar=S.rgSrv.filter(u=>!S.rgKeep.includes(u)),mas=[...S.rgKeep.filter(u=>!S.rgSrv.includes(u)),...nuevas];let r;
+    const dK=S.rgDocsKeep||[],dS=S.rgDocsSrv||[],dNew=(S.rgDocs||[]).map(d=>({u:nxFid(),n:d.name})),quitarDocs=dS.filter(d=>!dK.some(k=>k.u===d.u)).map(d=>d.u),masD=[...dK.filter(d=>!dS.some(k=>k.u===d.u)),...dNew],pdfs=rgoPdfs(S.rgDocs||[],dNew.map(d=>d.u));
     if(addQ){const pq=await nxQuitarPend('sem_rego_add',o.id,id,b=>(b.reg||{}).id);if(pq==='vuelo'){S.rgSub=false;nxVuelo();reabrir();return}
-      r=await codApiF({op:'sem_rego_add',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas}},fm)}
+      r=await rgoEnv({op:'sem_rego_add',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas,docs:masD}},fm,o,cr,pdfs)}
     else{if(edQ){const pq=await nxQuitarPend('sem_rego_edit',o.id,id,b=>(b.reg||{}).id);if(pq==='vuelo'){S.rgSub=false;nxVuelo();reabrir();return}}
-      r=await codApiF({op:'sem_rego_edit',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas},quitar,base},fm)}
+      r=await rgoEnv({op:'sem_rego_edit',obra:o.id,cred:cr,reg:{id,...campos,fotos:mas,docs:masD},quitar,quitarDocs,base},fm,o,cr,pdfs)}
     if(!r||!r.ok)throw new Error((r&&r.error)||'editar');
     let it;if(r.item&&!r.pendiente)it=r.item;
-    else if(addQ)it=nxLoc({...r0,...campos,fotos:mas,pend:true});
-    else it=nxLoc({...r0,...campos,fotos:[...S.rgSrv.filter(u=>S.rgKeep.includes(u)),...mas],editado:{t:Date.now(),por:'Jefatura de obra'},_srv:S.rgSrv.slice(),pend:true});
+    else if(addQ)it=nxLoc({...r0,...campos,fotos:mas,docs:masD,pend:true});
+    else it=nxLoc({...r0,...campos,fotos:[...S.rgSrv.filter(u=>S.rgKeep.includes(u)),...mas],docs:[...dS.filter(d=>dK.some(k=>k.u===d.u)),...masD],_srvD:dS.slice(),editado:{t:Date.now(),por:'Jefatura de obra'},_srv:S.rgSrv.slice(),pend:true});
     const x=RGO[o.id]=RGO[o.id]||{items:[],t:0};x.items=(x.items||[]).map(z=>z.id===id?it:z);x.t=Date.now();
-    S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgSub=false;closeSheet();toast('Registro editado');repinta();draw()}
+    S.rgEdit=null;S.rgD={};S.rgFotos=[];S.rgKeep=[];S.rgSrv=[];S.rgDocs=[];S.rgDocsKeep=[];S.rgDocsSrv=[];S.rgSub=false;closeSheet();toast('Registro editado');repinta();draw()}
   catch(e){S.rgSub=false;toast(e&&e.status===409?'Ese registro cambió en el servidor. Cerrá y volvé a abrirlo.':'No se pudo guardar los cambios. Probá de nuevo.');reabrir()}}
 A.rgoRes=async ds=>{const o=findO(ds.o);if(!o||(ROLE()!=='jefe'&&ROLE()!=='direccion'))return;const cr=cred(o);try{const r=await codApi({op:'sem_rego_res',obra:o.id,cred:cr,id:ds.id});if(!r||!r.ok)throw 0;const x=RGO[o.id];x.items=x.items.map(z=>z.id===ds.id?r.item:z);repinta();draw()}catch(e){toast('No se pudo cambiar el estado. Probá de nuevo.')}};
 A.rgoDel=async ds=>{const o=findO(ds.o);if(!o||ROLE()!=='jefe')return;if(!(await nxConfirm('¿Eliminar este registro? No se puede deshacer.')))return;

@@ -3349,6 +3349,10 @@ async function handlerInner(req, res) {
           it0.falta = tipo === "traba" && ["Falta plano", "Falta definición", "Falta material", "Falta servicio", "Otro gremio"].includes(q.falta) ? q.falta : "";
           it0.quien = sx(q.quien, 120); it0.dias = Math.min(2000, Math.max(0, Number(q.dias) || 0)); it0.ct = sx(q.ct, 60); it0.ctN = sx(q.ctN, 120);
           it0.fotos = [...new Set([...keep, ...nuevas])].slice(0, 10);
+          { const qd = new Set((Array.isArray(b.quitarDocs) ? b.quitarDocs : []).filter((f) => typeof f === "string").map((f) => f.slice(0, 600)));
+            const dk = (Array.isArray(it0.docs) ? it0.docs : []).filter((d) => d && !qd.has(d.u));
+            const dn = (Array.isArray(q.docs) ? q.docs : []).filter((d) => d && typeof d.u === "string" && (d.u.startsWith(NEW_PUB) || d.u.startsWith(OLD_PUB)) && !dk.some((x) => x.u === d.u)).map((d) => ({ u: d.u.slice(0, 600), n: sx(d.n, 120) }));
+            it0.docs = [...dk, ...dn].slice(0, 5); }
           it0.editado = { t: Date.now(), por: "Jefatura de obra" }; if (typeof b.cid === "string" && b.cid) it0.ecid = b.cid.slice(0, 64);
           await escribir(H, kk, { items });
           res.status(200).json({ ok: true, item: it0 }); return;
