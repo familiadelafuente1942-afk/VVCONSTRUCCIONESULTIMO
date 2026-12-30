@@ -6098,7 +6098,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-082731';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-092434';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -10350,6 +10350,13 @@ const _c=ctCard;ctCard=window.ctCard=function(o,r){if(!(r&&r.ped))return _c.appl
  h=`<div class="card"><span class="eyebrow">Pedidos abiertos</span><p style="margin:4px 0"><b style="color:${sin?'#d9605a':'#3fa66b'}">${sin} sin contestar</b> · ${P.length-sin} contestados</p>${P.map(r=>`<p class="small" style="margin:3px 0"><b>N° ${esc(String(r.pnum||r.num||''))}</b> ${esc(r.titulo)} · pidió ${esc(r.pidio||'')} · a ${esc(r.aquien||'')} · para el ${dmy(r.para)}${r.para&&r.para<hoy&&!r.rta?' · <b style="color:#d9605a">vencido</b>':''} · ${r.rta?'llega el '+dmy(r.rta.fecha):r.recibidoJ?'recibido':'sin contestar'}${r.anticipo>0?` · pedido ${r.anticipo} ${+r.anticipo===1?'día':'días'} antes`:''}${r.pasa&&!r.rta?' · pasó '+(r.pasa.a==='est'?'al estudio':'a Dirección'):''}</p>`).join('')}</div>`+h}catch(e){}return h}}
 const refresco=(o,r)=>{const a=CTR[o.id];if(a&&a.items){const i=a.items.findIndex(x=>x.id===r.id);if(i>=0)a.items[i]=r}};
 A.pedPasa=async ds=>{const o=findO(ds.o);try{const r=await codApi({op:'ct_ped_rta',obra:o.id,id:ds.id,acc:'pasar',a:ds.a,cred:credAv(o)});if(!r.ok)throw new Error(r.error||'error');refresco(o,r.rec);toast(ds.a==='est'?'Pasó al estudio ✓':'Pasó a Dirección ✓');draw()}catch(e){toast('No se pudo: '+(e.message||'revisá la conexión'))}};
+const arDiaJ=t=>new Date(+t-108e5).toISOString().slice(0,10);
+function waMsgJ(o,r){return [`Pedido N° ${r.pnum||r.num||''} · ${PN[r.tipo]||'Pedido'}`,`Obra: ${o.nombre}`,...(r.items||[]).length?r.items.map(x=>'• '+x.mat+(x.cant?' · '+x.cant:'')+(x.unidad&&x.cant?' '+x.unidad:'')):[String(r.titulo||'').replace(/^[^:]*: /,'')],`Lo necesito el ${dmy(r.para)}`,`Pide: ${r.pidio||''}`,`Pedido el ${dmy(arDiaJ(r.creado))}`].join('\n')}
+A.pedWa=async ds=>{const o=findO(ds.o),r=((CTR[o.id]||{}).items||[]).find(x=>x.id===ds.id);if(!r)return;const t=waMsgJ(o,r);
+ /* el guardado va en paralelo: en Safari el share tiene que salir dentro del toque */
+ const g=codApi({op:'ct_ped_wa',obra:o.id,id:r.id,cred:credAv(o)}).then(x=>x&&x.ok?x.rec:null).catch(()=>null);
+ try{if(navigator.share)await navigator.share({text:t});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}catch(e){if(!(e&&e.name==='AbortError'))window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener')}
+ const rec=await g;if(rec){refresco(o,rec);draw()}};
 A.pedRec=async ds=>{const o=findO(ds.o);try{const r=await codApi({op:'ct_ped_rta',obra:o.id,id:ds.id,acc:'recibido',cred:credAv(o)});if(!r.ok)throw new Error(r.error||'error');refresco(o,r.rec);closeSheet();toast('Marcado como recibido ✓');draw()}catch(e){toast('No se pudo: '+(e.message||'revisá la conexión'))}};
 A.pedRta=ds=>{const o=findO(ds.o),r=((CTR[o.id]||{}).items||[]).find(x=>x.id===ds.id);if(!r)return;const q=r.rta||{};
  openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Contestar el pedido</h2><form class="sec" data-submit="pedRta" data-o="${o.id}" data-id="${r.id}"><button type="button" class="btn sm" id="pr-mic" data-act="pedVoz">🎤 Contestar hablando</button><label class="f">Cuándo llega<input id="pr-ll" type="date" value="${esc(q.fecha||'')}" required></label><label class="f">Quién lo trae<input id="pr-tr" maxlength="120" value="${esc(q.trae||'')}"></label><label class="f">Nota<textarea id="pr-nt" rows="3">${esc(q.nota||'')}</textarea></label><button class="btn gold full" type="submit">Confirmar al contratista</button></form>`,'Contestar')};

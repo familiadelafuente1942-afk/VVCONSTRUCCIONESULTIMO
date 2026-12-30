@@ -2410,10 +2410,10 @@ async function handlerInner(req, res) {
       }
       if (b.op === "ct_ped_wa") {
         // queda asentado que el contratista lo compartió por WhatsApp (la app no puede saber si se terminó de mandar)
-        if (quien !== "ct") { res.status(403).json({ error: "Solo el contratista" }); return; }
+        if (quien !== "ct" && quien !== "jefe") { res.status(403).json({ error: "Solo el contratista o la jefatura" }); return; }
         const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.ped);
-        if (!it || it.ctId !== ct.id) { res.status(404).json({ error: "No existe ese pedido" }); return; }
-        const t = Date.now(); it.hist = (it.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Compartido por WhatsApp" }]).slice(-100); it.editado = t; await escribir(H, clave, { items });
+        if (!it || (quien === "ct" && it.ctId !== ct.id)) { res.status(404).json({ error: "No existe ese pedido" }); return; }
+        const t = Date.now(); it.hist = (it.hist || []).concat([{ t, por: quien, nom: quien === "jefe" ? (str(b.nom, 80).trim() || "Jefatura de obra") : ct.nombre, tx: "Compartido por WhatsApp" }]).slice(-100); it.editado = t; await escribir(H, clave, { items });
         res.status(200).json({ ok: true, rec: it }); return;
       }
       if (b.op === "ct_ped_ya") {
