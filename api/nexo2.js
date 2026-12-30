@@ -2169,6 +2169,7 @@ async function handlerInner(req, res) {
         if (sec === "informes") { const v = await leer(H, "informes_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).map((x) => ({ id: x.id, fecha: x.fecha, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null })).filter((x) => x.prop) }); return; }
         if (sec === "fotos") { const v = (await leer(H, "fotosobra_" + ct.obra)) || {}; res.status(200).json({ ok: true, fotos: (Array.isArray(v.fotos) ? v.fotos : []).slice(-200) }); return; }
         if (sec === "registro") { const v = await leer(H, "regobra_" + ct.obra); res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x && (x.tipo === "novedad" || x.tipo === "cambio")).slice(-200).map((x) => ({ id: x.id, t: x.t, tipo: x.tipo, txt: String(x.txt || "").slice(0, 600) })) }); return; }
+        if (sec === "mis") { const v = await leer(H, "ctreg_" + ct.obra + "_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40)); res.status(200).json({ ok: true, items: ((v && v.items) || []).slice(-200) }); return; }
         res.status(400).json({ error: "Sección inválida" }); return;
       }
       if (b.op === "ct_crono_mio") { // el contratista anota SUS tiempos sobre el cronograma de la obra; no toca el cronograma de Jefatura
@@ -2180,6 +2181,26 @@ async function handlerInner(req, res) {
         else { const s0 = Number(b.s), f0 = Number(b.f); if (!isFinite(s0) || !isFinite(f0) || f0 < s0 || s0 < 946684800000 || f0 > 4102444800000) { res.status(400).json({ error: "Fechas inválidas" }); return; } m[id] = { s: s0, f: f0, t: Date.now() }; }
         if (Object.keys(m).length > 600) { res.status(400).json({ error: "Demasiadas tareas" }); return; }
         await escribir(H, kk, { m, t: Date.now() }); res.status(200).json({ ok: true, mio: m }); return;
+      }
+      if (b.op === "ct_reg_add") { // registros del contratista: quedan en su registro interno y, si él lo marca, también en los de la obra (con su nombre)
+        if (quien !== "ct" || !ct || ct.obra !== obraAll) { res.status(403).json({ error: "No autorizado" }); return; }
+        const tipo = ["obra", "avance", "foto"].includes(b.tipo) ? b.tipo : "";
+        if (!tipo) { res.status(400).json({ error: "Tipo inválido" }); return; }
+        const txt = String(b.txt || "").trim().slice(0, 2000);
+        const fotos = (Array.isArray(b.fotos) ? b.fotos : []).filter((u) => typeof u === "string" && u.startsWith(NEW_PUB) && u.length < 400).slice(0, 10);
+        if (tipo === "foto" ? !fotos.length : (tipo === "obra" ? !txt : (!txt && !fotos.length))) { res.status(400).json({ error: tipo === "foto" ? "Cargá al menos una foto" : tipo === "obra" ? "Escribí qué pasó" : "Cargá una foto o un texto" }); return; }
+        const pub = !!b.pub, ahora = Date.now(), nom = String(ct.nombre || "Contratista").slice(0, 60), idr = "cr" + ahora.toString(36) + Math.random().toString(36).slice(2, 5);
+        const kk = "ctreg_" + ct.obra + "_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        const cur = (await leer(H, kk)) || { items: [] };
+        const items = [...(cur.items || []), { id: idr, t: ahora, tipo, txt, fotos, pub }].slice(-300);
+        await escribir(H, kk, { items });
+        if (pub) {
+          const por = "Contratista · " + nom;
+          if (tipo === "obra") { const v = (await leer(H, "regobra_" + ct.obra)) || {}; await escribir(H, "regobra_" + ct.obra, { ...v, items: [...(v.items || []), { id: idr, t: ahora, tipo: "novedad", txt, fotos, por, ctN: nom }] }); }
+          else if (tipo === "avance") { const v = await leer(H, "avances_" + ct.obra); await escribir(H, "avances_" + ct.obra, { items: [...((v && v.items) || []), { id: "av" + idr, fecha: ahora, sector: "", txt, autor: por, fotos, man: true }].slice(-500) }); }
+          else { const v = (await leer(H, "fotosobra_" + ct.obra)) || {}; const RUBS = ["Estructura", "Mampostería", "Instalaciones", "Pisos", "Terminaciones", "Pintura", "Exteriores", "Otros"]; const rub = RUBS.includes(String(b.rub || "")) ? String(b.rub) : "Otros"; const f = new Date(ahora - 108e5).toISOString().slice(0, 10); await escribir(H, "fotosobra_" + ct.obra, { ...v, fotos: (Array.isArray(v.fotos) ? v.fotos : []).concat(fotos.map((u, i) => ({ id: "f" + ahora.toString(36) + i + Math.random().toString(36).slice(2, 5), rub, u, f, por, creado: ahora }))) }); }
+        }
+        res.status(200).json({ ok: true }); return;
       }
       if (b.op === "ct_planos") { // pedido #29 (Nico 15/12): todo contratista ve y descarga TODOS los planos vigentes de sus obras; no sube
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
