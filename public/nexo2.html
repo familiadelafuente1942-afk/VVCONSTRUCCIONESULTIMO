@@ -2478,7 +2478,7 @@ function vObras(){
 
 /* ================= ficha de obra ================= */
 /* pedido #58 · al entrar: cabecera chica + tarjeta Semana + grilla de secciones; cada cuadro abre su sección con «← OBRA» */
-const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Reclamos',enseres:'Enseres'};
+const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Pedidos y reclamos',enseres:'Enseres'};
 const OSEC_IC={
  crono:'<path d="M4 6h10M4 12h14M4 18h8"/><path d="M14 4v4M18 10v4M12 16v4"/>',
  adic:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/>',
@@ -2495,8 +2495,9 @@ const OSEC_IC={
  termin:'<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>',
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
- enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','fotos']}
+ enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+ reclamos:'<path d="M4 4h16v12h-9l-5 4v-4H4z"/><path d="M12 8v4M12 14.2v.1"/>'};
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','reclamos','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','fotos']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
@@ -6447,8 +6448,7 @@ function tabReclamos(o){const a=CTR[o.id];if(!a||!a.items||Date.now()-a.t>15000)
   if(!a||!a.items)return '<div class="infobox"><b>Cargando avisos de contratistas…</b></div>';
   const st=ctStats(a.items),dir=ROLE()==='direccion',link=location.origin+'/contratistas.html';
   const L=a.items.slice().sort((p,q)=>((q.creado||0)-(p.creado||0))||String(q.num||'').localeCompare(String(p.num||'')));/* primero el último recibido */
-  return `<div class="infobox">Avisos de contratistas: llegan a Dirección y Jefatura.</div>
-  ${a.err?`<div class="infobox" style="border-color:#d9605a">${esc(a.err)} <button class="btn sm" data-act="ctRef">Reintentar</button></div>`:''}
+  return `${a.err?`<div class="infobox" style="border-color:#d9605a">${esc(a.err)} <button class="btn sm" data-act="ctRef">Reintentar</button></div>`:''}
   <div class="card"><span class="eyebrow">${dir?'Evaluación de la jefatura en esta obra':'Cómo venís respondiendo'}</span>${st.n?`<p><b style="color:var(--${st.sem||'verde'})">${ctSemLbl(st)}</b></p>${ctStatsHtml(st)}`:'<p class="muted">Todavía no hay avisos de contratistas en esta obra.</p>'}</div>
 
   ${ctPorContratista(o,a.items)}<div class="list">${L.filter(r=>!ctEsDoc(r)).map(r=>ctCard(o,r)).join('')||''}</div>`}
@@ -10286,7 +10286,7 @@ const esAdC=r=>r&&r.tipo==='adicional',esNCr=r=>r&&r.tipo==='noconv';
 {const f=tabReclamos;tabReclamos=window.tabReclamos=function(o){const a=CTR[o.id];if(!a||!a.items)return f.apply(this,arguments);const all=a.items;a.items=all.filter(r=>!esAdC(r)&&!esNCr(r));
   let h;try{h=f.apply(this,arguments)}finally{a.items=all}
   const n=all.length-all.filter(r=>!esAdC(r)&&!esNCr(r)).length;
-  return (n?`<div class="infobox small">Los adicionales y las tareas no convencionales (${n}) pasaron a la pestaña <b>Adicionales</b> de la obra.</div>`:'')+h}}
+  return h}}
 /* pestaña Adicionales: los adicionales de siempre + los del contratista + las tareas no convencionales, con filtro */
 S.adF=S.adF||'todos';
 A.adFiltro=ds=>{S.adF=ds.f;draw()};
