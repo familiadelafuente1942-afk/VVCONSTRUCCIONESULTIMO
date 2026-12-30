@@ -2150,16 +2150,27 @@ async function handlerInner(req, res) {
         }
         res.status(200).json({ ok: true, semanas: out.sort((x, y) => y.desde - x.desde) }); return;
       }
+      if (b.op === "ct_obra_ocultar") { // quita la obra de la lista del contratista (no borra nada: se puede volver a mostrar); pide el código de Dirección
+        if (quien !== "ct" || !ct) { res.status(403).json({ error: "No autorizado" }); return; }
+        if (!dirOk(b.dirCodigo)) { await pausa(600); res.status(403).json({ error: "Código de Dirección incorrecto" }); return; }
+        const tgt = misCt.find((c) => c.obra === obraAll);
+        if (!tgt) { res.status(404).json({ error: "No existe" }); return; }
+        await escribir(H, "ctoc_" + tgt.id, { oculta: !b.restaurar, t: Date.now() });
+        res.status(200).json({ ok: true }); return;
+      }
       if (b.op === "ct_mine") {
         if (quien !== "ct") { res.status(403).json({ error: "Solo para contratistas" }); return; }
         // todas las obras donde tiene acceso, cada reclamo con su obra
+        const ocs = await Promise.all(misCt.map((c) => leer(H, "ctoc_" + c.id).catch(() => null)));
+        const ocultas = misCt.filter((c, i) => ocs[i] && ocs[i].oculta).map((c) => ({ id: c.obra, nombre: c.obraNombre }));
+        const oIds = new Set(ocultas.map((x) => x.id)); const misVis = misCt.filter((c) => !oIds.has(c.obra));
         const ids = new Set(misCt.map((c) => c.id));
-        const porObra = await Promise.all(misCt.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, resHist: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
+        const porObra = await Promise.all(misVis.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, resHist: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
         // pedido #29 · 1: cada obra con foto, etapa, avance y entrega (de la última foto guardada por Dirección/Jefatura)
-        const snaps = await Promise.all(misCt.map((c) => leer(H, "snap_" + c.obra).catch(() => null)));
-        const fobs = await Promise.all(misCt.map((c) => leer(H, "fotosobra_" + c.obra).catch(() => null)));
-        const obras = misCt.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; const fl = []; (Array.isArray(I.fotos) ? I.fotos : []).forEach((u) => { u = String(u || ""); if (fl.length < 6 && /^https:\/\//.test(u) && !fl.includes(u)) fl.push(u.slice(0, 400)); }); const pf = /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : ""; if (pf && !fl.includes(pf)) fl.unshift(pf); ((fobs[i] && fobs[i].fotos) || []).slice().sort((x, y) => String(y.f || "").localeCompare(String(x.f || ""))).forEach((x) => { const u = String((x && x.u) || ""); if (fl.length < 6 && /^https:\/\//.test(u) && !fl.includes(u)) fl.push(u.slice(0, 400)); }); return { fotos: fl, id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
-        res.status(200).json({ ok: true, jw: ((reg.jw || {})[ct.obra]) || "", obras, yo: { nombre: ct.nombre, rubro: ct.rubro }, items: porObra.flat() }); return;
+        const snaps = await Promise.all(misVis.map((c) => leer(H, "snap_" + c.obra).catch(() => null)));
+        const fobs = await Promise.all(misVis.map((c) => leer(H, "fotosobra_" + c.obra).catch(() => null)));
+        const obras = misVis.map((c, i) => { const I = (snaps[i] && snaps[i].info) || {}; const fl = []; (Array.isArray(I.fotos) ? I.fotos : []).forEach((u) => { u = String(u || ""); if (fl.length < 6 && /^https:\/\//.test(u) && !fl.includes(u)) fl.push(u.slice(0, 400)); }); const pf = /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : ""; if (pf && !fl.includes(pf)) fl.unshift(pf); ((fobs[i] && fobs[i].fotos) || []).slice().sort((x, y) => String(y.f || "").localeCompare(String(x.f || ""))).forEach((x) => { const u = String((x && x.u) || ""); if (fl.length < 6 && /^https:\/\//.test(u) && !fl.includes(u)) fl.push(u.slice(0, 400)); }); return { fotos: fl, id: c.obra, nombre: c.obraNombre, jw: ((reg.jw || {})[c.obra]) || "", av: Number(I.avance) || 0, etapa: String(I.etapa || "").slice(0, 120), entrega: Number(I.entrega) || 0, foto: /^https:\/\//.test(String(I.foto || "")) ? String(I.foto).slice(0, 400) : "" }; });
+        res.status(200).json({ ok: true, jw: ((reg.jw || {})[ct.obra]) || "", obras, ocultas, yo: { nombre: ct.nombre, rubro: ct.rubro }, items: porObra.flat() }); return;
       }
       if (b.op === "ct_obra_ver") { // el contratista ve (solo lectura) lo mismo que Jefatura y Dirección de SU obra, sin precios ni lo interno
         if (quien !== "ct" || !ct || ct.obra !== obraAll) { res.status(403).json({ error: "No autorizado" }); return; }
