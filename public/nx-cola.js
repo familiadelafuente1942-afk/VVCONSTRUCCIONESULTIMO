@@ -156,7 +156,7 @@
     if (r.ok) return r.json().catch(function () { return { ok: true }; }).then(function (j) { return { t: 'ok', j: j }; });
     var st = r.status;
     if (st >= 500 || st === 408 || st === 429) return { t: 'reintentar', srv: 1 };
-    return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; return { t: 'rechazo', status: st, srv: j && j.error }; });
+    return r.json().catch(function () { return null; }).then(function (j) { if (st === 409 && j && j.reintentar) return { t: 'reintentar' }; if (st === 403 && j && j.error === 'Volvé a ingresar tu código.') return { t: 'reintentar' }; /* #147: falta/vence el código: el ítem queda esperando y se reintenta con la credencial vigente */ return { t: 'rechazo', status: st, srv: j && j.error }; });
   }
   /* 49-4 · fotos nuevas dentro de un envío: se guardan como Blob en el mismo ítem (marcador nxf:<id> en el cuerpo).
      Al enviar, primero se suben las que no tienen url (av_foto, con la credencial del propio ítem), se anota la url en el ítem
