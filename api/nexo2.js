@@ -3341,19 +3341,42 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const esEst = ((b.cred || {}).rol === "est");
       if (!(await puertaCred(cods, b.cred, obra, b.op, res, esEst ? ["est"] : ["dir", "jefe"]))) return;
-      if (esEst && b.op !== "det_list" && b.op !== "det_rev") { res.status(403).json({ error: "No autorizado" }); return; }
-      if (!esEst && b.op === "det_rev") { res.status(403).json({ error: "Solo el Estudio revisa los planos" }); return; }
+      if (esEst && b.op !== "det_list" && b.op !== "det_rev" && b.op !== "det_firma") { res.status(403).json({ error: "No autorizado" }); return; }
+      if (!esEst && (b.op === "det_rev" || b.op === "det_firma")) { res.status(403).json({ error: "Solo el Estudio revisa los planos" }); return; }
       const clave = "detprov_" + obra;
       const v = await leer(H, clave); let its = (v && v.items) || [];
       // el Estudio solo ve los informes que Jefatura le envió y solo los datos que necesita para revisar los planos
-      const paraEst = (x) => ({ id: x.id, tipo: x.tipo, fab: x.fab, fecha: x.fecha, titulo: x.titulo, muebles: x.muebles, planos: x.planos, envio: x.envio });
-      if (b.op === "det_list") { res.status(200).json({ ok: true, items: esEst ? its.filter((x) => x.envio && x.envio.t && x.tipo === "doc").map(paraEst) : its }); return; }
+      const paraEst = (x) => ({ id: x.id, tipo: x.tipo, fab: x.fab, fecha: x.fecha, titulo: x.titulo, muebles: x.muebles, planos: x.planos, cron: x.cron, rev: x.rev, firma: x.firma, envio: x.envio });
+      // huella del contenido que se aprueba: si Jefatura lo cambia, la revisión y la firma del Estudio dejan de valer
+      const huella = (x) => crypto.createHash("sha1").update(JSON.stringify(x.tipo === "avance" ? (x.cron || []) : (x.planos || []).map((y) => [y.id, y.u]))).digest("hex").slice(0, 16);
+      if (b.op === "det_list") { res.status(200).json({ ok: true, items: esEst ? its.filter((x) => x.envio && x.envio.t && (x.tipo === "doc" || x.tipo === "avance")).map(paraEst) : its }); return; }
+      if (b.op === "det_firma") {
+        const x = its.find((y) => y.id === String(b.id || ""));
+        if (!x || !x.envio || !x.envio.t || (x.tipo !== "doc" && x.tipo !== "avance")) { res.status(404).json({ error: "No existe" }); return; }
+        const ok = x.tipo === "avance" ? (x.rev && x.rev.est === "ok") : ((x.planos || []).length > 0 && x.planos.every((y) => y.est === "ok"));
+        if (!ok) { res.status(400).json({ error: "Falta la conformidad antes de firmar" }); return; }
+        const nombre = String(b.nombre || "").trim().slice(0, 80), img = String(b.img || "");
+        if (nombre.length < 3 || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 220000) { res.status(400).json({ error: "Firma inválida" }); return; }
+        x.firma = { nombre, img, t: Date.now(), h: huella(x) };
+        await escribir(H, clave, { items: its });
+        res.status(200).json({ ok: true, item: paraEst(x) }); return;
+      }
+      if (b.op === "det_rev" && b.pid === "cron") {
+        const x = its.find((y) => y.id === String(b.id || ""));
+        if (!x || !x.envio || x.tipo !== "avance") { res.status(404).json({ error: "No existe" }); return; }
+        const e = b.est === "ok" ? "ok" : b.est === "mod" ? "mod" : "";
+        if (!e) { res.status(400).json({ error: "Estado inválido" }); return; }
+        x.rev = { est: e, nota: String(b.nota || "").slice(0, 1500), t: Date.now(), h: huella(x) };
+        if (x.firma) delete x.firma;
+        await escribir(H, clave, { items: its });
+        res.status(200).json({ ok: true, item: paraEst(x) }); return;
+      }
       if (b.op === "det_rev") {
         const x = its.find((y) => y.id === String(b.id || "")); const pl = x && (x.planos || []).find((y) => y.id === String(b.pid || ""));
         if (!x || !x.envio || !pl) { res.status(404).json({ error: "No existe" }); return; }
         const e = b.est === "ok" ? "ok" : b.est === "mod" ? "mod" : "";
         if (!e) { res.status(400).json({ error: "Estado inválido" }); return; }
-        pl.est = e; pl.nota = String(b.nota || "").slice(0, 1500); pl.rev = Date.now();
+        pl.est = e; pl.nota = String(b.nota || "").slice(0, 1500); pl.rev = Date.now(); if (x.firma) delete x.firma;
         await escribir(H, clave, { items: its });
         res.status(200).json({ ok: true, item: paraEst(x) }); return;
       }
@@ -3372,7 +3395,7 @@ async function handlerInner(req, res) {
         if (!id) { res.status(400).json({ error: "Informe inválido" }); return; }
         const lst = (a, n, f) => (Array.isArray(a) ? a.slice(0, n).map(f).filter(Boolean) : []);
         const item = {
-          id, tipo: q.tipo === "doc" ? "doc" : "", fab: st(q.fab, 120), fecha: fe(q.fecha), titulo: st(q.titulo, 120), primero: st(q.primero, 400), marmol: fe(q.marmol),
+          id, tipo: q.tipo === "doc" ? "doc" : q.tipo === "avance" ? "avance" : "", cron: lst(q.cron, 60, (e) => (e && (e.g || e.q) ? { g: st(e.g, 80), q: st(e.q, 200), ent: fe(e.ent), col: fe(e.col), n: st(e.n, 300) } : null)), fab: st(q.fab, 120), fecha: fe(q.fecha), titulo: st(q.titulo, 120), primero: st(q.primero, 400), marmol: fe(q.marmol),
           entregas: lst(q.entregas, 20, (e) => (e && (e.q || e.f) ? { q: st(e.q, 200), f: fe(e.f) } : null)),
           muebles: lst(q.muebles, 40, (e) => (e && (e.m || e.n) ? { m: st(e.m, 120), n: st(e.n, 600) } : null)),
           provs: lst(q.provs, 30, (e) => (e && (e.g || e.p || e.t) ? { g: st(e.g, 60), p: st(e.p, 120), t: st(e.t, 3000), f: fe(e.f), n: st(e.n, 600) } : null)),
@@ -3382,6 +3405,8 @@ async function handlerInner(req, res) {
         const ex = its.find((x) => x.id === id);
         item.creado = ex ? ex.creado : Date.now(); item.editado = Date.now();
         if (ex && ex.envio) item.envio = ex.envio;
+        if (ex && ex.rev && ex.rev.h === huella(item)) item.rev = ex.rev; // la conformidad del cronograma se conserva solo si no cambió
+        if (ex && ex.firma && ex.firma.h === huella(item)) item.firma = ex.firma;
         // la revisión del Estudio no se pisa desde Jefatura: se conserva mientras el archivo sea el mismo; si Jefatura sube otro archivo, vuelve a «sin revisar»
         item.planos = item.planos.map((pl) => { const o0 = ex && (ex.planos || []).find((y) => y.id === pl.id); return o0 && o0.u === pl.u ? { ...pl, est: o0.est, nota: o0.nota, rev: o0.rev } : pl; });
         its = [item, ...its.filter((x) => x.id !== id)].slice(0, 300);
