@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261230-072544"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261230-112625"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -831,7 +831,15 @@ const _d=draw;draw=function(){
   nav();return}
  const r=_d.apply(this,arguments);nav();return r};
 const _d2=draw;draw=function(){const r=_d2.apply(this,arguments);try{cabecera()}catch(e){}return r};
-function ctSalirHoja(){if(document.getElementById('ctsh'))return;const o=document.createElement('div');o.id='ctsh';o.innerHTML='<div class="ctsh-bg"></div><div class="ctsh-hoja" role="dialog" aria-modal="true"><span class="eyebrow">SALIR</span><h2>Cambiar de panel</h2><div class="ctsh-bt"><button type="button" class="btn" id="ctsh-no">Cancelar</button><button type="button" class="btn ctsh-si" id="ctsh-si">Salir</button></div></div>';document.body.appendChild(o);const c=()=>o.remove();o.querySelector('.ctsh-bg').onclick=c;o.querySelector('#ctsh-no').onclick=c;o.querySelector('#ctsh-si').onclick=()=>{c();salir()}}
+function ctSalirHoja(){if(document.getElementById('ctsh'))return;const o=document.createElement('div');o.id='ctsh';o.innerHTML='<div class="ctsh-bg"></div><div class="ctsh-hoja" role="dialog" aria-modal="true"><span class="eyebrow">SALIR</span><h2>Cambiar de panel</h2><form class="ctsh-frm" id="ctshFrm" novalidate><label class="ctsh-f">Código de Dirección<input id="ctshCod" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p class="ctsh-err" id="ctshErr" role="alert" hidden></p><button type="submit" class="btn ctsh-gold" id="ctsh-si">Salir</button><button type="button" class="btn" id="ctsh-no">Cancelar</button></form></div>';document.body.appendChild(o);const c=()=>o.remove();o.querySelector('.ctsh-bg').onclick=c;o.querySelector('#ctsh-no').onclick=c;const ci=o.querySelector('#ctshCod');ci.addEventListener('input',()=>{const u=ci.value.toUpperCase();if(ci.value!==u)ci.value=u;const e=o.querySelector('#ctshErr');e.hidden=true;e.textContent='';ci.removeAttribute('aria-invalid')});o.querySelector('#ctshFrm').onsubmit=ev=>{ev.preventDefault();ctSalirOk()};try{ci.focus({preventScroll:true})}catch(x){}}
+async function ctSalirOk(){const o=document.getElementById('ctsh');if(!o)return;const ci=o.querySelector('#ctshCod'),er=o.querySelector('#ctshErr'),bt=o.querySelector('#ctsh-si');
+ const mal=t=>{er.textContent=t;er.hidden=false;ci.setAttribute('aria-invalid','true');try{ci.focus({preventScroll:true})}catch(x){}};
+ const cod=(ci.value||'').trim();if(!cod){mal('Escribí el código');return}
+ if(bt)bt.disabled=true;let d;
+ try{d=await apiDirecta({op:'login',rol:'dir',codigo:cod})}catch(e){if(bt)bt.disabled=false;mal('Sin conexión con el servidor. Probá de nuevo.');return}
+ if(bt)bt.disabled=false;
+ if(!d||!d.ok){mal('Código incorrecto');return}
+ o.remove();salir()}
 function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remove();return}
  let on=false;try{on=!!__ctx.pushOn()}catch(e){}
  const claro=document.documentElement.getAttribute('data-tema')==='claro';
@@ -1290,8 +1298,16 @@ body:has(#ctbrand) #tema{display:none!important}
 .ctsh-bg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
 .ctsh-hoja{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .ctsh-hoja h2{font-size:20px}.ctsh-hoja p{margin:0;color:var(--mut)}
-.ctsh-bt{display:flex;gap:8px;margin-top:8px}.ctsh-bt .btn{flex:1;padding:12px}
-.ctsh-si{color:#d64040!important;border-color:#d64040!important;font-weight:700}
+.ctsh-hoja .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.ctsh-frm{display:flex;flex-direction:column;gap:10px}.ctsh-frm .btn{width:100%;padding:12px;border-radius:12px;font-family:inherit}
+.ctsh-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+.ctsh-f input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;width:100%;box-sizing:border-box;letter-spacing:.08em;text-transform:uppercase;-webkit-appearance:none;appearance:none}
+.ctsh-f input[aria-invalid="true"]{border-color:#e0554a}
+.ctsh-hoja .ctsh-err{margin:0;color:#e0554a;font-weight:600;font-size:15px;text-align:center}.ctsh-hoja .ctsh-err[hidden]{display:none}
+:root[data-tema="claro"] .ctsh-hoja .ctsh-err,:root[data-tema="claro"] .ctsh-f input[aria-invalid="true"]{color:#b3261e}
+:root[data-tema="claro"] .ctsh-f input[aria-invalid="true"]{border-color:#b3261e}
+.ctsh-gold{background:linear-gradient(180deg,#e8c585,#c79c55)!important;border-color:#c79c55!important;color:#2a1c05!important;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 14px -8px rgba(199,156,85,.9)}
+:root[data-tema="claro"] .ctsh-gold{background:linear-gradient(180deg,#e2b96f,#b98a41)!important;border-color:#b98a41!important}
 .ctdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);vertical-align:middle}.ctdot.ok{background:var(--ok)}.ctdot.par{background:var(--warn)}.ctdot.no{background:var(--bad)}.ctdot.pend{background:transparent;border:2px solid var(--warn)}.ctdot.off{background:transparent;border:2px solid var(--mut)}
 </style>
 <style id="ct-semrta-css">
