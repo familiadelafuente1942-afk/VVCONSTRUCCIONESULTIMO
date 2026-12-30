@@ -6099,7 +6099,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-122640';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-123909';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -12126,7 +12126,7 @@ const fd=s=>{if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/
 async function detLoad(o,fuerza){if(!o||(DL[o.id]&&!fuerza))return;DL[o.id]=1;try{const cr=credAv(o);if(!cr)return;const r=await codApi({op:'det_list',obra:o.id,cred:cr});if(r&&Array.isArray(r.items)){DETP[o.id]=r.items;if(!document.querySelector('.sheet'))try{draw()}catch(e){}}}catch(e){DL[o.id]=0}}
 window.detLoad=detLoad;
 window.tabDetprov=function(o){detLoad(o);const L=DETP[o.id]||[];
- const lista=L.map(x=>`<div class="entry row"><span><b>${esc(x.titulo||'Informe de terminaciones')}</b><span class="muted small">${x.fecha?fd(x.fecha)+' · ':''}${(x.provs||[]).length} proveedor${(x.provs||[]).length===1?'':'es'}${x.marmol?' · Marmolero mide el '+fd(x.marmol):''}</span></span><span class="fbtns"><button class="btn sm" data-act="detAbrir" data-id="${esc(x.id)}">Abrir</button><button class="btn sm ghost" data-act="detBorrar" data-id="${esc(x.id)}">Borrar</button></span></div>`).join('');
+ const lista=L.map(x=>`<div class="entry row"><span><b>${esc(x.titulo||'Informe de terminaciones')}</b><span class="muted small">${x.fecha?fd(x.fecha)+' · ':''}${(x.provs||[]).length} proveedor${(x.provs||[]).length===1?'':'es'}${x.marmol?' · Marmolero mide el '+fd(x.marmol):''}</span></span><span class="fbtns"><button class="btn sm" data-act="detAbrir" data-id="${esc(x.id)}">Abrir</button><button class="btn sm ghost" data-act="detPdf" data-id="${esc(x.id)}">Enviar PDF</button><button class="btn sm ghost" data-act="detBorrar" data-id="${esc(x.id)}">Borrar</button></span></div>`).join('');
  return `<button class="btn gold" data-act="detNuevo" data-id="${o.id}" style="margin:6px 0">Nuevo informe de terminaciones</button>${lista?`<div class="list">${lista}</div>`:'<p class="muted">Todavía no hay informes cargados.</p>'}`};
 const val=(a,i,k)=>((a[i]||{})[k]||'');
 function leer(){const sh=document.querySelector('.sheet');if(!sh||!DET)return;sh.querySelectorAll('[data-k]').forEach(el=>{const p=el.dataset.k.split('.');if(p.length===1)DET[p[0]]=el.value;else{const a=DET[p[0]],i=+p[1];if(a&&a[i])a[i][p[2]]=el.value}})}
@@ -12135,7 +12135,7 @@ const inp=(k,v,ph,t)=>`<input type="${t||'text'}" data-k="${k}" value="${esc(v||
 const ta=(k,v,ph,r)=>`<div style="position:relative"><textarea data-k="${k}" rows="${r||3}" ${ph?`placeholder="${esc(ph)}"`:''} style="width:100%;padding-right:38px;box-sizing:border-box">${esc(v||'')}</textarea><button type="button" class="btn sm ghost" data-act="detMic" data-kk="${k}" aria-label="Dictar" style="position:absolute;right:4px;top:4px;padding:4px 7px">${IC_MIC}</button></div>`;
 function formHtml(){const D=DET;
  return `<h2 style="margin:0 0 8px">Informe de terminaciones</h2><form class="frm" onsubmit="return false">
- <span class="eyebrow">1 · Reunión</span><div class="row2"><label class="f">Fecha de la reunión${inp('fecha',D.fecha,'','date')}</label><label class="f">Tema o con quién${inp('titulo',D.titulo,'Ej.: Reunión con los muebleros')}</label></div>
+ <span class="eyebrow">1 · Reunión</span><div class="row2"><label class="f">Fecha de la reunión${inp('fecha',D.fecha,'','date')}</label><label class="f">Título del informe${inp('titulo',D.titulo,'Ej.: Informe de reunión con el marmolero')}</label></div>
  <span class="eyebrow">2 · Plazos de entrega</span>
  <label class="f">Qué se entrega primero${inp('primero',D.primero)}</label>
  <label class="f">Fecha en que ingresa el marmolero a medir${inp('marmol',D.marmol,'','date')}</label>
@@ -12148,7 +12148,7 @@ function formHtml(){const D=DET;
  ${D.provs.map((e,i)=>`<div class="boxed" style="padding:10px;margin:6px 0"><div class="row" style="gap:8px;align-items:end"><label class="f" style="flex:1">Gremio${inp('provs.'+i+'.g',e.g)}</label><label class="f" style="flex:1">Proveedor${inp('provs.'+i+'.p',e.p)}</label><button type="button" class="btn sm ghost" data-act="detQuita" data-ar="provs" data-i="${i}" aria-label="Quitar">✕</button></div><label class="f">Lo que se habló y se determinó${ta('provs.'+i+'.t',e.t,'',3)}</label><div class="row2"><label class="f">Fecha de entrega${inp('provs.'+i+'.f',e.f,'','date')}</label><label class="f">Qué necesita de la obra${inp('provs.'+i+'.n',e.n)}</label></div></div>`).join('')}
  <div class="row" style="gap:6px;flex-wrap:wrap">${PRESET.map(g=>`<button type="button" class="btn sm ghost" data-act="detProv" data-g="${g}">＋ ${g}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="detProv" data-g="">＋ Otro proveedor</button></div>
  <span class="eyebrow">5 · Observaciones</span>${ta('obs',D.obs,'',3)}
- <button type="button" class="btn gold" data-act="detGuardar" ${D.sub?'disabled':''}>${D.sub?'Guardando…':'Guardar'}</button></form>`}
+ <div class="row" style="gap:8px"><button type="button" class="btn gold" data-act="detGuardar" ${D.sub?'disabled':''} style="flex:1">${D.sub?'Guardando…':'Guardar'}</button><button type="button" class="btn ghost" data-act="detGuardar" data-pdf="1" ${D.sub?'disabled':''} style="flex:1">Guardar y enviar PDF</button></div></form>`}
 const nuevo=()=>({id:idn(),fecha:iso(TODAY),titulo:'',primero:'Esqueletos de los muebles',marmol:'',entregas:[],muebles:[],provs:[],obs:''});
 const cp=x=>JSON.parse(JSON.stringify(x));
 const hoy=()=>(typeof iso==='function'&&typeof TODAY!=='undefined')?iso(TODAY):new Date().toISOString().slice(0,10);
@@ -12158,11 +12158,28 @@ A.detSuma=ds=>{leer();DET[ds.ar].push(ds.ar==='entregas'?{q:'',f:''}:ds.ar==='mu
 A.detProv=ds=>{leer();DET.provs.push({g:ds.g||'',p:'',t:'',f:'',n:''});pinta();if(!ds.g){const s=document.querySelector('.sheet');const els=s&&s.querySelectorAll('[data-k$=".g"]');if(els&&els.length)els[els.length-1].focus()}};
 A.detQuita=ds=>{leer();DET[ds.ar].splice(+ds.i,1);pinta()};
 A.detMic=(ds)=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Tu aparato no permite hablar: escribí en el cuadro');return}const el=document.querySelector('.sheet [data-k="'+ds.kk+'"]');if(!el)return;const r=new SR();r.lang='es-AR';r.interimResults=false;r.onresult=e=>{const t=Array.from(e.results).map(x=>x[0].transcript).join(' ').trim();if(t){el.value=(el.value?el.value+' ':'')+t;leer()}};r.onerror=()=>toast('No pude escuchar. Probá de nuevo.');try{r.start()}catch(e){}};
-A.detGuardar=async()=>{leer();const D=DET,o=findO(D.obra);if(!D||D.sub)return;if(!D.titulo&&!D.provs.length&&!D.muebles.length&&!D.obs){toast('Cargá al menos el tema o un proveedor');return}
+A.detGuardar=async ds=>{leer();const D=DET,o=findO(D.obra);if(!D||D.sub)return;if(!D.titulo&&!D.provs.length&&!D.muebles.length&&!D.obs){toast('Cargá al menos el tema o un proveedor');return}
  const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
  D.sub=1;pinta();
- try{const q={id:D.id,fecha:D.fecha,titulo:D.titulo,primero:D.primero,marmol:D.marmol,entregas:D.entregas,muebles:D.muebles,provs:D.provs,obs:D.obs};const r=await codApi({op:'det_save',obra:o.id,cred:cr,det:q});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');DETP[o.id]=[r.item,...(DETP[o.id]||[]).filter(x=>x.id!==r.item.id)];DET=null;closeSheet();toast('Informe guardado');draw()}
+ try{const q={id:D.id,fecha:D.fecha,titulo:D.titulo,primero:D.primero,marmol:D.marmol,entregas:D.entregas,muebles:D.muebles,provs:D.provs,obs:D.obs};const r=await codApi({op:'det_save',obra:o.id,cred:cr,det:q});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');DETP[o.id]=[r.item,...(DETP[o.id]||[]).filter(x=>x.id!==r.item.id)];DET=null;closeSheet();toast('Informe guardado');draw();if(ds&&ds.pdf)detPdf(o,r.item)}
  catch(e){D.sub=0;pinta();toast('No se pudo guardar. Revisá la conexión.')}};
+
+const dm=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:''};
+async function detPdf(o,x){toast('Generando PDF…');try{
+ if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('jsPDF'));document.head.appendChild(sc)});
+ const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),PW=210,PH=297,M=14,CW=PW-2*M;let y=M;const need=h=>{if(y+h>PH-M){d.addPage();y=M}};
+ const lg=await pdfLogoBelfast();if(lg)d.addImage(lg,'JPEG',PW-M-20,M-4,20,20);
+ const tit=x.titulo||'Informe de terminaciones';d.setFont('helvetica','bold');d.setFontSize(16);d.splitTextToSize(tit,CW-26).forEach(l=>{d.text(l,M,y+5);y+=7});
+ d.setFont('helvetica','normal');d.setFontSize(11);y+=1;d.text(o.nombre+(x.fecha?' · '+dm(x.fecha):''),M,y+4);y+=9;d.setDrawColor(160);d.line(M,y,PW-M,y);y+=6;
+ const par=(t,b,sz)=>{if(!t)return;d.setFont('helvetica',b?'bold':'normal');d.setFontSize(sz||10.5);d.splitTextToSize(String(t),CW).forEach(l=>{need(5.5);d.text(l,M,y+4);y+=5.5});y+=b?1:2.5};
+ const tt=t=>{need(12);y+=2;par(t,1,12)};
+ if(x.primero||x.marmol||(x.entregas||[]).length){tt('Plazos de entrega');if(x.primero)par('Se entrega primero: '+x.primero);if(x.marmol)par('Ingresa el marmolero a medir: '+dm(x.marmol));(x.entregas||[]).forEach(e=>par('• '+(e.q||'')+(e.f?' — '+dm(e.f):'')))}
+ if((x.muebles||[]).length){tt('Muebles');x.muebles.forEach(e=>{par('• '+(e.m||'Mueble'),1);if(e.n)par('Necesitamos de la obra: '+e.n)})}
+ if((x.provs||[]).length){tt('Determinaciones por proveedor');x.provs.forEach(e=>{par((e.g||'Proveedor')+(e.p?' — '+e.p:''),1);if(e.t)par(e.t);if(e.f)par('Fecha de entrega: '+dm(e.f));if(e.n)par('Necesita de la obra: '+e.n);y+=2})}
+ if(x.obs){tt('Observaciones');par(x.obs)}
+ const nom=(tit+' - '+o.nombre+(x.fecha?' - '+x.fecha:'')).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()+'.pdf';
+ await bajar(d.output('blob'),nom)}catch(e){toast('No se pudo generar el PDF')}}
+A.detPdf=ds=>{const o=OBRAS.find(z=>(DETP[z.id]||[]).some(y=>y.id===ds.id));if(!o)return;detPdf(o,DETP[o.id].find(y=>y.id===ds.id))};
 A.detBorrar=async ds=>{const o=OBRAS.find(x=>(DETP[x.id]||[]).some(y=>y.id===ds.id));if(!o||!confirm('¿Borrar este informe de determinaciones?'))return;const cr=credAv(o);try{const r=await codApi({op:'det_del',obra:o.id,cred:cr,id:ds.id});if(!r.ok)throw new Error('x');DETP[o.id]=DETP[o.id].filter(x=>x.id!==ds.id);toast('Informe borrado');draw()}catch(e){toast('No se pudo borrar')}};
 })();
 </script>
