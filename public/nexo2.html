@@ -2484,7 +2484,7 @@ function vObras(){
 
 /* ================= ficha de obra ================= */
 /* pedido #58 · al entrar: cabecera chica + tarjeta Semana + grilla de secciones; cada cuadro abre su sección con «← OBRA» */
-const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',detprov:'Informe de terminaciones',detplanos:'Conformidad de documentación',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Pedidos y reclamos',enseres:'Enseres'};
+const OSEC_NOM={fotos:'Fotos de obra',termin:'Terminaciones',detprov:'Informe de terminaciones',locales:'Locales y QR',detplanos:'Conformidad de documentación',crono:'Cronograma',adic:'Adicionales',tarj:'Tarjetas',sol:'Tarjetas',avances:'Registro de avances',informes:'Informes',docs:'Planos',audit:'Auditoría de obra',gestion:'Registro de obra',reg:'Registro de obra',asup:'Supervisiones',arev:'Revisión de doc.',acert:'Certificación',nconv:'Constancias',dobra:'Dirección de obra',semana:'Semana de obra',reclamos:'Pedidos y reclamos',enseres:'Enseres'};
 const OSEC_IC={
  crono:'<path d="M4 6h10M4 12h14M4 18h8"/><path d="M14 4v4M18 10v4M12 16v4"/>',
  adic:'<path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="4"/>',
@@ -2499,13 +2499,14 @@ const OSEC_IC={
  acert:'<circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/>',
  fotos:'<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/>',
  termin:'<path d="M5 3v18M5 4h11l-2 4 2 4H5"/>',
+ locales:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/>',
  detprov:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h7M9 17h5"/>',
  detplanos:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 14l2 2 4-4"/>',
  dobra:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 8h4M17 12h4"/>',
  nconv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
  enseres:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
  reclamos:'<path d="M4 4h16v12h-9l-5 4v-4H4z"/><path d="M12 8v4M12 14.2v.1"/>'};
-function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','detplanos','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','reclamos','tarj','avances','dobra','informes','docs','audit','gestion','termin','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','detprov','fotos']}
+function osecLista(){const r=ROLE();return r==='estudio'?['sol','docs','detplanos','crono','avances','adic','dobra','audit','fotos']:r==='auditor'?['asup','arev','acert','nconv','docs','crono','avances']:r==='direccion'?['crono','adic','reclamos','tarj','avances','dobra','informes','docs','audit','gestion','termin','locales','fotos']:['tarj','docs','crono','adic','avances','dobra','informes','audit','reg','termin','detprov','locales','fotos']}
 /* claves viejas de S.otab → sección nueva (todos los accesos existentes siguen abriendo lo que abrían) */
 function osecNorm(k){const r=ROLE(),L=osecLista();if(k==='home')return 'home';
   if(k==='tarj'&&r==='estudio')k='sol';else if(k==='sol'&&r!=='estudio')k='tarj';
@@ -2585,7 +2586,7 @@ function vObra(){
   <div class="og3">${L.map(k=>{const av=osecAviso(o,k);return `<button type="button" class="card otile" data-act="otab" data-t="${k}">${av?`<span class="ot-av ${av[1]}">${av[0]}</span>`:''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${OSEC_IC[k==='gestion'?'reg':k==='sol'?'tarj':k]||''}</svg><b>${OSEC_NOM[k]}</b></button>`}).join('')}</div>${r==='jefe'?semCard(o):''}</div>`}
   const k=S.otab;
   const facts=(k==='crono'&&!aud)?`<div class="facts fcompact"><div class="fact"><span>Ahora</span><b>${iniciada(o)?esc(a.name):'Por iniciar'}</b></div><div class="fact"><span>Próxima tarea</span><b>${n?esc(n.name)+' · '+fmt(n.start):'Entrega'}</b></div>${dir?`<div class="fact"><span>Pérdida por esperas</span><b class="t-rojo">${(e=>e.datos?money(e.perdida):'—')(econ([o])[0])}</b></div>`:''}</div>`:'';
-  const body={crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',detprov:o=>window.tabDetprov?tabDetprov(o):'',detplanos:o=>window.tabDetplanos?tabDetplanos(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
+  const body={locales:o=>window.tabLocales?tabLocales(o):'',crono:tabCrono,sol:tabSol,tarj:tabTarj,docs:tabDocs,informes:tabInformes,avances:tabAvances,adic:tabAdic,dobra:o=>window.tabDobra?tabDobra(o):'',termin:o=>window.tabTermin?tabTermin(o):'',detprov:o=>window.tabDetprov?tabDetprov(o):'',detplanos:o=>window.tabDetplanos?tabDetplanos(o):'',fotos:o=>window.tabFotos?tabFotos(o):'',audit:tabAudit,gestion:o=>tabGestion(o),reg:o=>window.__rgoObra?window.__rgoObra(o):'',reclamos:tabReclamos,asup:o=>audPanel(o,'sup'),arev:o=>audPanel(o,'rev'),acert:o=>audPanel(o,'cert'),nconv:o=>window.tabNconv?tabNconv(o):'',semana:o=>ROLE()==='estudio'?tabInfEst(o):window.tabSemana?tabSemana(o):'',enseres:o=>window.tabEnseres?tabEnseres(o):''}[k](o);
   return `<div class="onomb">${esc(o.nombre)}</div><div class="ohead"><button class="back" data-act="otab" data-t="home">← OBRA</button><div><span class="eyebrow">${esc(o.nombre)}</span><h1>${OSEC_NOM[k]||''}</h1></div>${facts}</div>
   <section class="sec">${k==='docs'&&window.__rnLista&&!String(body).includes('Reuniones en obra')?window.__rnLista(o):''}${body}</section>`;
 }
@@ -12078,6 +12079,7 @@ const cnt=(o,k)=>{try{const r=ROLE();let n,L;
    case 'reclamos':{const a=CTR[o.id];if(!a||!a.items){try{ctLoadAll()}catch(e){}return 'Cargando…'}const I=a.items.filter(x=>x.tipo!=='adicional'&&x.tipo!=='noconv'&&!(x.doc&&x.tipo!=='auditoria')),p=I.filter(x=>x.ped).length,q=I.length-p;return p||q?pl(p,'pedido','pedidos')+' · '+pl(q,'reclamo','reclamos'):'Sin pedidos ni reclamos'}
    case 'gestion':case 'reg':{const x=(window.__RGO||{})[o.id];if(!x||!x.items){if(!(x&&x.c)){try{Promise.resolve(window.__rgoLoad(o)).then(()=>{if(S.otab==='home'&&S.obra===o.id&&!document.querySelector('.sheet')&&!document.querySelector('input:focus,textarea:focus,select:focus'))draw()}).catch(()=>{})}catch(e){}}return 'Cargando…'}return x.items.length?pl(x.items.length,'registro','registros'):'Sin registros de obra'}
    case 'detplanos':{if(window.detLoadE)detLoadE(o);const L=(window.DETE||{})[o.id];if(!L)return 'Cargando…';const n=L.reduce((a,x)=>a+(x.planos||[]).filter(z=>!z.est).length,0);return L.length?pl(n,'plano por revisar','planos por revisar'):'Sin planos enviados'}
+   case 'locales':{if(window.locLoad)locLoad(o);const L=(window.LOCS||{})[o.id];if(!L)return 'Cargando…';return L.length?pl(L.length,'local','locales'):'Sin locales cargados'}
    case 'detprov':{if(window.detLoad)detLoad(o);const L=(window.DETP||{})[o.id];if(!L)return 'Cargando…';return L.length?pl(L.length,'informe','informes'):'Sin informes cargados'}
    case 'termin':{const t=TER[o.id];if(!t||!t.items)return 'Cargando…';return t.items.length?pl(t.items.length,'ítem','ítems'):'Sin terminaciones cargadas'}
    case 'fotos':{const f=FOB[o.id];if(!f||f.fotos==null)return 'Cargando…';return f.fotos.length?pl(f.fotos.length,'foto','fotos'):'Sin fotos cargadas'}
@@ -12275,6 +12277,67 @@ async function detWa(o,x){const P=(x.planos||[]).filter(z=>/^https:/.test(z.u));
   const u='https://wa.me/?text='+encodeURIComponent(txt);if(w)w.location.href=u;else window.open(u,'_blank');toast('Se abrió WhatsApp y se bajaron los archivos: adjuntalos con 📎')}catch(er){if(w)w.close();if(!(er&&er.name==='AbortError'))toast('No se pudo preparar el envío. Revisá la conexión.')}}
 A.detWa=ds=>{const o=OBRAS.find(z=>(DETP[z.id]||[]).some(y=>y.id===ds.id));if(!o)return;const x=DETP[o.id].find(y=>y.id===ds.id);x.tipo==='avance'?detPdf(o,x,true):detWa(o,x)};
 A.detBorrar=async ds=>{const o=OBRAS.find(x=>(DETP[x.id]||[]).some(y=>y.id===ds.id));if(!o||!confirm('¿Borrar este informe de determinaciones?'))return;const cr=credAv(o);try{const r=await codApi({op:'det_del',obra:o.id,cred:cr,id:ds.id});if(!r.ok)throw new Error('x');DETP[o.id]=DETP[o.id].filter(x=>x.id!==ds.id);toast('Informe borrado');draw()}catch(e){toast('No se pudo borrar')}};
+})();
+</script>
+
+<script id="loc-js">
+(function(){
+const LOCS=window.LOCS={},LL={};let LC=null;
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const GR=[['Colocador / Albañilería','col',[['Piso','piso'],['Zócalo','zocalo'],['Paredes y revestimientos','paredes']]],
+ ['Durlock','dur',[['Cielorraso','cielorraso'],['Cajones y detalles de Durlock','durlock']]],
+ ['Electricista','ele',[['Cantidad de tomas','tomas'],['Tipo de tomas','tomasTipo'],['Bocas de luz','bocas'],['Llaves','llaves'],['Otros eléctricos','electrico']]],
+ ['Sanitarista / Gasista','san',[['Sanitaria','sanitaria'],['Gas','gas']]],
+ ['Carpintería y aberturas','car',[['Aberturas','aberturas'],['Carpintería','carpinteria']]],
+ ['Pintor','pin',[['Pintura','pintura']]]];
+const nid=()=>'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+window.locLoad=async function(o,f){if(!o||(LL[o.id]&&!f))return;LL[o.id]=1;try{const cr=credAv(o);if(!cr)return;const r=await codApi({op:'loc_list',obra:o.id,cred:cr});if(r&&Array.isArray(r.items)){LOCS[o.id]=r.items;if(!document.querySelector('.sheet'))try{draw()}catch(e){}}}catch(e){LL[o.id]=0}};
+const url=(o,l)=>location.origin+'/local.html?o='+encodeURIComponent(o.id)+'&l='+encodeURIComponent(l.id)+'&k='+encodeURIComponent(l.token||'');
+async function qrLib(){if(window.qrcode)return;await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/qrcode/qrcode.js';sc.onload=ok;sc.onerror=()=>ko(new Error('qr'));document.head.appendChild(sc)})}
+async function qrCanvas(text,px){await qrLib();const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=4,c=document.createElement('canvas');c.width=c.height=px;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,px,px);g.fillStyle='#000';const w=px/(n+2*m);for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))g.fillRect(Math.floor((k+m)*w),Math.floor((r+m)*w),Math.ceil(w),Math.ceil(w));return c}
+window.tabLocales=function(o){locLoad(o);const L=LOCS[o.id];if(!L)return '<p class="muted">Cargando…</p>';
+ return `<div class="row" style="gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn gold" data-act="locNuevo" data-id="${o.id}">Nuevo local</button>${L.length?`<button class="btn ghost" data-act="locPdfTodos" data-id="${o.id}">PDF con todos los QR</button>`:''}</div>${L.length?`<div class="list">${L.map(x=>`<div class="entry row"><span><b>${E(x.nombre)}</b><span class="muted small">${[x.nivel,x.m2?x.m2+' m²':'',x.piso].filter(Boolean).map(E).join(' · ')}</span></span><span class="fbtns"><button class="btn sm" data-act="locAbrir" data-id="${o.id}" data-l="${E(x.id)}">Abrir</button><button class="btn sm ghost" data-act="locQr" data-id="${o.id}" data-l="${E(x.id)}">QR</button><button class="btn sm ghost" data-act="locBorrar" data-id="${o.id}" data-l="${E(x.id)}">Borrar</button></span></div>`).join('')}</div>`:'<p class="muted">Todavía no hay locales cargados.</p>'}`};
+const inp=(k,v,ph)=>`<input type="text" data-lk="${k}" value="${E(v||'')}" ${ph?`placeholder="${E(ph)}"`:''}>`;
+const ta=(k,v)=>`<div style="position:relative"><textarea data-lk="${k}" data-k="${k}" rows="2" style="width:100%;padding-right:38px;box-sizing:border-box">${E(v||'')}</textarea><button type="button" class="btn sm ghost" data-act="detMic" data-kk="${k}" aria-label="Dictar" style="position:absolute;right:4px;top:4px;padding:4px 7px">${typeof IC_MIC!=='undefined'?IC_MIC:'🎤'}</button></div>`;
+function leerL(){const sh=document.querySelector('.sheet');if(!sh||!LC)return;sh.querySelectorAll('[data-lk]').forEach(el=>{const k=el.dataset.lk;if(k.startsWith('gn.')){LC.gn=LC.gn||{};LC.gn[k.slice(3)]=el.value}else if(k.startsWith('pn.')){const p=LC.plano[+k.slice(3)];if(p)p.nota=el.value}else LC[k]=el.value})}
+function pintaL(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0;openSheet(formL(),'Local');const s2=document.querySelector('.sheet');if(s2)s2.scrollTop=st}
+function formL(){const D=LC;
+ return `<h2 style="margin:0 0 8px">${D.creado?'Local':'Nuevo local'}</h2><form class="frm" onsubmit="return false">
+ <span class="eyebrow">Descripción general</span><label class="f">Nombre del local${inp('nombre',D.nombre,'Ej.: Cocina')}</label><div class="row2"><label class="f">Nivel${inp('nivel',D.nivel,'Ej.: Planta baja')}</label><label class="f">m²${inp('m2',D.m2)}</label></div><label class="f">Descripción${ta('desc',D.desc)}</label>
+ ${GR.map(g=>`<span class="eyebrow">${g[0]}</span>${g[2].map(([t,k])=>`<label class="f">${t}${k==='tomas'?inp(k,D[k]):ta(k,D[k])}</label>`).join('')}<label class="f">Nota para ${g[0].split(' ')[0]}${ta('gn.'+g[1],(D.gn||{})[g[1]])}</label>`).join('')}
+ <span class="eyebrow">Detalle en el plano</span>
+ ${(D.plano||[]).map((p,i)=>`<div class="boxed" style="padding:10px;margin:4px 0"><div class="row" style="justify-content:space-between;gap:8px"><a href="${E(p.u)}" target="_blank" rel="noopener"><b>${E(p.n||'Plano')}</b></a><button type="button" class="btn sm ghost" data-act="locPlanoQuita" data-i="${i}">✕</button></div><label class="f">Qué hay que mirar ahí${ta('pn.'+i,p.nota)}</label></div>`).join('')}
+ <input type="file" id="loc-f" accept="application/pdf,image/*" multiple hidden><button type="button" class="btn sm ghost" data-act="locSubir" style="align-self:flex-start">${D.up?'Subiendo…':'＋ Cargar plano o detalle'}</button>
+ <span class="eyebrow">Notas generales</span>${ta('notas',D.notas)}
+ <div class="row" style="gap:8px"><button type="button" class="btn gold" data-act="locGuardar" ${D.sub?'disabled':''} style="flex:1">${D.sub?'Guardando…':'Guardar'}</button>${D.creado?`<button type="button" class="btn ghost" data-act="locQr" data-id="${D.obra}" data-l="${E(D.id)}" style="flex:1">Ver QR</button>`:''}</div></form>`}
+const oDe=id=>findO(id);
+A.locNuevo=ds=>{LC={id:nid(),obra:ds.id,nombre:'',plano:[],gn:{}};pintaL()};
+A.locAbrir=ds=>{const x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);if(!x)return;LC={...JSON.parse(JSON.stringify(x)),obra:ds.id,creado:1};pintaL()};
+A.locSubir=()=>{const f=document.querySelector('.sheet #loc-f');if(f&&!LC.up)f.click()};
+A.locPlanoQuita=ds=>{leerL();LC.plano.splice(+ds.i,1);pintaL()};
+document.addEventListener('change',async e=>{const f=e.target;if(!f||f.id!=='loc-f'||!LC)return;const o=oDe(LC.obra),cr=credAv(o),L=Array.from(f.files||[]);if(!L.length||!cr)return;leerL();LC.up=1;pintaL();
+ for(const x of L){try{if(x.size>40e6)throw new Error('pesa más de 40 MB');const u=await codApi({op:'ct_up_url',obra:o.id,cred:cr,name:x.name,type:x.type||'application/octet-stream',size:x.size});if(!u.ok)throw new Error(u.error||'no se pudo preparar la subida');const r=await fetch(u.up,{method:'PUT',headers:{'Content-Type':x.type||'application/octet-stream'},body:x});if(!r.ok)throw new Error('falló la subida');LC.plano.push({u:u.pub,n:x.name.slice(0,150),t:x.type||'',nota:''})}catch(er){toast('No se pudo subir '+x.name+': '+((er&&er.message)||'error'))}}
+ LC.up=0;pintaL()},true);
+A.locGuardar=async()=>{leerL();const D=LC;if(!D||D.sub)return;if(!(D.nombre||'').trim()){toast('Poné el nombre del local');return}const o=oDe(D.obra),cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+ D.sub=1;pintaL();try{const r=await codApi({op:'loc_save',obra:o.id,cred:cr,loc:{...D,obra:o.nombre}});if(!r||!r.ok)throw new Error((r&&r.error)||'x');LOCS[o.id]=[r.item,...(LOCS[o.id]||[]).filter(x=>x.id!==r.item.id)];LC=null;closeSheet();toast('Local guardado');draw()}catch(e){D.sub=0;pintaL();toast('No se pudo guardar. Revisá la conexión.')}};
+A.locBorrar=async ds=>{const o=oDe(ds.id),x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);if(!o||!x||!confirm('¿Borrar el local «'+x.nombre+'»? Su QR dejará de funcionar.'))return;try{const r=await codApi({op:'loc_del',obra:o.id,cred:credAv(o),id:x.id});if(!r||!r.ok)throw new Error('x');LOCS[o.id]=LOCS[o.id].filter(y=>y.id!==x.id);draw()}catch(e){toast('No se pudo borrar.')}};
+A.locQr=async ds=>{const o=oDe(ds.id),x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);if(!o||!x)return;
+ openSheet(`<h2 style="margin:0 0 8px">QR · ${E(x.nombre)}</h2><div id="loc-qr" style="text-align:center"></div><p class="muted small" style="word-break:break-all">${E(url(o,x))}</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn gold" data-act="locPdf" data-id="${o.id}" data-l="${E(x.id)}">PDF para pegar</button><button type="button" class="btn ghost" data-act="locCopia" data-id="${o.id}" data-l="${E(x.id)}">Copiar enlace</button><button type="button" class="btn ghost" data-act="locNuevoQr" data-id="${o.id}" data-l="${E(x.id)}">Código nuevo</button></div>`,'QR del local');
+ try{const c=await qrCanvas(url(o,x),520);c.style.cssText='width:min(100%,320px);height:auto;border:1px solid #bbb';const h=document.getElementById('loc-qr');if(h)h.appendChild(c)}catch(e){toast('No se pudo generar el QR')}};
+A.locCopia=async ds=>{const o=oDe(ds.id),x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);try{await navigator.clipboard.writeText(url(o,x));toast('Enlace copiado')}catch(e){toast('No se pudo copiar')}};
+A.locNuevoQr=async ds=>{const o=oDe(ds.id),x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);if(!o||!x||!confirm('El QR pegado hasta ahora dejará de funcionar y vas a tener que imprimir el nuevo. ¿Seguir?'))return;try{const r=await codApi({op:'loc_token',obra:o.id,cred:credAv(o),id:x.id});if(!r||!r.ok)throw new Error('x');LOCS[o.id]=LOCS[o.id].map(y=>y.id===x.id?r.item:y);A.locQr(ds)}catch(e){toast('No se pudo cambiar el código.')}};
+async function pdfLocales(o,list){toast('Generando PDF…');try{
+ if(!window.jspdf)await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='/vendor/jspdf/jspdf.umd.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('jsPDF'));document.head.appendChild(sc)});
+ const {jsPDF}=window.jspdf,d=new jsPDF({unit:'mm',format:'a4'}),lg=await pdfLogoBelfast();
+ for(let i=0;i<list.length;i++){const x=list[i];if(i)d.addPage();
+  if(lg)d.addImage(lg,'JPEG',210-14-20,10,20,20);
+  d.setFont('helvetica','normal');d.setFontSize(14);d.text(o.nombre,14,20);
+  d.setFont('helvetica','bold');d.setFontSize(40);d.splitTextToSize(x.nombre,180).slice(0,2).forEach((l,j)=>d.text(l,14,46+j*16));
+  const c=await qrCanvas(url(o,x),900);d.addImage(c.toDataURL('image/png'),'PNG',30,85,150,150);
+  d.setFont('helvetica','normal');d.setFontSize(18);d.text('Escaneá para ver el detalle de este local',105,250,{align:'center'});d.setFontSize(11);d.text('Piso, Durlock, electricidad, sanitaria, aberturas, pintura y detalle en el plano',105,258,{align:'center'})}
+ await bajar(d.output('blob'),('QR locales - '+o.nombre+(list.length===1?' - '+list[0].nombre:'')).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()+'.pdf')}catch(e){toast('No se pudo generar el PDF')}}
+A.locPdf=ds=>{const o=oDe(ds.id),x=(LOCS[ds.id]||[]).find(y=>y.id===ds.l);if(o&&x)pdfLocales(o,[x])};
+A.locPdfTodos=ds=>{const o=oDe(ds.id);if(o&&(LOCS[o.id]||[]).length)pdfLocales(o,LOCS[o.id])};
 })();
 </script>
 </body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Ficha del local</title>
+<link rel="icon" href="/vv-icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:#f4f1ec;--card:#fff;--tx:#1b1b1b;--mu:#6b6b6b;--bd:#ddd6ca;--gold:#b8893a}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--card:#1d1d1d;--tx:#f2f2f2;--mu:#a8a8a8;--bd:#333}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:'Playfair Display',Georgia,serif;font-size:18px;line-height:1.4}
+header{padding:18px 16px 10px}.ob{color:var(--mu);font-size:14px;margin:0}h1{font-size:28px;margin:2px 0 4px}.meta{color:var(--mu);font-size:15px}
+.sec{background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--gold);border-radius:12px;margin:12px 12px;padding:12px 14px}
+.sec h2{font-size:20px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec dl{margin:0}.sec dt{color:var(--mu);font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin-top:8px}.sec dd{margin:0;white-space:pre-wrap;font-size:19px}
+button{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:transparent;color:var(--tx)}
+img{max-width:100%;border-radius:8px;border:1px solid var(--bd);margin-top:6px}.err{padding:40px 20px;text-align:center}
+</style></head><body>
+<div id="app"><p class="err">Cargando…</p></div>
+<script>
+(function(){
+const q=new URLSearchParams(location.search),app=document.getElementById('app');
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const G=[
+ ['Colocador / Albañilería','#1E8E5A',[['Piso','piso'],['Zócalo','zocalo'],['Paredes y revestimientos','paredes']],'col'],
+ ['Durlock','#6A5ACD',[['Cielorraso','cielorraso'],['Cajones y detalles de Durlock','durlock']],'dur'],
+ ['Electricista','#D98E04',[['Cantidad de tomas','tomas'],['Tipo de tomas','tomasTipo'],['Bocas de luz','bocas'],['Llaves','llaves'],['Otros eléctricos','electrico']],'ele'],
+ ['Sanitarista / Gasista','#1E78C2',[['Sanitaria','sanitaria'],['Gas','gas']],'san'],
+ ['Carpintería y aberturas','#8B5A2B',[['Aberturas','aberturas'],['Carpintería','carpinteria']],'car'],
+ ['Pintor','#C62828',[['Pintura','pintura']],'pin']];
+function texto(l,g){const r=[l.nombre+' — '+(l.obra||'')];g[2].forEach(([t,k])=>{if(l[k])r.push(t+': '+l[k])});if(l.gn&&l.gn[g[3]])r.push('Nota: '+l.gn[g[3]]);return g[0]+'\n'+r.join('\n')}
+async function init(){
+ const o=q.get('o'),id=q.get('l'),k=q.get('k');
+ if(!o||!id||!k){app.innerHTML='<p class="err">Código QR incompleto.</p>';return}
+ let r;try{r=await (await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'loc_pub',obra:o,id,k})})).json()}catch(e){app.innerHTML='<p class="err">Sin conexión. Probá de nuevo.</p>';return}
+ if(!r||!r.ok){app.innerHTML='<p class="err">Este código ya no es válido. Pedí uno nuevo a Jefatura.</p>';return}
+ const l=r.local;document.title=l.nombre;
+ let h=`<header><p class="ob">${esc(l.obra)}</p><h1>${esc(l.nombre)}</h1><div class="meta">${[l.nivel,l.m2?l.m2+' m²':''].filter(Boolean).map(esc).join(' · ')}</div>${l.desc?`<p>${esc(l.desc)}</p>`:''}</header>`;
+ G.forEach((g,i)=>{const f=g[2].filter(([t,k2])=>l[k2]),nt=(l.gn||{})[g[3]];if(!f.length&&!nt)return;
+  h+=`<section class="sec" style="border-left-color:${g[1]}"><h2><span>${g[0]}</span><button data-g="${i}">Enviar</button></h2><dl>${f.map(([t,k2])=>`<dt>${t}</dt><dd>${esc(l[k2])}</dd>`).join('')}${nt?`<dt>Nota</dt><dd>${esc(nt)}</dd>`:''}</dl></section>`});
+ if((l.plano||[]).length)h+=`<section class="sec"><h2><span>Detalle en el plano</span></h2>${l.plano.map(p=>`${p.nota?`<dd>${esc(p.nota)}</dd>`:''}${/^image\//.test(p.t||'')||/\.(png|jpe?g|webp|gif)$/i.test(p.u)?`<a href="${esc(p.u)}" target="_blank" rel="noopener"><img src="${esc(p.u)}" alt="${esc(p.n)}"></a>`:`<p><a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.n||'Ver plano')}</a></p>`}`).join('')}</section>`;
+ if(l.notas)h+=`<section class="sec"><h2><span>Notas</span></h2><dd style="white-space:pre-wrap">${esc(l.notas)}</dd></section>`;
+ app.innerHTML=h;
+ app.querySelectorAll('button[data-g]').forEach(b=>b.onclick=async()=>{const t=texto(l,G[+b.dataset.g]);if(navigator.share){try{await navigator.share({text:t});return}catch(e){if(e&&e.name==='AbortError')return}}location.href='https://wa.me/?text='+encodeURIComponent(t)});
+}
+init()})();
+</script></body></html>

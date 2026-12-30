@@ -3335,6 +3335,44 @@ async function handlerInner(req, res) {
       res.status(200).json({ ok: true, obras: out, t: Date.now() }); return;
     }
 
+    // ===== fichas de locales con QR para el capataz (pedido #151): Jefatura/Dirección las cargan; la ficha se ve con el código QR (token propio, solo lectura) =====
+    if (typeof b.op === "string" && b.op.startsWith("loc_")) {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      const clave = "locales_" + obra;
+      if (b.op === "loc_pub") {
+        const v = await leer(H, clave); const l = ((v && v.items) || []).find((x) => x.id === String(b.id || ""));
+        const k = String(b.k || "");
+        if (!l || !l.token || k.length !== l.token.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(l.token))) { res.status(404).json({ error: "Código no válido" }); return; }
+        const { token, ...pub } = l; res.status(200).json({ ok: true, local: pub }); return;
+      }
+      if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe"]))) return;
+      const v = await leer(H, clave); let its = (v && v.items) || [];
+      if (b.op === "loc_list") { res.status(200).json({ ok: true, items: its }); return; }
+      if (b.op === "loc_del") { its = its.filter((x) => x.id !== String(b.id || "")); await escribir(H, clave, { items: its }); res.status(200).json({ ok: true }); return; }
+      if (b.op === "loc_token") {
+        const x = its.find((y) => y.id === String(b.id || "")); if (!x) { res.status(404).json({ error: "No existe" }); return; }
+        x.token = crypto.randomBytes(12).toString("hex"); await escribir(H, clave, { items: its }); res.status(200).json({ ok: true, item: x }); return;
+      }
+      if (b.op === "loc_save") {
+        const q = b.loc || {};
+        const id = String(q.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        if (!id || !String(q.nombre || "").trim()) { res.status(400).json({ error: "Falta el nombre del local" }); return; }
+        const T = (v2, n) => String(v2 == null ? "" : v2).slice(0, n || 600);
+        const item = { id, obra: T(q.obra, 120), nombre: T(q.nombre, 120) };
+        ["nivel", "m2", "tomas"].forEach((k) => { item[k] = T(q[k], 20); });
+        ["desc", "piso", "zocalo", "paredes", "cielorraso", "durlock", "pintura", "tomasTipo", "bocas", "llaves", "electrico", "sanitaria", "gas", "aberturas", "carpinteria", "notas"].forEach((k) => { item[k] = T(q[k], 1200); });
+        const gn = q.gn && typeof q.gn === "object" ? q.gn : {}; item.gn = {};
+        ["col", "dur", "ele", "san", "car", "pin"].forEach((k) => { item.gn[k] = T(gn[k], 1200); });
+        item.plano = (Array.isArray(q.plano) ? q.plano : []).slice(0, 12).filter((e) => e && typeof e.u === "string" && (e.u.startsWith(NEW_PUB) || e.u.startsWith(OLD_PUB))).map((e) => ({ u: e.u, n: T(e.n, 150), nota: T(e.nota, 600), t: T(e.t, 60) }));
+        const ex = its.find((x) => x.id === id);
+        item.token = (ex && ex.token) || crypto.randomBytes(12).toString("hex");
+        item.editado = Date.now();
+        its = [item, ...its.filter((x) => x.id !== id)].slice(0, 400);
+        await escribir(H, clave, { items: its }); res.status(200).json({ ok: true, item }); return;
+      }
+      res.status(400).json({ error: "Operación inválida" }); return;
+    }
     // ===== determinaciones con proveedores externos (reuniones de coordinación: herrero, carpintero, piscina, etc.): lo carga Jefatura; no toca informes ni avances =====
     if (typeof b.op === "string" && b.op.startsWith("det_")) {
       const obra = String(b.obra || "");
