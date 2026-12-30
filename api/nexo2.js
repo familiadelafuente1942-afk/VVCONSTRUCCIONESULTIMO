@@ -363,12 +363,16 @@ const visibleDir = (x) => !enCirc(x) || x.apr.fase === "dir"; // Dirección reci
 // quedan esperando a la jefatura (apr.fase "jefe", sin monto para ella). Los ya resueltos o cerrados siguen en Dirección tal cual. No borra ni cambia ningún otro dato.
 function migraCirc(items) { let n = 0; const t = Date.now(); for (const x of items || []) { if (x && (x.tipo === "adicional" || x.tipo === "noconv") && !x.apr && !x.res && !["cerrado", "rechazado"].includes(x.estado)) { x.apr = { fase: "jefe", t, migrado: true }; n++; } } return n; }
 const paraDir = (x) => (x && x.pdfDir ? { ...x, pdf: x.pdfDir } : x); // el PDF con monto es solo para Dirección
+const esRestr = (x) => !!(x && (x.tipo === "presupuesto" || x.f7 === true)); // presupuestos y adicionales nuevos (f7): la jefatura y el estudio nunca ven precio ni archivos con monto
 function paraJefe(x) {
-  if (!enCirc(x)) return x;
+  const rs = esRestr(x);
+  if (!x || typeof x !== "object" || (!rs && !enCirc(x))) return x;
   const { monto, montoOrig, pdfDir, ...r } = x;
-  if (r.tipo === "adicional" && !r.pdfSM) delete r.pdf; // un PDF que no se armó «sin monto» no se le muestra a la jefatura
+  if (rs) { delete r.precio; delete r.montoPedido; if (r.pres && typeof r.pres === "object") { const { monto: m0, precio: p0, ...pp } = r.pres; r.pres = pp; } }
+  if ((r.tipo === "adicional" || rs) && !r.pdfSM) delete r.pdf; // un PDF que no se armó «sin monto» no se le muestra a la jefatura
+  if (rs && Array.isArray(r.archivos)) r.archivos = r.archivos.map((a) => ({ n: String((a && (a.n || a.nombre)) || "archivo"), oculto: true })); // los archivos (con monto) no se envían: solo el nombre
   if (r.cert) { const { cot, ...c } = r.cert; r.cert = { ...c, sinMonto: true }; }
-  if (r.res) { const { monto: m2, montoPedido: m3, ...rs } = r.res; r.res = rs; }
+  if (r.res) { const { monto: m2, montoPedido: m3, ...rs2 } = r.res; r.res = rs2; }
   if (Array.isArray(r.resHist)) r.resHist = r.resHist.map((h) => { if (!h) return h; const { monto: m4, montoPedido: m5, ...hh } = h; return hh; });
   r.hist = (Array.isArray(r.hist) ? r.hist : []).map((h) => { if (!h || !h.conMonto) return h; const { conMonto, txJefe, ...hh } = h; return { ...hh, tx: txJefe || "" }; });
   return r;
@@ -2044,7 +2048,7 @@ async function handlerInner(req, res) {
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
-      if (quien === "jefe") { const j0 = res.json.bind(res); res.json = (o) => j0(o && o.rec ? { ...o, rec: paraJefe(o.rec) } : o); }
+      if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
       if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
       const obra = quien === "ct" ? ct.obra : obraAll;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
@@ -2862,7 +2866,7 @@ async function handlerInner(req, res) {
           const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && visibleDir(x) && (quien === "aud" || (x.nc && x.nc.prop)));
           res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, ...r } = x; return r; }), cts: [] }); return;
         }
-        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : x.tipo !== "presupuesto").map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
+        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : true).map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
       }
       if (b.op === "ct_list_all") {
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
