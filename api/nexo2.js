@@ -3346,8 +3346,8 @@ async function handlerInner(req, res) {
       const clave = "detprov_" + obra;
       const v = await leer(H, clave); let its = (v && v.items) || [];
       // el Estudio solo ve los informes que Jefatura le envió y solo los datos que necesita para revisar los planos
-      const paraEst = (x) => ({ id: x.id, fecha: x.fecha, titulo: x.titulo, muebles: x.muebles, planos: x.planos, envio: x.envio });
-      if (b.op === "det_list") { res.status(200).json({ ok: true, items: esEst ? its.filter((x) => x.envio && x.envio.t).map(paraEst) : its }); return; }
+      const paraEst = (x) => ({ id: x.id, tipo: x.tipo, fab: x.fab, fecha: x.fecha, titulo: x.titulo, muebles: x.muebles, planos: x.planos, envio: x.envio });
+      if (b.op === "det_list") { res.status(200).json({ ok: true, items: esEst ? its.filter((x) => x.envio && x.envio.t && x.tipo === "doc").map(paraEst) : its }); return; }
       if (b.op === "det_rev") {
         const x = its.find((y) => y.id === String(b.id || "")); const pl = x && (x.planos || []).find((y) => y.id === String(b.pid || ""));
         if (!x || !x.envio || !pl) { res.status(404).json({ error: "No existe" }); return; }
@@ -3372,7 +3372,7 @@ async function handlerInner(req, res) {
         if (!id) { res.status(400).json({ error: "Informe inválido" }); return; }
         const lst = (a, n, f) => (Array.isArray(a) ? a.slice(0, n).map(f).filter(Boolean) : []);
         const item = {
-          id, fecha: fe(q.fecha), titulo: st(q.titulo, 120), primero: st(q.primero, 400), marmol: fe(q.marmol),
+          id, tipo: q.tipo === "doc" ? "doc" : "", fab: st(q.fab, 120), fecha: fe(q.fecha), titulo: st(q.titulo, 120), primero: st(q.primero, 400), marmol: fe(q.marmol),
           entregas: lst(q.entregas, 20, (e) => (e && (e.q || e.f) ? { q: st(e.q, 200), f: fe(e.f) } : null)),
           muebles: lst(q.muebles, 40, (e) => (e && (e.m || e.n) ? { m: st(e.m, 120), n: st(e.n, 600) } : null)),
           provs: lst(q.provs, 30, (e) => (e && (e.g || e.p || e.t) ? { g: st(e.g, 60), p: st(e.p, 120), t: st(e.t, 3000), f: fe(e.f), n: st(e.n, 600) } : null)),
