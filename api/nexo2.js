@@ -3339,10 +3339,31 @@ async function handlerInner(req, res) {
     if (typeof b.op === "string" && b.op.startsWith("det_")) {
       const obra = String(b.obra || "");
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
-      if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe"]))) return;
+      const esEst = ((b.cred || {}).rol === "est");
+      if (!(await puertaCred(cods, b.cred, obra, b.op, res, esEst ? ["est"] : ["dir", "jefe"]))) return;
+      if (esEst && b.op !== "det_list" && b.op !== "det_rev") { res.status(403).json({ error: "No autorizado" }); return; }
+      if (!esEst && b.op === "det_rev") { res.status(403).json({ error: "Solo el Estudio revisa los planos" }); return; }
       const clave = "detprov_" + obra;
       const v = await leer(H, clave); let its = (v && v.items) || [];
-      if (b.op === "det_list") { res.status(200).json({ ok: true, items: its }); return; }
+      // el Estudio solo ve los informes que Jefatura le envió y solo los datos que necesita para revisar los planos
+      const paraEst = (x) => ({ id: x.id, fecha: x.fecha, titulo: x.titulo, muebles: x.muebles, planos: x.planos, envio: x.envio });
+      if (b.op === "det_list") { res.status(200).json({ ok: true, items: esEst ? its.filter((x) => x.envio && x.envio.t).map(paraEst) : its }); return; }
+      if (b.op === "det_rev") {
+        const x = its.find((y) => y.id === String(b.id || "")); const pl = x && (x.planos || []).find((y) => y.id === String(b.pid || ""));
+        if (!x || !x.envio || !pl) { res.status(404).json({ error: "No existe" }); return; }
+        const e = b.est === "ok" ? "ok" : b.est === "mod" ? "mod" : "";
+        if (!e) { res.status(400).json({ error: "Estado inválido" }); return; }
+        pl.est = e; pl.nota = String(b.nota || "").slice(0, 1500); pl.rev = Date.now();
+        await escribir(H, clave, { items: its });
+        res.status(200).json({ ok: true, item: paraEst(x) }); return;
+      }
+      if (b.op === "det_send") {
+        const x = its.find((y) => y.id === String(b.id || ""));
+        if (!x) { res.status(404).json({ error: "No existe" }); return; }
+        x.envio = { t: Date.now(), por: (b.cred || {}).rol === "jefe" ? "Jefatura de obra" : "Dirección" };
+        await escribir(H, clave, { items: its });
+        res.status(200).json({ ok: true, item: x }); return;
+      }
       const st = (x, n) => String(x == null ? "" : x).slice(0, n);
       const fe = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
       if (b.op === "det_save") {
@@ -3355,10 +3376,14 @@ async function handlerInner(req, res) {
           entregas: lst(q.entregas, 20, (e) => (e && (e.q || e.f) ? { q: st(e.q, 200), f: fe(e.f) } : null)),
           muebles: lst(q.muebles, 40, (e) => (e && (e.m || e.n) ? { m: st(e.m, 120), n: st(e.n, 600) } : null)),
           provs: lst(q.provs, 30, (e) => (e && (e.g || e.p || e.t) ? { g: st(e.g, 60), p: st(e.p, 120), t: st(e.t, 3000), f: fe(e.f), n: st(e.n, 600) } : null)),
+          planos: lst(q.planos, 30, (e) => (e && typeof e.u === "string" && (e.u.startsWith(NEW_PUB) || e.u.startsWith(OLD_PUB)) ? { id: String(e.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || ("p" + Math.random().toString(36).slice(2, 8)), n: st(e.n, 160), u: e.u, t: st(e.t, 60) } : null)),
           obs: st(q.obs, 3000), por: (b.cred || {}).rol === "jefe" ? "Jefatura de obra" : "Dirección",
         };
         const ex = its.find((x) => x.id === id);
         item.creado = ex ? ex.creado : Date.now(); item.editado = Date.now();
+        if (ex && ex.envio) item.envio = ex.envio;
+        // la revisión del Estudio no se pisa desde Jefatura: se conserva mientras el archivo sea el mismo; si Jefatura sube otro archivo, vuelve a «sin revisar»
+        item.planos = item.planos.map((pl) => { const o0 = ex && (ex.planos || []).find((y) => y.id === pl.id); return o0 && o0.u === pl.u ? { ...pl, est: o0.est, nota: o0.nota, rev: o0.rev } : pl; });
         its = [item, ...its.filter((x) => x.id !== id)].slice(0, 300);
         await escribir(H, clave, { items: its });
         res.status(200).json({ ok: true, item }); return;
