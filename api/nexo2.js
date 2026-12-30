@@ -3316,6 +3316,37 @@ async function handlerInner(req, res) {
       res.status(200).json({ ok: true, obras: out, t: Date.now() }); return;
     }
 
+    // ===== determinaciones con proveedores externos (reuniones de coordinación: herrero, carpintero, piscina, etc.): lo carga Jefatura; no toca informes ni avances =====
+    if (typeof b.op === "string" && b.op.startsWith("det_")) {
+      const obra = String(b.obra || "");
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
+      if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe"]))) return;
+      const clave = "detprov_" + obra;
+      const v = await leer(H, clave); let its = (v && v.items) || [];
+      if (b.op === "det_list") { res.status(200).json({ ok: true, items: its }); return; }
+      const st = (x, n) => String(x == null ? "" : x).slice(0, n);
+      const fe = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) ? String(x) : "");
+      if (b.op === "det_save") {
+        const q = b.det || {};
+        const id = String(q.id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        if (!id) { res.status(400).json({ error: "Informe inválido" }); return; }
+        const lst = (a, n, f) => (Array.isArray(a) ? a.slice(0, n).map(f).filter(Boolean) : []);
+        const item = {
+          id, fecha: fe(q.fecha), titulo: st(q.titulo, 120), primero: st(q.primero, 400), marmol: fe(q.marmol),
+          entregas: lst(q.entregas, 20, (e) => (e && (e.q || e.f) ? { q: st(e.q, 200), f: fe(e.f) } : null)),
+          muebles: lst(q.muebles, 40, (e) => (e && (e.m || e.n) ? { m: st(e.m, 120), n: st(e.n, 600) } : null)),
+          provs: lst(q.provs, 30, (e) => (e && (e.g || e.p || e.t) ? { g: st(e.g, 60), p: st(e.p, 120), t: st(e.t, 3000), f: fe(e.f), n: st(e.n, 600) } : null)),
+          obs: st(q.obs, 3000), por: (b.cred || {}).rol === "jefe" ? "Jefatura de obra" : "Dirección",
+        };
+        const ex = its.find((x) => x.id === id);
+        item.creado = ex ? ex.creado : Date.now(); item.editado = Date.now();
+        its = [item, ...its.filter((x) => x.id !== id)].slice(0, 300);
+        await escribir(H, clave, { items: its });
+        res.status(200).json({ ok: true, item }); return;
+      }
+      if (b.op === "det_del") { const id = String(b.id || ""); await escribir(H, clave, { items: its.filter((x) => x.id !== id) }); res.status(200).json({ ok: true }); return; }
+      res.status(400).json({ error: "Operación inválida" }); return;
+    }
     // ===== informes semanales (único punto de carga; de ahí salen los avances) =====
     if (typeof b.op === "string" && (b.op.startsWith("inf_") || b.op.startsWith("sem_") || b.op === "plan_rtas" || b.op === "plan_metricas" || b.op === "plan_rest_resolver" || b.op === "plan_rest_escalar")) {
       const obra = String(b.obra || "");

@@ -5182,7 +5182,7 @@ function snapRol(){const r=ROLE(),os=misObras();
     tarjetas_abiertas:o.cards.filter(c=>!['futuro','ok'].includes(color(c))).map(c=>({tarjeta:CARD[c.tipo].n,tarea:c.task.name,semaforo:NOMBRE[color(c)],fecha_limite:iso(timing(c).limit),pendientes:c.items.filter(i=>!iDone(i)).map(i=>i.txt+(i.cant?' ('+i.cant+')':'')+(i.estado==='recibido'?' (recibido, falta verificar)':i.estado==='pedido'?' (pedido)':'')).slice(0,12),...(full&&color(c)==='rojo'?{costo_espera:Math.round(costoEst(c))}:{})})),
     planos:planos(o),adicionales:ADIC.filter(a=>a.obra===o).map(a=>({numero:a.n,detalle:a.txt,estado:adicEstado(a)[0],fotos_cargadas:((a.cert&&a.cert.fotos)||[]).length,...(full?{cotizacion:a.total}:{})})),direccion_de_obra:(window.dobIA?dobIA(o):[]),
     ...(full&&window.iaCm?{compras:iaCm(o)}:{}),
-    registro_reciente:REGISTRO.filter(x=>x.obra===o).slice(0,8).map(x=>({fecha:iso(x.fecha),tipo:x.tipo,texto:x.txt})),informes:o.informes.slice(-3).map(i=>({semana:iso(i.desde),resumen:i.resumen})),auditoria:audInfo(o),
+    registro_reciente:REGISTRO.filter(x=>x.obra===o).slice(0,8).map(x=>({fecha:iso(x.fecha),tipo:x.tipo,texto:x.txt})),informes:o.informes.slice(-3).map(i=>({semana:iso(i.desde),resumen:i.resumen})),determinaciones_proveedores:(window.detLoad&&detLoad(o),((window.DETP||{})[o.id]||[]).slice(0,5).map(d=>({fecha:d.fecha,titulo:d.titulo,entrega_primero:d.primero,ingreso_marmolero_a_medir:d.marmol,entregas:d.entregas,muebles:d.muebles,proveedores:(d.provs||[]).map(x=>({gremio:x.g,proveedor:x.p,determinacion:x.t,entrega:x.f,necesita_de_la_obra:x.n})),observaciones:d.obs}))),auditoria:audInfo(o),
     ...(full?{dotacion_hoy:o.dotacion.hoy,jornal:o.jornal,impacto:(e=>e.datos?{ahorro:Math.round(e.ahorro),perdida:Math.round(e.perdida),riesgo:Math.round(e.riesgo)}:{ahorro:null,perdida:null,riesgo:null,nota:'sin datos'})(econ([o])[0])}:{})})),
     ...(full?{desempeno:metricas().map(m=>({obra:m.o.nombre,jefatura_a_tiempo:m.n?m.pct+'%':null,rendimiento:m.rend,desvio_semanas:m.dv,supervisiones_conformes:m.conf})),equipos:equiposMet().map(e=>({equipo:e.k,rendimiento:e.rend+'%',tareas:e.n})),restricciones_de_contratistas:(()=>{try{return window.planMetricasIA&&window.planMetricasIA()||'sin restricciones'}catch(e){return 'sin restricciones'}})(),otras_constructoras:'no aplica'}:{})}}
 snapshot=function(){return ROLE()==='cliente'?_snapshot9():snapRol()};
@@ -6098,7 +6098,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-112719';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-115530';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -12111,5 +12111,58 @@ const st=document.createElement('style');st.textContent=`
 .ot-n{font-size:11px;line-height:1.25;color:var(--muted);font-weight:500;padding:0 4px}.ot-leg{font-size:10px;opacity:.85}
 `;document.head.appendChild(st);
 }catch(e){console.error('nx-143',e)}})();
+</script>
+<script id="det-prov-js">
+/* Informe de determinaciones con proveedores externos (herrero, carpintero, piscina…): solo Jefatura; lo guardado va a la nube (op det_*) y Nexo IA lo lee */
+(function(){
+const DETP=window.DETP={},DL={};let DET=null;
+const IC_MUEBLE='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11V8a2 2 0 012-2h14a2 2 0 012 2v3"/><path d="M3 11a2 2 0 012 2v2h14v-2a2 2 0 012-2 0 0 0 010 0v6H3z"/><path d="M6 17v2M18 17v2"/></svg>';
+const IC_MIC='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+const PRESET=['Herrero','Carpintero','Piscina'];
+const idn=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const fd=s=>{if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?m[3]+'/'+m[2]+'/'+m[1]:''};
+async function detLoad(o,fuerza){if(!o||(DL[o.id]&&!fuerza))return;DL[o.id]=1;try{const cr=credAv(o);if(!cr)return;const r=await codApi({op:'det_list',obra:o.id,cred:cr});if(r&&Array.isArray(r.items)){DETP[o.id]=r.items;if(!document.querySelector('.sheet'))try{draw()}catch(e){}}}catch(e){DL[o.id]=0}}
+window.detLoad=detLoad;
+const _ti=window.tabInformes;
+window.tabInformes=function(o){const base=_ti(o);if(ROLE()!=='jefe')return base;detLoad(o);const L=DETP[o.id]||[];
+ const lista=L.map(x=>`<div class="entry row"><span><b>${esc(x.titulo||'Determinaciones con proveedores')}</b><span class="muted small">${x.fecha?fd(x.fecha)+' · ':''}${(x.provs||[]).length} proveedor${(x.provs||[]).length===1?'':'es'}${x.marmol?' · Marmolero mide el '+fd(x.marmol):''}</span></span><span class="fbtns"><button class="btn sm" data-act="detAbrir" data-id="${esc(x.id)}">Abrir</button><button class="btn sm ghost" data-act="detBorrar" data-id="${esc(x.id)}">Borrar</button></span></div>`).join('');
+ return `<button class="btn gold" data-act="detNuevo" data-id="${o.id}" style="margin:6px 0">Informe de determinaciones de proveedores</button>${lista?`<div class="list" style="margin-bottom:12px">${lista}</div>`:''}`+base};
+const val=(a,i,k)=>((a[i]||{})[k]||'');
+function leer(){const sh=document.querySelector('.sheet');if(!sh||!DET)return;sh.querySelectorAll('[data-k]').forEach(el=>{const p=el.dataset.k.split('.');if(p.length===1)DET[p[0]]=el.value;else{const a=DET[p[0]],i=+p[1];if(a&&a[i])a[i][p[2]]=el.value}})}
+function pinta(){const sh=document.querySelector('.sheet'),st=sh?sh.scrollTop:0;openSheet(formHtml(),'Determinaciones de proveedores');const s2=document.querySelector('.sheet');if(s2)s2.scrollTop=st}
+const inp=(k,v,ph,t)=>`<input type="${t||'text'}" data-k="${k}" value="${esc(v||'')}" ${ph?`placeholder="${esc(ph)}"`:''}>`;
+const ta=(k,v,ph,r)=>`<div style="position:relative"><textarea data-k="${k}" rows="${r||3}" ${ph?`placeholder="${esc(ph)}"`:''} style="width:100%;padding-right:38px;box-sizing:border-box">${esc(v||'')}</textarea><button type="button" class="btn sm ghost" data-act="detMic" data-kk="${k}" aria-label="Dictar" style="position:absolute;right:4px;top:4px;padding:4px 7px">${IC_MIC}</button></div>`;
+function formHtml(){const D=DET;
+ return `<h2 style="margin:0 0 8px">Determinaciones de proveedores</h2><form class="frm" onsubmit="return false">
+ <span class="eyebrow">1 · Reunión</span><div class="row2"><label class="f">Fecha de la reunión${inp('fecha',D.fecha,'','date')}</label><label class="f">Tema o con quién${inp('titulo',D.titulo,'Ej.: Reunión con los muebleros')}</label></div>
+ <span class="eyebrow">2 · Plazos de entrega</span>
+ <label class="f">Qué se entrega primero${inp('primero',D.primero)}</label>
+ <label class="f">Fecha en que ingresa el marmolero a medir${inp('marmol',D.marmol,'','date')}</label>
+ ${D.entregas.map((e,i)=>`<div class="row2" style="align-items:end"><label class="f">Qué se entrega${inp('entregas.'+i+'.q',e.q)}</label><label class="f">Fecha${inp('entregas.'+i+'.f',e.f,'','date')}</label><button type="button" class="btn sm ghost" data-act="detQuita" data-ar="entregas" data-i="${i}" aria-label="Quitar">✕</button></div>`).join('')}
+ <button type="button" class="btn sm ghost" data-act="detSuma" data-ar="entregas" style="align-self:flex-start">＋ Otra entrega</button>
+ <span class="eyebrow">3 · Muebles de los que hablamos</span>
+ ${D.muebles.map((e,i)=>`<div class="boxed" style="padding:10px;margin:4px 0"><div class="row" style="gap:8px;align-items:end"><label class="f" style="flex:1">${IC_MUEBLE} Mueble${inp('muebles.'+i+'.m',e.m,'Ej.: Mueble de cocina')}</label><button type="button" class="btn sm ghost" data-act="detQuita" data-ar="muebles" data-i="${i}" aria-label="Quitar">✕</button></div><label class="f">Qué necesitamos de la obra${inp('muebles.'+i+'.n',e.n)}</label></div>`).join('')}
+ <button type="button" class="btn sm ghost" data-act="detSuma" data-ar="muebles" style="align-self:flex-start;display:inline-flex;gap:6px;align-items:center">${IC_MUEBLE} Agregar mueble</button>
+ <span class="eyebrow">4 · Determinaciones por proveedor</span>
+ ${D.provs.map((e,i)=>`<div class="boxed" style="padding:10px;margin:6px 0"><div class="row" style="gap:8px;align-items:end"><label class="f" style="flex:1">Gremio${inp('provs.'+i+'.g',e.g)}</label><label class="f" style="flex:1">Proveedor${inp('provs.'+i+'.p',e.p)}</label><button type="button" class="btn sm ghost" data-act="detQuita" data-ar="provs" data-i="${i}" aria-label="Quitar">✕</button></div><label class="f">Lo que se habló y se determinó${ta('provs.'+i+'.t',e.t,'',3)}</label><div class="row2"><label class="f">Fecha de entrega${inp('provs.'+i+'.f',e.f,'','date')}</label><label class="f">Qué necesita de la obra${inp('provs.'+i+'.n',e.n)}</label></div></div>`).join('')}
+ <div class="row" style="gap:6px;flex-wrap:wrap">${PRESET.map(g=>`<button type="button" class="btn sm ghost" data-act="detProv" data-g="${g}">＋ ${g}</button>`).join('')}<button type="button" class="btn sm ghost" data-act="detProv" data-g="">＋ Otro proveedor</button></div>
+ <span class="eyebrow">5 · Observaciones</span>${ta('obs',D.obs,'',3)}
+ <button type="button" class="btn gold" data-act="detGuardar" ${D.sub?'disabled':''}>${D.sub?'Guardando…':'Guardar'}</button></form>`}
+const nuevo=()=>({id:idn(),fecha:iso(TODAY),titulo:'',primero:'Esqueletos de los muebles',marmol:'',entregas:[],muebles:[],provs:[],obs:''});
+const cp=x=>JSON.parse(JSON.stringify(x));
+const hoy=()=>(typeof iso==='function'&&typeof TODAY!=='undefined')?iso(TODAY):new Date().toISOString().slice(0,10);
+A.detNuevo=ds=>{const o=findO(ds.id);DET={...nuevo(),obra:o.id};DET.fecha=hoy();pinta()};
+A.detAbrir=ds=>{const o=OBRAS.find(x=>(DETP[x.id]||[]).some(y=>y.id===ds.id));if(!o)return;const x=DETP[o.id].find(y=>y.id===ds.id);DET={...nuevo(),...cp(x),obra:o.id};pinta()};
+A.detSuma=ds=>{leer();DET[ds.ar].push(ds.ar==='entregas'?{q:'',f:''}:ds.ar==='muebles'?{m:'',n:''}:{g:'',p:'',t:'',f:'',n:''});pinta()};
+A.detProv=ds=>{leer();DET.provs.push({g:ds.g||'',p:'',t:'',f:'',n:''});pinta();if(!ds.g){const s=document.querySelector('.sheet');const els=s&&s.querySelectorAll('[data-k$=".g"]');if(els&&els.length)els[els.length-1].focus()}};
+A.detQuita=ds=>{leer();DET[ds.ar].splice(+ds.i,1);pinta()};
+A.detMic=(ds)=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Tu aparato no permite hablar: escribí en el cuadro');return}const el=document.querySelector('.sheet [data-k="'+ds.kk+'"]');if(!el)return;const r=new SR();r.lang='es-AR';r.interimResults=false;r.onresult=e=>{const t=Array.from(e.results).map(x=>x[0].transcript).join(' ').trim();if(t){el.value=(el.value?el.value+' ':'')+t;leer()}};r.onerror=()=>toast('No pude escuchar. Probá de nuevo.');try{r.start()}catch(e){}};
+A.detGuardar=async()=>{leer();const D=DET,o=findO(D.obra);if(!D||D.sub)return;if(!D.titulo&&!D.provs.length&&!D.muebles.length&&!D.obs){toast('Cargá al menos el tema o un proveedor');return}
+ const cr=credAv(o);if(!cr||!cr.codigo){toast('Volvé a ingresar tu código (Salir y entrar de nuevo).');return}
+ D.sub=1;pinta();
+ try{const q={id:D.id,fecha:D.fecha,titulo:D.titulo,primero:D.primero,marmol:D.marmol,entregas:D.entregas,muebles:D.muebles,provs:D.provs,obs:D.obs};const r=await codApi({op:'det_save',obra:o.id,cred:cr,det:q});if(!r||!r.ok)throw new Error((r&&r.error)||'guardar');DETP[o.id]=[r.item,...(DETP[o.id]||[]).filter(x=>x.id!==r.item.id)];DET=null;closeSheet();toast('Determinaciones guardadas');draw()}
+ catch(e){D.sub=0;pinta();toast('No se pudo guardar. Revisá la conexión.')}};
+A.detBorrar=async ds=>{const o=OBRAS.find(x=>(DETP[x.id]||[]).some(y=>y.id===ds.id));if(!o||!confirm('¿Borrar este informe de determinaciones?'))return;const cr=credAv(o);try{const r=await codApi({op:'det_del',obra:o.id,cred:cr,id:ds.id});if(!r.ok)throw new Error('x');DETP[o.id]=DETP[o.id].filter(x=>x.id!==ds.id);toast('Informe borrado');draw()}catch(e){toast('No se pudo borrar')}};
+})();
 </script>
 </body></html>
