@@ -2350,6 +2350,20 @@ async function handlerInner(req, res) {
           q.titulo = ("Presupuesto: " + trabajo).slice(0, 200); q.monto = precio;
           q.desc = [incluye, dias ? "Días de trabajo: " + dias : "", inicio ? "Empieza: " + fd(inicio) : "", vence ? "Vale hasta: " + fd(vence) : ""].filter(Boolean).join("\n");
         }
+        // pedido #142 (punto 7) · adicional nuevo (f7): el servidor arma título y detalle sin precio; la jefatura no ve el monto
+        let adicF7 = null;
+        if (tipo === "adicional" && q.adic && typeof q.adic === "object") {
+          const a0 = q.adic;
+          const hecho = str(a0.hecho, 300).trim(); if (!hecho) { res.status(400).json({ error: "Poné qué trabajo ya hecho" }); return; }
+          const que = str(a0.que, 300).trim(); if (!que) { res.status(400).json({ error: "Poné qué hay que corregir o modificar" }); return; }
+          const porque = str(a0.porque, 600).trim(); if (!porque) { res.status(400).json({ error: "Poné por qué" }); return; }
+          const precio = num(a0.precio != null ? a0.precio : q.monto, 0, 1e12); if (precio <= 0) { res.status(400).json({ error: "Poné el precio" }); return; }
+          const dias = num(a0.dias, 0, 999), detalle = str(a0.detalle, 1500).trim();
+          adicF7 = { hecho, que, porque, dias, detalle, precio };
+          q.titulo = ("Adicional: " + que).slice(0, 200); q.monto = precio;
+          q.desc = ["Trabajo hecho: " + hecho, "Por qué: " + porque, dias ? "Días de más: " + dias : "", detalle].filter(Boolean).join("\n");
+          if (!q.tarea) q.tarea = hecho;
+        }
         if (!esDoc && !str(q.titulo, 200).trim()) { res.status(400).json({ error: "Escribí qué pasa" }); return; }
         if (!pedX && PED(tipo)) { res.status(400).json({ error: "Pedido inválido" }); return; }
         if (tipo === "auditoria" && !(q.aud && Array.isArray(q.aud.items) && q.aud.items.length)) { res.status(400).json({ error: "Cargá al menos una tarea en la auditoría" }); return; }
@@ -2362,6 +2376,7 @@ async function handlerInner(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (adicF7) { rec.f7 = true; rec.adic = { hecho: adicF7.hecho, que: adicF7.que, porque: adicF7.porque, dias: adicF7.dias, detalle: adicF7.detalle }; rec.monto = adicF7.precio; }
         if (presF7) { rec.f7 = true; rec.pres = { trabajo: presF7.trabajo, dias: presF7.dias, inicio: presF7.inicio, vence: presF7.vence, incluye: presF7.incluye }; rec.monto = presF7.precio; }
         if (recl) {
           rec.recl = recl;
@@ -2377,11 +2392,11 @@ async function handlerInner(req, res) {
         }
         if (typeof b.cid === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.cid)) rec.cid = b.cid; // pedido #49: la app sabe qué envío de su cola ya subió
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(q.fecha || ""))) rec.fecha = q.fecha;
-        if (q.simple && tipo === "adicional") rec.simple = true;
+        if (q.simple && tipo === "adicional" && !adicF7) rec.simple = true;
         if (nc && nc.simple) rec.simple = true;
         if (q.via === "claude") rec.via = "claude";
         if (tipo === "adicional" || tipo === "noconv") { rec.apr = { fase: "jefe", t }; rec.hist[0].tx = (tipo === "noconv" ? "Constancia cargada" : "Adicional cargado") + " · enviado a la jefatura para su aprobación"; }
-        if (tipo === "adicional" && q.cert) { const cc = certLimpio(q.cert); if (cc) rec.cert = cc; }
+        if (tipo === "adicional" && q.cert && !adicF7) { const cc = certLimpio(q.cert); if (cc) rec.cert = cc; }
         if (tipo === "auditoria") {
           // auditoría del estado de la obra: qué se puede avanzar y qué no (y por qué), con la gente que hay
           const a = q.aud || {};
@@ -2408,7 +2423,7 @@ async function handlerInner(req, res) {
         }
         if (rec.tipo === "adicional") rec.adicId = await ctAdicSync(H, rec);
         // adicional creado desde una constancia: quedan vinculados entre sí
-        if (rec.tipo === "adicional" && q.ncId) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
+        if (rec.tipo === "adicional" && q.ncId && !adicF7) { const c0 = items.find((x) => x.id === idOk(q.ncId) && x.tipo === "noconv" && x.ctId === ct.id); if (c0) { rec.ncId = c0.id; rec.ncNum = c0.num; c0.nc = { ...(c0.nc || {}), adic: { id: rec.id, num: rec.num } }; c0.hist = (c0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Adicional N° " + rec.num + " cargado con estos datos" }]).slice(-100); c0.editado = t; } }
         if (rec.recl && rec.recl.pedId) { const p0 = items.find((y) => y.id === rec.recl.pedId && y.ped && y.ctId === ct.id); if (p0) { p0.reclId = rec.id; p0.reclNum = rec.num; p0.hist = (p0.hist || []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Reclamo N° " + rec.num + " cargado" }]).slice(-100); p0.editado = t; } }
         items.push(rec);
         await escribir(H, clave, { items: items.slice(-500) });
@@ -2514,7 +2529,7 @@ async function handlerInner(req, res) {
         const porJefe = it.apr.fase === "obs", porDir = it.apr.fase === "dir" && it.res && it.res.acc === "obs";
         if (!porJefe && !porDir) { res.status(400).json({ error: "No tiene ninguna observación para corregir" }); return; }
         const t = Date.now(); const txt = str(b.txt, 1500).trim();
-        if (b.desc != null && it.tipo === "adicional") it.desc = str(b.desc, 3000);
+        if (b.desc != null && it.tipo === "adicional" && !it.f7) it.desc = str(b.desc, 3000);
         if (b.monto != null && it.tipo === "adicional" && !(it.cert && it.cert.cot)) it.monto = num(b.monto, 0, 1e12); // con certificado, el monto sale de la cotización
         if (Array.isArray(b.fotos)) it.fotos = fts(b.fotos);
         if (porJefe) it.apr = { ...it.apr, fase: "jefe", t, reenviado: t }; else { it.resPrev = it.res; it.res = null; }

@@ -34,4 +34,36 @@ const rj = (await lista({ rol: "jefe", codigo: "JEFE1" })).body, rd = (await lis
 const j = rj.items.find((x) => x.id === rc.id), d = rd.items.find((x) => x.id === rc.id);
 ok(j && j.monto === undefined && j.pres.precio === undefined && j.archivos.every((a) => a.oculto) && j.fotos.length === 1 && !rj.items.some((x) => x.f7 !== true && x.tipo === "presupuesto"), "(d) jefe sin monto, archivos ocultos, fotos; viejo oculto");
 ok(d.monto === 1250000 && d.archivos[0].u && d.fotos.length === 1, "(d) dir conserva todo");
+// ---- tarea 3: adicional nuevo con q.adic (f7)
+const op = async (opName, cred, extra) => { const r = res(); await nexo2({ method: "POST", headers: { host: "x" }, query: {}, body: { op: opName, obra: "o1", cred, ...extra } }, r); return r; };
+const CT = { rol: "ct", codigo: "CT-UNO" }, JE = { rol: "jefe", codigo: "JEFE1" }, DI = { rol: "dir", codigo: "DIRSIM1" };
+const ab = { tipo: "adicional", titulo: "Titulo del cliente $ 888.888", desc: "desc cliente 888.888", simple: true, cert: { cot: 1 }, ncId: "nope", fotos: [P + "b.jpg"], archivos: [{ u: P + "c.pdf", n: "cotiz.pdf" }] };
+const A = { hecho: "Contrapiso de cocina", que: "Rehacer pendiente del baño", porque: "Quedó mal nivelado", precio: 480000, dias: 3, detalle: "Incluye retiro de escombro" };
+r = await nuevo({ ...ab, adic: A }); const ra = r.body && r.body.rec;
+ok(r.body && r.body.ok && ra.f7 === true && ra.monto === 480000 && ra.titulo === "Adicional: Rehacer pendiente del baño" && ra.estado === "abierto" && ra.apr.fase === "jefe" && ra.tarea === "Contrapiso de cocina", "(adic) alta f7, monto, título, fase jefe, abierto");
+ok(ra.desc === "Trabajo hecho: Contrapiso de cocina\nPor qué: Quedó mal nivelado\nDías de más: 3\nIncluye retiro de escombro" && ra.adic.precio === undefined && ra.adic.que === "Rehacer pendiente del baño", "(adic) desc y adic armados");
+ok(!/480000|480\.000|888/.test(JSON.stringify([ra.titulo, ra.desc, ra.adic, ra.hist])) && !ra.simple && !ra.cert && !ra.ncId, "(adic) sin precio en textos; ignora simple/cert/ncId y título del cliente");
+r = await nuevo({ ...ab, adic: { ...A, hecho: " " } }); ok(r.code === 400 && /ya hecho/.test(r.body.error), "(adic) sin hecho 400");
+r = await nuevo({ ...ab, adic: { ...A, que: "" } }); ok(r.code === 400 && /corregir/.test(r.body.error), "(adic) sin qué 400");
+r = await nuevo({ ...ab, adic: { ...A, porque: "" } }); ok(r.code === 400 && /por qué/.test(r.body.error), "(adic) sin porque 400");
+r = await nuevo({ ...ab, adic: { ...A, precio: 0 } }); ok(r.code === 400 && /precio/.test(r.body.error), "(adic) sin precio 400");
+r = await nuevo({ ...ab, monto: 1000, adic: { ...A, precio: undefined } }); ok(r.body.ok && r.body.rec.monto === 1000, "(adic) precio de q.monto");
+r = await nuevo({ tipo: "adicional", titulo: "Adicional viejo", desc: "d", monto: 5000, simple: true });
+ok(r.body.ok && r.body.rec.f7 === undefined && !r.body.rec.adic && r.body.rec.titulo === "Adicional viejo" && r.body.rec.simple === true && r.body.rec.apr.fase === "jefe", "(adic) sin adic: camino viejo igual");
+let L = (await lista(JE)).body; let ja = L.items.find((x) => x.id === ra.id);
+ok(ja && ja.monto === undefined && ja.adic.precio === undefined && ja.pdf === undefined && ja.archivos.length === 1 && ja.archivos[0].oculto === true && !ja.archivos[0].u && ja.fotos.length === 1, "(adic) jefatura: sin monto/pdf, archivos ocultos sin URL, fotos sí");
+ok(!JSON.stringify(ja).includes("480000"), "(adic) jefatura sin el precio en ningún lado");
+L = (await lista(DI)).body; ok(!L.items.some((x) => x.id === ra.id), "(adic) Dirección no lo ve mientras está en jefe");
+r = await op("ct_apr", JE, { id: ra.id, acc: "ok", nom: "Jefe" }); ok(r.body && r.body.ok, "(adic) jefatura aprueba");
+L = (await lista(DI)).body; const da = L.items.find((x) => x.id === ra.id);
+ok(da && da.monto === 480000 && da.archivos[0].u, "(adic) Dirección lo ve con monto tras aprobar");
+r = await op("ct_ad_resp", DI, { id: ra.id, acc: "ok", monto: 450000 });
+ok(r.body && r.body.ok, "(adic) ct_ad_resp con otro monto " + JSON.stringify(r.body).slice(0, 120));
+L = (await lista(JE)).body; ja = L.items.find((x) => x.id === ra.id);
+ok(ja && !/450000|480000/.test(JSON.stringify(ja)), "(adic) jefatura no ve ni el monto aprobado ni el pedido");
+// reenviar: la jefatura observa y el contratista corrige
+const rb = (await nuevo({ ...ab, adic: A })).body.rec;
+await op("ct_apr", JE, { id: rb.id, acc: "obs", txt: "Falta foto", nom: "Jefe" });
+r = await op("ct_reenviar", CT, { id: rb.id, desc: "DESC DEL CLIENTE", monto: 500000, txt: "ok" });
+ok(r.body && r.body.ok && r.body.rec.desc === rb.desc && r.body.rec.monto === 500000 && r.body.rec.apr.fase === "jefe", "(adic) ct_reenviar ignora b.desc en f7 y acepta monto");
 process.exit(mal ? 1 : 0);
