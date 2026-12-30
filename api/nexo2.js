@@ -92,9 +92,11 @@ function ncLimpio(x) {
   x = x || {}; const s = (v, n) => String(v == null ? "" : v).slice(0, n).trim();
   return { tareaId: s(x.tareaId, 60).replace(/[^A-Za-z0-9_:#-]/g, ""), tareaNom: s(x.tareaNom, 200), otra: !!x.otra, ubic: s(x.ubic, 120),
     motivos: (Array.isArray(x.motivos) ? x.motivos : []).filter((k) => NC_MOT.includes(k)).filter((k, i, a) => a.indexOf(k) === i), otroTxt: s(x.otroTxt, 300), desc: s(x.desc, 3000),
-    hab: ncTiempo(x.hab), real: ncTiempo(x.real), estadoT: ["hacer", "ejec", "fin"].includes(x.estadoT) ? x.estadoT : "hacer", pideEcon: !!x.pideEcon, ...(x.simple ? { simple: true } : {}) };
+    hab: ncTiempo(x.hab), real: ncTiempo(x.real), estadoT: ["hacer", "ejec", "fin"].includes(x.estadoT) ? x.estadoT : "hacer", pideEcon: x.mt ? false : !!x.pideEcon, ...(x.simple ? { simple: true } : {}),
+    ...(x.mt && typeof x.mt === "object" ? { mt: { dias: (() => { const d = Math.round(Number(x.mt.dias)); return isFinite(d) && d >= 1 && d <= 999 ? d : 0; })(), terminaria: /^\d{4}-\d{2}-\d{2}$/.test(String(x.mt.terminaria || "")) && !isNaN(Date.parse(x.mt.terminaria)) ? String(x.mt.terminaria) : "" } } : {}) };
 }
 function ncError(nc) {
+  if (nc.mt) return !nc.tareaNom ? "Elegí la tarea" : !nc.motivos.length ? "Marcá por qué" : !nc.mt.dias ? "Poné cuántos días más (1 a 999)" : "";
   if (nc.simple) return !nc.tareaNom ? "Escribí qué tarea es" : !nc.real.n ? "Poné cuántos días" : "";
   if (!nc.tareaNom) return "Elegí la tarea del cronograma afectada";
   if (!nc.motivos.length) return "Marcá por qué no es convencional";
@@ -2316,7 +2318,7 @@ async function handlerInner(req, res) {
         }
         // CON-01 · constancia de tarea no convencional / mayor tiempo de ejecución
         let nc = null;
-        if (tipo === "noconv") { nc = ncLimpio(q.nc); const e = ncError(nc); if (e) { res.status(400).json({ error: e }); return; } q.titulo = "Tarea no convencional · " + nc.tareaNom; q.desc = nc.desc; q.tarea = nc.tareaNom + (nc.ubic ? " · " + nc.ubic : ""); }
+        if (tipo === "noconv") { nc = ncLimpio(q.nc); const e = ncError(nc); if (e) { res.status(400).json({ error: e }); return; } q.titulo = (nc.mt ? "Más tiempo · " : "Tarea no convencional · ") + nc.tareaNom; q.desc = nc.desc; if (nc.mt) { q.monto = 0; nc.real = { n: nc.mt.dias, u: "d", p: 1 }; nc.hab = { n: 0, u: "d", p: 1 }; } q.tarea = nc.tareaNom + (nc.ubic ? " · " + nc.ubic : ""); }
         // pedido #142 (8a) · reclamo guiado: tipo «otro» con q.recl; título y detalle los arma el servidor
         let recl = null, reclPed = null;
         if (tipo === "otro" && q.recl && typeof q.recl === "object") {
