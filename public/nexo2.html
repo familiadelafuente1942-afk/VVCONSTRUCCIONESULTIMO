@@ -2045,7 +2045,17 @@ const nxEsPend=x=>!!(x&&x.pend);
 const pendMk=x=>x&&x.pend?'<span class="pendmk" role="status">pendiente de subir</span>':'';
 /* 49-5 · la cola no guarda el código en el aparato: lo pide acá, de la sesión, justo antes de enviar (sin sesión, el envío espera) */
 try{if(window.nxCola&&window.nxCola.setCred)window.nxCola.setCred((rol,obra)=>{try{const o={id:obra};if(rol==='dir'){const c=dirAuthGet();return c?{rol:'dir',codigo:c}:null}if(rol==='jefe'){const j=((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').jefe)||{})[obra]||'';return j?{rol:'jefe',codigo:j}:null}if(rol==='est')return credEst(o);if(rol==='aud'){const au=((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').aud)||{})[obra]||'';return au?{rol:'aud',codigo:au}:null}return null}catch(e){return null}},['dir','jefe','est','aud'])}catch(e){}
-async function codApi(body){if(body&&/^(av|inf)_list$/.test(body.op)&&!body.cred&&typeof ROLE==='function'&&ROLE()==='cliente')body={...body,cred:{rol:'cli'}};if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola){const r=await window.nxCola.enviar(body);return /_list$/.test((body||{}).op||'')?nxMezcla(body,r):r}const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
+/* pedido #147 · las lecturas mandan siempre la credencial de la sesión (la misma que ya guarda cada rol en este aparato) */
+const NX_LECT=/^(av_list|inf_list|pla_doc_list|pla_list|aud_list|fob_get|crono_get|vis_get|pla_tpl_list|nube_log|cola_diag)$/;
+function nxCredDe(obra){try{const r=ROLE();if(r==='direccion'||(typeof MODO_PRUEBAS!=='undefined'&&MODO_PRUEBAS)){const d=dirAuthGet();return d?{rol:'dir',codigo:d}:null}
+  const k={jefe:'jefe',auditor:'aud',estudio:'est',cliente:'prop'}[r];if(!k)return null;const m=JSON.parse(localStorage.getItem('nexo2_cred')||'{}')[k]||{};const cod=obra?m[obra]:m[Object.keys(m).filter(x=>m[x])[0]];return cod?{rol:k==='prop'?'cli':k,codigo:cod}:null}catch(e){return null}}
+function nxCredHdr(){const c=nxCredDe('');return c?{'x-cred-rol':c.rol,'x-cred-cod':c.codigo}:{}}
+function nxPonCred(b){if(!b||!NX_LECT.test(b.op)||b.cred)return b;const c=nxCredDe(b.obra||(Array.isArray(b.obras)&&b.obras.length===1?String(b.obras[0]):''));return c?{...b,cred:c}:b}
+async function nxMultiCred(body){const ids=body.obras.map(String),g={};ids.forEach(i=>{const c=nxCredDe(i);const k=c?c.rol+'|'+c.codigo:'';(g[k]=g[k]||{c,ids:[]}).ids.push(i)});const ks=Object.keys(g);
+  if(ks.length<2)return codApi({...body,...(ks.length&&g[ks[0]].c?{cred:g[ks[0]].c}:{cred:{}})});
+  const rs=await Promise.all(ks.map(k=>codApi({...body,obras:g[k].ids,...(g[k].c?{cred:g[k].c}:{cred:{}})}).catch(()=>null)));
+  const out={ok:false,crono:{},vis:{}};rs.forEach(r=>{if(r&&r.ok){out.ok=true;Object.assign(out.crono,r.crono||{});Object.assign(out.vis,r.vis||{})}});return out}
+async function codApi(body){if(body&&(body.op==='crono_get'||body.op==='vis_get')&&!body.cred&&Array.isArray(body.obras)&&body.obras.length>1)return nxMultiCred(body);body=nxPonCred(body);if(body&&/^(av|inf)_list$/.test(body.op)&&!body.cred&&typeof ROLE==='function'&&ROLE()==='cliente')body={...body,cred:{rol:'cli'}};if(window.__nxBoot&&!BOOT_OK[(body||{}).op])return {ok:false,boot:1};if(window.nxCola){const r=await window.nxCola.enviar(body);return /_list$/.test((body||{}).op||'')?nxMezcla(body,r):r}const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok){const er=new Error(r.status);try{const j=await r.json();er.srv=j&&j.error}catch(e){}throw er}return r.json()}
 /* 49-4 · fotos nuevas en la cola: marcador nxf:<id> en el cuerpo; la cola guarda la foto en el aparato, la sube y recién después manda la op.
    Si no hay lugar en el aparato, sube y manda como antes (nunca se pierde nada). */
 const nxFid=()=>'nxf:'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
@@ -2214,7 +2224,7 @@ function planoSVG(x){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 594" width="840" height="594"><rect width="840" height="594" fill="#fbfaf7"/><rect x="12" y="12" width="816" height="570" fill="none" stroke="#1d1d1f" stroke-width="2"/>${lines}${dims}<line x1="40" y1="320" x2="560" y2="320" stroke="#5b8fd6" stroke-dasharray="8 6" stroke-width="2"/><g transform="translate(600,420)"><rect width="216" height="150" fill="#fff" stroke="#1d1d1f" stroke-width="2"/><text x="12" y="26" font-family="Arial" font-size="13" font-weight="700">${esc(x.obra.nombre)}</text><text x="12" y="50" font-family="Arial" font-size="11">${esc(x.nombre.slice(0,34))}</text><text x="12" y="68" font-family="Arial" font-size="11">${esc(x.nombre.slice(34,68))}</text><text x="12" y="96" font-family="Arial" font-size="11">${esc(catName(x))} · Rev ${esc(x.ver)}</text><text x="12" y="116" font-family="Arial" font-size="11">${esc(x.por)}</text><text x="12" y="136" font-family="Arial" font-size="11">${fmtN(x.fecha)} · Esc. 1:50</text></g><text x="40" y="560" font-family="Arial" font-size="11" fill="#7a756d">Lámina de ejemplo generada por la demo</text></svg>`;
 }
 /* los planos que se suben quedan en la nube: se ven igual en PC, iPad e iPhone */
-window.nubeLog=m=>{try{fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'nube_log',m:String(m).slice(0,380)})}).catch(()=>{})}catch(e){}};
+window.nubeLog=m=>{try{fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nxPonCred({op:'nube_log',m:String(m).slice(0,380)}))}).catch(()=>{})}catch(e){}};
 async function nubeDoc(x,intento){if(!intento){if(x._up)return;x._up=1}const f=x.file&&FILES[x.file];if(!f||!f.blob||x.u){x._up=0;if(!intento)window.nubeLog('sale sin subir: '+(!f?'sin archivo':!f.blob?'sin blob':'ya tiene url')+' rol='+ROLE());return}const o=x.obra;try{const bl=f.blob,tp=bl.type||f.type||'application/pdf';const cr=credAv(o)||credAud(o)||(window.credEstDoc&&window.credEstDoc(o));if(!cr||!cr.codigo){window.nubeLog('sin codigo rol='+ROLE()+' obra='+o.id);x.upErr='falta el código de esta obra en este aparato (salí y volvé a entrar con el código)';return}x.upErr='';const u=await codApi({op:'ct_up_url',cred:cr,obra:o.id,name:f.name||'plano.pdf',type:tp,size:bl.size});if(!u.ok)throw new Error(u.error||'sin URL');const r=await fetch(u.up,{method:'PUT',headers:{'Content-Type':tp},body:bl});if(!r.ok)throw new Error('HTTP '+r.status);x.u=u.pub;f.pub=u.pub;window.nubeLog('OK '+ROLE()+' '+o.id+' '+bl.size+'b');ovFlush()}catch(e){window.nubeLog('FALLO '+ROLE()+' '+(o&&o.id)+' int='+(intento||0)+' '+String((e&&(e.srv||e.message))||e));x.upErr=String((e&&(e.srv||e.message))||'sin conexión')+((intento||0)<3?' · reintentando…':'');if((intento||0)<3)setTimeout(()=>nubeDoc(x,(intento||0)+1),4000*((intento||0)+1));else{x._up=0;toast('No se pudo subir “'+x.nombre+'” a la nube: '+((e&&e.message)||'sin conexión')+'. Volvé a cargarlo.')}}}
 const tipoUrl=u=>/\.pdf(\?|$)/i.test(u)?'application/pdf':/\.png(\?|$)/i.test(u)?'image/png':/\.(jpe?g)(\?|$)/i.test(u)?'image/jpeg':/\.webp(\?|$)/i.test(u)?'image/webp':/\.svg(\?|$)/i.test(u)?'image/svg+xml':'';
 function docFile(x){if(x.file&&FILES[x.file])return FILES[x.file];if(x.u){const ext=(/\.([a-z0-9]{2,5})(\?|$)/i.exec(x.u)||[])[1]||'pdf';return{id:null,name:slug(x.nombre)+'_rev'+x.ver+'.'+ext,type:tipoUrl(x.u)||'application/pdf',url:x.u,blob:null,nube:true}}
@@ -6003,7 +6013,7 @@ async function subir(k){
   catch(e){if(window.__sync.ocupado>0)window.__sync.ocupado--;window.__sync.fallo=true;return false}
 }
 /* después de guardar: se baja la nube y se deja en el aparato junto con lo que todavía no subió */
-async function nxRefrescar(k){try{const g=await fetch(API,{cache:'no-store'});if(!g.ok)return;const rows=await g.json();if(rows.build&&rows.build>BUILD_ACT())nxVersionVieja(false);const d=rows[MAP[k]];if(!d||!d.v)return;
+async function nxRefrescar(k){try{const g=await fetch(API,{cache:'no-store',headers:nxCredHdr()});if(!g.ok)return;const rows=await g.json();if(rows.build&&rows.build>BUILD_ACT())nxVersionVieja(false);const d=rows[MAP[k]];if(!d||!d.v)return;
   const loc=lget(k),pend=opsLeer().length;let f=d.v;if(pend&&lget(BASE_K+k))f=merge3(lget(BASE_K+k),loc,d.v)||loc;
   const cambio=!mismoCont(MEMB[k]||loc,d.v);nxGuardarLocal(k,f);lset('nexo2_sync_t_'+k,String(d.t));lset(BASE_K+k,d.v);if(cambio&&!pend)recargarCuando()}catch(e){}}
 let falloAviso=false;
@@ -6029,7 +6039,7 @@ function nxCfgReal(j){if(!j||typeof j!=='object'||Array.isArray(j))return false;
 async function bajar(){
   let cambio=false,okNube=false,bootFin=false;const estAntes=window.__sync.est;window.__sync.ocupado++;
   try{
-    const r=await fetch(API,{cache:'no-store'});
+    const r=await fetch(API,{cache:'no-store',headers:nxCredHdr()});
     if(r.ok){okNube=true;
       const rows=await r.json();
       try{if(rows.build&&rows.build>(window.NEXO_BUILD_V||''))nxVersionVieja(false)}catch(e){}
@@ -6086,7 +6096,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261230-012609';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261230-022825';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -6633,7 +6643,7 @@ foldersDe=function(o){plEnsure(o);const F=o.fold;const ks=[...new Set([...(F.ord
 const plFolderKeys=o=>foldersDe(o).map(x=>x[0]);
 /* --- sincronización con la base compartida --- */
 const plCred=o=>{try{return credAv(o)}catch(e){return null}};
-async function plPost(b){const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let j={};try{j=await r.json()}catch(e){}return{st:r.status,j}}
+async function plPost(b){b=nxPonCred(b);const r=await fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let j={};try{j=await r.json()}catch(e){}return{st:r.status,j}}
 function plSnap(o){plEnsure(o);const F=o.fold,sl={},so={};
   const put=(s,x)=>{const k=plKey(s),e={};
     if(s.manual){e.m=1;e.n=s.nombre;e.f=s.folder;if(s.rubro)e.ru=s.rubro;if(s.tarea)e.ta=s.tarea}else{if(s.nombre!==s.o0.nombre)e.n=s.nombre;if(s.folder!==s.o0.folder)e.f=s.folder}
@@ -8065,7 +8075,7 @@ A.gpCard=ds=>{try{window.sheetCard(ds.id)}catch(e){}};
 
 /* poner este aparato igual a la nube (cuando el iPhone o el iPad quedó mostrando datos viejos) */
 A.nubeTraer=async()=>{if(!confirm('¿Poner este aparato igual a la nube?\n\nSe traen las obras tal como están en la nube. Si en este aparato hiciste un cambio que todavía no se subió, se pierde.'))return;
-  try{toast('Trayendo de la nube…');const r=await fetch('/api/nexo2',{cache:'no-store'});if(!r.ok)throw 0;const d=(await r.json()).cfg;if(!d||!d.v)throw 0;
+  try{toast('Trayendo de la nube…');const r=await fetch('/api/nexo2',{cache:'no-store',headers:nxCredHdr()});if(!r.ok)throw 0;const d=(await r.json()).cfg;if(!d||!d.v)throw 0;
     const K='nexo2_obras_cfg';let ok=false;
     /* pedido #128: se guarda lo nuevo (comprimido si es grande) ANTES de soltar nada; si no entra, se conserva lo que había */
     try{ok=nxGuardarLocal(K,d.v)&&lget(K)===d.v}catch(e){}
@@ -11020,7 +11030,7 @@ let _dgT=0;setInterval(async()=>{try{if(!window.nxCola||document.hidden||Date.no
   const por=(f)=>{const m={};L.forEach(x=>{const k=f(x)||'-';m[k]=(m[k]||0)+1});return m},ks=new Set(L.map(x=>x.cid||x.id)),dk=new Set(L.map(x=>x.body&&x.body.d&&x.body.d.k));
   let np=-1;try{np=(await all()).length}catch(e){}
   const d={v:window.NEXO_BUILD_V,rol:ROLE(),total:L.length,ops:por(x=>x.op),est:por(x=>x.estado),mot:por(x=>x.motivo),obra:por(x=>x.body&&x.body.obra),cidUnicos:ks.size,clavesUnicas:dk.size,intMax:Math.max(0,...L.map(x=>x.intentos||0)),pend:nubePendN(),nxPend:np,nombres:L.slice(0,3).map(x=>String((x.body&&x.body.d&&x.body.d.n)||'').slice(0,40)),ult:L.slice(-3).map(x=>String((x.body&&x.body.d&&x.body.d.n)||'').slice(0,40)+'|'+(x.body&&x.body.d&&x.body.d.v)),docs:DOCS.length,sinUrl:DOCS.filter(x=>!x.u).length};
-  fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'cola_diag',d})}).catch(()=>{})}catch(e){}},30000);
+  fetch('/api/nexo2',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nxPonCred({op:'cola_diag',d}))}).catch(()=>{})}catch(e){}},30000);
 let _rpDraw=false;async function repasar(){try{if(!S||!S.u)return;const L=await all();let _rpN=0;_rpDraw=false;for(const r of L){const o=OBRAS.find(z=>z.id===r.oid);if(!o)continue;
     const x=DOCS.find(d=>d.obra===o&&kOf(d)===r.k);
     if(!x){if(Date.now()-r.t>7*864e5)del(r.k);continue}
@@ -11962,7 +11972,7 @@ setInterval(()=>{try{if(S.u&&S.otab==='termin'&&S.obra&&!document.hidden){const 
 /* ===== pedido #127 · Fotos de la obra por rubro (galería con íconos): las carga la Jefatura (y Dirección); las ven Dirección, Estudio y Propietario ===== */
 const FOB={};
 const FOB_R=[['Estructura','<path d="M4 20V6M20 20V6M4 6h16M4 12h16"/>'],['Mampostería','<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>'],['Instalaciones','<path d="M13 3L6 14h5l-1 7 8-11h-5z"/>'],['Pisos','<path d="M3 17l9-5 9 5-9 5z"/><path d="M3 12l9-5 9 5"/>'],['Terminaciones',OSEC_IC.termin],['Pintura','<rect x="4" y="3" width="14" height="6" rx="1"/><path d="M18 6h2v5h-8v4M12 15v6"/>'],['Exteriores','<path d="M12 21V11M12 11c-4 0-6-2-6-6 4 0 6 2 6 6zM12 14c4 0 6-2 6-6-4 0-6 2-6 6z"/>'],['Otros','<circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>']];
-const fobCred=o=>{const r=ROLE();if(r==='cliente')return{rol:'cli'};if(r==='estudio')return credEst(o);return credAv(o)};
+const fobCred=o=>{const r=ROLE();if(r==='cliente')return nxCredDe(o.id)||{rol:'cli'};if(r==='estudio')return credEst(o);return credAv(o)};
 const fobPuede=()=>ROLE()==='jefe'||ROLE()==='direccion';
 const fobFecha=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?m[3]+'/'+m[2]+'/'+m[1]:''};
 async function fobLoad(o,fuerza){const d=FOB[o.id]=FOB[o.id]||{fotos:null,rub:'',t:0,c:false,err:''};if(d.c||(!fuerza&&Date.now()-d.t<20000))return d;const cr=fobCred(o);

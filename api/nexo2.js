@@ -110,6 +110,54 @@ async function leerCodigos(H) {
   return { dir: "", obras: JSON.parse(JSON.stringify(SEED)), seed: true };
 }
 const dirVigente = (c) => c.dir || process.env.NEXO_DIR_CODE || process.env.NEXO2_DIR_CODE || "";
+// pedido #147 · EXIGIR_COD: ausente/apagada = todo igual que hoy; "log" = igual pero anota (sin el código) lo que se pediría sin código válido; "1" = 403 sin código válido de esa obra
+const modoExigir = () => { const m = String(process.env.EXIGIR_COD || "").trim().toLowerCase(); return m === "1" ? 1 : m === "log" ? "log" : 0; };
+const ROL_CAMPO = { cli: "clave", prop: "clave", jefe: "j", aud: "a", est: "e" };
+// ¿la credencial vale para esa obra? (obra vacía = vale para alguna obra). Dirección vale para todas.
+function credObra(cods, cr, obra) {
+  cr = cr && typeof cr === "object" ? cr : {};
+  if (cr.rol === "dir") { if (MODO_PRUEBAS && norm(cr.codigo) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(cr.codigo) === d; }
+  if (cr.rol === "ct") { const S = cods && cods.ctObras; return !!S && !!norm(cr.codigo) && (obra ? S.has(obra) : S.size > 0); }
+  const f = ROL_CAMPO[cr.rol]; const c = norm(cr.codigo);
+  if (!f || !c) return false;
+  const O = (cods && cods.obras) || {};
+  if (obra) return norm((O[obra] || {})[f]) === c;
+  return Object.keys(O).some((o) => norm((O[o] || {})[f]) === c);
+}
+// obras a las que da acceso el código de un contratista (mismas reglas que ct_*: su código, los vinculados y las cargadas con su mismo nombre)
+async function ctObrasDe(H, cr) {
+  try {
+    const reg = (await leer(H, "ctcods")) || {}; const lista = Array.isArray(reg.items) ? reg.items : [];
+    const nomN = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9+]/g, "");
+    const real = (c) => { if (!MODO_PRUEBAS) return c; const m = /^PRUEBAS:(.+)$/i.exec(String(c || "")); if (!m) return c; const x = lista.find((y) => String(y.id).toLowerCase() === m[1].toLowerCase()); return x ? x.cod : c; };
+    const grupos = Array.isArray(reg.vinc) ? reg.vinc : [];
+    let cs = new Set([real(cr.codigo), ...(Array.isArray(cr.codigos) ? cr.codigos : []).map(real)].map(norm).filter(Boolean));
+    grupos.forEach((g) => { if (g.some((c) => cs.has(c))) g.forEach((c) => cs.add(c)); });
+    const out = new Set();
+    [...cs].slice(0, 40).forEach((n) => {
+      const propios = lista.filter((c) => norm(c.cod) === n); if (!propios.length) return;
+      const noms = new Set(propios.map((c) => nomN(c.nombre)).filter(Boolean));
+      lista.filter((c) => norm(c.cod) === n || noms.has(nomN(c.nombre))).forEach((c) => c.obra && out.add(c.obra));
+    });
+    return out;
+  } catch (e) { return new Set(); }
+}
+// devuelve true si la operación puede seguir. En modo 1 sin credencial válida responde 403 y devuelve false. En modo log solo anota (nunca el código).
+async function puertaCred(cods, cr, obra, op, res, roles) {
+  const m = modoExigir(); if (!m) return true;
+  if (credObra(cods, cr, obra) && (!roles || roles.includes(cr && cr.rol))) return true; // roles (opcional): solo esos roles pasan
+  if (m === "log") { try { console.log("[EXIGIR_COD] sin código válido op=" + String(op).slice(0, 40) + " obra=" + String(obra || "-").slice(0, 40) + " rol=" + String((cr && cr.rol) || "-").slice(0, 10)); } catch (e) {} return true; }
+  await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return false;
+}
+// para listas de obras (crono_get, vis_get): deja solo las permitidas; false si no queda ninguna y se pidieron
+async function filtrarObras(cods, cr, ids, op, res) {
+  const m = modoExigir(); if (!m) return ids;
+  const ok = ids.filter((i) => credObra(cods, cr, i));
+  if (ok.length === ids.length) return ids;
+  if (m === "log") { try { console.log("[EXIGIR_COD] sin código válido op=" + op + " obras=" + (ids.length - ok.length) + " rol=" + String((cr && cr.rol) || "-").slice(0, 10)); } catch (e) {} return ids; }
+  if (!ok.length && ids.length) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return null; }
+  return ok;
+}
 // Dirección válida (para otras funciones del servidor, ej. CAD Check)
 export async function esDir(H, c) { const cods = await leerCodigos(H); const d = norm(dirVigente(cods)); return !!d && norm(c) === d; }
 // ===== Conector personal de Claude (un link por persona y rol; se guarda solo la huella) =====
@@ -429,6 +477,11 @@ async function handlerInner(req, res) {
       return;
     }
     if (req.method === "GET") {
+      if (modoExigir()) { // pedido #147: la config de obras solo con credencial por cabeceras
+        const hd = req.headers || {};
+        const cr0 = { rol: String(hd["x-cred-rol"] || ""), codigo: String(hd["x-cred-cod"] || "") };
+        if (!(await puertaCred(await leerCodigos(H), cr0, "", "get_cfg", res))) return;
+      }
       let v = await leerCfg(CX);
       if (!v || typeof v.v !== "string") { res.status(200).json({ build: NEXO_BUILD, now: Date.now() }); return; }
       // FIX-01 · recuperación (una sola vez): las 4 obras a las que un aparato desactualizado les volvió a poner sinCrono
@@ -943,6 +996,7 @@ async function handlerInner(req, res) {
     }
 
     const cods = await leerCodigos(H);
+    if (modoExigir() && b && b.cred && b.cred.rol === "ct") cods.ctObras = await ctObrasDe(H, b.cred); // pedido #147: obras de un contratista (mismo método que ct_*)
     const dirOk = (c) => { if (MODO_PRUEBAS && norm(c) === "PRUEBAS") return true; const d = norm(dirVigente(cods)); return !!d && norm(c) === d; };
 
     // pedido #105 · números autorizados del WhatsApp de Livella (solo Dirección)
@@ -1160,6 +1214,8 @@ async function handlerInner(req, res) {
     // ===== Planos de la obra: carpetas y planos editables (estructura compartida por obra), papelera de 30 días y plantillas =====
     if (typeof b.op === "string" && (b.op.startsWith("pla_") || b.op === "nube_log")) {
       const DIAS30 = 30 * 864e5;
+      if (b.op === "pla_tpl_list" && !(await puertaCred(cods, b.cred, "", b.op, res))) return;
+      if (b.op === "nube_log" && !(await puertaCred(cods, b.cred, "", b.op, res))) return;
       if (b.op === "pla_tpl_list") { const v = await leer(H, "planos_plantillas"); res.status(200).json({ ok: true, items: (v && v.items) || [] }); return; }
       if (b.op === "pla_tpl_save" || b.op === "pla_tpl_del") {
         const cr = b.cred || {};
@@ -1185,6 +1241,7 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "planos_" + obra;
       // Archivos de planos subidos: se anotan acá (Supabase) apenas suben, para que no dependan de ningún aparato
+      if ((b.op === "pla_doc_list" || b.op === "pla_list") && !(await puertaCred(cods, b.cred, obra, b.op, res))) return;
       if (b.op === "pla_doc_list") { const v = await leer(H, "pldocs_" + obra); const xs = (v && v.x) || {}; res.status(200).json({ ok: true, m: (v && v.m) || {}, x: Object.keys(xs).filter((k) => Date.now() - Number(xs[k]) < 7 * 864e5) }); return; }
       if (b.op === "pla_doc_del") { // borrar un archivo de carpeta: sale de la lista y queda anotado como borrado para que ningún aparato lo vuelva a subir
         const cr = b.cred || {};
@@ -1241,6 +1298,7 @@ async function handlerInner(req, res) {
     // Clave por obra dobra_<obra> = { items, tok, abierto }. Link abierto (código LIBRE) salvo que Dirección o Estudio lo cierren.
     // pedido #141 · diagnóstico de la cola de subidas: la app manda un resumen chico (sin datos de obras) cuando hay cientos de pendientes; se lee con dev_cola_get
     if (b.op === "cola_diag") {
+      if (!(await puertaCred(cods, b.cred, "", b.op, res))) return;
       const d = JSON.stringify(b.d || {}).slice(0, 3000);
       await escribir(H, "devped_coladiag", { t: Date.now(), d: JSON.parse(d.endsWith("}") ? d : "{}") });
       res.status(200).json({ ok: true }); return;
@@ -1335,7 +1393,9 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const cr = b.cred || {};
       const okO = (f) => !!norm(cr.codigo) && norm((cods.obras[obra] || {})[f]) === norm(cr.codigo);
-      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && okO("j") ? "jefe" : b.op === "fob_get" && ((cr.rol === "est" && okO("e")) || (cr.rol === "aud" && okO("a")) || (cr.rol === "prop" && okO("clave")) || cr.rol === "cli") ? "ver" : "";
+      const mEx = modoExigir(); // pedido #147: con rol cli sin código, hoy pasa; en modo "log" se anota y en modo 1 se exige el código del propietario de esa obra
+      if (cr.rol === "cli" && mEx === "log" && !okO("clave")) { try { console.log("[EXIGIR_COD] sin código válido op=fob_get obra=" + obra + " rol=cli"); } catch (e) {} }
+      const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "jefe" && okO("j") ? "jefe" : b.op === "fob_get" && ((cr.rol === "est" && okO("e")) || (cr.rol === "aud" && okO("a")) || (cr.rol === "prop" && okO("clave")) || (cr.rol === "cli" && (mEx === 1 ? okO("clave") : true))) ? "ver" : "";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código para ver o cargar las fotos." }); return; }
       const RUB = ["Estructura", "Mampostería", "Instalaciones", "Pisos", "Terminaciones", "Pintura", "Exteriores", "Otros"];
       const clave = "fotosobra_" + obra;
@@ -2956,6 +3016,7 @@ async function handlerInner(req, res) {
       const clave = "audreg_" + obra, claveT = "audtrash_" + obra;
       const DIAS30 = 30 * 864e5;
       const limpiarPapelera = async (tv) => { const t = ((tv && tv.items) || []); const vivos = t.filter((x) => Date.now() - (x.delAt || 0) < DIAS30); if (vivos.length !== t.length) await escribir(H, claveT, { items: vivos }); return vivos; };
+      if (b.op === "aud_list" && !(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "aud", "est"]))) return;
       if (b.op === "aud_list") { const [v, tv] = await Promise.all([leer(H, clave), leer(H, claveT)]); const tr = await limpiarPapelera(tv); res.status(200).json({ ok: true, items: (v && v.items) || [], trash: tr.map((x) => ({ id: x.id, tipo: x.tipo, num: x.num, fecha: x.fecha, delAt: x.delAt, delBy: x.delBy })) }); return; }
       const cr = b.cred || {};
       const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "aud" && norm(cr.codigo) && norm((cods.obras[obra] || {}).a) === norm(cr.codigo) ? "aud" : "";
@@ -3063,7 +3124,8 @@ async function handlerInner(req, res) {
     if (b.op === "crono_get") {
       const ids = (Array.isArray(b.obras) ? b.obras : []).map(String).filter((x) => /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 40);
       const out = {};
-      await Promise.all(ids.map(async (id) => { const v = await leer(H, "crono_" + id); if (v) out[id] = v; }));
+      const idsOk = await filtrarObras(cods, b.cred, ids, b.op, res); if (!idsOk) return;
+      await Promise.all(idsOk.map(async (id) => { const v = await leer(H, "crono_" + id); if (v) out[id] = v; }));
       res.status(200).json({ ok: true, crono: out }); return;
     }
     if (b.op === "crono_save") {
@@ -3087,7 +3149,8 @@ async function handlerInner(req, res) {
     if (b.op === "vis_get") {
       const ids = (Array.isArray(b.obras) ? b.obras : []).map(String).filter((x) => /^[A-Za-z0-9_-]{1,40}$/.test(x)).slice(0, 40);
       const out = {};
-      await Promise.all(ids.map(async (id) => { const v = await leer(H, "vis_" + id); if (v && Array.isArray(v.visitas)) out[id] = v; }));
+      const idsOk = await filtrarObras(cods, b.cred, ids, b.op, res); if (!idsOk) return;
+      await Promise.all(idsOk.map(async (id) => { const v = await leer(H, "vis_" + id); if (v && Array.isArray(v.visitas)) out[id] = v; }));
       res.status(200).json({ ok: true, vis: out }); return;
     }
     if (b.op === "vis_save") {
@@ -3259,10 +3322,11 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
       if (b.op === "inf_list") {
+        if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "est", "aud", "cli", "prop"]))) return;
         const v = await leer(H, clave);
         let its = (v && v.items) || [];
         // pedido #113 · 8.1: con código de propietario solo sale la versión para él (sin resumen interno, análisis ni autor)
-        if ((b.cred || {}).rol === "cli") its = its.map((x) => ({ id: x.id, fecha: x.fecha, editado: x.editado, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null }));
+        if ((b.cred || {}).rol === "cli" || ((b.cred || {}).rol === "prop" && modoExigir() === 1)) its = its.map((x) => ({ id: x.id, fecha: x.fecha, editado: x.editado, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null }));
         res.status(200).json({ items: its });
         return;
       }
@@ -3628,10 +3692,11 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "avances_" + obra;
       if (b.op === "av_list") {
+        if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "est", "aud", "cli", "prop"]))) return;
         const v = await leer(H, clave);
         let its = (v && v.items) || [];
         // pedido #113 · 8.1: con código de propietario solo sale lo preparado para él (texto corto y hasta 4 fotos)
-        if ((b.cred || {}).rol === "cli") its = its.filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, sw: x.sw ? 1 : 0, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) }));
+        if ((b.cred || {}).rol === "cli" || ((b.cred || {}).rol === "prop" && modoExigir() === 1)) its = its.filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, sw: x.sw ? 1 : 0, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) }));
         res.status(200).json({ items: its });
         return;
       }
