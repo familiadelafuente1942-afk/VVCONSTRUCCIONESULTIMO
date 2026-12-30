@@ -143,9 +143,9 @@ async function ctObrasDe(H, cr) {
   } catch (e) { return new Set(); }
 }
 // devuelve true si la operación puede seguir. En modo 1 sin credencial válida responde 403 y devuelve false. En modo log solo anota (nunca el código).
-async function puertaCred(cods, cr, obra, op, res) {
+async function puertaCred(cods, cr, obra, op, res, roles) {
   const m = modoExigir(); if (!m) return true;
-  if (credObra(cods, cr, obra)) return true;
+  if (credObra(cods, cr, obra) && (!roles || roles.includes(cr && cr.rol))) return true; // roles (opcional): solo esos roles pasan
   if (m === "log") { try { console.log("[EXIGIR_COD] sin código válido op=" + String(op).slice(0, 40) + " obra=" + String(obra || "-").slice(0, 40) + " rol=" + String((cr && cr.rol) || "-").slice(0, 10)); } catch (e) {} return true; }
   await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return false;
 }
@@ -2983,7 +2983,7 @@ async function handlerInner(req, res) {
       const clave = "audreg_" + obra, claveT = "audtrash_" + obra;
       const DIAS30 = 30 * 864e5;
       const limpiarPapelera = async (tv) => { const t = ((tv && tv.items) || []); const vivos = t.filter((x) => Date.now() - (x.delAt || 0) < DIAS30); if (vivos.length !== t.length) await escribir(H, claveT, { items: vivos }); return vivos; };
-      if (b.op === "aud_list" && !(await puertaCred(cods, b.cred, obra, b.op, res))) return;
+      if (b.op === "aud_list" && !(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "aud", "est"]))) return;
       if (b.op === "aud_list") { const [v, tv] = await Promise.all([leer(H, clave), leer(H, claveT)]); const tr = await limpiarPapelera(tv); res.status(200).json({ ok: true, items: (v && v.items) || [], trash: tr.map((x) => ({ id: x.id, tipo: x.tipo, num: x.num, fecha: x.fecha, delAt: x.delAt, delBy: x.delBy })) }); return; }
       const cr = b.cred || {};
       const quien = cr.rol === "dir" && dirOk(cr.codigo) ? "dir" : cr.rol === "aud" && norm(cr.codigo) && norm((cods.obras[obra] || {}).a) === norm(cr.codigo) ? "aud" : "";
@@ -3289,11 +3289,11 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "informes_" + obra, claveAv = "avances_" + obra;
       if (b.op === "inf_list") {
-        if (!(await puertaCred(cods, b.cred, obra, b.op, res))) return;
+        if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "est", "aud", "cli", "prop"]))) return;
         const v = await leer(H, clave);
         let its = (v && v.items) || [];
         // pedido #113 · 8.1: con código de propietario solo sale la versión para él (sin resumen interno, análisis ni autor)
-        if ((b.cred || {}).rol === "cli") its = its.map((x) => ({ id: x.id, fecha: x.fecha, editado: x.editado, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null }));
+        if ((b.cred || {}).rol === "cli" || ((b.cred || {}).rol === "prop" && modoExigir() === 1)) its = its.map((x) => ({ id: x.id, fecha: x.fecha, editado: x.editado, n: x.n, desde: x.desde, hasta: x.hasta, etapa: x.etapa, pct: x.pct, prop: x.prop && x.prop.txt ? { txt: x.prop.txt, fotos: Array.isArray(x.prop.fotos) ? x.prop.fotos.slice(0, 4) : undefined } : null }));
         res.status(200).json({ items: its });
         return;
       }
@@ -3655,11 +3655,11 @@ async function handlerInner(req, res) {
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "avances_" + obra;
       if (b.op === "av_list") {
-        if (!(await puertaCred(cods, b.cred, obra, b.op, res))) return;
+        if (!(await puertaCred(cods, b.cred, obra, b.op, res, ["dir", "jefe", "est", "aud", "cli", "prop"]))) return;
         const v = await leer(H, clave);
         let its = (v && v.items) || [];
         // pedido #113 · 8.1: con código de propietario solo sale lo preparado para él (texto corto y hasta 4 fotos)
-        if ((b.cred || {}).rol === "cli") its = its.filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, sw: x.sw ? 1 : 0, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) }));
+        if ((b.cred || {}).rol === "cli" || ((b.cred || {}).rol === "prop" && modoExigir() === 1)) its = its.filter((x) => x && ((x.pf || []).length || x.pt)).map((x) => ({ id: x.id, fecha: x.fecha, sw: x.sw ? 1 : 0, pt: x.pt || "", pf: (x.pf || []).slice(0, 4) }));
         res.status(200).json({ items: its });
         return;
       }
