@@ -2866,7 +2866,7 @@ async function handlerInner(req, res) {
           const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && visibleDir(x) && (quien === "aud" || (x.nc && x.nc.prop)));
           res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, ...r } = x; return r; }), cts: [] }); return;
         }
-        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : true).map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
+        res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : (x.tipo !== "presupuesto" || x.f7 === true)).map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
       }
       if (b.op === "ct_list_all") {
         if (quien !== "dir") { res.status(403).json({ error: "Solo Dirección" }); return; }
