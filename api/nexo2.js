@@ -2444,6 +2444,23 @@ async function handlerInner(req, res) {
           const pl = { title: ct.nombre + " recibió lo que pidió", body: String(it.titulo || "").slice(0, 100), tag: "ctl-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]); }
         res.status(200).json({ ok: true, rec: it }); return;
       }
+      if (b.op === "ct_recl_ya") {
+        // pedido #142 (8f): el contratista cierra su reclamo guiado cuando ya recibió lo que reclamaba
+        if (quien !== "ct") { res.status(403).json({ error: "Solo el contratista que lo cargó" }); return; }
+        const id = idOk(b.id); const v = await leer(H, clave); const items = (v && v.items) || []; const it = items.find((x) => x.id === id && x.recl);
+        if (!it || it.ctId !== ct.id) { res.status(404).json({ error: "No existe ese reclamo" }); return; }
+        if (it.estado === "cerrado") { res.status(200).json({ ok: true, rec: it }); return; }
+        if (!(it.rta || it.estado === "resuelto" || it.primeraResp)) { res.status(400).json({ error: "Todavía no tiene respuesta" }); return; }
+        const t = Date.now(); const dt = new Date(t - 3 * 3600 * 1000); const p2 = (n) => String(n).padStart(2, "0");
+        const fh = p2(dt.getUTCDate()) + "/" + p2(dt.getUTCMonth() + 1) + "/" + dt.getUTCFullYear() + " " + p2(dt.getUTCHours()) + ":" + p2(dt.getUTCMinutes());
+        it.estado = "cerrado"; it.cerradoT = t; it.editado = t;
+        it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Ya lo recibí · " + fh, estado: "cerrado" }]).slice(-100);
+        const p0 = it.recl.pedId ? items.find((y) => y.id === it.recl.pedId && y.ped && y.ctId === ct.id) : null;
+        if (p0) { p0.hist = (Array.isArray(p0.hist) ? p0.hist : []).concat([{ t, por: "ct", nom: ct.nombre, tx: "Reclamo N° " + (it.num || "") + ": ya lo recibí" }]).slice(-100); p0.editado = t; }
+        await escribir(H, clave, { items });
+        const pl = { title: ct.nombre + " recibió lo que reclamaba", body: String(it.titulo || "").slice(0, 100), tag: "ctl-" + it.id }; await Promise.all([avisarRol(H, "jefe", obra, pl), avisarRol(H, "dir", obra, pl)]);
+        res.status(200).json({ ok: true, rec: it }); return;
+      }
       if (b.op === "ct_apr") {
         // la jefatura aprueba u observa un adicional / tarea no convencional del circuito nuevo (sin ver el monto)
         if (quien !== "jefe") { res.status(403).json({ error: "Solo la jefatura de la obra" }); return; }

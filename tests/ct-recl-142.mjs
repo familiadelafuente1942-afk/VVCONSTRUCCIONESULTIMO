@@ -28,4 +28,19 @@ r = await nuevo({ tipo: "otro", recl: { cat: "zzz", que: "algo" } });
 ok(r.body.ok && r.body.rec.recl.cat === "otra" && r.body.rec.titulo === "Otra cosa: algo", "categoría inválida -> otra");
 r = await nuevo({ tipo: "otro", titulo: "Reclamo común", desc: "d" });
 ok(r.body.ok && !r.body.rec.recl && r.body.rec.titulo === "Reclamo común", "sin recl igual que hoy");
+// 8f-1: ct_recl_ya
+DB.ctcods.items.push({ id: "ct3", cod: "CT-TRES", nombre: "Electro Tres", rubro: "Electricidad", obra: "o1" });
+DB.ctrec_o1.items.push({ id: "r1", obra: "o1", ctId: "ct1", num: "0010", titulo: "Reclamo con respuesta", recl: { cat: "pedido", pedId: "p1" }, estado: "gestion", primeraResp: 1, hist: [{ t: 1, tx: "a" }] },
+  { id: "r2", obra: "o1", ctId: "ct1", num: "0011", titulo: "Sin respuesta", recl: { cat: "otra" }, estado: "abierto", hist: [] });
+const ya = async (id, cred) => { const r = res(); await nexo2({ method: "POST", headers: { host: "x" }, query: {}, body: { op: "ct_recl_ya", obra: "o1", id, cred } }, r); return r; };
+const CT1 = { rol: "ct", codigo: "CT-UNO" };
+const nHistP = DB.ctrec_o1.items.find((x) => x.id === "p1").hist.length;
+r = await ya("r1", CT1); let r1 = DB.ctrec_o1.items.find((x) => x.id === "r1");
+ok(r.body && r.body.ok && r1.estado === "cerrado" && r1.cerradoT > 0 && r1.hist.length === 2 && /Ya lo recibí · \d\d\/\d\d\/\d{4} \d\d:\d\d/.test(r1.hist[1].tx) && r1.hist[0].tx === "a", "ya lo recibi ok");
+ok(DB.ctrec_o1.items.find((x) => x.id === "p1").hist.length === nHistP + 1 && !DB.ctrec_o1.items.find((x) => x.id === "p1").cerradoT, "linea en el pedido, sin cerrarlo");
+r = await ya("r1", CT1);
+ok(r.body.ok && DB.ctrec_o1.items.find((x) => x.id === "r1").hist.length === 2 && DB.ctrec_o1.items.find((x) => x.id === "p1").hist.length === nHistP + 1, "doble toque no duplica");
+r = await ya("r2", { rol: "ct", codigo: "CT-TRES" }); ok(r.code === 404, "otro contratista 404 (" + r.code + ")");
+r = await ya("r2", { rol: "jefe", codigo: "JEFE1" }); ok(r.code === 403, "jefatura 403 (" + r.code + ")");
+r = await ya("r2", CT1); ok(r.code === 400 && DB.ctrec_o1.items.find((x) => x.id === "r2").estado === "abierto", "sin respuesta 400 (" + r.code + ")");
 process.exit(mal ? 1 : 0);
