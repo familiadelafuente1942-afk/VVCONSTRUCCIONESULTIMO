@@ -2337,6 +2337,19 @@ async function handlerInner(req, res) {
           q.desc = [recl.tarea && recl.que ? recl.que : "", fd ? "Desde: " + fd : "", recl.gente ? "Gente parada: " + recl.gente : ""].filter(Boolean).join("\n");
           if (!q.tarea && recl.tarea) q.tarea = recl.tarea;
         }
+        // pedido #142 (punto 7) · presupuesto nuevo (f7): el servidor arma título y detalle sin precio; la jefatura no ve el monto
+        let presF7 = null;
+        if (tipo === "presupuesto" && q.pres && typeof q.pres === "object") {
+          const p0 = q.pres; const fOk = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || "")) && !isNaN(Date.parse(String(x) + "T12:00:00Z")) ? String(x) : "";
+          const trabajo = str(p0.trabajo, 300).trim(); if (!trabajo) { res.status(400).json({ error: "Poné qué trabajo cotizás" }); return; }
+          const precio = num(p0.precio != null ? p0.precio : q.monto, 0, 1e12); if (precio <= 0) { res.status(400).json({ error: "Poné el precio" }); return; }
+          const inicio = fOk(p0.inicio), vence = fOk(p0.vence);
+          if (inicio && vence && vence < inicio) { res.status(400).json({ error: "La fecha de vencimiento no puede ser anterior al inicio" }); return; }
+          const dias = num(p0.dias, 0, 999), incluye = str(p0.incluye, 1500).trim(); const fd = (x) => x.split("-").reverse().join("/");
+          presF7 = { trabajo, dias, inicio, vence, incluye, precio };
+          q.titulo = ("Presupuesto: " + trabajo).slice(0, 200); q.monto = precio;
+          q.desc = [incluye, dias ? "Días de trabajo: " + dias : "", inicio ? "Empieza: " + fd(inicio) : "", vence ? "Vale hasta: " + fd(vence) : ""].filter(Boolean).join("\n");
+        }
         if (!esDoc && !str(q.titulo, 200).trim()) { res.status(400).json({ error: "Escribí qué pasa" }); return; }
         if (!pedX && PED(tipo)) { res.status(400).json({ error: "Pedido inválido" }); return; }
         if (tipo === "auditoria" && !(q.aud && Array.isArray(q.aud.items) && q.aud.items.length)) { res.status(400).json({ error: "Cargá al menos una tarea en la auditoría" }); return; }
@@ -2349,6 +2362,7 @@ async function handlerInner(req, res) {
           hist: [{ t, por: "ct", nom: ct.nombre, tx: esDoc ? (tipo === "presupuesto" ? "Presupuesto enviado" : tipo === "auditoria" ? "Auditoría de obra enviada" : "Listado de materiales enviado") : tipo === "noconv" ? "Constancia cargada · informada" : q.via === "claude" ? "Reclamo cargado por voz desde Claude" : "Reclamo cargado" }],
         };
         if (nc) rec.nc = nc;
+        if (presF7) { rec.f7 = true; rec.pres = { trabajo: presF7.trabajo, dias: presF7.dias, inicio: presF7.inicio, vence: presF7.vence, incluye: presF7.incluye }; rec.monto = presF7.precio; }
         if (recl) {
           rec.recl = recl;
           if (reclPed) { rec.pnum = reclPed.pnum; rec.tarea = reclPed.tarea || rec.tarea; rec.para = reclPed.para; rec.items = reclPed.items; recl.lo = String(reclPed.titulo || "").slice(0, 200); }
