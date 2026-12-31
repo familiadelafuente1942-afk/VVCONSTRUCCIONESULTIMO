@@ -551,6 +551,12 @@ async function handlerInner(req, res) {
       let n = 0; try { n = await barridoAlerta24(H); await escribir(H, "cid_alerta24_ult", { t: Date.now() }); } catch (e) { res.status(502).json({ error: "No se pudo correr el barrido" }); return; }
       res.status(200).json({ ok: true, alertas: n }); return;
     }
+    if (req.method === "GET" && req.query && req.query.visitas) {
+      const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
+      if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
+      let av = []; try { av = await barridoVisitas(H); } catch (e) {}
+      res.status(200).json({ ok: true, avisos: av.length }); return;
+    }
     if (req.method === "GET" && req.query && req.query.t) {
       // consulta liviana: solo la versión (para enterarse de cambios en segundos sin bajar todo)
       res.status(200).json({ t: await horaCfg(CX), build: process.env.NEXO_BUILD_TEST || NEXO_BUILD, now: Date.now() });
