@@ -2172,7 +2172,7 @@ async function handlerInner(req, res) {
         if (!para) { res.status(400).json({ error: "Destinatario inválido: usá dir, jefe o est" }); return; }
         if (para === quien) { res.status(200).json({ ok: true, omitido: "es tu propio rol" }); return; }
         const txt = str(b.txt, 140); if (!txt) { res.status(400).json({ error: "Falta el texto" }); return; }
-        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Livella", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: "/nexo2.html" });
+        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Livella", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: (typeof b.url === "string" && b.url.length <= 120 && /^\/nexo2\.html\?ir=[A-Za-z0-9_]+&o=[A-Za-z0-9_%-]+$/.test(b.url)) ? b.url : "/nexo2.html" });
         res.status(200).json({ ok: true }); return;
       }
 
