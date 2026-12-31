@@ -10,8 +10,9 @@ const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MESES = ["ene"
 // barrido de avisos de visitas de supervisión (pedido #143): su fallo nunca rompe la agenda
 async function barrerVisitas(req) {
   try {
-    const h = String((req.headers || {}).host || "").replace(/[^A-Za-z0-9.:-]/g, ""); if (!h || !process.env.CRON_SECRET) return;
-    await fetch((/^(localhost|127\.)/.test(h) ? "http://" : "https://") + h + "/api/nexo2?visitas=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) });
+    const h = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); // host fijo del proyecto, nunca el header Host
+    if (!/^[A-Za-z0-9.-]+$/.test(h) || !process.env.CRON_SECRET) return;
+    await fetch("https://" + h + "/api/nexo2?visitas=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) });
   } catch (e) { }
 }
 

@@ -1,6 +1,6 @@
 // Prueba #143 T3/T4: ruta ?visitas=1, disparo desde agenda-diaria y url de ct_aviso (stubs, sin red).
 import { readFileSync } from "node:fs";
-process.env.SUPABASE_URL = "http://sim.local"; process.env.SUPABASE_SERVICE_KEY = "sim"; process.env.CRON_SECRET = "sec";
+process.env.SUPABASE_URL = "http://sim.local"; process.env.SUPABASE_SERVICE_KEY = "sim"; process.env.CRON_SECRET = "sec"; process.env.VERCEL_PROJECT_PRODUCTION_URL = "app.test";
 let mal = 0; const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
 const llamadas = []; const DB = { codigos: { obras: { o1: { nombre: "A" } } }, vis_o1: { visitas: [{ id: "s", tipo: "sup", fecha: Math.floor((Date.now() - 108e5) / 864e5) * 864e5 + 3 * 864e5 }] } }; const escr = [];
 globalThis.fetch = async (url, o) => {
@@ -18,7 +18,8 @@ ok(r.code === 200 && r.body.ok === true && r.body.avisos === 1, "con Bearer: ok 
 ok(!escr.some((k) => k.startsWith("cid_visaviso_")), "VIS_PUSH apagada: no escribe cid_visaviso_*");
 const { default: ag } = await import("../api/agenda-diaria.js");
 process.env.NTFY_TOPIC = "t"; llamadas.length = 0;
-[q, r] = mk({ "user-agent": "vercel-cron/1.0", host: "app.test" }, {}); await ag(q, r);
+[q, r] = mk({ "user-agent": "vercel-cron/1.0", host: "evil.test" }, {}); await ag(q, r);
+ok(!llamadas.some((u) => u.includes("evil.test")), "no usa el header Host");
 ok(llamadas.some((u) => u === "https://app.test/api/nexo2?visitas=1"), "agenda dispara /api/nexo2?visitas=1");
 globalThis.fetch = async (url) => { if (String(url).includes("app.test")) throw new Error("caído"); return { ok: true, status: 200, json: async () => [] }; };
 [q, r] = mk({ "user-agent": "vercel-cron/1.0", host: "app.test" }, {}); await ag(q, r);
