@@ -395,6 +395,7 @@ const enCirc = (x) => !!(x && x.apr && x.apr.fase);
 const visibleDir = (x) => !enCirc(x) || x.apr.fase === "dir"; // Dirección recibe recién lo aprobado por la jefatura
 // Migración (pedido #11): las constancias / adicionales de contratista cargados ANTES del circuito, que Dirección todavía no resolvió (sin res, no cerrados),
 // quedan esperando a la jefatura (apr.fase "jefe", sin monto para ella). Los ya resueltos o cerrados siguen en Dirección tal cual. No borra ni cambia ningún otro dato.
+const tipoAviso = (t) => ["material", "definicion", "retraso", "otro", "pedmat", "pedplano", "peddef", "noconv"].includes(t); // avisos que cuentan como prueba del cierre semanal (sin montos)
 function migraCirc(items) { let n = 0; const t = Date.now(); for (const x of items || []) { if (x && (x.tipo === "adicional" || x.tipo === "noconv") && !x.apr && !x.res && !["cerrado", "rechazado"].includes(x.estado)) { x.apr = { fase: "jefe", t, migrado: true }; n++; } } return n; }
 const paraDir = (x) => (x && x.pdfDir ? { ...x, pdf: x.pdfDir } : x); // el PDF con monto es solo para Dirección
 const esRestr = (x) => !!(x && (x.tipo === "presupuesto" || x.f7 === true)); // presupuestos y adicionales nuevos (f7): la jefatura y el estudio nunca ven precio ni archivos con monto
@@ -2182,7 +2183,7 @@ async function handlerInner(req, res) {
           const rgs = (((await leer(H, "regobra_" + c.obra)) || {}).items || []).filter((x) => x.tipo === "traba").map((x) => ({ id: x.id, t: x.t, tipo: "Traba", txt: x.txt, ct: x.ct, ctN: x.ctN, res: x.res, por: x.por }));
           for (const w of L) {
             const T = (w.tareas || []).filter((t) => esMia(c, t)); if (!T.length) continue; const cerr = w.est === "cerrada";
-            const avisos = recs.filter((r) => ["material", "definicion", "retraso", "otro"].includes(r.tipo) && r.creado >= w.desde && r.creado < w.desde + 7 * 864e5).map((r) => ({ id: r.id, t: r.creado, tipo: r.tipo, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
+            const avisos = recs.filter((r) => tipoAviso(r.tipo) && r.creado >= w.desde && r.creado < w.desde + 7 * 864e5).map((r) => ({ id: r.id, t: r.creado, tipo: r.tipo, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
               .concat((w.avisos || []).concat(rgs.filter((x) => x.t >= w.desde && x.t < w.desde + 7 * 864e5)).filter((a) => a.ct === c.id || nrmN(a.ctN) === nrmN(c.nombre)).map((a) => ({ id: a.id, t: a.t, tipo: a.tipo, txt: a.txt, res: !!a.res, por: a.por })));
             const pres = {}; [0, 1, 2, 3, 4].forEach((d) => { const o = (w.pres || {})[d] || {}; const n = o[c.id] != null ? o[c.id] : Object.entries(o).find(([id]) => T.some((t) => t.ct === id)); if (n != null) pres[d] = Array.isArray(n) ? n[1] : n; });
             const refN = L.find((z) => Number(z.n) > 0); const nSem = Number(w.n) > 0 ? w.n : refN ? Math.max(1, Number(refN.n) + Math.round((w.desde - refN.desde) / (7 * 864e5))) : L.indexOf(w) + 1; // pedido #31 · 6
@@ -3438,7 +3439,7 @@ async function handlerInner(req, res) {
               const o = { id: t.id, txt: t.txt, sec: t.sec, ct: t.ct, ctN: t.ctN, obj: t.obj, objPct: t.objPct, extra: !!t.extra, res: t.res, pct: t.pct, causa: t.causa, causaTxt: t.causaTxt, rta: t.rta, final: t.final };
               if (t.rta && t.rta.de === "no") {
                 // pruebas, en orden: avisos del contratista (con fecha y hora), avisos de la semana y compras de la obra que hacían falta esa semana (sin montos)
-                const ev = recs.filter((r) => (r.ctId === t.ct || nrmN(r.ctNombre) === nrmN(t.ctN)) && r.creado >= w.desde && r.creado < fin && ["material", "definicion", "retraso", "otro"].includes(r.tipo))
+                const ev = recs.filter((r) => (r.ctId === t.ct || nrmN(r.ctNombre) === nrmN(t.ctN)) && r.creado >= w.desde && r.creado < fin && tipoAviso(r.tipo))
                   .map((r) => ({ t: r.creado, k: "aviso", por: r.ctNombre || t.ctN, txt: String(r.titulo || r.desc || "").slice(0, 200), res: r.estado === "cerrado" || r.estado === "resuelto" }))
                   .concat((w.avisos || []).concat(rgs2.filter((x) => x.t >= w.desde && x.t < fin)).filter((a) => !a.ct || a.ct === t.ct || nrmN(a.ctN) === nrmN(t.ctN)).map((a) => ({ t: a.t, k: "aviso", por: a.por || "Jefatura", txt: String(a.txt || a.tipo || "").slice(0, 200), res: !!a.res })))
                   .concat(comp.filter((x) => { const f = Date.parse(x.fn + "T00:00:00Z"); return f >= w.desde - 7 * 864e5 && f < fin; }).slice(0, 15).map((x) => ({ t: Date.parse(x.fn + "T00:00:00Z"), k: "compra", txt: String(x.n).slice(0, 120), est: String(x.es || "p"), prov: String(x.prov || "").slice(0, 60) })));
