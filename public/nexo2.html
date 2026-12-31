@@ -6111,7 +6111,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261231-192706';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261231-202514';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7694,7 +7694,7 @@ window.vInicio=vInicio=function(){const r=ROLE(),obras=misObras();
   /* el resto del Inicio de siempre: impacto económico (Dirección), indicadores, agenda de auditoría */
   let extra='';try{extra=r==='direccion'?econPanel(obras):r==='estudio'?newsEstudio()+kpis():kpis()}catch(e){}
   let ag='';if(r==='auditor'){try{ag=`<section class="sec"><div class="sec-head"><h2>Agenda de los próximos 30 días</h2><span class="legend-a"><i class="a-sup"></i>Supervisión <i class="a-rev"></i>Revisión <i class="a-cert"></i>Certificado</span></div>${agendaHTML(agendaAud(obras,30))}</section>`}catch(e){}}
-  return `${inv}${carrusel(obras)}${b3Bar(L)}${vacio}${extra}${b3NovHTML()}${r==='auditor'?'':proxFechasHTML(obras)}${ag}`};
+  return `${inv}${carrusel(obras)}${b3Bar(L)}${vacio}${extra}${b3NovHTML()}${r==='auditor'||r==='jefe'?'':proxFechasHTML(obras)}${ag}`};
 /* propietario: la barra aparece solo si hay algo */
 const _vC=vCliente;window.vCliente=vCliente=function(){const h=_vC();try{const obras=misObras(),L=[];
   obras.forEach(o=>{(o.informes||[]).filter(i=>i.hasta&&i.hasta>=TODAY-7*DAY&&(i.fotos||[]).length).slice(-1).forEach(i=>L.push({u:2,f:i.hasta,tags:[tag('FOTOS NUEVAS','tg-nueva')],t:`Fotos de la semana del ${dm(i.desde)}`,d:o.nombre,a:{act:'tab',t:'cliente'}}));
