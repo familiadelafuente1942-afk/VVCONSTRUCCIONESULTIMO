@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261231-052410"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261231-072636"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1053,7 +1053,7 @@ async function enviarRecl(){leerRecl();const n=NEW,r=n.recl;
   ITEMS=(ITEMS||[]).filter(x=>x.id!==d.rec.id).concat([d.rec]);NEW=null;ERR='';SEL=d.rec.id;VISTA='det';PDFS[d.rec.id]=null;AUTOPDF[d.rec.id]=0;draw();scrollTo(0,0);aviso('Reclamo enviado ✓')}
  catch(x){n.enviando=false;ERR='No se pudo enviar: '+(x.message||'revisá la conexión')+'. Tus datos siguen acá: probá de nuevo.';draw()}}
 /* ---- #142 · «Más tiempo» nuevo (solo marcado; la lógica la conecta Joaquín) ---- */
-function mtForm(n){const m=n.mt=n.mt||{tarea:'',motivos:[],dias:'',que:''},O=OBS(),ob=n.obra||CT.obra,T=ncTareas(ob),M=NC.MOT,odd=M.length%2===1;
+function mtForm(n){const m=n.mt=n.mt||{tarea:'',motivos:[],dias:'',que:''},O=OBS(),ob=mtOb(n),T=ncTareas(ob),M=NC.MOT,odd=M.length%2===1;
  const selOb=O.length>1?`<label>¿En qué obra?</label><select id="mt-obra"><option value="">Elegí la obra…</option>${O.map(o=>`<option value="${esc(o.id)}"${n.obra===o.id?' selected':''}>${esc(o.nombre)}</option>`).join('')}</select>`:'';
  const tar=`<label>Qué tarea</label>${!ob?'<select id="mt-tarea" disabled><option value="">Elegí primero la obra</option></select>':T==null?'<div class="mut sm">Cargando…</div>':!T.length?`<input id="mt-tarea" maxlength="200" value="${esc(m.tarea)}" placeholder="Escribí la tarea">`:`<select id="mt-tarea"><option value="">Elegí la tarea…</option>${(m.tarea&&!T.some(t=>t.n===m.tarea)?[{n:m.tarea}]:[]).concat(T).map(t=>`<option value="${esc(t.n)}"${m.tarea===t.n?' selected':''}>${esc(t.n)}</option>`).join('')}</select>`}`;
  const mot=`<label>Por qué</label><div class="tipos" id="mt-mot">${M.map((x,i)=>`<button type="button" data-mt-mot="${x[0]}" class="${m.motivos.includes(x[0])?'on':''}" style="white-space:normal;justify-content:center;text-align:center${odd&&i===M.length-1?';grid-column:1/-1':''}">${esc(x[1])}</button>`).join('')}</div>`;
@@ -1125,22 +1125,23 @@ async function enviarPed(){leerPed();const n=NEW,mat=n.tipo==='pedmat',its=mat?n
   if(d.pendiente){ITEMS=pendAplicar(ITEMS);NEW=null;ERR='';VISTA='lista';CTAB='env';draw();scrollTo(0,0);aviso('Guardado ✓ se envía cuando vuelva la señal');return}
   ITEMS=(ITEMS||[]).filter(x=>x.id!==d.rec.id).concat([d.rec]);NEW=null;ERR='';SEL=d.rec.id;VISTA='det';draw();scrollTo(0,0);aviso('Pedido enviado ✓ Le llegó a la Jefatura y a la Dirección')}
  catch(x){n.enviando=false;ERR='No se pudo enviar: '+(x.message||'revisá la conexión')+'. Tus datos siguen acá: probá de nuevo.';draw()}}
-function mtFin(n){const m=n.mt,T=ncTareas(n.obra||CT.obra)||[],t=T.find(x=>x.n===m.tarea),d=Math.round(+m.dias);if(!t||!d||d<1)return '';const e=(t.rf!=null?t.rf:t.e);if(e==null||!isFinite(e))return '';return new Date(+e-108e5+d*864e5).toISOString().slice(0,10)}
+function mtOb(n){const O=OBS();return n.obra||(O.length===1?O[0].id:'')}
+function mtFin(n){const m=n.mt,T=ncTareas(mtOb(n))||[],t=T.find(x=>x.n===m.tarea),d=Math.round(+m.dias);if(!t||!d||d<1)return '';const e=(t.rf!=null?t.rf:t.e);if(e==null||!isFinite(e))return '';return new Date(+e-108e5+d*864e5).toISOString().slice(0,10)}
 const mtFmt=f=>f?f.split('-').reverse().join('/'):'';
 function leerMt(){const n=NEW,m=n.mt,g=i=>{const e=document.getElementById(i);return e?e.value:null};if(g('mt-obra')!=null)n.obra=g('mt-obra');if(g('mt-tarea')!=null)m.tarea=g('mt-tarea');if(g('mt-dias')!=null)m.dias=g('mt-dias').replace(/\D/g,'').slice(0,3);if(g('mt-que')!=null)m.que=g('mt-que')}
 function ligaMt(){const n=NEW,m=n.mt,vol=()=>{NEW=null;VISTA='lista';ERR='';draw()};$('#atras').onclick=vol;$('#cancel-n').onclick=vol;
  const term=()=>{if($('#mt-term'))$('#mt-term').value=mtFmt(mtFin(n))};term();
- if($('#mt-obra'))$('#mt-obra').onchange=()=>{leerMt();m.tarea='';draw()};if($('#mt-tarea'))$('#mt-tarea').onchange=()=>{leerMt();term()};
+ if($('#mt-obra'))$('#mt-obra').onchange=()=>{leerMt();m.tarea='';draw()};if($('#mt-tarea'))$('#mt-tarea').onchange=$('#mt-tarea').oninput=()=>{leerMt();term()};
  if($('#mt-dias'))$('#mt-dias').oninput=()=>{leerMt();$('#mt-dias').value=m.dias;term()};
  document.querySelectorAll('[data-mt-mot]').forEach(b=>b.onclick=()=>{leerMt();const k=b.dataset.mtMot,i=m.motivos.indexOf(k);if(i>=0)m.motivos.splice(i,1);else m.motivos.push(k);draw()});
  if($('#mt-fot'))$('#mt-fot').onchange=async e=>{leerMt();const fs=[...e.target.files];n.subiendo=true;ERR='';draw();{const x=await fotosLocal(fs,Math.max(0,10-n.fotos.length));x.ok.forEach(u=>n.fotos.push(u));ERR=msgFotos(x)}n.subiendo=false;draw()};
  if($('#p-dic'))$('#p-dic').onclick=()=>{leerMt();abrirDictado(n.obra,true)};$('#mt-enviar').onclick=enviarMt}
-async function enviarMt(){leerMt();const n=NEW,m=n.mt,dias=Math.round(+m.dias)||0;
+async function enviarMt(){if(!NEW||NEW.enviando||NEW.subiendo)return;leerMt();const n=NEW,m=n.mt,dias=Math.round(+m.dias)||0;
  if(OBS().length>1&&!n.obra){ERR='Elegí en qué obra es';draw();return}
  if(!m.tarea){ERR='Elegí la tarea';draw();return}if(!m.motivos.length){ERR='Marcá por qué';draw();return}
  if(dias<1||dias>999){ERR='Poné cuántos días más (1 a 999)';draw();return}
  n.enviando=true;ERR='';draw();
- try{const ob=n.obra||CT.obra,que=String(m.que||'').trim(),nc={tareaId:'',tareaNom:m.tarea,otra:false,ubic:'',motivos:m.motivos.slice(),otroTxt:'',desc:que||m.tarea,hab:{n:0,u:'d',p:1},real:{n:dias,u:'d',p:1},estadoT:'hacer',pideEcon:false,simple:true,mt:{dias,terminaria:mtFin(n)}};
+ try{const ob=mtOb(n),que=String(m.que||'').trim(),nc={tareaId:'',tareaNom:m.tarea,otra:false,ubic:'',motivos:m.motivos.slice(),otroTxt:'',desc:que||m.tarea,hab:{n:0,u:'d',p:1},real:{n:dias,u:'d',p:1},estadoT:'hacer',pideEcon:false,simple:true,mt:{dias,terminaria:mtFin(n)}};
   const d=await api({op:'ct_new',cred:cred(),obra:ob,rec:{tipo:'noconv',nc,fecha:hoyISO(),fotos:n.fotos,archivos:[],locT:Date.now()}});
   if(!d.ok)throw new Error(d.error||'error');
   if(d.pendiente){ITEMS=pendAplicar(ITEMS);NEW=null;ERR='';VISTA='lista';draw();scrollTo(0,0);aviso('Guardado ✓ se envía cuando vuelva la señal');return}
