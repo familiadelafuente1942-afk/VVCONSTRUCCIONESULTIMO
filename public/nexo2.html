@@ -3672,7 +3672,7 @@ const A={
   audPapelera:ds=>sheetPapelera(ds.o),
   audRestaurar:ds=>audRestaurar(ds.o,ds.id),
   audTodos:ds=>{const o=findO(ds.o);openSheet(`<span class="eyebrow">${esc(o.nombre)}</span><h2>Documentos de la auditoría</h2><div class="card">${AUD.filter(a=>a.obra===o&&!a.auto).sort((a,b)=>b.fecha-a.fecha).map(audRow).join('')}</div>`,'Auditoría')},
-  abrirNotif:ds=>{const n=NOTIF.find(x=>x.id===ds.id);n.leido=true;if(n.nube)avVisto(n.id);draw();const a=n.act;if(!a)return;if(a.t==='card')sheetCard(a.id);else if(a.t==='doc')sheetDoc(a.id);else if(a.t==='aud')sheetAudVer(a.id);else if(a.t==='inf')sheetInformeVer(a.id);else if(a.t==='adic')sheetAdic(a.id);else if(a.t==='dob'){const oo=findO(a.o);if(oo){S.obra=oo.id;S.tab='obra';S.otab='dobra';draw();scrollTo(0,0)}}},
+  abrirNotif:ds=>{const n=NOTIF.find(x=>x.id===ds.id);n.leido=true;if(n.nube)avVisto(n.id);draw();const a=n.act;if(!a)return;if(a.t==='card')sheetCard(a.id);else if(a.t==='doc')sheetDoc(a.id);else if(a.t==='aud')sheetAudVer(a.id);else if(a.t==='inf')sheetInformeVer(a.id);else if(a.t==='adic')sheetAdic(a.id);else if(a.t==='dob'){const oo=findO(a.o);if(oo){S.obra=oo.id;S.tab='obra';S.otab='dobra';draw();scrollTo(0,0)}}else if(a.act&&typeof A[a.act]==='function')A[a.act](a)},
   leerTodo:()=>{misNotifs().forEach(n=>{n.leido=true;if(n.nube)avVisto(n.id)});draw()},
   matriz:()=>sheetMatriz(),
   modelos:()=>sheetLib(),
@@ -5635,7 +5635,9 @@ const visVistas=()=>{try{return new Set(JSON.parse(localStorage.getItem(VIS_AV_L
 function visAvisar(){/* el aviso sale solo en el Inicio; acá solo se limpia lo viejo */try{const S2=visVistas();if(S2.size>300)localStorage.setItem(VIS_AV_LS,JSON.stringify([...S2].slice(-200)))}catch(e){}}
 function visItems(obras){const L=[],vistas=visVistas();(obras||[]).forEach(o=>{try{visitasObra(o).filter(v=>v.fecha>=TODAY&&v.fecha-TODAY<=VIS_AV_DIAS*DAY&&!vistas.has(o.id+'|'+v.id)).slice(0,1).forEach(v=>
   L.push({u:1,f:v.fecha,tags:[`<span class="b3-tag tg-aud">${esc('AUDITORÍA · '+['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'][new Date(v.fecha).getUTCDay()]+' '+iso(v.fecha).slice(8,10)+'/'+iso(v.fecha).slice(5,7))}</span>`],t:v.motivo,d:`${o.nombre} · visita de la auditoría`,a:{act:'visAv',o:o.id,id:v.id},vis:o.id}))}catch(e){}});return L}
-A.visAv=ds=>{try{const S2=visVistas();S2.add(ds.o+'|'+ds.id);localStorage.setItem(VIS_AV_LS,JSON.stringify([...S2]))}catch(e){}if(ROLE()==='cliente'){draw();return}A.obra({id:ds.o});S.otab='crono';draw()};
+function irObraSec(o,sec,ancla){if(!o){S.tab='obras';draw();scrollTo(0,0);return}S.obra=o.id;S.tab='obra';S.otab=osecNorm(sec);window.__nxTocoObra=false;draw();scrollTo(0,0);if(ancla){const ir=()=>{const e=document.getElementById(ancla);if(e)e.scrollIntoView({block:'start'})};requestAnimationFrame(ir);[120,400].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===o.id)ir()},ms))}}
+A.irSup=ds=>irObraSec(findO(ds.o),ROLE()==='auditor'?'asup':'audit','vis-card');
+A.visAv=ds=>{try{const S2=visVistas();S2.add(ds.o+'|'+ds.id);localStorage.setItem(VIS_AV_LS,JSON.stringify([...S2]))}catch(e){}if(ROLE()==='cliente'){draw();return}A.irSup({o:ds.o})};
 (async function sesRecuperar(){
   try{
     if(PANELF||FRESH||S.u||localStorage.getItem(SES_LS))return;
@@ -6106,7 +6108,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20261231-142329';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20261231-162618';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7621,7 +7623,7 @@ function b3Items(){
       (r==='direccion'?OBRAS:obras).forEach(o=>((CTR[o.id]||{}).items||[]).filter(x=>ctAbierto(x)&&!x.enAud).forEach(x=>{const sr=!x.primeraResp;
         L.push({u:sr?(Date.now()-x.creado>48*36e5?0:2):3,f:x.creado||TODAY,tags:[tag('CONTRATISTA'+(sr?' · SIN RESPUESTA':''),'tg-ct')],t:`${x.ctNombre||'Contratista'}: ${x.titulo||CT_TIPO[x.tipo]||'aviso'}`,d:`${o.nombre}${x.num?' · N° '+x.num:''} · ${CT_TIPO[x.tipo]||'Aviso'}${sr?' · sin respuesta hace '+ctDur(Date.now()-x.creado):''}`,a:{act:'ctVer',o:o.id,id:x.id}})}))}catch(e){}
     /* auditoría: próxima supervisión */
-    try{agendaAud(obras,21).filter(a=>a.tipo==='sup').filter((a,k,A)=>A.findIndex(z=>z.o===a.o)===k).forEach(a=>L.push({u:habiles(TODAY,a.f)<=5?1:3,f:a.f,tags:[tag('AUDITORÍA · '+dmd(a.f),'tg-aud')],t:'Próxima supervisión de obra',d:`${a.o.nombre} · dejá la obra lista para la visita`,a:{act:'obra',id:a.o.id}}))}catch(e){}
+    try{agendaAud(obras,21).filter(a=>a.tipo==='sup').filter((a,k,A)=>A.findIndex(z=>z.o===a.o)===k).forEach(a=>L.push({u:habiles(TODAY,a.f)<=5?1:3,f:a.f,tags:[tag('AUDITORÍA · '+dmd(a.f),'tg-aud')],t:'Próxima supervisión de obra',d:`${a.o.nombre} · dejá la obra lista para la visita`,a:{act:'irSup',o:a.o.id}}))}catch(e){}
   }else if(r==='estudio'){
     /* pedidos y reclamos de planos de la obra: siempre arriba, con el nombre del plano */
     /* pedido #13: un renglón por obra y rubro (carpeta) con «N planos»; se despliega al abrir la carpeta */
@@ -7645,7 +7647,7 @@ function b3Items(){
     agendaAud(obras,30).forEach(a=>{const dd=habiles(TODAY,a.f);L.push({u:a.f<TODAY?0:dd<=5?1:3,f:a.f,tags:[tag((a.tipo==='sup'?'SUPERVISIÓN':a.tipo==='cert'?'CERTIFICADO':'PLANO A REVISAR')+' · '+dmd(a.f),a.tipo==='rev'?'tg-mat':'tg-aud')],t:a.tipo==='sup'?'Supervisión de obra':a.motivo,d:a.o.nombre,a:a.act.a==='doc'?{act:'doc',id:a.act.id}:{act:a.act.a,t:a.act.t,o:a.act.o,...(a.act.s?{s:a.act.s}:{}),...(a.act.c?{c:a.act.c}:{})}})});
   }
   /* pedido #34 · aviso de la visita de Auditoría unos días antes (una sola vez por visita y aparato) */
-  try{const V=visItems(obras);if(V.length){const os=new Set(V.map(x=>x.vis));for(let k=L.length-1;k>=0;k--){const x=L[k];if(x.t==='Próxima supervisión de obra'&&x.a&&x.a.act==='obra'&&os.has(x.a.id))L.splice(k,1)}V.forEach(x=>L.push(x))}}catch(e){}
+  try{const V=visItems(obras);if(V.length){const os=new Set(V.map(x=>x.vis));for(let k=L.length-1;k>=0;k--){const x=L[k];if(x.t==='Próxima supervisión de obra'&&x.a&&(x.a.act==='irSup'?os.has(x.a.o):x.a.act==='obra'&&os.has(x.a.id)))L.splice(k,1)}V.forEach(x=>L.push(x))}}catch(e){}
   /* mismo orden en todos los aparatos: a igual urgencia y fecha, por obra y texto */
   return L.sort((a,b)=>a.u-b.u||a.f-b.f||String(a.d||'').localeCompare(String(b.d||''),'es')||String(a.t||'').localeCompare(String(b.t||''),'es'));
 }

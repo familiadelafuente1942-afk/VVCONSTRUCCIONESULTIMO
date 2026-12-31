@@ -1,0 +1,25 @@
+// Prueba #143 punto 3: el aviso de supervisión abre la obra > Auditoría (o Supervisión del auditor) > Próximas visitas; sin obra va a Obras.
+import fs from "fs";
+const h = fs.readFileSync(new URL("../public/nexo2.html", import.meta.url), "utf8");
+let mal = 0;
+const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
+const i = h.indexOf("function irObraSec("), j = h.indexOf("A.visAv=ds=>");
+const src = h.slice(i, j);
+ok(i > 0 && /A\.irSup=ds=>irObraSec\(findO\(ds\.o\)/.test(src), "helper e irSup presentes");
+ok(/a:\{act:'irSup',o:a\.o\.id\}/.test(h), "b3Items usa irSup");
+ok(/A\.visAv=ds=>\{[^\n]*A\.irSup\(\{o:ds\.o\}\)\}/.test(h), "visAv usa irSup");
+ok(/else if\(a\.act&&typeof A\[a\.act\]==='function'\)A\[a\.act\]\(a\)\}/.test(h), "abrirNotif despacha a.act");
+ok((h.match(/id="vis-card"/g) || []).length === 1 && /\$\{t==='sup'\?visCardHTML\(o\):''\}/.test(h), "tarjeta con id vis-card en audit y asup");
+let rol = "auditor", S = {}, draws = 0, ancla = null;
+global.document = { getElementById: id => ({ scrollIntoView: () => { ancla = id; } }) };
+global.requestAnimationFrame = f => f(); global.scrollTo = () => {}; global.window = {};
+const A = {};
+const f = new Function("S", "A", "ROLE", "osecNorm", "draw", "findO", "scrollTo", "requestAnimationFrame", "window", "document", "setTimeout", src + "; return irObraSec;");
+const O = { id: "o1" };
+f(S, A, () => rol, k => k, () => draws++, id => id === "o1" ? O : undefined, () => {}, f2 => f2(), {}, document, () => {});
+ok(A.irSup && 1, "A.irSup definido");
+A.irSup({ o: "o1" });
+ok(S.tab === "obra" && S.obra === "o1" && S.otab === "asup" && ancla === "vis-card", "auditor -> asup + vis-card");
+rol = "jefe"; A.irSup({ o: "o1" }); ok(S.otab === "audit", "otro rol -> audit");
+A.irSup({ o: "nada" }); ok(S.tab === "obras", "obra inexistente -> Obras");
+process.exit(mal ? 1 : 0);
