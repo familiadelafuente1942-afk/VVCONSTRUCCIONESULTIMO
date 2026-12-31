@@ -1,0 +1,22 @@
+// Prueba #143 puntos 1-2: visAvisos (7/3/1/0 dias, un aviso por visita) y Jefatura sin visitas en Para resolver.
+import fs from "fs";
+const h = fs.readFileSync(new URL("../public/nexo2.html", import.meta.url), "utf8");
+let mal = 0;
+const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
+const i = h.indexOf("function visAvisos("), j = h.indexOf("const visItems=visAvisos;");
+const src = h.slice(i, j);
+const DAY = 864e5, TODAY = Date.UTC(2026, 5, 10);
+const iso = t => new Date(t).toISOString().slice(0, 10);
+let rol = "estudio", V = [];
+const f = new Function("visVistas", "ROLE", "visitasObra", "TODAY", "DAY", "esc", "iso", src + "; return visAvisos;")(() => new Set(), () => rol, () => V, TODAY, DAY, x => x, iso);
+V = [8, 7, 3, 1, 0, -1].map((d, k) => ({ id: "v" + k, fecha: TODAY + d * DAY, motivo: "m" + d, tipo: "sup" }));
+const o = { id: "o1", nombre: "Obra" };
+const r = f([o]);
+ok(r.length === 4, "8 dias y pasada afuera: " + r.length);
+ok(r.map(x => x.t).join() === "m0,m1,m3,m7", "orden por cercania");
+ok(r.map(x => (x.fv - x.f) / DAY).join() === "0,1,3,7", "etapa 0,1,3,7");
+ok(r.every(x => x.a.act === "irSup" && x.vid.startsWith("vis|o1|") && x.dk.startsWith("vis:o1:")), "a/vid/dk");
+rol = "cliente"; ok(f([o])[0].a.act === "visAv", "cliente usa visAv");
+ok(/if\(r!=='jefe'\)visAvisos\(obras\)/.test(h) && /!\/\^vis\\\|\/\.test\(x\.vid/.test(h), "jefe sin visitas en b3Items y nxResolver");
+ok(!/Próxima supervisión de obra',d:/.test(h), "bloque o.sup borrado");
+process.exit(mal ? 1 : 0);

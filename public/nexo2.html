@@ -5633,8 +5633,9 @@ SUBMIT.visAgregar=f=>{const o=findO(f.dataset.o),x=val('va-f'),mo=(val('va-m')||
 const VIS_AV_LS='nexo2_vis_avisadas',VIS_AV_DIAS=4;
 const visVistas=()=>{try{return new Set(JSON.parse(localStorage.getItem(VIS_AV_LS)||'[]'))}catch(e){return new Set()}};
 function visAvisar(){/* el aviso sale solo en el Inicio; acá solo se limpia lo viejo */try{const S2=visVistas();if(S2.size>300)localStorage.setItem(VIS_AV_LS,JSON.stringify([...S2].slice(-200)))}catch(e){}}
-function visItems(obras){const L=[],vistas=visVistas();(obras||[]).forEach(o=>{try{visitasObra(o).filter(v=>v.fecha>=TODAY&&v.fecha-TODAY<=VIS_AV_DIAS*DAY&&!vistas.has(o.id+'|'+v.id)).slice(0,1).forEach(v=>
-  L.push({u:1,f:v.fecha,tags:[`<span class="b3-tag tg-aud">${esc('AUDITORÍA · '+['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'][new Date(v.fecha).getUTCDay()]+' '+iso(v.fecha).slice(8,10)+'/'+iso(v.fecha).slice(5,7))}</span>`],t:v.motivo,d:`${o.nombre} · visita de la auditoría`,a:{act:'visAv',o:o.id,id:v.id},vis:o.id}))}catch(e){}});return L}
+function visAvisos(obras){const L=[],vistas=visVistas(),cl=ROLE()==='cliente';(obras||[]).forEach(o=>{try{visitasObra(o).filter(v=>v.fecha>=TODAY&&v.fecha-TODAY<=7*DAY).forEach(v=>{if(cl&&vistas.has(o.id+'|'+v.id))return;const d=Math.round((v.fecha-TODAY)/DAY),et=d<=0?0:d<=1?1:d<=3?3:7;
+  L.push({u:1,f:v.fecha-et*DAY,fv:v.fecha,tags:[`<span class="b3-tag tg-aud">${esc('AUDITORÍA · '+['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'][new Date(v.fecha).getUTCDay()]+' '+iso(v.fecha).slice(8,10)+'/'+iso(v.fecha).slice(5,7))}</span>`],t:v.motivo,d:`${o.nombre} · visita de la auditoría`,a:cl?{act:'visAv',o:o.id,id:v.id}:{act:'irSup',o:o.id},vid:'vis|'+o.id+'|'+v.id,dk:'vis:'+o.id+':'+v.id,vis:o.id})})}catch(e){}});return L.sort((x,y)=>x.fv-y.fv)}
+const visItems=visAvisos;
 function irObraSec(o,sec,ancla){if(!o){S.tab='obras';draw();scrollTo(0,0);return}S.obra=o.id;S.tab='obra';S.otab=osecNorm(sec);window.__nxTocoObra=false;draw();scrollTo(0,0);if(ancla){const ir=()=>{const e=document.getElementById(ancla);if(e)e.scrollIntoView({block:'start'})};requestAnimationFrame(ir);[120,400].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===o.id)ir()},ms))}}
 A.irCrono=ds=>irObraSec(findO(ds.o),'crono');
 A.irSem=async ds=>{const o=findO(ds.o),d=+ds.d||0;if(!o){irObraSec(null);return}if(ROLE()==='jefe'){S.tab='semana';S.sjO=o.id;S.obra=null;draw();scrollTo(0,0)}else irObraSec(o,'semana');if(!d)return;try{const K=window.semK,U=window.semUI;if(!K||!U)return;const x=await K.semLoad(o);if(!(x&&(x.items||[]).some(w=>w.desde===d))||U.SW.dirty||!((S.otab==='semana'&&S.obra===o.id)||(S.tab==='semana'&&S.sjO===o.id)))return;U.abrir(o,d);U.pinta()}catch(e){}};
@@ -7624,8 +7625,6 @@ function b3Items(){
     try{if(r==='direccion'){if(!CTALL.t||Date.now()-CTALL.t>15000)ctLoadAll()}else obras.forEach(o=>ctLoad(o));
       (r==='direccion'?OBRAS:obras).forEach(o=>((CTR[o.id]||{}).items||[]).filter(x=>ctAbierto(x)&&!x.enAud).forEach(x=>{const sr=!x.primeraResp;
         L.push({u:sr?(Date.now()-x.creado>48*36e5?0:2):3,f:x.creado||TODAY,tags:[tag('CONTRATISTA'+(sr?' · SIN RESPUESTA':''),'tg-ct')],t:`${x.ctNombre||'Contratista'}: ${x.titulo||CT_TIPO[x.tipo]||'aviso'}`,d:`${o.nombre}${x.num?' · N° '+x.num:''} · ${CT_TIPO[x.tipo]||'Aviso'}${sr?' · sin respuesta hace '+ctDur(Date.now()-x.creado):''}`,a:{act:'ctVer',o:o.id,id:x.id}})}))}catch(e){}
-    /* auditoría: próxima supervisión */
-    try{agendaAud(obras,21).filter(a=>a.tipo==='sup').filter((a,k,A)=>A.findIndex(z=>z.o===a.o)===k).forEach(a=>L.push({u:habiles(TODAY,a.f)<=5?1:3,f:a.f,tags:[tag('AUDITORÍA · '+dmd(a.f),'tg-aud')],t:'Próxima supervisión de obra',d:`${a.o.nombre} · dejá la obra lista para la visita`,a:{act:'irSup',o:a.o.id}}))}catch(e){}
   }else if(r==='estudio'){
     /* pedidos y reclamos de planos de la obra: siempre arriba, con el nombre del plano */
     /* pedido #13: un renglón por obra y rubro (carpeta) con «N planos»; se despliega al abrir la carpeta */
@@ -7648,8 +7647,8 @@ function b3Items(){
     DOCS.filter(x=>obras.includes(x.obra)&&docRevisa(x)).forEach(x=>L.push({u:2,f:x.ts||x.fecha||TODAY,tags:[tag('PLANO NUEVO PARA REVISAR','tg-mat')],t:`${x.nombre} · rev ${x.ver}`,d:`${x.obra.nombre} · ${FN(x.obra,docCarp(x))}`,a:{act:'doc',id:x.id}}));
     agendaAud(obras,30).forEach(a=>{const dd=habiles(TODAY,a.f);L.push({u:a.f<TODAY?0:dd<=5?1:3,f:a.f,tags:[tag((a.tipo==='sup'?'SUPERVISIÓN':a.tipo==='cert'?'CERTIFICADO':'PLANO A REVISAR')+' · '+dmd(a.f),a.tipo==='rev'?'tg-mat':'tg-aud')],t:a.tipo==='sup'?'Supervisión de obra':a.motivo,d:a.o.nombre,a:a.act.a==='doc'?{act:'doc',id:a.act.id}:{act:a.act.a,t:a.act.t,o:a.act.o,...(a.act.s?{s:a.act.s}:{}),...(a.act.c?{c:a.act.c}:{})}})});
   }
-  /* pedido #34 · aviso de la visita de Auditoría unos días antes (una sola vez por visita y aparato) */
-  try{const V=visItems(obras);if(V.length){const os=new Set(V.map(x=>x.vis));for(let k=L.length-1;k>=0;k--){const x=L[k];if(x.t==='Próxima supervisión de obra'&&x.a&&(x.a.act==='irSup'?os.has(x.a.o):x.a.act==='obra'&&os.has(x.a.id)))L.splice(k,1)}V.forEach(x=>L.push(x))}}catch(e){}
+  /* pedido #143 · avisos de visitas (supervisión, certificados, previo al hormigonado y agregadas); en Jefatura no entran a Para resolver */
+  try{if(r!=='jefe')visAvisos(obras).forEach(x=>L.push(x))}catch(e){}
   /* mismo orden en todos los aparatos: a igual urgencia y fecha, por obra y texto */
   return L.sort((a,b)=>a.u-b.u||a.f-b.f||String(a.d||'').localeCompare(String(b.d||''),'es')||String(a.t||'').localeCompare(String(b.t||''),'es'));
 }
@@ -7789,7 +7788,7 @@ function nxResolver(){const r=ROLE();if(r==='cliente')return[];/* pedido #32 · 
   (P[1]||[]).forEach(x=>{const tg=(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,'')),m=tg[x.cls==='k-a24'?2:1]||'Aviso';L.push({...x,og:'Contratista',ty:nxCap(m)})});
   if(r==='direccion')(P[2]||[]).forEach(x=>{const t=txt(x);L.push({...x,og:/CONTRATISTA/.test(t)?'Contratista':'Jefatura',ty:/VENCIDA · SIN AVISO/.test(t)?'Tarjeta vencida':'Pendiente'})});
   if(r==='estudio'||r==='auditor'){let B=[];try{B=b3Items()}catch(e){}B.forEach(x=>{const t=txt(x);L.push({...x,og:/OBSERVADO|EN REVISIÓN|AUDITOR|SUPERVIS|CERTIFICADO/.test(t)?'Auditoría':/ADICIONAL/.test(t)?'Dirección':'Jefatura',ty:/PLANO/.test(t)?'Plano':/DEFINICIÓN/.test(t)?'Definición':/ADICIONAL/.test(t)?'Adicional':/OBSERVADO|REVISIÓN/.test(t)?'Plano':/SUPERVIS/.test(t)?'Supervisión':/CERTIFICADO/.test(t)?'Certificado':'Pedido'})})}
-  if(r==='jefe'){let B=[];try{B=b3Items()}catch(e){}B.filter(x=>!(x.tags||[]).some(h=>/tg-ct/.test(h))).forEach(x=>{const t=txt(x);const tv=!/RESPUESTA|MATERIAL/.test(t);L.push({...x,og:/RESPUESTA NUEVA/.test(t)?'Estudio':tv?'Tarjeta':'Dirección',ty:/RESPUESTA/.test(t)?'Respuesta':/MATERIAL/.test(t)?'Material':'Vencida'})})}
+  if(r==='jefe'){let B=[];try{B=b3Items()}catch(e){}B.filter(x=>!(x.tags||[]).some(h=>/tg-ct/.test(h))&&!/^vis\|/.test(x.vid||'')).forEach(x=>{const t=txt(x);const tv=!/RESPUESTA|MATERIAL/.test(t);L.push({...x,og:/RESPUESTA NUEVA/.test(t)?'Estudio':tv?'Tarjeta':'Dirección',ty:/RESPUESTA/.test(t)?'Respuesta':/MATERIAL/.test(t)?'Material':'Vencida'})})}
   if(r==='jefe'){try{window.planCargar&&window.planCargar();(window.planItems?window.planItems():[]).forEach(x=>L.push(x))}catch(e){}}/* pedido #27 · restricciones y resumen del lunes */
   try{(window.__reunItems?window.__reunItems(r):[]).forEach(x=>L.push({og:r==='estudio'?'Jefatura':'Estudio',ty:/onsulta/.test(x.t)?'Consulta':'Reunión',...x}))}catch(e){}
   if(r==='direccion'){try{const SD=window.semDir;try{SD&&SD.cargar&&SD.cargar()}catch(e){}if(SD&&SD.discusiones)SD.discusiones().filter(x=>!x.def).forEach(x=>{const CT=(window.semUI&&window.semUI.CAUSA_TXT)||{},cn=c=>CT[c]||c||'sin causa';L.push({og:'Dirección',ty:'Causa',obra:x.o.nombre,f:x.t.rta.t||0,u:1,t:'Semana N° '+window.semK.semNum(x.o,x.w.desde)+' · '+x.t.txt+': definir la causa',tags:[(x.t.ctN||'Contratista')+': '+cn(x.t.rta.causa)+' · Jefatura: '+cn(x.t.causa)],a:{act:'semdAbrir',k:x.o.id+'|'+x.w.id+'|'+x.t.id}})})}catch(e){}}
