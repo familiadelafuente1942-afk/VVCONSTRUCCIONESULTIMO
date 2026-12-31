@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261231-072839"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20261231-152422"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -641,7 +641,7 @@ const st=document.createElement('style');st.textContent=`
 .semx .sx-mut{color:var(--sx-ink2);font-size:12.5px}`;document.head.appendChild(st);
 const CAUSAS=['Contratista','Jefatura','Corralón / proveedor','Estudio','Comitente','Clima','Otro gremio'];
 const CTX={'Contratista':'Contratista (rendimiento)','Jefatura':'Jefatura (pedidos / compras)','Corralón / proveedor':'Corralón / proveedor','Estudio':'Estudio (cambio de definición)','Comitente':'Comitente','Clima':'Clima','Otro gremio':'Otro gremio'};
-const TIPA={material:'Falta material',definicion:'Falta definición o plano',retraso:'Aviso de retraso',otro:'Otro'};
+const TIPA={material:'Falta material',definicion:'Falta definición o plano',retraso:'Aviso de retraso',otro:'Otro',pedmat:'Pedido de materiales',pedplano:'Pedido de plano',peddef:'Pedido de definición',noconv:'Más tiempo'};
 let SEMS=[],PLAN=[],SSEL='',RESP=null,ENV='';window.__semCt=()=>({SEMS,PLAN});
 const D=864e5,dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
 const fh=t=>new Date(t).toLocaleString('es-AR',{weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -1042,7 +1042,7 @@ function ligaRecl(){const n=NEW,r=n.recl;const vol=()=>{NEW=null;VISTA='lista';E
  document.querySelectorAll('[data-rc-ped]').forEach(b=>b.onclick=()=>{leerRecl();const p=n.reclPeds.find(x=>x.id===b.dataset.rcPed);if(!p)return;r.pedId=p.id;if(p.tarea)r.tarea=p.tarea;if(p.para)r.desde=p.para;draw()});
  if($('#rc-fot'))$('#rc-fot').onchange=async e=>{leerRecl();const fs=[...e.target.files];n.subiendo=true;ERR='';draw();{const x=await fotosLocal(fs,Math.max(0,10-n.fotos.length));x.ok.forEach(u=>n.fotos.push(u));ERR=msgFotos(x)}n.subiendo=false;draw()};
  if($('#p-dic'))$('#p-dic').onclick=()=>abrirDictado(n.obra,true);$('#rc-enviar').onclick=enviarRecl}
-async function enviarRecl(){leerRecl();const n=NEW,r=n.recl;
+async function enviarRecl(){if(!NEW||NEW.enviando||NEW.subiendo)return;leerRecl();const n=NEW,r=n.recl;
  if(OBS().length>1&&!n.obra){ERR='Elegí en qué obra es';draw();return}
  if(r.cat==='pedido'&&!r.pedId){ERR='Elegí el pedido';draw();return}
  if(!String(r.que).trim()){ERR='Escribí una línea de qué pasa';draw();return}
