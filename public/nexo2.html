@@ -9954,6 +9954,10 @@ A.gdTraer=async()=>{const L=GD.list;if(!L||GD.trab)return;const pid=L.pid,fs=L.f
   GD.trab=false;GD.prog='';toast(ok+' plano'+(ok===1?'':'s')+' en la app');draw()};
 A.gdPedirWa=()=>{const P=CAD.P[CAD.sel],E=GD.err||{};const m=`Hola. Para revisar la documentación de ${(P&&P.nombre)||'la obra'} necesitamos acceso a la carpeta de Drive${E.link?': '+E.link:''}. ¿Nos la pueden compartir con ${GD.est&&GD.est.email?GD.est.email:'nuestra cuenta'}? Gracias.`;window.open('https://wa.me/?text='+encodeURIComponent(m),'_blank')};
 /* vuelta de Google: abre CAD Check en el proyecto donde estaba */
+/* #143 T5: abrir desde el aviso (?ir=audit&o=<obra> o mensaje abrirIr del SW) */
+const IR_OK=['audit'];function irAviso(ir,o,n){try{if(IR_OK.indexOf(ir)<0||!/^[A-Za-z0-9_-]{1,80}$/.test(o||''))return;if(!S.u||!OBRAS.length){if((n||0)<20)setTimeout(()=>irAviso(ir,o,(n||0)+1),500);return}const ob=findO(o);if(ob)A.irSup({o:ob.id});else{S.tab='inicio';draw();scrollTo(0,0)}}catch(e){}}
+try{const q=new URLSearchParams(location.search),ir=q.get('ir'),o=q.get('o');if(ir){history.replaceState(null,'',location.pathname);irAviso(ir,o,0)}}catch(e){}
+try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.tipo==='abrirIr')irAviso(d.ir,d.o,0)})}catch(e){}
 try{const c=new URLSearchParams(location.search).get('cad');if(c){history.replaceState(null,'',location.pathname);setTimeout(()=>{if(S.u&&ROLE()==='direccion'){S.tab='cad';CAD.sel=c;try{sessionStorage.setItem('nx_cad_sel',c)}catch(e){}draw()}},2500)}}catch(e){}
 try{const q=new URLSearchParams(location.search).get('drive');if(q){history.replaceState(null,'',location.pathname);const sel=sessionStorage.getItem('nx_cad_sel')||'';setTimeout(()=>{if(S.u&&ROLE()==='direccion'){S.tab='cad';if(sel)CAD.sel=sel;GD.est=null;draw()}toast(q==='ok'?'Google Drive conectado':'No se pudo conectar Google Drive')},2500)}}catch(e){}
 A.cadReintentar=()=>{CAD.fallo=false;CAD.t=0;cadLista(true);draw()};
