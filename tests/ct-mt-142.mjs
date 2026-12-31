@@ -5,7 +5,7 @@ const { chromium } = await import(fs.existsSync("/opt/npm-tools/node_modules/pla
 const root = path.resolve(import.meta.dirname, "../public");
 const srv = http.createServer((q, r) => { r.setHeader("Content-Type", "text/html"); r.end("<html><body></body></html>"); }).listen(0);
 const html = fs.readFileSync(path.join(root, "contratistas.html"), "utf8");
-const a = html.indexOf("function mtForm"), b = html.indexOf("window.ligaPed=");
+const a = html.indexOf("function dibujaRecl"), b = html.indexOf("window.ligaPed=");
 if (a < 0 || b < a) throw new Error("no se encontró mtForm");
 const src = html.slice(a, b);
 const br = await chromium.launch(); const pg = await br.newPage(); await pg.goto(`http://localhost:${srv.address().port}/`);
@@ -16,12 +16,12 @@ const out = await pg.evaluate(async (src) => {
   const TAREAS = { oA: [{ n: "Losa", e: Date.UTC(2026, 11, 20, 3) }], oB: [], oC: null };
   const mk = new Function("E", "esc", "$", `
     let NEW=null,ERR='',VISTA='nuevo',ITEMS=[],SEL=null,PDFS={},AUTOPDF={};
-    const CT={obra:'oA'},NC={MOT:[['a','Lluvia'],['b','Material'],['c','Otro']]},gi=()=>'',OBS=()=>E.obras,locSrc=u=>u,cred=()=>({}),hoyISO=()=>'2026-12-31',aviso=m=>E.avisos.push(m),scrollTo=()=>{},pendAplicar=x=>x,abrirDictado=()=>{},fotosLocal=async()=>({ok:[]}),msgFotos=()=>'';
+    const CT={get obra(){return E.obras[0].id}},NC={MOT:[['a','Lluvia'],['b','Material'],['c','Otro']]},gi=()=>'',OBS=()=>E.obras,locSrc=u=>u,cred=()=>({}),hoyISO=()=>'2026-12-31',aviso=m=>E.avisos.push(m),scrollTo=()=>{},pendAplicar=x=>x,abrirDictado=()=>{},fotosLocal=async()=>({ok:[]}),msgFotos=()=>'';
     const ncTareas=ob=>ob?E.T[ob]:null;
     const api=async b=>{E.llamadas.push(b);return E.resp?E.resp(b):{ok:true,rec:{id:'r'+E.llamadas.length}}};
-    const draw=()=>{document.body.innerHTML=NEW?mtForm(NEW):'<p id="fin">fin</p>';if(NEW)ligaMt()};
+    const draw=()=>{document.body.innerHTML=NEW?(NEW.esRecl?dibujaRecl():mtForm(NEW)):'<p id="fin">fin</p>';if(NEW){if(NEW.esRecl)ligaRecl();else ligaMt()}};
     ${src};
-    return {abrir:(obra)=>{NEW={obra,tipo:'noconv',esMt:true,fotos:[],mt:{tarea:'',motivos:[],dias:'',que:''}};ERR='';VISTA='nuevo';draw()},get:()=>({NEW,ERR,VISTA}),mtOb,mtFin,enviarMt};`);
+    return {abrirRecl:(o)=>abrirRecl(o),abrir:(obra)=>{NEW={obra,tipo:'noconv',esMt:true,fotos:[],mt:{tarea:'',motivos:[],dias:'',que:''}};ERR='';VISTA='nuevo';draw()},get:()=>({NEW,ERR,VISTA}),mtOb,mtFin,enviarMt};`);
   const R = {}; E.T = TAREAS; const S = mk(E, esc, $);
   const v = (id, x) => { const e = document.getElementById(id); e.value = x; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })); };
   const clic = (sel) => document.querySelector(sel).click();
@@ -45,6 +45,19 @@ const out = await pg.evaluate(async (src) => {
   E.obras = [{ id: "oA" }]; b = await env("2", "Losa", ""); b.click(); await new Promise((r) => setTimeout(r, 30)); R.unica = E.llamadas.length + "|" + (E.llamadas[0] && E.llamadas[0].obra);
   // falla de red: queda reintentable
   E.obras = [{ id: "oA" }, { id: "oB" }]; b = await env("4", "Losa", "oA"); E.resp = () => { throw new Error("red"); }; b.click(); await new Promise((r) => setTimeout(r, 30)); R.falla = S.get().NEW && S.get().NEW.enviando === false && /No se pudo enviar/.test(S.get().ERR);
+  // ---- Reclamo (mismo selector de tarea)
+  const rc = () => document.getElementById("rc-tarea");
+  E.obras = [{ id: "oA" }, { id: "oB" }]; S.abrirRecl("");
+  R.rSin = rc().tagName + "|" + rc().disabled + "|" + /Elegí primero la obra/.test(document.body.innerHTML);
+  v("rc-obra", "oA"); v("rc-tarea", "Losa"); R.rTar = rc().value;
+  v("rc-obra", "oB"); R.rCambio = rc().tagName + "|" + S.get().NEW.recl.tarea; // obra nueva sin tareas: texto libre y tarea vaciada
+  v("rc-obra", "oA"); R.rVuelta = rc().value;
+  E.obras = [{ id: "oC" }]; E.T.oC = null; S.abrirRecl(""); R.rUna = S.get().NEW.obra + "|" + /Cargando/.test(document.body.innerHTML);
+  E.T.oC = []; S.abrirRecl(""); R.rVacio = rc().tagName;
+  E.T.oC = [{ n: "Losa", e: 1 }]; S.abrirRecl(""); document.querySelector('[data-rc-cat="otra"]').click(); v("rc-que", "falta"); E.llamadas.length = 0; E.resp = null; document.getElementById("rc-enviar").click(); await new Promise((r) => setTimeout(r, 30)); R.rEnv = E.llamadas.length + "|" + (E.llamadas[0] && E.llamadas[0].obra);
+  E.obras = [{ id: "oA" }, { id: "oB" }]; S.abrirRecl(""); document.querySelector('[data-rc-cat="otra"]').click(); v("rc-que", "falta"); E.llamadas.length = 0; document.getElementById("rc-enviar").click(); await new Promise((r) => setTimeout(r, 20)); R.rSinEnv = E.llamadas.length + "|" + S.get().ERR;
+  // falla de carga del cronograma: la pantalla pasa a texto libre (ncTareas devuelve [] al fallar)
+  E.T.oB = []; S.abrirRecl("oB"); R.rFalla = rc().tagName + "|" + /Cargando/.test(document.body.innerHTML);
   return R;
 }, src);
 let mal = 0; const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
@@ -60,6 +73,12 @@ ok(/Guardado/.test(out.pend) && out.pend.endsWith("true"), "(c) sin señal: qued
 ok(out.libre === "1|Pintar muro||oB", "(b) tarea libre sin id");
 ok(out.unica === "1|oA", "(a) obra única se envía sin elegir");
 ok(out.falla === true, "(c) falla: datos siguen y se puede reintentar");
+ok(/^SELECT\|true\|true$/.test(out.rSin), "(Reclamo) varias obras sin elegir: «Elegí primero la obra» deshabilitado");
+ok(out.rTar === "Losa" && out.rCambio === "INPUT|" && out.rVuelta === "", "(Reclamo) al cambiar de obra se vacía la tarea");
+ok(out.rUna === "oC|true", "(Reclamo) obra única preseleccionada (aquí consulta en curso: «Cargando…»)");
+ok(out.rVacio === "INPUT", "(Reclamo) cronograma vacío: texto libre");
+ok(out.rEnv === "1|oC" && out.rSinEnv.startsWith("0|"), "(Reclamo) obra única se envía; varias sin elegir no envía");
+ok(out.rFalla === "INPUT|false", "(Reclamo) falla de carga: texto libre, sin «Cargando…»");
 await br.close(); srv.close();
 // ---- servidor: ct_new noconv/mt, constancias viejas intactas
 process.env.SUPABASE_URL = "http://sim.local"; process.env.SUPABASE_SERVICE_KEY = "sim"; process.env.NEXO_DIR_CODE = "DIRSIM1";
