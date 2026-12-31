@@ -368,7 +368,7 @@ function paraJefe(x) {
   const rs = esRestr(x);
   if (!x || typeof x !== "object" || (!rs && !enCirc(x))) return x;
   const { monto, montoOrig, pdfDir, ...r } = x;
-  if (rs) { delete r.precio; delete r.montoPedido; if (r.pres && typeof r.pres === "object") { const { monto: m0, precio: p0, ...pp } = r.pres; r.pres = pp; } }
+  if (rs) { delete r.precio; delete r.montoPedido; if (r.pres && typeof r.pres === "object") { const { monto: m0, precio: p0, incluye: i0, ...pp } = r.pres; r.pres = pp; const fd = (x) => String(x).split("-").reverse().join("/"); r.desc = [pp.dias ? "Días de trabajo: " + pp.dias : "", pp.inicio ? "Empieza: " + fd(pp.inicio) : "", pp.vence ? "Vale hasta: " + fd(pp.vence) : ""].filter(Boolean).join("\n"); } if (r.adic && typeof r.adic === "object") { const { precio: p1, monto: m1, detalle: d1, ...aa } = r.adic; r.adic = aa; r.desc = ["Trabajo hecho: " + (aa.hecho || ""), "Por qué: " + (aa.porque || ""), aa.dias ? "Días de más: " + aa.dias : ""].filter(Boolean).join("\n"); } }
   if ((r.tipo === "adicional" || rs) && !r.pdfSM) delete r.pdf; // un PDF que no se armó «sin monto» no se le muestra a la jefatura
   if (rs && Array.isArray(r.archivos)) r.archivos = r.archivos.map((a) => ({ n: String((a && (a.n || a.nombre)) || "archivo"), oculto: true })); // los archivos (con monto) no se envían: solo el nombre
   if (r.cert) { const { cot, ...c } = r.cert; r.cert = { ...c, sinMonto: true }; }

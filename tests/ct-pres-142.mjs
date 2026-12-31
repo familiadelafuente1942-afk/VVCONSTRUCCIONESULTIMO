@@ -95,4 +95,24 @@ r = await op("ct_pres_resp", DI, { id: pv.id, acc: "ok" }); ok(r.body && r.body.
 const pd = await mkP(); const bas = pd.editado || 1;
 r = await op("ct_pres_resp", DI, { id: pd.id, acc: "ok", chk: 1, base: bas - 1 }); ok(r.code === 409 && r.body.error === "viejo", "(t4) base vieja 409 (" + r.code + ")");
 r = await op("ct_pres_resp", DI, { id: pd.id, acc: "ok", chk: 1, base: bas }); ok(r.body && r.body.ok, "(t4) base al día ok");
+// ---- #142 punto 5: jefatura/estudio sin texto libre ni monto en ningún lado
+const ES = { rol: "est", codigo: "EST1" };
+const px = (await nuevo({ ...base, pres: { trabajo: "Muro medianero", precio: 640000, dias: 4, inicio: "2026-12-10", vence: "2026-12-31", incluye: "Total $ 500.000 todo incluido" } })).body.rec;
+const ax = (await nuevo({ ...ab, adic: { ...A, precio: 123456, detalle: "Son mil pesos de pintura" } })).body.rec;
+await op("ct_apr", JE, { id: ax.id, acc: "ok", nom: "Jefe" });
+const LJ = (await lista(JE)).body, jpx = LJ.items.find((x) => x.id === px.id), jax = LJ.items.find((x) => x.id === ax.id);
+ok(jpx && jpx.pres.incluye === undefined && jpx.desc === "Días de trabajo: 4\nEmpieza: 10/12/2026\nVale hasta: 31/12/2026" && !/500\.000|500000|640000|\$/.test(JSON.stringify(jpx)), "(p5) jefe presupuesto: sin incluye ni números de plata");
+ok(jax && jax.adic.detalle === undefined && jax.desc === "Trabajo hecho: Contrapiso de cocina\nPor qué: Quedó mal nivelado\nDías de más: 3" && !/mil pesos|123456|123\.456/.test(JSON.stringify(jax)), "(p5) jefe adicional: sin detalle ni precio");
+const rsx = await lista({ rol: "est", codigo: "EST1" }); ok(rsx.code === 200 || rsx.code === 403, "(p5) est lista responde " + rsx.code);
+const DD = (await lista(DI)).body, dpx = DD.items.find((x) => x.id === px.id), dax = DD.items.find((x) => x.id === ax.id);
+ok(dpx.pres.incluye === "Total $ 500.000 todo incluido" && dpx.desc.startsWith("Total $ 500.000 todo incluido\n") && dpx.monto === 640000 && dax.adic.detalle === "Son mil pesos de pintura" && dax.desc.endsWith("\nSon mil pesos de pintura") && dax.monto === 123456, "(p5) dirección recibe todo completo");
+// estudio: ct_list_obra con items ped/pasa; paraJefe directo vía ct_cmt como jefe
+for (const [n, c] of [["jefe", JE], ["est", ES]]) {
+  for (const id of [px.id, ax.id]) {
+    for (const [o, ex] of [["ct_cmt", { txt: "hola" }], ["ct_ad_resp", { acc: "ok", monto: 1 }], ["ct_pres_resp", { acc: "ok" }], ["ct_pdf", { url: P + "z.pdf", dir: 1 }], ["ct_up_url", { name: "a.pdf", size: 10 }]]) {
+      const rr = await op(o, c, { id, ...ex }); const js = JSON.stringify(rr.body || {});
+      ok(!/640000|123456|450000|"monto"|pdfDir|500\.000|mil pesos/.test(js), "(p5) " + n + " " + o + " sin monto/pdfDir (" + rr.code + ")");
+    }
+  }
+}
 process.exit(mal ? 1 : 0);
