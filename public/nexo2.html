@@ -7760,8 +7760,8 @@ const NX_OG={Dirección:'#2B2B2B',Jefatura:'#1F6FEB',Contratista:'#E8711A',Estud
 .nx-l3{font:600 14px/18px var(--body);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--fg)}
 .nx-l4{font:400 12px/16px var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nx-new{background:linear-gradient(0deg,rgba(212,170,70,.14),rgba(212,170,70,.14)),var(--bg)!important}
-.nx-pill{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:800 10px var(--body);letter-spacing:.06em;color:#8A5A00;background:rgba(212,170,70,.28);border-radius:999px;padding:2px 7px;white-space:nowrap}
-.nx-pill i{width:6px;height:6px;border-radius:50%;background:#C62828;display:inline-block;animation:nxPulse 1.1s ease-in-out 3}
+.nx-l2 .nx-pill{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:800 10px var(--body);letter-spacing:.06em;color:var(--fg)!important;background:rgba(212,170,70,.30);border:1px solid rgba(184,134,30,.6);border-radius:999px;padding:1px 7px;white-space:nowrap}
+.nx-l2 .nx-pill i{width:6px;height:6px;border-radius:50%;background:#C62828;display:inline-block;animation:nxPulse 1.1s ease-in-out 3}
 .nx-mas{all:unset;box-sizing:border-box;cursor:pointer;height:40px;margin-top:auto;display:flex;align-items:center;justify-content:center;font:600 13px var(--body);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:100%}
 .nx-mas.off{visibility:hidden}
 .nx-mas.off0{opacity:.45;cursor:default;pointer-events:none}
@@ -7769,6 +7769,11 @@ const NX_OG={Dirección:'#2B2B2B',Jefatura:'#1F6FEB',Contratista:'#E8711A',Estud
 .nx-anim .nx-new{animation:nxIn .45s ease-out both}
 @keyframes nxPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.55}}
 @keyframes nxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.nx-duo .nx-it.nx-vis{padding-left:80px}
+.nx-vis .nx-fe{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:56px;display:flex;flex-direction:column;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 0;line-height:1.1;color:var(--fg)}
+.nx-vis .nx-fe span{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.nx-vis .nx-fe b{font-family:var(--display);font-size:24px;color:var(--fg)}
+.nx-vis .nx-l4{color:var(--fg);font-weight:600}
 @media(prefers-reduced-motion:reduce){.nx-pill i,.nx-dot,.nx-anim .nx-new{animation:none}}
 @media(max-width:700px){.b3-duo.nx-duo{grid-template-columns:1fr}.nx-duo .b3-list{min-height:0}}`;document.head.appendChild(st)}catch(e){}})();
 const nxHace=t=>{try{return t&&t<=Date.now()?'hace '+ctDur(Date.now()-t):''}catch(e){return ''}};
@@ -7808,7 +7813,7 @@ function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=mi
   if(ROLE()==='jefe'){try{(window.jefePed()||[]).forEach(x=>{const o=String(x.d||'').split(' · ')[0];N.push({f:x.f,og:'Dirección',ty:'Pedido',obra:o,t:x.t,est:(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,''))[0]||'',a:x.a})})}catch(e){}}
   try{(window.__reunNovs?window.__reunNovs():[]).forEach(x=>N.push(x))}catch(e){}
   /* pedido #143 · visitas de Auditoría: un solo aviso por visita en Novedades de Jefatura y Dirección; estudio y auditor las tienen en Para resolver */
-  try{if(ROLE()==='jefe'||ROLE()==='direccion')visAvisos(obras).forEach(x=>{const o=findO(x.vis),et=Math.round((x.fv-x.f)/864e5);N.push({f:x.f,og:'Auditoría',ty:'',tn:'Visita',hr:'',obra:o?o.nombre:'',t:x.t,sec:nxPlain(x.tags[0]||''),est:'',dk:x.vid,vid:x.vid,et,a:{act:'irSup',o:x.vis,vk:x.vid+'|d'+et}})})}catch(e){}
+  try{if(ROLE()==='jefe'||ROLE()==='direccion')visAvisos(obras).forEach(x=>{const o=findO(x.vis),et=Math.round((x.fv-x.f)/864e5);N.push({f:x.f,fv:x.fv,og:'Auditoría',ty:'',tn:'Visita',hr:'',obra:o?o.nombre:'',t:x.t,sec:nxPlain(x.tags[0]||''),est:'',dk:x.vid,vid:x.vid,et,a:{act:'irSup',o:x.vis,vk:x.vid+'|d'+et}})})}catch(e){}
   const seen=new Set(),YO=({direccion:'Dirección',jefe:'Jefatura',estudio:'Estudio',auditor:'Auditoría'})[ROLE()]||'';return N.filter(x=>{if(YO&&x.og===YO)return false;/* pedido #32 · 1: a ningún panel le aparecen sus propias acciones */if(ROLE()==='jefe'&&/avance semanal|Informe semanal|Semana de obra N° \d+ cerrada/i.test(x.t||''))return false;const k=x.dk||((x.obra||'')+'|'+String(x.t||'').toLowerCase().replace(/\s+/g,' ').trim());if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(b.f||0)-(a.f||0))}
 const nxPlain=h=>String(h).replace(/<[^>]+>/g,'');
 const nxSeenG=k=>{try{const v=+localStorage.getItem(nxSeenK()+(k==='res'?'_r':''))||0;return v||Date.now()-864e5}catch(e){return Date.now()-864e5}};
@@ -7827,6 +7832,7 @@ const nxChips=x=>`<span class="nx-og" style="background:${NX_OG[x.og]||'#555'}">
 function nxItem(x,res){const ob=x.obra||(()=>{try{return b3ObN(x)}catch(e){return ''}})(),nw=nxEs(x,res?'res':'nov');
   let est=res?((x.tags||[]).slice(0,1).map(nxPlain)[0]||''):(x.est||'');if(nxEstado(x)&&/^VENCIDA$/i.test(est))est='';
   const sub=x.tn?[x.sec,est].filter(Boolean).join(' · ')||nxHace(x.f):[nxHace(x.f),est].filter(Boolean).join(' · ');
+  if(x.fv){const d=new Date(x.fv),q=Math.round((x.fv-TODAY)/DAY);return `<button class="b3-it nx-it nx-vis${nw?' nx-new':''}" style="--rc:${nxLinea(x)}" ${at(x.a)}><span class="nx-fe" aria-hidden="true"><span>${DIAC[d.getUTCDay()]}</span><b>${d.getUTCDate()}</b><span>${MES[d.getUTCMonth()]}</span></span><span class="nx-l1">${esc(ob||' ')}</span><span class="nx-l2">${nxChips(x)}${nw?'<span class="nx-pill"><i></i>NUEVO</span>':''}</span><span class="nx-l3">${esc(x.t)}</span><span class="nx-l4">${q<=0?'Hoy':q===1?'Mañana':'Faltan '+q+' días'}</span></button>`}
   return `<button class="b3-it nx-it${x.cls?' '+x.cls:''}${nw?' nx-new':''}" style="--rc:${nxLinea(x)}" ${at(x.a)}><span class="nx-l1">${esc(x.tn?[ob,x.tn,x.hr].filter(Boolean).join(' · '):(ob||' '))}</span><span class="nx-l2">${nxChips(x)}${nw?'<span class="nx-pill"><i></i>NUEVO</span>':''}</span><span class="nx-l3">${esc(x.t)}</span><span class="nx-l4">${esc(sub)}</span></button>`}
 function nxPanel(k,L){const res=k==='res',n=L.length,ver=L.slice(0,3),nu=L.filter(x=>nxEs(x,k)).length;
   const ti=res?'Para resolver':'Novedades',h=res?(n?`${n} ${n===1?'espera':'esperan'} una acción tuya${nu?` · ${nu} ${nu===1?'nueva':'nuevas'}`:''}`:'Nada pendiente'):(n?`${n} en tus obras${nu?` · ${nu} sin leer`:''}`:'Sin novedades');
