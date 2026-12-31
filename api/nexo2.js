@@ -340,6 +340,32 @@ async function avisarRol(H, rol, obra, payload, ctId) {
     if (vivos.length !== subs.length) await escribir(H, k, { subs: vivos });
   } catch (e) { /* un aviso que falla no frena nada */ }
 }
+// Pedido #142 punto 8: alerta de 24 h. Reclamo nuevo (it.recl) sin primera respuesta de Jefatura/Dirección (recibidoJ NO cuenta) y sin escalar:
+// una sola alerta a Dirección (marca it.alerta24 escrita ANTES del push). Si después contesta, se apaga (alerta24.off) sin sonar. No toca reclamos viejos sin recl.
+export async function barridoAlerta24(H, ahora) {
+  const now = ahora || Date.now(); let n = 0;
+  const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=like.ctrec_*&limit=5000`, { headers: H });
+  const filas = r.ok ? await r.json() : [];
+  for (const f of filas) {
+    const m = /^ctrec_([A-Za-z0-9_-]+)$/.exec(f.clave || ""); const v = f.valor;
+    if (!m || !v || !Array.isArray(v.items)) continue; const obra = m[1]; const nuevas = []; let cambio = false;
+    for (const it of v.items) {
+      if (!it || !it.recl) continue;
+      if (it.alerta24) {
+        if (it.primeraResp && !it.alerta24.off) { it.alerta24 = { ...it.alerta24, off: it.primeraResp }; it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t: now, por: "sis", nom: "Sistema", tx: "Contestó Jefatura (alerta apagada)", interno: true }]).slice(-100); it.editado = now; cambio = true; }
+        continue;
+      }
+      if (it.primeraResp || it.estado === "cerrado" || it.cerradoT || (it.esc && !it.esc.ok)) continue;
+      if (!it.creado || !(now - Number(it.creado) >= 24 * 36e5)) continue;
+      if (!(await escribirSiNo(H, "cid_a24_" + String(it.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60), { t: now }))) continue; // otro barrido ya la tomó
+      it.alerta24 = { t: now }; it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t: now, por: "sis", nom: "Sistema", tx: "24 h sin respuesta de Jefatura · alerta a Dirección", interno: true }]).slice(-100); it.editado = now; cambio = true; nuevas.push(it);
+    }
+    if (!cambio) continue;
+    await escribir(H, f.clave, { ...v, items: v.items }); // marca escrita antes del aviso
+    for (const it of nuevas) { await avisarRol(H, "dir", obra, { title: "24 h sin respuesta: reclamo", body: String(it.titulo || "").slice(0, 100), tag: "ct24-" + it.id }); n++; }
+  }
+  return n;
+}
 // el adicional que manda el contratista entra también en la planilla de Adicionales de NEXO 2 (misma obra, su propio N° correlativo)
 // Circuito de aprobación (pedido p8): el adicional / tarea no convencional NUEVO del contratista pasa primero por la jefatura SIN monto (rec.apr.fase = "jefe" | "obs" | "dir").
 // Los anteriores no tienen rec.apr y siguen como estaban. La jefatura nunca ve el monto de los del circuito nuevo (ni antes ni después de aprobar).
