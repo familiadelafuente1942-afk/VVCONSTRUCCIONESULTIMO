@@ -1,0 +1,28 @@
+// Prueba #143 punto 3.2/3.3: Plan de la Semana, obra atrasada y Restricción abren lo que nombran; si ya no existe, la sección.
+import fs from "fs";
+const h = fs.readFileSync(new URL("../public/nexo2.html", import.meta.url), "utf8");
+let mal = 0;
+const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
+ok(/a:\{act:'irSem',o:o\.id,d:w\.desde\}/.test(h), "Plan de la Semana -> irSem con semana");
+ok(/atrasada respecto del plan`,o,\{act:'irCrono',o:o\.id\}\)/.test(h), "atraso -> irCrono");
+ok(/\{act:'plRest',o:o\.id,id:r\.id\}/.test(h), "Restricción -> plRest");
+ok(/if\(!a\)\{A\.irSem\(\{o:ds\.o\}\);return\}/.test(h) && /if\(!r\)\{A\.irSem\(\{o:ds\.o\}\);return\}/.test(h), "plRest sin dato -> semana");
+const i = h.indexOf("A.irCrono="), j = h.indexOf("A.irSup=ds=>");
+const k = h.indexOf("function irObraSec("), l = h.indexOf("A.irSup=ds=>", k);
+const src = h.slice(k, l) + h.slice(i, j);
+let rol = "jefe", S = {}, draws = 0, abiertas = [];
+global.scrollTo = () => {}; global.requestAnimationFrame = f => f(); global.document = { getElementById: () => null };
+const A = {}; const O = { id: "o1" };
+let items = [{ desde: 100 }];
+const W = { semK: { semLoad: async () => ({ items }) }, semUI: { SW: { dirty: false }, abrir: (o, d) => abiertas.push(d), pinta: () => {} } };
+const f = new Function("S", "A", "ROLE", "osecNorm", "draw", "findO", "scrollTo", "requestAnimationFrame", "window", "document", "setTimeout", src + "; return 1");
+f(S, A, () => rol, k => k, () => draws++, id => id === "o1" ? O : undefined, () => {}, f2 => f2(), W, document, () => {});
+await A.irSem({ o: "o1", d: "100" });
+ok(S.tab === "semana" && S.sjO === "o1" && abiertas[0] === 100, "jefe: Semana > semana nombrada");
+await A.irSem({ o: "o1", d: "999" });
+ok(S.tab === "semana" && abiertas.length === 1, "semana borrada -> queda la sección, sin error");
+rol = "direccion"; S.tab = "inicio"; await A.irSem({ o: "o1", d: "100" });
+ok(S.tab === "obra" && S.otab === "semana" && abiertas.length === 2, "dirección: obra > Semana de obra");
+await A.irSem({ o: "nada", d: "100" }); ok(S.tab === "obras", "obra inexistente -> Obras");
+A.irCrono({ o: "o1" }); ok(S.tab === "obra" && S.otab === "crono", "irCrono -> Cronograma");
+process.exit(mal ? 1 : 0);
