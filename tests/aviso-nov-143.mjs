@@ -1,0 +1,20 @@
+// Prueba #143 punto 3: visitas en Novedades (jefe/direccion), NUEVO por etapa, tocar marca visto, sin duplicado en Para resolver.
+import fs from "fs";
+const h = fs.readFileSync(new URL("../public/nexo2.html", import.meta.url), "utf8");
+let mal = 0;
+const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
+const line = s => { const i = h.indexOf(s); return h.slice(i, h.indexOf("\n", i)); };
+const es = line("const nxEs=(x,k)=>"), irs = line("A.irSup=ds=>{try{");
+ok(es && irs, "lineas presentes");
+const store = {}; const vis = { has: id => !!store[id], add: id => { store[id] = 1; } };
+const A = {}; let abre = null;
+new Function("A", "window", "ROLE", "irObraSec", "findO", irs)(A, { __nxVis: vis }, () => "jefe", (o) => { abre = o; }, x => x);
+const nxEs = new Function("window", "nxCut", es + "; return nxEs;")({ __nxVis: vis }, () => 0);
+const it = d => ({ f: 1, et: d, vid: "vis|o1|v1", a: { act: "irSup", o: "o1", vk: "vis|o1|v1|d" + d } });
+ok(nxEs(it(7), "nov") === true, "etapa 7 sale NUEVO");
+A.irSup(it(7).a); ok(abre === "o1" && store["vis|o1|v1|d7"], "tocar abre irSup y marca visto");
+ok(nxEs(it(7), "nov") === false, "ya visto: sin NUEVO");
+ok(nxEs(it(3), "nov") === true, "etapa 3 vuelve a marcar NUEVO");
+ok(nxEs({ f: 5, vid: "x" }, "nov") === true, "resto de novedades sin cambio");
+ok(/if\(ROLE\(\)==='jefe'\|\|ROLE\(\)==='direccion'\)visAvisos\(obras\)/.test(h) && /if\(r!=='jefe'\)visAvisos\(obras\)/.test(h), "novedades jefe/direccion; Para resolver estudio/auditor/direccion");
+process.exit(mal ? 1 : 0);

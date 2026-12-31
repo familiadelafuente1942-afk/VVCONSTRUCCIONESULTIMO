@@ -5639,7 +5639,7 @@ const visItems=visAvisos;
 function irObraSec(o,sec,ancla){if(!o){S.tab='obras';draw();scrollTo(0,0);return}S.obra=o.id;S.tab='obra';S.otab=osecNorm(sec);window.__nxTocoObra=false;draw();scrollTo(0,0);if(ancla){const ir=()=>{const e=document.getElementById(ancla);if(e)e.scrollIntoView({block:'start'})};requestAnimationFrame(ir);[120,400].forEach(ms=>setTimeout(()=>{if(S.tab==='obra'&&S.obra===o.id)ir()},ms))}}
 A.irCrono=ds=>irObraSec(findO(ds.o),'crono');
 A.irSem=async ds=>{const o=findO(ds.o),d=+ds.d||0;if(!o){irObraSec(null);return}if(ROLE()==='jefe'){S.tab='semana';S.sjO=o.id;S.obra=null;draw();scrollTo(0,0)}else irObraSec(o,'semana');if(!d)return;try{const K=window.semK,U=window.semUI;if(!K||!U)return;const x=await K.semLoad(o);if(!(x&&(x.items||[]).some(w=>w.desde===d))||U.SW.dirty||!((S.otab==='semana'&&S.obra===o.id)||(S.tab==='semana'&&S.sjO===o.id)))return;U.abrir(o,d);U.pinta()}catch(e){}};
-A.irSup=ds=>irObraSec(findO(ds.o),ROLE()==='auditor'?'asup':'audit','vis-card');
+A.irSup=ds=>{try{if(ds.vk&&window.__nxVis)window.__nxVis.add(ds.vk)}catch(e){}irObraSec(findO(ds.o),ROLE()==='auditor'?'asup':'audit','vis-card')};
 A.visAv=ds=>{try{const S2=visVistas();S2.add(ds.o+'|'+ds.id);localStorage.setItem(VIS_AV_LS,JSON.stringify([...S2]))}catch(e){}if(ROLE()==='cliente'){draw();return}A.irSup({o:ds.o})};
 (async function sesRecuperar(){
   try{
@@ -7807,6 +7807,8 @@ function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=mi
   if(ROLE()==='direccion'||ROLE()==='estudio'){try{obras.forEach(o=>{try{if(!INFL[o.id])infLoad(o)}catch(e){}(o.informes||[]).filter(x=>x&&x.nube).forEach(x=>{const f=x.editado||x.creado||(typeof hastaDe==='function'?hastaDe(x):0)||0;if(f<hace)return;N.push({f,og:'Jefatura',ty:'Avance',obra:o.nombre,t:'Jefatura cargó el avance semanal N° '+(x.n||'')+(x.etapa?' · '+x.etapa:''),est:'',a:{act:'verInforme',id:x.id}})})})}catch(e){}}
   if(ROLE()==='jefe'){try{(window.jefePed()||[]).forEach(x=>{const o=String(x.d||'').split(' · ')[0];N.push({f:x.f,og:'Dirección',ty:'Pedido',obra:o,t:x.t,est:(x.tags||[]).map(h=>String(h).replace(/<[^>]+>/g,''))[0]||'',a:x.a})})}catch(e){}}
   try{(window.__reunNovs?window.__reunNovs():[]).forEach(x=>N.push(x))}catch(e){}
+  /* pedido #143 · visitas de Auditoría: un solo aviso por visita en Novedades de Jefatura y Dirección; estudio y auditor las tienen en Para resolver */
+  try{if(ROLE()==='jefe'||ROLE()==='direccion')visAvisos(obras).forEach(x=>{const o=findO(x.vis),et=Math.round((x.fv-x.f)/864e5);N.push({f:x.f,og:'Auditoría',ty:'',tn:'Visita',hr:'',obra:o?o.nombre:'',t:x.t,sec:nxPlain(x.tags[0]||''),est:'',dk:x.vid,vid:x.vid,et,a:{act:'irSup',o:x.vis,vk:x.vid+'|d'+et}})})}catch(e){}
   const seen=new Set(),YO=({direccion:'Dirección',jefe:'Jefatura',estudio:'Estudio',auditor:'Auditoría'})[ROLE()]||'';return N.filter(x=>{if(YO&&x.og===YO)return false;/* pedido #32 · 1: a ningún panel le aparecen sus propias acciones */if(ROLE()==='jefe'&&/avance semanal|Informe semanal|Semana de obra N° \d+ cerrada/i.test(x.t||''))return false;const k=x.dk||((x.obra||'')+'|'+String(x.t||'').toLowerCase().replace(/\s+/g,' ').trim());if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>(b.f||0)-(a.f||0))}
 const nxPlain=h=>String(h).replace(/<[^>]+>/g,'');
 const nxSeenG=k=>{try{const v=+localStorage.getItem(nxSeenK()+(k==='res'?'_r':''))||0;return v||Date.now()-864e5}catch(e){return Date.now()-864e5}};
@@ -7815,7 +7817,7 @@ const nxCut=k=>{const W=window.__nxW=window.__nxW||{t:0,res:0,nov:0,anim:false},
   W.t=now;return W[k]};
 const nxVisK=()=>'nx_nov_vis_'+ROLE()+'_'+((S.u&&S.u.name)||'');
 window.__nxVis={m(){try{return JSON.parse(localStorage.getItem(nxVisK())||'{}')||{}}catch(e){return{}}},has(id){return !!this.m()[id]},add(id){try{if(!id)return;const m=this.m(),lim=Date.now()-45*864e5;Object.keys(m).forEach(k=>{if(m[k]<lim)delete m[k]});m[id]=Date.now();localStorage.setItem(nxVisK(),JSON.stringify(m))}catch(e){}}};
-const nxEs=(x,k)=>(x.f||0)>nxCut(k)&&!(x.vid&&window.__nxVis.has(x.vid));
+const nxEs=(x,k)=>x.et!=null?!window.__nxVis.has(x.vid+'|d'+x.et):(x.f||0)>nxCut(k)&&!(x.vid&&window.__nxVis.has(x.vid));
 /* pedido #50: un solo criterio de color = estado de la tarjeta (misma paleta del panel Tarjetas); lo que no es tarjeta lleva línea gris, o roja si está vencido */
 const NX_ST={rojo:['Vencida','var(--rojo)'],naranja:['Urgente','var(--naranja)'],amarillo:['Urgente','var(--amarillo)'],verde:['Ventana abierta','var(--verde)'],futuro:['Próxima','#8a8f98'],ok:['Completa ✓','var(--ok)']};
 function nxEstado(x){try{if(!x||!x.a||x.a.act!=='card')return null;const W=window.__nxCM,now=Date.now();let M=W&&now-W.t<800?W.m:null;if(!M){M=new Map();cardsDe(misObras()).forEach(c=>M.set(c.id,c));window.__nxCM={t:now,m:M}}const c=M.get(x.a.id);return c?color(c):null}catch(e){return null}}

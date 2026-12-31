@@ -5,7 +5,7 @@ let mal = 0;
 const ok = (c, m) => { console.log((c ? "OK  " : "MAL ") + m); if (!c) mal++; };
 const i = h.indexOf("function irObraSec("), j = h.indexOf("A.visAv=ds=>");
 const src = h.slice(i, j);
-ok(i > 0 && /A\.irSup=ds=>irObraSec\(findO\(ds\.o\)/.test(src), "helper e irSup presentes");
+ok(i > 0 && /A\.irSup=ds=>\{[^\n]*irObraSec\(findO\(ds\.o\)/.test(src), "helper e irSup presentes");
 ok(/a:cl\?\{act:'visAv',o:o\.id,id:v\.id\}:\{act:'irSup',o:o\.id\}/.test(h), "visAvisos usa irSup");
 ok(/A\.visAv=ds=>\{[^\n]*A\.irSup\(\{o:ds\.o\}\)\}/.test(h), "visAv usa irSup");
 ok(/else if\(a\.act&&typeof A\[a\.act\]==='function'\)A\[a\.act\]\(a\)\}/.test(h), "abrirNotif despacha a.act");
