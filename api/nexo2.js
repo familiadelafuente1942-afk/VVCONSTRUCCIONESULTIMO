@@ -551,6 +551,12 @@ async function handlerInner(req, res) {
       let n = 0; try { n = await barridoAlerta24(H); await escribir(H, "cid_alerta24_ult", { t: Date.now() }); } catch (e) { res.status(502).json({ error: "No se pudo correr el barrido" }); return; }
       res.status(200).json({ ok: true, alertas: n }); return;
     }
+    if (req.method === "GET" && req.query && req.query.visitas) {
+      const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
+      if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
+      let av = []; try { av = await barridoVisitas(H); } catch (e) {}
+      res.status(200).json({ ok: true, avisos: av.length }); return;
+    }
     if (req.method === "GET" && req.query && req.query.t) {
       // consulta liviana: solo la versión (para enterarse de cambios en segundos sin bajar todo)
       res.status(200).json({ t: await horaCfg(CX), build: process.env.NEXO_BUILD_TEST || NEXO_BUILD, now: Date.now() });
@@ -2166,7 +2172,7 @@ async function handlerInner(req, res) {
         if (!para) { res.status(400).json({ error: "Destinatario inválido: usá dir, jefe o est" }); return; }
         if (para === quien) { res.status(200).json({ ok: true, omitido: "es tu propio rol" }); return; }
         const txt = str(b.txt, 140); if (!txt) { res.status(400).json({ error: "Falta el texto" }); return; }
-        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Livella", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: "/nexo2.html" });
+        await avisarRol(H, para, obra, { title: str(b.titulo, 60) || "Livella", body: txt, tag: "av-" + String(b.tag || Date.now()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40), url: (typeof b.url === "string" && b.url.length <= 120 && /^\/nexo2\.html\?ir=[A-Za-z0-9_]+&o=[A-Za-z0-9_%-]+$/.test(b.url)) ? b.url : "/nexo2.html" });
         res.status(200).json({ ok: true }); return;
       }
 
