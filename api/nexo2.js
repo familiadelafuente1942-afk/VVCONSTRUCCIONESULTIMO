@@ -2091,8 +2091,8 @@ async function handlerInner(req, res) {
       else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
-      if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
-      if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
+      if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: quien === "est" ? { ...paraJefe(o.rec), alerta24: undefined } : paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
+      if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, alerta24: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
       const obra = quien === "ct" ? ct.obra : obraAll;
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
@@ -2274,7 +2274,7 @@ async function handlerInner(req, res) {
         const ocultas = misCt.filter((c, i) => ocs[i] && ocs[i].oculta).map((c) => ({ id: c.obra, nombre: c.obraNombre }));
         const oIds = new Set(ocultas.map((x) => x.id)); const misVis = misCt.filter((c) => !oIds.has(c.obra));
         const ids = new Set(misCt.map((c) => c.id));
-        const porObra = await Promise.all(misVis.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, resHist: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
+        const porObra = await Promise.all(misVis.map(async (c) => { const v = await leer(H, "ctrec_" + c.obra); return ((v && v.items) || []).filter((x) => ids.has(x.ctId)).map((x) => ({ ...x, asig: undefined, resHist: undefined, alerta24: undefined, hist: (x.hist || []).filter((h) => !h.interno), obraNombre: c.obraNombre })); }));
         // pedido #29 · 1: cada obra con foto, etapa, avance y entrega (de la última foto guardada por Dirección/Jefatura)
         const snaps = await Promise.all(misVis.map((c) => leer(H, "snap_" + c.obra).catch(() => null)));
         const fobs = await Promise.all(misVis.map((c) => leer(H, "fotosobra_" + c.obra).catch(() => null)));
@@ -2953,11 +2953,11 @@ async function handlerInner(req, res) {
         const v = await leer(H, clave);
         if (v && v.items && migraCirc(v.items)) await escribir(H, clave, v);
         if (quien === "est") { // el estudio solo ve los pedidos que Jefatura le pasó, sin precios
-          res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x.ped && x.pasa && x.pasa.a === "est").map((x) => paraJefe(x)), cts: [] }); return;
+          res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => x.ped && x.pasa && x.pasa.a === "est").map((x) => ({ ...paraJefe(x), alerta24: undefined })), cts: [] }); return;
         }
         if (quien === "aud" || quien === "prop") {
           const L = ((v && v.items) || []).filter((x) => x.tipo === "noconv" && visibleDir(x) && (quien === "aud" || (x.nc && x.nc.prop)));
-          res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, ...r } = x; return r; }), cts: [] }); return;
+          res.status(200).json({ ok: true, items: L.map((x) => { const { ctId, asig, esc, alerta24, ...r } = x; return r; }), cts: [] }); return;
         }
         res.status(200).json({ ok: true, items: ((v && v.items) || []).filter((x) => quien === "dir" ? visibleDir(x) : (x.tipo !== "presupuesto" || x.f7 === true)).map((x) => (quien === "dir" ? paraDir(x) : paraJefe(x))), cts: lista.filter((c) => c.obra === obra).map((c) => (quien === "dir" ? c : { id: c.id, nombre: c.nombre, rubro: c.rubro })) }); return;
       }
