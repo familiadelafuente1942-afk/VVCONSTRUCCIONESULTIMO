@@ -346,17 +346,16 @@ export async function barridoAlerta24(H, ahora) {
   const now = ahora || Date.now(); let n = 0;
   const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=like.ctrec_*&limit=5000`, { headers: H });
   const filas = r.ok ? await r.json() : [];
+  const sinAlerta = (it) => it && it.recl && !it.alerta24 && !it.primeraResp && it.estado !== "cerrado" && !it.cerradoT && !(it.esc && !it.esc.ok) && it.creado && now - Number(it.creado) >= 24 * 36e5;
+  const porApagar = (it) => it && it.recl && it.alerta24 && it.primeraResp && !it.alerta24.off;
   for (const f of filas) {
-    const m = /^ctrec_([A-Za-z0-9_-]+)$/.exec(f.clave || ""); const v = f.valor;
-    if (!m || !v || !Array.isArray(v.items)) continue; const obra = m[1]; const nuevas = []; let cambio = false;
+    const m = /^ctrec_([A-Za-z0-9_-]+)$/.exec(f.clave || ""); const v0 = f.valor;
+    if (!m || !v0 || !Array.isArray(v0.items) || !v0.items.some((it) => sinAlerta(it) || porApagar(it))) continue; const obra = m[1];
+    const v = await leer(H, f.clave); // se relee justo antes de escribir: no pisa cambios hechos mientras tanto
+    if (!v || !Array.isArray(v.items)) continue; const nuevas = []; let cambio = false;
     for (const it of v.items) {
-      if (!it || !it.recl) continue;
-      if (it.alerta24) {
-        if (it.primeraResp && !it.alerta24.off) { it.alerta24 = { ...it.alerta24, off: it.primeraResp }; it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t: now, por: "sis", nom: "Sistema", tx: "Contestó Jefatura (alerta apagada)", interno: true }]).slice(-100); it.editado = now; cambio = true; }
-        continue;
-      }
-      if (it.primeraResp || it.estado === "cerrado" || it.cerradoT || (it.esc && !it.esc.ok)) continue;
-      if (!it.creado || !(now - Number(it.creado) >= 24 * 36e5)) continue;
+      if (porApagar(it)) { it.alerta24 = { ...it.alerta24, off: it.primeraResp }; it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t: now, por: "sis", nom: "Sistema", tx: "Contestó Jefatura (alerta apagada)", interno: true }]).slice(-100); it.editado = now; cambio = true; continue; }
+      if (!sinAlerta(it)) continue;
       if (!(await escribirSiNo(H, "cid_a24_" + String(it.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60), { t: now }))) continue; // otro barrido ya la tomó
       it.alerta24 = { t: now }; it.hist = (Array.isArray(it.hist) ? it.hist : []).concat([{ t: now, por: "sis", nom: "Sistema", tx: "24 h sin respuesta de Jefatura · alerta a Dirección", interno: true }]).slice(-100); it.editado = now; cambio = true; nuevas.push(it);
     }
@@ -365,6 +364,15 @@ export async function barridoAlerta24(H, ahora) {
     for (const it of nuevas) { await avisarRol(H, "dir", obra, { title: "24 h sin respuesta: reclamo", body: String(it.titulo || "").slice(0, 100), tag: "ct24-" + it.id }); n++; }
   }
   return n;
+}
+// disparo perezoso: corre el barrido como mucho cada 10 min (última corrida en cid_alerta24_ult, fuera de la copia). Nunca lanza error.
+export async function alerta24Perezosa(H, ahora) {
+  try {
+    const now = ahora || Date.now(); const u = await leer(H, "cid_alerta24_ult");
+    if (u && now - Number(u.t || 0) < 10 * 6e4) return 0;
+    await escribir(H, "cid_alerta24_ult", { t: now });
+    return await barridoAlerta24(H, now);
+  } catch (e) { return 0; }
 }
 // el adicional que manda el contratista entra también en la planilla de Adicionales de NEXO 2 (misma obra, su propio N° correlativo)
 // Circuito de aprobación (pedido p8): el adicional / tarea no convencional NUEVO del contratista pasa primero por la jefatura SIN monto (rec.apr.fase = "jefe" | "obs" | "dir").
@@ -441,6 +449,7 @@ function certLimpio(c) {
 export default async function handler(req, res) {
   const ctx = {}; req.__cidCtx = ctx;
   await handlerInner(req, res);
+  if (ctx.alerta24) { try { await alerta24Perezosa(headers(process.env.SUPABASE_SERVICE_KEY)); } catch (e) {} } // ya respondió: no demora la op
   if (ctx.pend) { try { await ctx.pend; } catch (e) {} }
 }
 async function handlerInner(req, res) {
@@ -500,8 +509,15 @@ async function handlerInner(req, res) {
           if (/^bk_\d{8}$/.test(x.clave) && x.clave.slice(3) < lim) { await fetch(`${URL_BASE}/rest/v1/nexo2_estado?clave=eq.${x.clave}`, { method: "DELETE", headers: H }); borradas++; }
         }
       }
+      try { await barridoAlerta24(H); } catch (e) { /* la alerta de 24 h nunca rompe la copia */ }
       res.status(200).json({ ok: true, copia: "bk_" + hoy, filas: filas.length, borradas });
       return;
+    }
+    if (req.method === "GET" && req.query && req.query.alerta24) {
+      const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
+      if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
+      let n = 0; try { n = await barridoAlerta24(H); await escribir(H, "cid_alerta24_ult", { t: Date.now() }); } catch (e) { res.status(502).json({ error: "No se pudo correr el barrido" }); return; }
+      res.status(200).json({ ok: true, alertas: n }); return;
     }
     if (req.method === "GET" && req.query && req.query.t) {
       // consulta liviana: solo la versión (para enterarse de cambios en segundos sin bajar todo)
@@ -525,6 +541,7 @@ async function handlerInner(req, res) {
     }
     if (req.method !== "POST") { res.status(405).json({ error: "Método no permitido" }); return; }
     const b = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
+    if (typeof b.op === "string" && (b.op.startsWith("ct_") || (b.cred && b.cred.rol === "dir")) && req.__cidCtx) req.__cidCtx.alerta24 = true; // pedido #142 punto 8: barrido perezoso después de responder
 
     // ===== Idempotencia por `cid` (pedido #49): un reintento con el mismo cid no repite la escritura. Sin cid, el flujo es el de siempre. =====
     // Fila cid_<cid> en nexo2_estado {estado:"en curso"|"hecho", op, t, status, resp}. Solo se guardan como hechas las respuestas 2xx.
