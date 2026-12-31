@@ -365,6 +365,37 @@ export async function barridoAlerta24(H, ahora) {
   }
   return n;
 }
+// Pedido #143 punto 2.4: aviso push de visitas de supervisión (tipo 'sup') a 7/3/1/0 días, hora Argentina (UTC-3). Una sola vez por visitaId+etapa:
+// marca en cid_visaviso_<obra> escrita ANTES del push. Apagado por defecto: sin VIS_PUSH=1 devuelve la lista sin mandar ni marcar. enviar:false tampoco escribe ni manda. Nunca lanza error.
+export async function barridoVisitas(H, ahora, opc) {
+  const out = [];
+  try {
+    const enviar = !(opc && opc.enviar === false); const DIA = 864e5, now = ahora || Date.now();
+    const hoy = Math.floor((now - 108e5) / DIA) * DIA; // medianoche (UTC) del día calendario argentino
+    const cods = await leerCodigos(H); const prendido = String(process.env.VIS_PUSH || "").trim() === "1";
+    for (const obra of Object.keys((cods && cods.obras) || {})) {
+      try {
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra)) continue;
+        const v = await leer(H, "vis_" + obra); if (!v || !Array.isArray(v.visitas)) continue;
+        const nom = String(((cods.obras[obra] || {}).nombre) || obra).slice(0, 60); const hallados = [];
+        for (const x of v.visitas) {
+          if (!x || x.tipo !== "sup" || !x.id || !Number(x.fecha)) continue;
+          const d = Math.round((Number(x.fecha) - hoy) / DIA); if (![7, 3, 1, 0].includes(d)) continue;
+          const cuando = d === 0 ? "Hoy" : d === 1 ? "Mañana" : "Faltan " + d + " días";
+          hallados.push({ obra, visitaId: String(x.id), etapa: d, titulo: "Livella · " + nom, texto: "Supervisión de obra · " + cuando, url: "/nexo2.html?ir=audit&o=" + encodeURIComponent(obra) });
+        }
+        if (!hallados.length) continue;
+        if (!(enviar && prendido)) { out.push(...hallados); continue; }
+        const ck = "cid_visaviso_" + obra; const marcas = (await leer(H, ck)) || {}; const nuevas = hallados.filter((h) => !marcas[h.visitaId + "|" + h.etapa]);
+        if (!nuevas.length) continue;
+        const m2 = { ...marcas }; for (const h of nuevas) m2[h.visitaId + "|" + h.etapa] = now;
+        await escribir(H, ck, m2); // marca escrita antes del aviso
+        for (const h of nuevas) { for (const rol of ["jefe", "dir", "est"]) await avisarRol(H, rol, obra, { title: h.titulo, body: h.texto, tag: "vis-" + obra + "-" + h.visitaId, url: h.url }); out.push(h); }
+      } catch (e) { /* una obra que falla no frena a las demás */ }
+    }
+  } catch (e) { /* el barrido de visitas nunca rompe nada */ }
+  return out;
+}
 // disparo perezoso: corre el barrido como mucho cada 10 min (última corrida en cid_alerta24_ult, fuera de la copia). Nunca lanza error.
 export async function alerta24Perezosa(H, ahora) {
   try {
