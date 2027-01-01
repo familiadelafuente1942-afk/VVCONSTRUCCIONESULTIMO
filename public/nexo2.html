@@ -5689,6 +5689,8 @@ function credAv(o){
   if(ROLE()==='jefe'){try{return{rol:'jefe',codigo:((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').jefe)||{})[o.id]||''}}catch(e){}}
   return null;
 }
+function credProp(o){try{const c=((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').prop)||{})[o.id];return c?{rol:'prop',codigo:c}:null}catch(e){return null}}
+function obrasPropPush(){const ids=guardadas('prop');try{ids.push(COBRA().id)}catch(e){}return OBRAS.filter(o=>ids.includes(o.id)&&credProp(o))}
 function credEst(o){try{const c=((JSON.parse(localStorage.getItem('nexo2_cred')||'{}').est)||{})[o.id];return c?{rol:'est',codigo:c}:null}catch(e){return null}}
 function credGuardar(r,id,codigo){try{const c=JSON.parse(localStorage.getItem('nexo2_cred')||'{}');(c[r]=c[r]||{})[id]=codigo.toUpperCase().replace(/\s+/g,'');localStorage.setItem('nexo2_cred',JSON.stringify(c))}catch(e){}}
 async function avLoad(o,fuerza){
@@ -7317,8 +7319,8 @@ async function pushActivar(){if(!pushOk()){const ios=/iPhone|iPad|iPod/.test(nav
 setTimeout(pushSync,4000);
 /* --- avisos de reclamos y trabas al celular de Dirección / jefatura, con el globito en el ícono (funcionan con la app cerrada) --- */
 const rolPushOn=()=>{try{return pushOk()&&Notification.permission==='granted'&&localStorage.getItem('nx_push_rol_v1')==='1'}catch(e){return false}};
-async function pushRolSync(){try{if(!pushOk()||Notification.permission!=='granted'||!S.u||!rolPushOn())return;const r=ROLE();if(r!=='direccion'&&r!=='jefe'&&r!=='estudio')return;const sub=await pushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('nx_push_rol_v2')||'{}')}catch(e){}
- const lista=r==='direccion'?[{k:'dir',obra:'',cred:{rol:'dir',codigo:dirAuthGet()}}]:misObras().map(o=>({k:o.id,obra:o.id,cred:r==='estudio'?credEst(o):credAv(o)}));
+async function pushRolSync(){try{if(!pushOk()||Notification.permission!=='granted'||!S.u||!rolPushOn())return;const r=ROLE();if(r!=='direccion'&&r!=='jefe'&&r!=='estudio'&&r!=='auditor'&&r!=='cliente')return;const sub=await pushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('nx_push_rol_v2')||'{}')}catch(e){}
+ const lista=r==='direccion'?[{k:'dir',obra:'',cred:{rol:'dir',codigo:dirAuthGet()}}]:(r==='cliente'?obrasPropPush():misObras()).map(o=>({k:o.id,obra:o.id,cred:r==='estudio'?credEst(o):r==='auditor'?credAud(o):r==='cliente'?credProp(o):credAv(o)}));
  for(const x of lista){if(!x.cred||!x.cred.codigo)continue;const key=r+'|'+x.k+'|'+sub.endpoint;if(L[key])continue;const j=await codApi({op:'ct_push_rol',obra:x.obra,cred:x.cred,sub});if(j&&j.ok)L[key]=1}
  localStorage.setItem('nx_push_rol_v2',JSON.stringify(L))}catch(e){}}
 async function pushRolActivar(){if(!pushOk()){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);msg('Este aparato todavía no puede recibir avisos',ios?'En iPhone y iPad los avisos funcionan solo con la app agregada a la pantalla de inicio: abrila en Safari, tocá Compartir → “Agregar a inicio”, abrila desde ese ícono y volvé a tocar este botón.':'Probá desde Chrome o Edge, o instalá la app en el aparato.');return}
@@ -7333,7 +7335,7 @@ A.pushPrueba=async()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent
  if(!pushOk()){msg('Este aparato no puede recibir avisos',ios?'Abrí la app desde el ícono de inicio.':'');return}
  if(Notification.permission==='denied'){msg('Los avisos están bloqueados en este aparato');return}
  if(Notification.permission!=='granted'||!rolPushOn()){msg('Los avisos están apagados en este aparato');return}
- const r=ROLE();const x=r==='direccion'?{obra:(()=>{try{const o=findO(S.obra);return o&&/^[A-Za-z0-9_-]{1,40}$/.test(o.id)?o.id:''}catch(e){return ''}})(),cred:{rol:'dir',codigo:dirAuthGet()}}:(()=>{const o=misObras()[0];return o?{obra:o.id,cred:r==='estudio'?credEst(o):credAv(o)}:null})();
+ const r=ROLE();const x=r==='direccion'?{obra:(()=>{try{const o=findO(S.obra);return o&&/^[A-Za-z0-9_-]{1,40}$/.test(o.id)?o.id:''}catch(e){return ''}})(),cred:{rol:'dir',codigo:dirAuthGet()}}:(()=>{const o=(r==='cliente'?obrasPropPush():misObras())[0];return o?{obra:o.id,cred:r==='estudio'?credEst(o):r==='auditor'?credAud(o):r==='cliente'?credProp(o):credAv(o)}:null})();
  if(!x||!x.cred||!x.cred.codigo){msg('Falta tu código');return}
  const sb=await pushSub(false);const ep=sb&&sb.endpoint;if(!ep){msg('No se pudo registrar este aparato');return}
  let j=await codApi({op:'ct_aviso_prueba',obra:x.obra,cred:x.cred,endpoint:ep});
@@ -7352,7 +7354,7 @@ function rolPushBloqHoja(ios){const o=document.getElementById('nxpush');if(o)o.r
  const pasos=ios?['Abrí Ajustes del iPhone','Tocá Notificaciones y elegí la app','Activá Permitir notificaciones']:['Tocá el candado junto a la dirección','Entrá a Configuración del sitio','En Notificaciones elegí Permitir'];
  h.innerHTML='<div class="nxp-card" role="dialog" aria-label="Avisos bloqueados"><div class="nxp-top"><span class="nxp-ico">'+NXP_ICO.bell+'</span><h2 class="nxp-tit">Los avisos están bloqueados en este aparato</h2></div><ol class="nxp-pasos">'+pasos.map((t,i)=>'<li>'+(i+1)+'. '+t+'</li>').join('')+'</ol><div class="nxp-btns"><button type="button" id="nxpe" class="nxp-si">Entendido</button></div></div>';
  document.body.appendChild(h);document.getElementById('nxpe').onclick=()=>{try{localStorage.setItem('nx_push_rol_snooze_v1',rolPushHoy())}catch(e){}h.remove()};return h}
-function rolPushBanner(){let b=document.getElementById('nxpush');if(b)b.remove();if(!S.u)return;const r=ROLE();if(r!=='direccion'&&r!=='jefe'&&r!=='estudio')return;if(rolPushOn()||rolPushOff())return;
+function rolPushBanner(){let b=document.getElementById('nxpush');if(b)b.remove();if(!S.u)return;const r=ROLE();if(r!=='direccion'&&r!=='jefe'&&r!=='estudio'&&r!=='auditor'&&r!=='cliente')return;if(rolPushOn()||rolPushOff())return;
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(!pushOk()&&!ios)return;
  if(ios&&!pushOk()){rolPushIosHoja();return}
  if(typeof Notification!=='undefined'&&Notification.permission==='denied'){rolPushBloqHoja(ios);return}
