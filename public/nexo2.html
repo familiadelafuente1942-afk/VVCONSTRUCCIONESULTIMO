@@ -6135,7 +6135,7 @@ const rec=()=>{clearInterval(pend);pend=null;if(puede())recargarCuando()};
 window.addEventListener('storage',e=>{if(e.storageArea!==localStorage||!MAP[e.key]||e.newValue==null||e.newValue===e.oldValue)return;if(!pend){pend=setInterval(rec,1500);setTimeout(rec,400)}});
 document.addEventListener('visibilitychange',()=>{if(pend)rec()})}
 /* versión de la app: todos los aparatos (PC, iPad, iPhone; Chrome o Safari) se ponen solos en la última versión */
-const NEXO_BUILD='20270101-102716';window.NEXO_BUILD_V=NEXO_BUILD;
+const NEXO_BUILD='20270101-112356';window.NEXO_BUILD_V=NEXO_BUILD;
 {let aviso=null;const ocupado=()=>window.nxOcupado();
 /* se anota qué versión se intentó, cuándo y cuántas veces: si la recarga volvió con la versión vieja (por ej. mala señal) se reintenta a los 3 minutos, hasta 5 veces */
 const intento=v=>{let x='';try{x=sessionStorage.getItem('nexo2_ver_int')||''}catch(e){}const q=x.split('|');return{v:q[0],t:+q[1]||0,n:+q[2]||0,ok:q[0]===v&&(Date.now()-(+q[1]||0)<180000||(+q[2]||0)>=5)}};
@@ -7835,6 +7835,22 @@ function nxResolver(){const r=ROLE();if(r==='cliente')return[];/* pedido #32 · 
   try{(window.__reunItems?window.__reunItems(r):[]).forEach(x=>L.push({og:r==='estudio'?'Jefatura':'Estudio',ty:/onsulta/.test(x.t)?'Consulta':'Reunión',...x}))}catch(e){}
   if(r==='direccion'){try{const SD=window.semDir;try{SD&&SD.cargar&&SD.cargar()}catch(e){}if(SD&&SD.discusiones)SD.discusiones().filter(x=>!x.def).forEach(x=>{const CT=(window.semUI&&window.semUI.CAUSA_TXT)||{},cn=c=>CT[c]||c||'sin causa';L.push({og:'Dirección',ty:'Causa',obra:x.o.nombre,f:x.t.rta.t||0,u:1,t:'Semana N° '+window.semK.semNum(x.o,x.w.desde)+' · '+x.t.txt+': definir la causa',tags:[(x.t.ctN||'Contratista')+': '+cn(x.t.rta.causa)+' · Jefatura: '+cn(x.t.causa)],a:{act:'semdAbrir',k:x.o.id+'|'+x.w.id+'|'+x.t.id}})})}catch(e){}}
   const seen=new Set();const pri=x=>(x.ty==='Consulta'||x.ty==='Reunión')?0:1;/* pedido #13: lo que pide una respuesta concreta, arriba de todo */return L.filter(x=>{const k=JSON.stringify(x.a||{})+x.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>((b.cls==='k-a24')-(a.cls==='k-a24'))||(pri(a)-pri(b))||((a.u===0?0:1)-(b.u===0?0:1))||((a.s!=null?a.s:a.f||0)-(b.s!=null?b.s:b.f||0)))}
+/* pedido #144 · recordatorio diario de BELFAST IA: resumen de «Para resolver» (misma lista que el contador del Inicio). Funciones puras, sin pantalla. */
+/*NXREC-INI*/
+function nxRecordatorio(L,ahora){const DAYMS=864e5,AR=108e5,now=ahora||Date.now();if(!Array.isArray(L))try{L=nxResolver()}catch(e){L=[]}
+  const fe=t=>{const d=new Date(t-AR);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')},num=v=>typeof v==='number'&&isFinite(v)&&v>0?v:0,dia=t=>Math.floor((t-AR)/DAYMS);
+  const C=[];L.forEach(x=>{if(!x||x.og==='Novedad'||x.tn==='Novedad')return;const pp=num(x.posponer_hasta);if(pp&&pp>now)return;/* pospuesto a futuro: no cuenta */
+    const f=num(x.f),v=num(x.vence)||num(x.fv),viejo=f&&now-f>DAYMS,prox=v&&v<=now+3*DAYMS;if(!viejo&&!prox)return;/* lo vencido (v<ahora) entra por prox */
+    const ob=x.obra||String(x.d||'').split(' · ')[0]||'',id=(x.a&&(x.a.id||x.a.k))||x.vid||x.id||'';C.push({x,f,v,ob,id,venc:prox?v:0})});
+  if(!C.length)return null;
+  /* más urgente: primero lo que vence antes (o ya venció); si nada vence, lo más viejo */
+  C.sort((a,b)=>(a.venc&&b.venc)?a.venc-b.venc:a.venc?-1:b.venc?1:(a.f||now)-(b.f||now));const m=C[0];
+  return{cantidad:C.length,masUrgente:{obra:m.ob,titulo:String(m.x.t||''),id:String(m.id)},dias:m.f?Math.max(0,dia(now)-dia(m.f)):0,vence:m.venc?fe(m.venc):null,venceVencido:!!(m.venc&&m.venc<now)}}
+function nxRecordatorioTexto(r){if(!r||!r.cantidad)return'';const u=r.masUrgente||{},n=r.cantidad,d=r.dias||0,lugar=[u.obra,u.titulo].filter(Boolean).join(', ');
+  const cola=r.vence?(r.venceVencido?'venció el ':'vence el ')+r.vence:'lleva '+d+(d===1?' día':' días');
+  return`Tenés ${n} ${n===1?'pendiente':'pendientes'} sin resolver. El ${r.vence?'más urgente':'más viejo'} es de ${lugar||'una obra'}: ${cola}`}
+/*NXREC-FIN*/
+window.nxRecordatorio=nxRecordatorio;window.nxRecordatorioTexto=nxRecordatorioTexto;
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;
