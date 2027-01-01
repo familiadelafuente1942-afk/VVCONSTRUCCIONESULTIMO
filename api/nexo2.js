@@ -396,6 +396,35 @@ export async function barridoVisitas(H, ahora, opc) {
   } catch (e) { /* el barrido de visitas nunca rompe nada */ }
   return out;
 }
+// Pedido #144 parte 1 (tarea 4): push diario de las 8 (hora Argentina) con el recordatorio «Para resolver» guardado por rec_save (devped_rec_*).
+// Apagado por defecto: sin REC_PUSH=1 devuelve la lista y no manda ni escribe nada. Un push por persona por día (marca cid_recpush_* escrita ANTES del push).
+// No manda si posponer_hasta es hoy o futuro, ni si cantidad es 0. Texto fijo sin montos ni datos internos (igual para todos los roles). Nunca lanza error.
+export async function barridoRecordatorios(H, ahora, opc) {
+  const out = [];
+  try {
+    const enviar = !(opc && opc.enviar === false); const now = ahora || Date.now();
+    const hoy = new Date(now - 108e5).toISOString().slice(0, 10); const prendido = String(process.env.REC_PUSH || "").trim() === "1";
+    const r = await fetch(`${URL_BASE}/rest/v1/nexo2_estado?select=clave,valor&clave=like.devped_rec_*&limit=5000`, { headers: H });
+    const filas = r.ok ? await r.json() : []; let cts = null;
+    for (const f of filas) {
+      try {
+        const m = /^devped_rec_(?:(dir)|(ct)_([A-Za-z0-9_-]{1,60})|(jefe|est|aud|prop)_([A-Za-z0-9_-]{1,40}))$/.exec(f.clave || ""); const v = f.valor;
+        if (!m || !v || typeof v !== "object") continue;
+        const n = Math.round(Number(v.cantidad) || 0); if (n < 1) continue;
+        if (typeof v.posponer_hasta === "string" && v.posponer_hasta >= hoy) continue; // pospuesto hasta hoy o más adelante
+        const rol = m[1] ? "dir" : m[2] ? "ct" : m[4]; let obra = m[5] || "", ctId = m[3] || "";
+        if (rol === "ct") { if (!cts) cts = (await leer(H, "ctcods")) || {}; const c = ((cts.items) || []).find((x) => x && x.id === ctId); obra = c && /^[A-Za-z0-9_-]{1,40}$/.test(c.obra || "") ? c.obra : ""; }
+        else if (rol === "dir") obra = (v.item && /^[A-Za-z0-9_-]{1,40}$/.test(v.item.obra || "") ? v.item.obra : "");
+        const h = { rol, obra, ctId, titulo: "Livella · Para resolver", texto: n === 1 ? "Tenés 1 pendiente para resolver" : "Tenés " + n + " pendientes para resolver", url: (rol === "ct" ? "/contratistas.html" : "/nexo2.html") + "?ir=rec" + (obra ? "&o=" + encodeURIComponent(obra) : "") };
+        if (!(enviar && prendido)) { out.push(h); continue; }
+        const ck = "cid_recpush_" + f.clave.slice(11); const marca = await leer(H, ck); if (marca && marca.dia === hoy) continue;
+        await escribir(H, ck, { dia: hoy, t: now }); // marca escrita antes del aviso
+        await avisarRol(H, rol, obra, { title: h.titulo, body: h.texto, tag: "rec-" + f.clave.slice(11) + "-" + hoy, url: h.url }, ctId); out.push(h);
+      } catch (e) { /* una fila que falla no frena a las demás */ }
+    }
+  } catch (e) { /* el barrido del recordatorio nunca rompe nada */ }
+  return out;
+}
 // disparo perezoso: corre el barrido como mucho cada 10 min (última corrida en cid_alerta24_ult, fuera de la copia). Nunca lanza error.
 export async function alerta24Perezosa(H, ahora) {
   try {
@@ -555,6 +584,12 @@ async function handlerInner(req, res) {
       const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
       if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
       let av = []; try { av = await barridoVisitas(H); } catch (e) {}
+      res.status(200).json({ ok: true, avisos: av.length }); return;
+    }
+    if (req.method === "GET" && req.query && req.query.recordatorios) {
+      const cronOk = (process.env.CRON_SECRET && req.headers.authorization === "Bearer " + process.env.CRON_SECRET) || /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
+      if (!cronOk) { res.status(403).json({ error: "No autorizado" }); return; }
+      let av = []; try { av = await barridoRecordatorios(H); } catch (e) {}
       res.status(200).json({ ok: true, avisos: av.length }); return;
     }
     if (req.method === "GET" && req.query && req.query.t) {
