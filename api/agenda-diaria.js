@@ -9,12 +9,11 @@ const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MESES = ["ene"
 
 // barrido de avisos de visitas de supervisión (pedido #143): su fallo nunca rompe la agenda
 async function barrerVisitas(req) {
-  try {
-    const h = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); // host fijo del proyecto, nunca el header Host
-    if (!/^[A-Za-z0-9.-]+$/.test(h) || !process.env.CRON_SECRET) return;
-    await fetch("https://" + h + "/api/nexo2?visitas=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) });
-    await fetch("https://" + h + "/api/nexo2?recordatorios=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) }); // pedido #144: apagado salvo REC_PUSH=1
-  } catch (e) { }
+  const h = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); // host fijo del proyecto, nunca el header Host
+  if (!/^[A-Za-z0-9.-]+$/.test(h) || !process.env.CRON_SECRET) return;
+  // cada barrido va en su propio try/catch: si falla uno, el otro corre igual
+  try { await fetch("https://" + h + "/api/nexo2?visitas=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) }); } catch (e) { }
+  try { await fetch("https://" + h + "/api/nexo2?recordatorios=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) }); } catch (e) { } // pedido #144: apagado salvo REC_PUSH=1
 }
 
 export default async function handler(req, res) {
