@@ -1130,9 +1130,9 @@ main:has(.login) .note{font-size:11.5px;padding:6px 10px}
 
 /* ===== v12 · vidrio líquido (estilo iOS 26) + tema claro/oscuro ===== */
 /* pedido #144 · t2: cartel de avisos (celu = hoja abajo, compu = tarjeta centrada; hoja iPhone de 3 pasos) */
-.nxpush{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);--pb-on:#1a1205;font-family:"Playfair Display",Georgia,serif}
-:root[data-tema="claro"] .nxpush{--pb-on:#fff;background:rgba(23,24,28,.28)}
-.nxp-card{width:100%;max-width:520px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.35)}
+.nxpush{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;--pb-on:#1a1205;font-family:"Playfair Display",Georgia,serif}
+:root[data-tema="claro"] .nxpush{--pb-on:#fff}
+.nxp-card{pointer-events:auto;width:100%;max-width:520px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.35)}
 .nxp-top{display:flex;align-items:center;gap:14px}
 .nxp-ico{flex:none;width:52px;height:52px;border-radius:50%;background:var(--gold-soft);color:var(--gold);display:flex;align-items:center;justify-content:center}
 .nxp-ico svg{width:24px;height:24px;display:block}
