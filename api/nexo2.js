@@ -2073,7 +2073,7 @@ async function handlerInner(req, res) {
     }
 
     // ===== Contratistas / subcontratistas (4.º panel): avisan faltantes, falta de definiciones, retrasos y adicionales DIRECTO a Dirección y Jefatura =====
-    if (typeof b.op === "string" && b.op.startsWith("ct_")) {
+    if (typeof b.op === "string" && (b.op.startsWith("ct_") || b.op === "rec_save")) {
       const str = (x, n) => String(x == null ? "" : x).slice(0, n);
       const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
       const idOk = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
@@ -2124,15 +2124,15 @@ async function handlerInner(req, res) {
       else if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).j) === norm(cr.codigo)) quien = "jefe";
       // auditoría y propietario: solo leen las constancias de tarea no convencional (la auditoría todas; el propietario las que Dirección compartió)
-      else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso" || b.op === "ct_list_obra" || b.op === "ct_ped_rta") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
-      else if (cr.rol === "aud" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
-      else if (cr.rol === "prop" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
+      else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso" || b.op === "ct_list_obra" || b.op === "ct_ped_rta" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
+      else if (cr.rol === "aud" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
+      else if (cr.rol === "prop" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
       if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: quien === "est" ? { ...paraJefe(o.rec), alerta24: undefined } : paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
       if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, alerta24: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
       const obra = quien === "ct" ? ct.obra : obraAll;
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "rec_save" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
       const pubOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
@@ -2146,6 +2146,22 @@ async function handlerInner(req, res) {
         const vp = await leer(H, kp); let subs = ((vp && vp.subs) || []).filter((x) => x.endpoint !== lim.endpoint);
         if (!b.quitar) subs.push(lim);
         await escribir(H, kp, { subs: subs.slice(-12) });
+        res.status(200).json({ ok: true }); return;
+      }
+
+      // pedido #144 parte 1: recordatorio diario. Guarda SOLO cantidad, ítem más urgente, antigüedad/vencimiento y posponer_hasta. Sin montos. No envía push.
+      // La fila lleva prefijo devped_rec_: queda fuera de la copia diaria y de la lectura externa (auditoria.js), igual que el buzón.
+      if (b.op === "rec_save") {
+        const rc = b.rec && typeof b.rec === "object" && !Array.isArray(b.rec) ? b.rec : null;
+        if (!rc) { res.status(400).json({ error: "Falta el recordatorio" }); return; }
+        if (JSON.stringify(rc).length > 2000) { res.status(413).json({ error: "Recordatorio demasiado grande" }); return; }
+        const OK_TOP = ["cantidad", "item", "dias", "vence", "posponer_hasta"], OK_IT = ["obra", "titulo", "id"];
+        if (quien === "prop" && (Object.keys(rc).some((k) => !OK_TOP.includes(k)) || (rc.item && typeof rc.item === "object" && Object.keys(rc.item).some((k) => !OK_IT.includes(k))))) { res.status(400).json({ error: "Campos no permitidos" }); return; }
+        const fec = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && !isNaN(Date.parse(x + "T12:00:00Z")) ? x : "");
+        const it = rc.item && typeof rc.item === "object" ? rc.item : {};
+        const val = { cantidad: Math.round(num(rc.cantidad, 0, 9999)), item: { obra: idOk(it.obra), titulo: str(it.titulo, 120), id: idOk(it.id) }, dias: Math.round(num(rc.dias, 0, 3650)), vence: fec(rc.vence), posponer_hasta: fec(rc.posponer_hasta), t: Date.now() };
+        const kr = "devped_rec_" + (quien === "dir" ? "dir" : quien === "ct" ? "ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : quien + "_" + obra);
+        await escribir(H, kr, val);
         res.status(200).json({ ok: true }); return;
       }
 
