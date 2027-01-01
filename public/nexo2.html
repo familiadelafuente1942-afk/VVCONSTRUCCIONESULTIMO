@@ -7845,12 +7845,29 @@ function nxRecordatorio(L,ahora){const DAYMS=864e5,AR=108e5,now=ahora||Date.now(
   if(!C.length)return null;
   /* más urgente: primero lo que vence antes (o ya venció); si nada vence, lo más viejo */
   C.sort((a,b)=>(a.venc&&b.venc)?a.venc-b.venc:a.venc?-1:b.venc?1:(a.f||now)-(b.f||now));const m=C[0];
-  return{cantidad:C.length,masUrgente:{obra:m.ob,titulo:String(m.x.t||''),id:String(m.id)},dias:m.f?Math.max(0,dia(now)-dia(m.f)):0,vence:m.venc?fe(m.venc):null,venceVencido:!!(m.venc&&m.venc<now)}}
+  return{cantidad:C.length,masUrgente:Object.assign({obra:m.ob,titulo:String(m.x.t||''),id:String(m.id)},m.x.a&&typeof m.x.a==='object'?{a:m.x.a}:{}),/* a: solo local (para «Abrir»); nunca se manda a rec_save */dias:m.f?Math.max(0,dia(now)-dia(m.f)):0,vence:m.venc?fe(m.venc):null,venceVencido:!!(m.venc&&m.venc<now)}}
 function nxRecordatorioTexto(r){if(!r||!r.cantidad)return'';const u=r.masUrgente||{},n=r.cantidad,d=r.dias||0,lugar=[u.obra,u.titulo].filter(Boolean).join(', ');
   const cola=r.vence?(r.venceVencido?'venció el ':'vence el ')+r.vence:'lleva '+d+(d===1?' día':' días');
   return`Tenés ${n} ${n===1?'pendiente':'pendientes'} sin resolver. El ${r.vence?'más urgente':'más viejo'} es de ${lugar||'una obra'}: ${cola}`}
+/* posponer: 'man' = hoy+1, 'tres' = hoy+3 (fecha AAAA-MM-DD en hora Argentina, UTC-3) */
+function nxRecHoyAR(ahora){return new Date((ahora||Date.now())-108e5).toISOString().slice(0,10)}
+function nxRecPosponerHasta(op,ahora){const n=op==='man'?1:op==='tres'?3:0;if(!n)return'';const h=nxRecHoyAR(ahora).split('-').map(Number);return new Date(Date.UTC(h[0],h[1]-1,h[2]+n)).toISOString().slice(0,10)}
+function nxRecPospuesto(fecha,ahora){return typeof fecha==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&nxRecHoyAR(ahora)<fecha}
+function nxRecPospKey(){const u=S.u||{};return'nx_rec_posp_'+ROLE()+'_'+String(u.nombre||u.id||'')}
+function nxRecCred(){const r=ROLE();if(r==='direccion')return{obra:'',cred:{rol:'dir',codigo:dirAuthGet()}};if(r!=='jefe'&&r!=='estudio'&&r!=='auditor'&&r!=='cliente')return null;
+  const L=(r==='cliente'?obrasPropPush():misObras()).map(o=>({obra:o.id,cred:r==='estudio'?credEst(o):r==='auditor'?credAud(o):r==='cliente'?credProp(o):credAv(o)}));return L.find(x=>x.cred&&x.cred.codigo)||null}
+async function nxRecPosponer(op){const f=nxRecPosponerHasta(op);if(!f)return'';
+  try{const k=nxRecPospKey(),a=localStorage.getItem(k)||'';if(!(a>f))localStorage.setItem(k,f)}catch(e){}
+  try{const c=nxRecCred(),r=nxRecordatorio();if(c){const rec={cantidad:r?r.cantidad:0,item:r&&r.masUrgente?{obra:r.masUrgente.obra,titulo:r.masUrgente.titulo,id:r.masUrgente.id}:{},dias:r?r.dias:0,posponer_hasta:f};if(r&&r.vence)rec.vence=r.vence;await codApi({op:'rec_save',obra:c.obra,cred:c.cred,rec})}}catch(e){}
+  return f}
+async function nxRecPosponerCargar(){let loc='',nube='';try{loc=localStorage.getItem(nxRecPospKey())||''}catch(e){}
+  try{const c=nxRecCred();if(c){const j=await codApi({op:'rec_get',obra:c.obra,cred:c.cred});const v=j&&j.ok&&j.rec&&j.rec.posponer_hasta;if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v))nube=v}}catch(e){}
+  const m=nube>loc?nube:loc;if(m&&m!==loc){try{localStorage.setItem(nxRecPospKey(),m)}catch(e){}}return m}
+/* «Abrir»: misma acción que tocar esa fila en «Para resolver»; si no hay acción o la fila ya no existe, Inicio */
+function nxRecAbrir(it){try{const a=it&&it.a;if(a&&typeof a==='object'&&a.act&&typeof A[a.act]==='function'){let L=[];try{L=nxResolver()}catch(e){}const k=JSON.stringify(a);if(L.some(x=>x&&x.a&&JSON.stringify(x.a)===k)){const ds={};Object.keys(a).forEach(q=>{ds[q]=String(a[q])});A[a.act](ds,{dataset:ds},null);return true}}}catch(e){}
+  S.tab='inicio';draw();scrollTo(0,0);return false}
 /*NXREC-FIN*/
-window.nxRecordatorio=nxRecordatorio;window.nxRecordatorioTexto=nxRecordatorioTexto;
+window.nxRecordatorio=nxRecordatorio;window.nxRecordatorioTexto=nxRecordatorioTexto;window.nxRecPosponerHasta=nxRecPosponerHasta;window.nxRecPospuesto=nxRecPospuesto;window.nxRecPosponer=nxRecPosponer;window.nxRecPosponerCargar=nxRecPosponerCargar;window.nxRecAbrir=nxRecAbrir;
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
   try{const RG=window.__RGO||{};obras.forEach(o=>{try{window.__rgoLoad&&window.__rgoLoad(o)}catch(e){}((RG[o.id]||{}).items||[]).forEach(r=>{if((r.t||0)<hace)return;
@@ -10008,7 +10025,7 @@ A.gdTraer=async()=>{const L=GD.list;if(!L||GD.trab)return;const pid=L.pid,fs=L.f
 A.gdPedirWa=()=>{const P=CAD.P[CAD.sel],E=GD.err||{};const m=`Hola. Para revisar la documentación de ${(P&&P.nombre)||'la obra'} necesitamos acceso a la carpeta de Drive${E.link?': '+E.link:''}. ¿Nos la pueden compartir con ${GD.est&&GD.est.email?GD.est.email:'nuestra cuenta'}? Gracias.`;window.open('https://wa.me/?text='+encodeURIComponent(m),'_blank')};
 /* vuelta de Google: abre CAD Check en el proyecto donde estaba */
 /* #143 T5: abrir desde el aviso (?ir=audit&o=<obra> o mensaje abrirIr del SW) */
-const IR_OK=['audit'];function irAviso(ir,o,n){try{if(IR_OK.indexOf(ir)<0||!/^[A-Za-z0-9_-]{1,80}$/.test(o||''))return;if(!S.u||!OBRAS.length){if((n||0)<20)setTimeout(()=>irAviso(ir,o,(n||0)+1),500);return}const ob=findO(o);if(ob)A.irSup({o:ob.id});else{S.tab='inicio';draw();scrollTo(0,0)}}catch(e){}}
+const IR_OK=['audit','rec'];function irAviso(ir,o,n){try{if(IR_OK.indexOf(ir)<0||!/^[A-Za-z0-9_-]{1,80}$/.test(o||''))return;if(!S.u||!OBRAS.length){if((n||0)<20)setTimeout(()=>irAviso(ir,o,(n||0)+1),500);return}if(ir==='rec'){const r=window.nxRecordatorio();window.nxRecAbrir(r&&r.masUrgente);return}const ob=findO(o);if(ob)A.irSup({o:ob.id});else{S.tab='inicio';draw();scrollTo(0,0)}}catch(e){}}
 try{const q=new URLSearchParams(location.search),ir=q.get('ir'),o=q.get('o');if(ir){history.replaceState(null,'',location.pathname);irAviso(ir,o,0)}}catch(e){}
 try{navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.tipo==='abrirIr')irAviso(d.ir,d.o,0)})}catch(e){}
 try{const c=new URLSearchParams(location.search).get('cad');if(c){history.replaceState(null,'',location.pathname);setTimeout(()=>{if(S.u&&ROLE()==='direccion'){S.tab='cad';CAD.sel=c;try{sessionStorage.setItem('nx_cad_sel',c)}catch(e){}draw()}},2500)}}catch(e){}
