@@ -13,6 +13,7 @@ async function barrerVisitas(req) {
     const h = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); // host fijo del proyecto, nunca el header Host
     if (!/^[A-Za-z0-9.-]+$/.test(h) || !process.env.CRON_SECRET) return;
     await fetch("https://" + h + "/api/nexo2?visitas=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) });
+    await fetch("https://" + h + "/api/nexo2?recordatorios=1", { headers: { Authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(8000) }); // pedido #144: apagado salvo REC_PUSH=1
   } catch (e) { }
 }
 
