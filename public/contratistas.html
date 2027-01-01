@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta name="app-build" content="20261231-152422"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="es"><head><meta name="app-build" content="20270101-092647"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Livella · Contratistas</title><meta name="theme-color" content="#0d0e10"><link rel="manifest" href="/contratistas.webmanifest"><script>/* MODO PRUEBAS (temporal): true = se elige contratista y obra sin código. false = pide código como siempre. */var MODO_PRUEBAS=false;</script><script>/* tema claro/oscuro antes de dibujar (sin parpadeo); por defecto sigue al equipo */(function(){var p="";try{p=localStorage.getItem("ct_tema")||""}catch(e){}var t=p||(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches?"claro":"oscuro");document.documentElement.setAttribute("data-tema",t);var m=document.querySelector("meta[name=theme-color]");if(m)m.setAttribute("content",t==="claro"?"#eceef3":"#0d0e10")})()</script><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Contratistas"><link rel="apple-touch-icon" href="/livella/icon-180.png?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/livella/icon-32.png?v=3"><link rel="icon" type="image/png" sizes="16x16" href="/livella/icon-16.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -65,6 +65,24 @@ select option,select optgroup{background-color:#fff!important;color:#16171a!impo
 
 body:has(#mp-banda) #tema{top:calc(56px + env(safe-area-inset-top))}
 .cl-hero{height:92px;border-radius:18px;background-size:cover;background-position:center;margin:0 0 14px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+
+/* pedido #144 · t6: cartel de avisos (celu = hoja abajo, compu = tarjeta centrada; hoja iPhone de 3 pasos) */
+.ctpush{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.ctp-card{pointer-events:auto;width:100%;max-width:520px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.35)}
+.ctp-top{display:flex;align-items:center;gap:14px}
+.ctp-ico{flex:none;width:52px;height:52px;border-radius:50%;background:rgba(194,155,99,.18);color:var(--gold);display:flex;align-items:center;justify-content:center}
+.ctp-ico svg{width:24px;height:24px;display:block}
+.ctp-tit{margin:0;font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:22px;line-height:1.2;color:var(--ink)}
+.ctp-btns{display:flex;gap:12px;margin-top:18px}
+.ctp-btns button{flex:1;min-height:44px;border-radius:999px;font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:16px;padding:0 16px;-webkit-appearance:none;appearance:none}
+.ctp-no{background:transparent;color:var(--gold);border:1.5px solid var(--gold)}
+.ctp-si{background:var(--gold);color:var(--goldfg);border:1.5px solid var(--gold)}
+.ctp-pasos{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.ctp-pasos li{display:flex;align-items:center;gap:14px;font-weight:600;font-size:18px;color:var(--ink)}
+.ctp-pasos .ctp-ico{width:44px;height:44px;border-radius:12px}
+.ctp-pasos .ctp-ico svg{width:22px;height:22px}
+.ctp-ios .ctp-btns{margin-top:16px}
+@media (min-width:700px){.ctpush{align-items:center}.ctp-card{width:auto;min-width:400px;max-width:420px;border-radius:22px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.4)}.ctp-tit{font-size:20px}}
 </style></head><body>
 <div id="app"></div><div id="estado"></div>
 <script>window.NX_COLA_DB='nx_cola_ct'</script><script src="/nx-cola.js"></script>
@@ -708,7 +726,8 @@ function ligaSem(){const a=document.getElementById('app'),w=SEMS.find(x=>x.obra+
 const PSW='/nexo2-sw.js';const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
 const ctPushOn=()=>{try{return pushOk()&&Notification.permission==='granted'&&localStorage.getItem('ct_push_on_v1')==='1'}catch(e){return false}};
-const ctPushOff=()=>{try{return localStorage.getItem('ct_push_off_v1')==='1'}catch(e){return false}};
+const ctPushHoy=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'});
+const ctPushOff=()=>{try{return localStorage.getItem('ct_push_apagado_v2')==='1'||localStorage.getItem('ct_push_snooze_v1')===ctPushHoy()}catch(e){return false}};
 async function ctPushSub(crear){if(!pushOk())return null;const reg=await navigator.serviceWorker.register(PSW,{scope:'/contratistas.html'});await navigator.serviceWorker.ready.catch(()=>{});let sub=await reg.pushManager.getSubscription();
  if(!sub&&crear){const j=await api({op:'push_key'});if(!j.pub)throw new Error(j.error||'No se pudo preparar el aviso');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.pub)})}return sub?sub.toJSON():null}
 async function ctPushSync(){try{if(!CT||!ctPushOn())return;const sub=await ctPushSub(false);if(!sub)return;let L={};try{L=JSON.parse(localStorage.getItem('ct_push_v1')||'{}')}catch(e){}
@@ -716,13 +735,20 @@ async function ctPushSync(){try{if(!CT||!ctPushOn())return;const sub=await ctPus
 async function ctPushActivar(){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  if(!pushOk()){alert(ios?'En iPhone y iPad los avisos funcionan solo con la app agregada a la pantalla de inicio: abrila en Safari, tocá Compartir → «Agregar a inicio», abrila desde ese ícono y volvé a tocar «Activar avisos».':'Este navegador no permite avisos. Probá con Chrome o Edge.');return}
  try{const pm=await Notification.requestPermission();if(pm!=='granted'){alert('Los avisos quedaron bloqueados. Para recibirlos tenés que permitir las notificaciones de esta app en los ajustes del navegador o del teléfono.');return}
-  const sub=await ctPushSub(true);if(!sub)throw new Error('No se pudo activar');localStorage.removeItem('ct_push_v1');localStorage.setItem('ct_push_on_v1','1');localStorage.removeItem('ct_push_off_v1');await ctPushSync();ctPushBanner();alert('Avisos activados: cuando la jefatura o la Dirección te responda, te va a llegar una notificación aunque la app esté cerrada.')}catch(e){alert('No se pudieron activar los avisos: '+((e&&e.message)||'error'))}}
-function ctPushBanner(){let b=document.getElementById('ctpush');if(b)b.remove();if(!CT||!CT.codigo||ctPushOn()||ctPushOff()||!pushOk()&&!/iPhone|iPad|iPod/.test(navigator.userAgent))return;
- if(typeof Notification!=='undefined'&&Notification.permission==='denied')return;
- b=document.createElement('div');b.id='ctpush';b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:14px/1.35 Inter,system-ui;box-shadow:0 8px 30px #0008';
- b.innerHTML='<b>¿Querés enterarte apenas te respondan?</b><div style="opacity:.8;margin:4px 0 10px">Activá los avisos del celular. En iPhone: Compartir → «Agregar a inicio».</div><button id="ctpa" style="background:var(--gold);color:var(--goldfg);border:0;border-radius:9px;padding:9px 14px;font-weight:700;margin-right:8px">Activar avisos</button><button id="ctpn" style="background:none;color:var(--mut);border:1px solid var(--line);border-radius:9px;padding:9px 12px">Ahora no</button>';
- document.body.appendChild(b);document.getElementById('ctpa').onclick=()=>{b.remove();ctPushActivar()};document.getElementById('ctpn').onclick=()=>{try{localStorage.setItem('ct_push_off_v1','1')}catch(e){}b.remove()}}
-setTimeout(()=>{ctPushSync();ctPushBanner()},5000);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
+  const sub=await ctPushSub(true);if(!sub)throw new Error('No se pudo activar');localStorage.removeItem('ct_push_v1');localStorage.setItem('ct_push_on_v1','1');localStorage.removeItem('ct_push_apagado_v2');await ctPushSync();ctPushBanner();try{const o=OBS().find(x=>x.id);if(o)api({op:'ct_aviso_prueba',obra:o.id,cred:cred(),endpoint:sub.endpoint})}catch(e){}alert('Avisos activados: cuando la jefatura o la Dirección te responda, te va a llegar una notificación aunque la app esté cerrada.')}catch(e){alert('No se pudieron activar los avisos: '+((e&&e.message)||'error'))}}
+const CTP_ICO={"bell": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 0 0 4 0\"/></svg>", "share": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 15V4M8 8l4-4 4 4\"/><path d=\"M6 11H5v9h14v-9h-1\"/></svg>", "plus": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"/><path d=\"M12 8v8M8 12h8\"/></svg>", "home": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 11l8-7 8 7v9H4z\"/><path d=\"M10 20v-5h4v5\"/></svg>"};
+function ctPushHoja(html,cls){const o=document.getElementById('ctpush');if(o)o.remove();const h=document.createElement('div');h.id='ctpush';h.className='ctpush '+(cls||'');h.innerHTML=html;document.body.appendChild(h);return h}
+function ctPushSnooze(h){try{localStorage.setItem('ct_push_snooze_v1',ctPushHoy())}catch(e){}h.remove()}
+function ctPushBanner(){let b=document.getElementById('ctpush');if(b)b.remove();if(!CT||!CT.codigo||ctPushOn()||ctPushOff())return;
+ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(!pushOk()&&!ios)return;
+ if(ios&&!pushOk()){b=ctPushHoja('<div class="ctp-card" role="dialog" aria-label="Para recibir avisos en iPhone"><h2 class="ctp-tit">Para recibir avisos en iPhone</h2><ol class="ctp-pasos"><li><span class="ctp-ico">'+CTP_ICO.share+'</span>1. Tocá Compartir</li><li><span class="ctp-ico">'+CTP_ICO.plus+'</span>2. Agregar a inicio</li><li><span class="ctp-ico">'+CTP_ICO.home+'</span>3. Abrila desde el ícono nuevo</li></ol><div class="ctp-btns"><button type="button" id="ctpe" class="ctp-si">Entendido</button></div></div>','ctp-ios');document.getElementById('ctpe').onclick=()=>ctPushSnooze(b);return}
+ if(typeof Notification!=='undefined'&&Notification.permission==='denied'){const pasos=ios?['Abrí Ajustes del iPhone','Tocá Notificaciones y elegí la app','Activá Permitir notificaciones']:['Tocá el candado junto a la dirección','Entrá a Configuración del sitio','En Notificaciones elegí Permitir'];
+  b=ctPushHoja('<div class="ctp-card" role="dialog" aria-label="Avisos bloqueados"><div class="ctp-top"><span class="ctp-ico">'+CTP_ICO.bell+'</span><h2 class="ctp-tit">Los avisos están bloqueados en este aparato</h2></div><ol class="ctp-pasos">'+pasos.map((t,i)=>'<li>'+(i+1)+'. '+t+'</li>').join('')+'</ol><div class="ctp-btns"><button type="button" id="ctpe" class="ctp-si">Entendido</button></div></div>','ctp-ios');document.getElementById('ctpe').onclick=()=>ctPushSnooze(b);return}
+ const compu=window.matchMedia&&matchMedia('(min-width:700px)').matches;
+ b=ctPushHoja('<div class="ctp-card" role="dialog" aria-label="Activá los avisos"><div class="ctp-top"><span class="ctp-ico">'+CTP_ICO.bell+'</span><h2 class="ctp-tit">Activá los avisos en '+(compu?'esta compu':'este celular')+'</h2></div><div class="ctp-btns"><button type="button" id="ctpn" class="ctp-no">Ahora no</button><button type="button" id="ctpa" class="ctp-si">Activar</button></div></div>');
+ document.getElementById('ctpa').onclick=()=>{b.remove();ctPushActivar()};document.getElementById('ctpn').onclick=()=>ctPushSnooze(b)}
+function ctPushIntentar(n){const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){if(n<8)setTimeout(()=>ctPushIntentar(n+1),3000);return}ctPushBanner()}
+setTimeout(()=>{ctPushSync();ctPushIntentar(0)},2500);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
 if(CT)setTimeout(semCargar,600);setInterval(()=>{if(CT&&!document.hidden)semCargar()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)semCargar()});
 window.__ctx={semAbrirId(k){const w=SEMS.find(x=>x.obra+'|'+x.id===k);if(!w)return false;SSEL=k;RESP=null;ENV='';return true},semAbrir(){const w=SEMS.filter(x=>!FOBRA||x.obra===FOBRA)[0];if(!w)return false;SSEL='*';RESP=null;ENV='';return true},pushOn:ctPushOn,pushAct:ctPushActivar};
 }catch(e){console.error('sem-contratista',e)}})();
@@ -831,7 +857,7 @@ const _d=draw;draw=function(){
   if(q('#ctobl')&&window.__ctIni)__ctIni.ligar(q('#ctobl'));
   if(q('#addob'))q('#addob').onclick=()=>{ADDOB=true;ADDERR='';draw();setTimeout(()=>{const i=document.getElementById('addcod');if(i)i.focus()},50)};if(q('#addno'))q('#addno').onclick=()=>{ADDOB=false;ADDERR='';draw()};if(q('#addsi'))q('#addsi').onclick=()=>sumarCodigo(q('#addcod').value);
   if(q('#ctnuevo'))q('#ctnuevo').onclick=()=>{NEW={obra:FOBRA||(OBS().length>1?'':CT.obra),tipo:'',titulo:'',desc:'',tarea:'',dias:'',monto:'',fotos:[],archivos:[]};ERR='';VISTA='nuevo';draw();scrollTo(0,0)};
-  if(q('#ctavisos'))q('#ctavisos').onclick=()=>{if(__ctx.pushOn()){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}};
+  if(q('#ctavisos'))q('#ctavisos').onclick=()=>{if(__ctx.pushOn()){try{localStorage.setItem('ct_push_apagado_v2','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_apagado_v2')}catch(e){}__ctx.pushAct()}};
   if(q('#ctmodo'))q('#ctmodo').onclick=()=>document.getElementById('tema').click();
   if(q('#ctsal'))q('#ctsal').onclick=()=>{ctSalirHoja()};
   nav();return}
@@ -859,7 +885,7 @@ function menuCuenta(){const old=document.getElementById('ctdd');if(old){old.remo
  const fuera=ev=>{if(!d.contains(ev.target)&&!(ev.target.closest&&ev.target.closest('#ctav')))cerrar()};
  setTimeout(()=>document.addEventListener('pointerdown',fuera,true),0);
  d.addEventListener('click',ev=>{const b=ev.target.closest('button.ctr');if(!b)return;const k=b.dataset.k;cerrar();
-  if(k==='push'){if(on){try{localStorage.setItem('ct_push_off_v1','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_off_v1')}catch(e){}__ctx.pushAct()}}
+  if(k==='push'){if(on){try{localStorage.setItem('ct_push_apagado_v2','1');localStorage.removeItem('ct_push_on_v1')}catch(e){}alert('Avisos apagados en este aparato.')}else{try{localStorage.removeItem('ct_push_apagado_v2')}catch(e){}__ctx.pushAct()}}
   else if(k==='modo')document.getElementById('tema').click();
   else if(k==='acerca')alert('Livella · versión '+v+'\nCuenta: '+(CT.nombre||''));
   else if(k==='salir'){ctSalirHoja()}})}

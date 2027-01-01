@@ -2156,7 +2156,7 @@ async function handlerInner(req, res) {
         const vp = await leer(H, kp); const todas = (vp && vp.subs) || [];
         // Dirección: la prueba va SOLO al aparato que la pide (su endpoint); otros roles, como siempre; las demás suscripciones de la clave no se tocan
         const ep = typeof b.endpoint === "string" ? b.endpoint : "";
-        const subs = quien !== "dir" && quien !== "aud" && quien !== "prop" ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
+        const subs = quien !== "dir" && quien !== "aud" && quien !== "prop" && !(quien === "ct" && ep) ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
         if (!subs.length) { res.status(200).json({ ok: true, aparatos: 0, enviados: 0 }); return; }
         let vivos = [];
         try { vivos = await pushEnviar(H, subs, { title: "Aviso de prueba · Livella", body: "Si ves esto en la barra de notificaciones, los avisos funcionan.", tag: "prueba-" + Date.now().toString(36), url: quien === "ct" ? "/contratistas.html" : "/nexo2.html" }); }
