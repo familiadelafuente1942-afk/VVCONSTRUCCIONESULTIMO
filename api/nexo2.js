@@ -2073,7 +2073,7 @@ async function handlerInner(req, res) {
     }
 
     // ===== Contratistas / subcontratistas (4.º panel): avisan faltantes, falta de definiciones, retrasos y adicionales DIRECTO a Dirección y Jefatura =====
-    if (typeof b.op === "string" && (b.op.startsWith("ct_") || b.op === "rec_save")) {
+    if (typeof b.op === "string" && (b.op.startsWith("ct_") || b.op === "rec_save" || b.op === "rec_get")) {
       const str = (x, n) => String(x == null ? "" : x).slice(0, n);
       const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
       const idOk = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
@@ -2124,15 +2124,15 @@ async function handlerInner(req, res) {
       else if (cr.rol === "dir" && dirOk(cr.codigo)) quien = "dir";
       else if (cr.rol === "jefe" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).j) === norm(cr.codigo)) quien = "jefe";
       // auditoría y propietario: solo leen las constancias de tarea no convencional (la auditoría todas; el propietario las que Dirección compartió)
-      else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso" || b.op === "ct_list_obra" || b.op === "ct_ped_rta" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
-      else if (cr.rol === "aud" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
-      else if (cr.rol === "prop" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
+      else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso" || b.op === "ct_list_obra" || b.op === "ct_ped_rta" || b.op === "rec_save" || b.op === "rec_get") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
+      else if (cr.rol === "aud" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save" || b.op === "rec_get") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
+      else if (cr.rol === "prop" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba" || b.op === "rec_save" || b.op === "rec_get") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
       if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: quien === "est" ? { ...paraJefe(o.rec), alerta24: undefined } : paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
       if (quien === "ct") { const c0 = res.json.bind(res); res.json = (o) => c0(o && o.rec && typeof o.rec === "object" ? { ...o, rec: { ...o.rec, resHist: undefined, alerta24: undefined, hist: Array.isArray(o.rec.hist) ? o.rec.hist.filter((h) => !(h && h.interno)) : o.rec.hist } } : o); } // el contratista no recibe resHist ni lo interno
       const obra = quien === "ct" ? ct.obra : obraAll;
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "rec_save" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(obra) && b.op !== "ct_list_all" && !((b.op === "ct_push_rol" || b.op === "rec_save" || b.op === "rec_get" || b.op === "ct_aviso_prueba" || b.op === "ct_unificar") && quien === "dir")) { res.status(400).json({ error: "Obra inválida" }); return; }
       const clave = "ctrec_" + obra;
       const pubOk = (u) => typeof u === "string" && (u.startsWith(NEW_PUB) || u.startsWith(OLD_PUB));
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
@@ -2151,6 +2151,16 @@ async function handlerInner(req, res) {
 
       // pedido #144 parte 1: recordatorio diario. Guarda SOLO cantidad, ítem más urgente, antigüedad/vencimiento y posponer_hasta. Sin montos. No envía push.
       // La fila lleva prefijo devped_rec_: queda fuera de la copia diaria y de la lectura externa (auditoria.js), igual que el buzón.
+      // pedido #144 tarea 3: lectura del recordatorio guardado (para tomar el posponer_hasta de la nube). Misma clave que rec_save.
+      if (b.op === "rec_get" || b.op === "rec_save") {
+        const kr = "devped_rec_" + (quien === "dir" ? "dir" : quien === "ct" ? "ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : quien + "_" + obra);
+        if (b.op === "rec_get") {
+          const v = await leer(H, kr);
+          let rec = v && typeof v === "object" ? v : null;
+          if (rec && quien === "prop") { const OK_TOP = ["cantidad", "item", "dias", "vence", "posponer_hasta"]; rec = Object.fromEntries(Object.entries(rec).filter(([k]) => OK_TOP.includes(k))); }
+          res.status(200).json({ ok: true, rec }); return;
+        }
+      }
       if (b.op === "rec_save") {
         const rc = b.rec && typeof b.rec === "object" && !Array.isArray(b.rec) ? b.rec : null;
         if (!rc) { res.status(400).json({ error: "Falta el recordatorio" }); return; }

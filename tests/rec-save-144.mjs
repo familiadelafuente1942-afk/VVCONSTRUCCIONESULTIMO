@@ -38,4 +38,15 @@ ok(r.code === 400 && !DB.devped_rec_prop_o1.interno, "propietario rechaza campos
 r = await op("rec_save", "o1", { rol: "prop", codigo: "PROP1" }, { rec: { ...rec, item: { ...rec.item, ctId: "c1" } } });
 ok(r.code === 400, "propietario rechaza campos internos dentro del ítem");
 ok(Object.keys(DB).filter((k) => k.startsWith("devped_rec_")).every((k) => k.startsWith("devped_")), "filas con prefijo devped_ (fuera de copia y lectura externa)");
+// rec_get (tarea 3)
+for (const [rol, cod, k] of [["dir", "DIRSIM1", "devped_rec_dir"], ["jefe", "JEFE1", "devped_rec_jefe_o1"], ["est", "EST1", "devped_rec_est_o1"], ["aud", "AUD1", "devped_rec_aud_o1"]]) {
+  const r = await op("rec_get", rol === "dir" ? "" : "o1", { rol, codigo: cod });
+  ok(r.code === 200 && r.body.ok && r.body.rec && r.body.rec.cantidad === DB[k].cantidad && r.body.rec.item && r.body.rec.item.titulo === DB[k].item.titulo, "rec_get " + rol + ": lee lo suyo");
+}
+DB.devped_rec_prop_o1 = { cantidad: 2, item: { obra: "o1", titulo: "T", id: "i" }, dias: 1, vence: "", posponer_hasta: "2027-01-05", t: 1, interno: "x", monto: 5 };
+r = await op("rec_get", "o1", { rol: "prop", codigo: "PROP1" });
+ok(r.code === 200 && r.body.rec && r.body.rec.posponer_hasta === "2027-01-05" && !("interno" in r.body.rec) && !("monto" in r.body.rec) && !("t" in r.body.rec), "rec_get prop: solo campos permitidos");
+for (const [rol, cod] of [["jefe", "JEFE2"], ["est", "EST2"], ["aud", "AUD2"], ["prop", "PROP2"]]) { r = await op("rec_get", "o1", { rol, codigo: cod }); ok(r.code === 403 && !r.body.rec, "rec_get " + rol + " código de otra obra: 403"); }
+r = await op("rec_get", "o1", { rol: "dir", codigo: "MAL" }); ok(r.code === 403, "rec_get dir código malo: 403");
+r = await op("rec_get", "o2", { rol: "jefe", codigo: "JEFE2" }); ok(r.code === 200 && r.body.ok === true && r.body.rec === null, "rec_get sin fila: rec null");
 process.exit(mal ? 1 : 0);
