@@ -7883,6 +7883,14 @@ async function nxRecPublicar(){if(_nxRecBusy)return false;try{const c=nxRecCred(
   if(pp&&nxRecPospuesto(pp))rec.posponer_hasta=pp;
   const j=await codApi({op:'rec_save',obra:c.obra,cred:c.cred,rec});if(j&&j.ok!==false)_nxRecSig=base;return true}catch(e){return false}finally{_nxRecBusy=false}}
 /*NXREC-FIN*/
+/*NXREC6-INI*/
+/* pedido #144 t6: botones del recuadro de BELFAST IA */
+A.nxRecAbrir=()=>{try{const r=nxRecordatorio();S.recPos=false;nxRecAbrir(r&&r.masUrgente)}catch(e){try{S.tab='inicio';draw()}catch(x){}}};
+A.nxRecPosponer=async ds=>{try{const op=ds&&ds.op;if(op!=='man'&&op!=='tres'){S.recPos=!S.recPos;draw();return}await nxRecPosponer(op);S.recPos=false;draw()}catch(e){S.recPos=false;try{draw()}catch(x){}}};
+/* si algo se resuelve sin recargar, el recuadro se reevalúa solo en Inicio */
+let _nxRecSg=null;function nxRecFirma(){try{const r=nxRecordatorio();return(!r||nxRecPospuesto())?'':r.cantidad+'|'+((r.masUrgente&&r.masUrgente.id)||'')}catch(e){return''}}
+setInterval(()=>{try{if(!S.u||S.tab!=='inicio'||document.hidden)return;const s=nxRecFirma();if(_nxRecSg!==null&&s!==_nxRecSg&&!document.querySelector('.sheet form,.sheet input,.sheet textarea')){_nxRecSg=s;draw()}else _nxRecSg=s}catch(e){}},4000);
+/*NXREC6-FIN*/
 window.nxRecordatorio=nxRecordatorio;window.nxRecordatorioTexto=nxRecordatorioTexto;window.nxRecPosponerHasta=nxRecPosponerHasta;window.nxRecPospuesto=nxRecPospuesto;window.nxRecPosponer=nxRecPosponer;window.nxRecPosponerCargar=nxRecPosponerCargar;window.nxRecAbrir=nxRecAbrir;window.nxRecPublicar=nxRecPublicar;setTimeout(()=>{try{nxRecPublicar()}catch(e){}},9000);setInterval(()=>{try{if(S.u&&!document.hidden&&!window.__nxBoot)nxRecPublicar()}catch(e){}},65000);
 /* todo lo que pasó en sus obras, de lo más nuevo a lo más viejo */
 function nxNovedades(){if(ROLE()==='cliente')return nxCliente().N;const obras=misObras(),IDS=new Set(obras.map(o=>o.id)),N=[],hace=Date.now()-30*864e5;
