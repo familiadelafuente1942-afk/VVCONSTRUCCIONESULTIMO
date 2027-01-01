@@ -334,7 +334,7 @@ async function pushEnviar(H, subs, payload) {
 const EST_TXT = { gestion: "Está en gestión", resuelto: "Quedó resuelto: confirmalo", rechazado: "No corresponde", cerrado: "Cerrado" };
 async function avisarRol(H, rol, obra, payload, ctId) {
   try {
-    const k = rol === "ct" ? "push_ct_" + String(ctId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : rol === "dir" ? "push_dir" : rol === "est" ? "push_est_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+    const k = rol === "ct" ? "push_ct_" + String(ctId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : rol === "dir" ? "push_dir" : rol === "est" ? "push_est_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : rol === "aud" ? "push_aud_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : rol === "prop" ? "push_prop_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : "push_jefe_" + String(obra || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
     const v = await leer(H, k); const subs = (v && v.subs) || []; if (!subs.length) return;
     const vivos = await pushEnviar(H, subs, { url: rol === "ct" ? "/contratistas.html" : "/nexo2.html", ...payload });
     if (vivos.length !== subs.length) await escribir(H, k, { subs: vivos });
@@ -2125,8 +2125,8 @@ async function handlerInner(req, res) {
       else if (cr.rol === "jefe" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).j) === norm(cr.codigo)) quien = "jefe";
       // auditoría y propietario: solo leen las constancias de tarea no convencional (la auditoría todas; el propietario las que Dirección compartió)
       else if (cr.rol === "est" && (b.op === "ct_up_url" || b.op === "ct_push_rol" || b.op === "ct_aviso" || b.op === "ct_list_obra" || b.op === "ct_ped_rta") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).e) === norm(cr.codigo)) quien = "est";
-      else if (cr.rol === "aud" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
-      else if (cr.rol === "prop" && b.op === "ct_list_obra" && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
+      else if (cr.rol === "aud" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).a) === norm(cr.codigo)) quien = "aud";
+      else if (cr.rol === "prop" && (b.op === "ct_list_obra" || b.op === "ct_push_rol" || b.op === "ct_aviso_prueba") && norm(cr.codigo) && /^[A-Za-z0-9_-]{1,40}$/.test(obraAll) && norm((cods.obras[obraAll] || {}).clave) === norm(cr.codigo)) quien = "prop";
       if (!quien) { await pausa(600); res.status(403).json({ error: "Volvé a ingresar tu código." }); return; }
       // la jefatura nunca recibe el monto de los adicionales del circuito nuevo: cualquier respuesta con un registro pasa por paraJefe
       if (quien === "jefe" || quien === "est") { const j0 = res.json.bind(res); res.json = (o) => j0(o && (o.rec || Array.isArray(o.items)) ? { ...o, ...(o.rec ? { rec: quien === "est" ? { ...paraJefe(o.rec), alerta24: undefined } : paraJefe(o.rec) } : {}), ...(Array.isArray(o.items) && o.items.some((y) => y && typeof y === "object" && (y.tipo || y.apr)) ? { items: o.items.map((y) => paraJefe(y)) } : {}) } : o); }
@@ -2138,11 +2138,11 @@ async function handlerInner(req, res) {
       const fts = (arr) => (Array.isArray(arr) ? arr : []).filter(pubOk).slice(0, 10);
       const arch = (arr) => (Array.isArray(arr) ? arr : []).filter((a) => a && pubOk(a.u)).map((a) => ({ u: a.u, n: str(a.n, 120) })).slice(0, 10);
       if (b.op === "ct_push_rol") {
-        if (quien !== "dir" && quien !== "jefe" && quien !== "ct" && quien !== "est") { res.status(403).json({ error: "Solo Dirección, jefatura, estudio o contratista" }); return; }
+        if (quien !== "dir" && quien !== "jefe" && quien !== "ct" && quien !== "est" && quien !== "aud" && quien !== "prop") { res.status(403).json({ error: "Solo Dirección, jefatura, estudio, auditoría, propietario o contratista" }); return; }
         const sb = b.sub || {};
         if (typeof sb.endpoint !== "string" || !/^https:\/\//.test(sb.endpoint) || sb.endpoint.length > 1000 || !sb.keys || typeof sb.keys.p256dh !== "string" || typeof sb.keys.auth !== "string") { res.status(400).json({ error: "Suscripción inválida" }); return; }
         const lim = { endpoint: sb.endpoint, keys: { p256dh: sb.keys.p256dh.slice(0, 200), auth: sb.keys.auth.slice(0, 100) } };
-        const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
+        const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "aud" ? "push_aud_" + obra : quien === "prop" ? "push_prop_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
         const vp = await leer(H, kp); let subs = ((vp && vp.subs) || []).filter((x) => x.endpoint !== lim.endpoint);
         if (!b.quitar) subs.push(lim);
         await escribir(H, kp, { subs: subs.slice(-12) });
@@ -2151,12 +2151,12 @@ async function handlerInner(req, res) {
 
       // pedido #12 · 4: aviso de prueba al aparato de quien lo pide (misma clave que usan los avisos reales) + diagnóstico de cuántos aparatos hay registrados
       if (b.op === "ct_aviso_prueba") {
-        if (quien !== "dir" && quien !== "jefe" && quien !== "est" && quien !== "ct") { res.status(403).json({ error: "Rol inválido" }); return; }
-        const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
+        if (quien !== "dir" && quien !== "jefe" && quien !== "est" && quien !== "ct" && quien !== "aud" && quien !== "prop") { res.status(403).json({ error: "Rol inválido" }); return; }
+        const kp = quien === "dir" ? "push_dir" : quien === "est" ? "push_est_" + obra : quien === "aud" ? "push_aud_" + obra : quien === "prop" ? "push_prop_" + obra : quien === "ct" ? "push_ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : "push_jefe_" + obra;
         const vp = await leer(H, kp); const todas = (vp && vp.subs) || [];
         // Dirección: la prueba va SOLO al aparato que la pide (su endpoint); otros roles, como siempre; las demás suscripciones de la clave no se tocan
         const ep = typeof b.endpoint === "string" ? b.endpoint : "";
-        const subs = quien !== "dir" ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
+        const subs = quien !== "dir" && quien !== "aud" && quien !== "prop" ? todas : ep ? todas.filter((x) => x && x.endpoint === ep) : [];
         if (!subs.length) { res.status(200).json({ ok: true, aparatos: 0, enviados: 0 }); return; }
         let vivos = [];
         try { vivos = await pushEnviar(H, subs, { title: "Aviso de prueba · Livella", body: "Si ves esto en la barra de notificaciones, los avisos funcionan.", tag: "prueba-" + Date.now().toString(36), url: quien === "ct" ? "/contratistas.html" : "/nexo2.html" }); }
