@@ -2206,6 +2206,8 @@ async function handlerInner(req, res) {
         const it = rc.item && typeof rc.item === "object" ? rc.item : {};
         const val = { cantidad: Math.round(num(rc.cantidad, 0, 9999)), item: { obra: idOk(it.obra), titulo: str(it.titulo, 120), id: idOk(it.id) }, dias: Math.round(num(rc.dias, 0, 3650)), vence: fec(rc.vence), posponer_hasta: fec(rc.posponer_hasta), t: Date.now() };
         const kr = "devped_rec_" + (quien === "dir" ? "dir" : quien === "ct" ? "ct_" + String(ct.id).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) : quien + "_" + obra);
+        // pedido #144 t10d: si el aparato no manda posponer_hasta, se conserva el ya guardado (no pisa el posponer hecho desde otro aparato)
+        if (rc.posponer_hasta === undefined) { const ant = await leer(H, kr); val.posponer_hasta = ant && typeof ant === "object" ? fec(ant.posponer_hasta) : ""; }
         await escribir(H, kr, val);
         res.status(200).json({ ok: true }); return;
       }

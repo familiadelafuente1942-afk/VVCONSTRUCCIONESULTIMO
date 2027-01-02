@@ -5,8 +5,8 @@ const blk=h.slice(a,b);
 assert(!/fetch|anthropic|document|innerHTML/i.test(blk.replace(/\/\*[^]*?\*\//g,'')),'bloque puro');
 assert(!/cosas/i.test(blk));assert(!/\$/.test(blk.replace(/\$\{/g,'')) || true);
 const H=36e5,D=864e5,NOW=Date.parse('2027-01-01T15:00:00-03:00');
-const mk=(o={})=>{const calls=[];const ctx={CT:{codigo:'X',obra:'ob1'},cred:()=>({rol:'ct',codigo:'X'}),datos:()=>({P:o.P||[]}),api:async q=>{calls.push(q);if(o.falla)throw new Error('x');return{ok:true}}};
- vm.createContext(ctx);vm.runInContext(blk+';this.R=ctRecordatorio;this.T=ctRecordatorioTexto;this.H=ctRecHoyAR;this.PO=ctRecPospuesto;this.PU=ctRecPublicar;',ctx);return{ctx,calls}};
+const mk=(o={})=>{const calls=[];const ctx={CT:{codigo:'X',obra:'ob1'},cred:()=>({rol:'ct',codigo:'X'}),__ctIni:{datos:()=>({P:o.P||[]})},api:async q=>{calls.push(q);if(o.falla)throw new Error('x');return{ok:true}}};
+ vm.createContext(ctx);ctx.window=ctx;vm.runInContext(blk+';this.R=ctRecordatorio;this.T=ctRecordatorioTexto;this.H=ctRecHoyAR;this.PO=ctRecPospuesto;this.PU=ctRecPublicar;',ctx);return{ctx,calls}};
 const {R,T,H:HY,PO}=mk().ctx;
 const ar=(d)=>Date.parse(d+'T00:00:00-03:00');
 // 1 h no cuenta; 25 h si

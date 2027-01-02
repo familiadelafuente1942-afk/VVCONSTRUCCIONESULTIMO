@@ -663,7 +663,7 @@ const TIPA={material:'Falta material',definicion:'Falta definición o plano',ret
 let SEMS=[],PLAN=[],SSEL='',RESP=null,ENV='';window.__semCt=()=>({SEMS,PLAN});
 const D=864e5,dm=t=>{const x=new Date(t);return String(x.getUTCDate()).padStart(2,'0')+'/'+String(x.getUTCMonth()+1).padStart(2,'0')};
 const fh=t=>new Date(t).toLocaleString('es-AR',{weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function semCargar(){if(!CT)return;try{const d=await api({op:'ct_sem_mine',cred:cred()});if(d&&d.ok){const sg=JSON.stringify(SEMS)+PLAN.join();SEMS=d.semanas||[];PLAN=d.obrasPlan||[];if(sg!==JSON.stringify(SEMS)+PLAN.join()&&(VISTA==='lista'||VISTA==='sem')&&!document.querySelector('.semx input:focus,.semx select:focus'))draw()}}catch(e){}}
+async function semCargar(){if(!CT)return;try{const d=await api({op:'ct_sem_mine',cred:cred()});if(d&&d.ok){const sg=JSON.stringify(SEMS)+PLAN.join();SEMS=d.semanas||[];PLAN=d.obrasPlan||[];if(sg!==JSON.stringify(SEMS)+PLAN.join()&&(VISTA==='lista'||VISTA==='sem')&&!document.querySelector('.semx input:focus,.semx select:focus'))draw()}}catch(e){}try{ctRecActualizar()}catch(e){}}
 window.semCtCargar=semCargar;
 const grilla=(w,t)=>`<span class="sx-grid">${[0,1,2,3,4].map(k=>`<i class="${(w.fer||{})[k]?'fer':(t.dias||{})[k]?'on':''}">${'LMMJV'[k]}</i>`).join('')}</span>`;
 const objTxt=t=>t.extra?'No estaba en el plan':'Objetivo: '+(t.obj==='ter'?'terminar':t.obj==='emp'?'empezar':'avanzar hasta '+(t.objPct||0)+' %');
@@ -771,10 +771,14 @@ function ctRecordatorioTexto(r){if(!r||!r.cantidad)return'';const u=r.masUrgente
 function ctRecHoyAR(ahora){return new Date((ahora||Date.now())-108e5).toISOString().slice(0,10)}
 function ctRecPospuesto(fecha,ahora){return typeof fecha==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&ctRecHoyAR(ahora)<fecha}
 let _ctRecSig='',_ctRecT=0,_ctRecBusy=false;
+/* datos() vive en el script del Inicio: se toma de window.__ctIni; si todavía no está, no se hace nada */
+function ctRecArmar(){const I=typeof window!=='undefined'?window.__ctIni:null;if(!I||typeof I.datos!=='function')return null;
+  const r=ctRecordatorio(I.datos(true).P),u=r&&r.masUrgente,rec={cantidad:r?r.cantidad:0,item:u?{obra:u.obra,titulo:u.titulo,id:u.id}:{},dias:r?r.dias:0};if(r&&r.venceISO)rec.vence=r.venceISO;return{r,rec}}
 async function ctRecPublicar(){if(_ctRecBusy)return false;try{if(!CT||!CT.codigo||!CT.obra)return false;const now=Date.now();if(_ctRecT&&now-_ctRecT<60000)return false;
-  const r=ctRecordatorio(datos(true).P),u=r&&r.masUrgente,rec={cantidad:r?r.cantidad:0,item:u?{obra:u.obra,titulo:u.titulo,id:u.id}:{},dias:r?r.dias:0};if(r&&r.venceISO)rec.vence=r.venceISO;
+  const A=ctRecArmar();if(!A)return false;const rec=A.rec;
   const base=JSON.stringify([CT.obra,rec]);if(base===_ctRecSig)return false;_ctRecBusy=true;_ctRecT=now;
   const j=await api({op:'rec_save',obra:CT.obra,cred:cred(),rec});if(j&&j.ok!==false)_ctRecSig=base;return true}catch(e){return false}finally{_ctRecBusy=false}}
+window.ctRecPublicar=ctRecPublicar;/* cargar() (otro script) la llama */
 /*CTREC-FIN*/
 /*CTRECUI-INI*/
 /* recuadro del recordatorio en Inicio: solo texto, sin botones; se calcula al dibujar */
@@ -783,6 +787,29 @@ function ctRecHtml(){try{const I=window.__ctIni;if(!I||!I.datos)return'';const r
  const t=ctRecordatorioTexto(r);if(!t)return'';return `<div class="ctrec" role="group" aria-label="Recordatorio"><div class="ctrec-txt">${esc(t)}</div></div>`}catch(e){return''}}
 window.ctRecHtml=ctRecHtml;/* el Inicio (otro script) la llama */
 /*CTRECUI-FIN*/
+/*CTRECACC-INI*/
+/* pedido #144 t10d: «Abrir» y «Posponer» del recuadro, y actualización sola. Los botones se arman por DOM al ligar el Inicio; lo vencido no sale de «Para resolver» */
+function ctRecFechaMas(n,ahora){return new Date((ahora||Date.now())-108e5+n*864e5).toISOString().slice(0,10)}
+async function ctRecPosponer(n){try{const f=ctRecFechaMas(n);try{localStorage.setItem('ctrec-pos',f)}catch(e){}
+  const c=document.querySelector('.ctrec');if(c)c.remove();
+  const A=ctRecArmar();if(A&&A.r&&CT&&CT.obra)await api({op:'rec_save',obra:CT.obra,cred:cred(),rec:Object.assign({},A.rec,{posponer_hasta:f})})}catch(e){}}
+function ctRecAcc(raiz){try{const el=(raiz||document).querySelector('.ctrec');if(!el||el.querySelector('.ctrec-btns'))return;
+  const A=ctRecArmar(),ref=(A&&A.r&&A.r.masUrgente&&A.r.masUrgente.ref)||{},d=document.createElement('div');d.className='ctrec-btns';
+  const bt=(t,f)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;d.appendChild(b)};
+  bt('Abrir',()=>{const I=window.__ctIni;if(I&&I.abrir)I.abrir(ref)});
+  bt('Posponer',()=>{d.textContent='';bt('Mañana',()=>ctRecPosponer(1));bt('En 3 días',()=>ctRecPosponer(3))});
+  el.appendChild(d)}catch(e){}}
+window.ctRecAcc=ctRecAcc;
+function ctRecRefrescar(){try{const ini=document.getElementById('ctini');if(!ini)return;const h=ctRecHtml(),cur=ini.querySelector('.ctrec');
+  if(!h){if(cur)cur.remove();return}
+  const w=document.createElement('div');w.innerHTML=h;const nu=w.firstChild,tx=e=>{const t=e&&e.querySelector('.ctrec-txt');return t?t.textContent:''};
+  if(cur&&tx(cur)===tx(nu))return;if(cur)cur.replaceWith(nu);else ini.insertBefore(nu,ini.firstChild);ctRecAcc(ini)}catch(e){}}
+let _ctRecSyncT=0;
+async function ctRecSincPos(){try{if(!CT||!CT.codigo||!CT.obra)return;const now=Date.now();if(_ctRecSyncT&&now-_ctRecSyncT<55000)return;_ctRecSyncT=now;
+  const j=await api({op:'rec_get',obra:CT.obra,cred:cred()}),f=j&&j.rec&&j.rec.posponer_hasta;if(typeof f!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(f))return;
+  let l='';try{l=localStorage.getItem('ctrec-pos')||''}catch(e){}if(f>l){try{localStorage.setItem('ctrec-pos',f)}catch(e){}}}catch(e){}}
+async function ctRecActualizar(){try{ctRecRefrescar();await ctRecSincPos();ctRecRefrescar();await ctRecPublicar()}catch(e){}}
+/*CTRECACC-FIN*/
 setTimeout(()=>{ctPushSync();ctPushIntentar(0)},2500);setInterval(()=>{if(!document.hidden)ctPushSync()},120000);
 if(CT)setTimeout(semCargar,600);setInterval(()=>{if(CT&&!document.hidden)semCargar()},60000);document.addEventListener('visibilitychange',()=>{if(CT&&!document.hidden)semCargar()});
 window.__ctx={semAbrirId(k){const w=SEMS.find(x=>x.obra+'|'+x.id===k);if(!w)return false;SSEL=k;RESP=null;ENV='';return true},semAbrir(){const w=SEMS.filter(x=>!FOBRA||x.obra===FOBRA)[0];if(!w)return false;SSEL='*';RESP=null;ENV='';return true},pushOn:ctPushOn,pushAct:ctPushActivar};
@@ -1691,8 +1718,9 @@ function heroLigar(el){const tr=el&&el.querySelector('.tr');if(!tr)return;el.que
 function html(){const {P,N}=datos(),nvP=P.filter(x=>x.t>BASE).length,nvN=N.filter(x=>x.t>BASE).length,mx=Math.max(P.length,N.length),slots=VERTODO?mx:Math.min(4,mx);
  const pn=(ico,t,d,sub,L,nv,vacio)=>`<div class="ctp"><div class="h"><div class="bell">${ico}${nv?'<i></i>':''}</div><div><b>${t}</b><span>${sub}</span></div></div>${L.length?'':`<div class="vacia">${vacio}</div>`}${Array.from({length:slots},(_,i)=>L[i]?fila(L[i],L[i].t>BASE):'<div class="ctit vacio"></div>').join('')}<button class="ver" data-iver="1">${VERTODO?'Ver menos':'Ver todo ('+L.length+')'}</button></div>`;
  return `${hero()}<div class="ctini" id="ctini">${typeof window.ctRecHtml==='function'?window.ctRecHtml():''}${pn(IKS.chk,'Para resolver','Lo que espera una acción tuya',P.length?P.length+(P.length===1?' espera':' esperan')+' una acción tuya'+(nvP?' · '+nvP+(nvP===1?' nueva':' nuevas'):''):'Nada pendiente',P,nvP,'Nada para resolver por ahora.')}${pn(IKS.bell,'Novedades','Lo que pasó, para enterarte',N.length?N.length+' en tus obras'+(nvN?' · '+nvN+(nvN===1?' nueva':' nuevas'):''):'Sin novedades',N,nvN,'Todavía no hay novedades.')}${proxFechasCt()}</div>`}
-window.__ctIni={datos,fila,ligar:x=>ligar(x)};
-function ligar(a){a.querySelectorAll('[data-ivis]').forEach(c=>c.onclick=()=>{visVisto(c.dataset.ivis);draw()});
+function abrirRef(r){if(!r)return;if(r.plan){if(window.__ctPlan)__ctPlan.abrir(r.plan)}else if(r.vis){visVisto(r.vis);draw()}else if(r.borr)borrAbrir(r.borr);else if(r.sem){if(window.__ctx&&__ctx.semAbrirId(r.sem)){CTAB='semana';VISTA='sem';draw();scrollTo(0,0)}}else if(r.id){SEL=r.id;ERR='';VISTA='det';draw();scrollTo(0,0)}}
+window.__ctIni={datos,fila,ligar:x=>ligar(x),abrir:abrirRef};
+function ligar(a){if(window.ctRecAcc)ctRecAcc(a);a.querySelectorAll('[data-ivis]').forEach(c=>c.onclick=()=>{visVisto(c.dataset.ivis);draw()});
  a.querySelectorAll('[data-iid]').forEach(c=>c.onclick=()=>{SEL=c.dataset.iid;ERR='';VISTA='det';draw();scrollTo(0,0)});
  a.querySelectorAll('[data-iplan]').forEach(c=>c.onclick=()=>{if(window.__ctPlan)__ctPlan.abrir(c.dataset.iplan)});
  a.querySelectorAll('[data-ibor]').forEach(c=>c.onclick=()=>borrAbrir(c.dataset.ibor));
