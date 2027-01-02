@@ -1,0 +1,20 @@
+import fs from 'fs';import vm from 'vm';import assert from 'assert';
+const h=fs.readFileSync(new URL('../public/contratistas.html',import.meta.url),'utf8');
+const sl=(a,b)=>{const i=h.indexOf(a),j=h.indexOf(b);assert(i>0&&j>i);return h.slice(i,j)};
+const rec=sl('/*CTREC-INI*/','/*CTREC-FIN*/'),ui=sl('/*CTRECUI-INI*/','/*CTRECUI-FIN*/');
+assert(!/<button|setInterval|fetch|cosas/i.test(ui));assert(!/CTRECUI/.test(rec));
+const NOW=Date.now();
+const mk=o=>{const ctx={CT:{codigo:'X',obra:'o'},esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+ __ctIni:{datos:()=>({P:o.P||[]})},ctPushCartelPendiente:()=>!!o.cartel,document:{getElementById:()=>o.dom?{}:null},localStorage:{getItem:()=>o.pos||null}};
+ vm.createContext(ctx);ctx.window=ctx;vm.runInContext(rec+ui+';this.F=ctRecHtml;',ctx);assert.strictEqual(ctx.ctRecHtml,ctx.F);return ctx.F};
+const P=[{t:NOW-50*36e5,o:'Casa <b>',tit:'Reclamo "x"',id:'1'}];
+const r=mk({P})();
+assert(r.startsWith('<div class="ctrec" role="group" aria-label="Recordatorio"><div class="ctrec-txt">'));
+assert(r.includes('Tenés 1 pendiente')&&r.includes('Casa &lt;b&gt;')&&!r.includes('<b>'));
+assert(!/<button|cosas/i.test(r));
+assert.strictEqual(mk({})(),'');assert.strictEqual(mk({P:[{t:NOW-36e5,o:'A',tit:'x',id:'1'}]})(),'');
+assert.strictEqual(mk({P,cartel:1})(),'');assert.strictEqual(mk({P,dom:1})(),'');
+assert.strictEqual(mk({P,pos:'2999-01-01'})(),'');
+assert(h.includes('<div class="ctini" id="ctini">${typeof window.ctRecHtml===\'function\'?window.ctRecHtml():\'\'}${pn('));
+assert(/window\.__ctIni=/.test(h));
+console.log('OK ct-rec-ui-144-t10c');
